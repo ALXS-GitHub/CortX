@@ -229,7 +229,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
         <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/50 pr-44 pl-3 text-xs">
           <AgentProviderIcon provider="claude-code" plain />
           <span className="font-medium text-foreground">Claude</span>
-          {state?.model && <span className="truncate font-mono text-[11px] text-faint">{state.model}</span>}
+          {state?.model && <span className="truncate font-mono text-xs text-faint">{state.model}</span>}
           <span
             className={cn(
               'size-1.5 shrink-0 rounded-full',
@@ -244,7 +244,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
             title={pane?.status}
           />
           {(mode.value === 'plan' || mode.value === 'acceptEdits') && (
-            <span className="shrink-0 rounded-full bg-primary/12 px-2 py-0.5 text-[10px] font-medium text-primary" title={mode.hint}>
+            <span className="shrink-0 rounded-full bg-accent-text/12 px-2 py-0.5 text-[11px] font-medium text-primary" title={mode.hint}>
               {mode.label}
             </span>
           )}
@@ -271,7 +271,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
           <button
             type="button"
             onClick={onShowTerminal}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
             title={`Continue this session in the terminal${viewCombo ? ` (${viewCombo})` : ''}`}
           >
             <SquareTerminal className="size-3.5" />
@@ -290,7 +290,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                 )}
                 {empty && (
                   <div className="flex flex-col items-center gap-3 py-16 text-center">
-                    <span className="grid size-11 place-items-center rounded-2xl bg-primary/12 text-primary">
+                    <span className="grid size-11 place-items-center rounded-lg bg-accent-text/12 text-primary">
                       <Sparkles className="size-5" />
                     </span>
                     <p className="font-display text-lg font-semibold tracking-tight text-foreground">What are we building?</p>
@@ -303,16 +303,16 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                 {busy && permissions.length === 0 && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <span className="relative flex size-2.5">
-                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/50" />
-                      <span className="relative inline-flex size-2.5 rounded-full bg-primary" />
+                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent-text/50" />
+                      <span className="relative inline-flex size-2.5 rounded-full bg-accent-text" />
                     </span>
                     <Shimmer as="span" className="text-sm">{`${liveLabel}…`}</Shimmer>
-                    <span className="font-mono text-[11px] text-faint">{formatElapsed(elapsed)}</span>
-                    <span className="text-[11px] text-faint">· Esc to stop</span>
+                    <span className="font-mono text-xs text-faint">{formatElapsed(elapsed)}</span>
+                    <span className="text-xs text-faint">· Esc to stop</span>
                   </div>
                 )}
                 {!busy && state?.lastResult?.isError && (
-                  <div className="flex items-start gap-2 rounded-xl border border-st-blocked/30 bg-st-blocked/10 px-3 py-2 text-xs text-st-blocked">
+                  <div className="flex items-start gap-2 rounded-md border border-st-blocked/30 bg-st-blocked/10 px-3 py-2 text-xs text-st-blocked">
                     <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
                     <span className="whitespace-pre-wrap">
                       {state.lastResult.text || `The turn ended with an error (${state.lastResult.subtype}).`}
@@ -320,11 +320,11 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                   </div>
                 )}
                 {pane?.status === 'exited' && pane.error && (
-                  <div className="space-y-2 rounded-xl border border-st-blocked/30 bg-st-blocked/10 px-3 py-2.5 text-xs">
+                  <div className="space-y-2 rounded-md border border-st-blocked/30 bg-st-blocked/10 px-3 py-2.5 text-xs">
                     <p className="flex items-center gap-1.5 font-medium text-st-blocked">
                       <TriangleAlert className="size-3.5" /> Claude Code stopped
                     </p>
-                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-muted-foreground">
+                    <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
                       {pane.error}
                     </pre>
                     <button
@@ -419,7 +419,7 @@ function ViewOptions({
             >
               <Minus className="size-3.5" />
             </button>
-            <span className="w-12 text-center font-mono text-[11px] tabular-nums">{Math.round(zoom * 100)}%</span>
+            <span className="w-12 text-center font-mono text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
             <button
               type="button"
               onClick={() => adjustAgentViewZoom(terminalId, 1)}
@@ -429,12 +429,12 @@ function ViewOptions({
               <Plus className="size-3.5" />
             </button>
             {zoom !== 1 && (
-              <button type="button" onClick={() => resetAgentViewZoom(terminalId)} className="ml-1 text-[11px] text-primary hover:underline">
+              <button type="button" onClick={() => resetAgentViewZoom(terminalId)} className="ml-1 text-xs text-primary hover:underline">
                 Reset
               </button>
             )}
           </div>
-          <p className="text-[11px] text-faint">This pane only{zoomIn ? ` · ${zoomIn}, Ctrl + wheel` : ''}.</p>
+          <p className="text-xs text-faint">This pane only{zoomIn ? ` · ${zoomIn}, Ctrl + wheel` : ''}.</p>
         </div>
         <div className="space-y-1.5">
           <p className="font-medium text-foreground">Width</p>
@@ -464,7 +464,7 @@ function ViewOptions({
         </div>
         <div className="space-y-1">
           <p className="font-medium text-foreground">Permissions</p>
-          {!canSetMode && <p className="text-[11px] text-faint">Once the agent runs. New agents start as set in Settings &gt; Agents.</p>}
+          {!canSetMode && <p className="text-xs text-faint">Once the agent runs. New agents start as set in Settings &gt; Agents.</p>}
           {MODES.map((m) => (
             <button
               key={m.value}
@@ -476,7 +476,7 @@ function ViewOptions({
               <Check className={cn('mt-0.5 size-3.5 shrink-0 text-primary', m.value !== mode && 'invisible')} />
               <span className="flex flex-col">
                 <span className={cn(m.value === mode && 'font-medium text-foreground')}>{m.label}</span>
-                <span className="text-[11px] text-muted-foreground">{m.hint}</span>
+                <span className="text-xs text-muted-foreground">{m.hint}</span>
               </span>
             </button>
           ))}

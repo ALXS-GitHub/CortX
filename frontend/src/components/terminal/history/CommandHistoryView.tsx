@@ -164,14 +164,14 @@ function HistoryRow({
         {command || 'no command recorded'}
       </span>
 
-      <span className="cortx-history-dir truncate font-mono text-[11px] text-faint" title={record.cwd ?? undefined}>
+      <span className="cortx-history-dir truncate font-mono text-xs text-faint" title={record.cwd ?? undefined}>
         {shortDir(record.cwd)}
       </span>
 
-      <span className="cortx-history-project truncate text-[11px] text-muted-foreground">{projectName}</span>
+      <span className="cortx-history-project truncate text-xs text-muted-foreground">{projectName}</span>
 
       <span
-        className="cortx-history-branch flex min-w-0 items-center gap-1 text-[11px] text-faint"
+        className="cortx-history-branch flex min-w-0 items-center gap-1 text-xs text-faint"
         title={record.gitHead ? `Ran on ${record.gitHead}` : undefined}
       >
         {record.gitHead && (
@@ -182,18 +182,18 @@ function HistoryRow({
         )}
       </span>
 
-      <span className="cortx-history-num text-[11px] text-muted-foreground">{formatDuration(record.durationMs)}</span>
+      <span className="cortx-history-num text-xs text-muted-foreground">{formatDuration(record.durationMs)}</span>
 
       <span
         className={cn(
-          'cortx-history-num font-mono text-[11px]',
+          'cortx-history-num font-mono text-xs',
           tone === 'failed' ? 'text-st-blocked' : tone === 'ok' ? 'text-st-done' : 'text-faint'
         )}
       >
         {exitLabel(record.exitCode)}
       </span>
 
-      <span className="cortx-history-num text-[11px] text-faint">{formatAge(record.ts, now)}</span>
+      <span className="cortx-history-num text-xs text-faint">{formatAge(record.ts, now)}</span>
 
       <div className="cortx-history-actions">
         {bar.map((spec) => {
@@ -448,7 +448,7 @@ export function CommandHistoryView() {
             from the dialog edge: `px-5` here, `px-2` on the list plus `px-3`
             on the row. Change one and the other has to follow.
           */}
-          <div className="cortx-history-grid text-[10.5px] tracking-wide text-faint uppercase">
+          <div className="cortx-history-grid eyebrow">
             <span>Command</span>
             <span className="cortx-history-dir">Directory</span>
             <span className="cortx-history-project">Project</span>
@@ -519,7 +519,7 @@ export function CommandHistoryView() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--footer-border)] bg-[var(--footer-bg)] px-5 py-2.5 text-[11px] text-faint">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--footer-border)] bg-[var(--footer-bg)] px-5 py-2.5 text-xs text-faint">
           <span className="tabular-nums">
             {shown === state.total ? `${state.total} commands` : `${shown} of ${state.total} commands`}
             {state.scanned > state.total ? ` · ${state.scanned} recorded` : ''}

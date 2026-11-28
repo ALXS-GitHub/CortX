@@ -116,7 +116,7 @@ function SplitView({ node, tab, items, isActiveTab, multi }: TreeProps & { node:
                   horizontal
                     ? 'inset-y-0 left-1/2 w-px -translate-x-1/2'
                     : 'inset-x-0 top-1/2 h-px -translate-y-1/2',
-                  dragSizes && drag.current?.index === i ? 'bg-primary' : 'group-hover/divider:bg-primary/70'
+                  dragSizes && drag.current?.index === i ? 'bg-accent-text' : 'group-hover/divider:bg-accent-text/70'
                 )}
               />
             </div>

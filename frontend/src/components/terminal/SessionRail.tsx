@@ -133,7 +133,7 @@ function RailIconButton({
           onClick={onClick}
           aria-label={label}
           className={cn(
-            'grid size-8 shrink-0 place-items-center rounded-[var(--rad-nav)] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
+            'grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground aria-expanded:bg-surface-muted aria-expanded:text-foreground',
             className
           )}
         >
@@ -258,7 +258,7 @@ function SessionRow({
             [grouped ? title : null, item ? describeItem(item) : null].filter(Boolean).join('\n') || undefined
       }
       className={cn(
-        'group relative flex h-10 w-full cursor-default select-none items-center gap-2 rounded-[var(--rad-nav)] px-2 text-left transition-colors',
+        'group relative flex h-10 w-full cursor-default select-none items-center gap-2 rounded-md px-2 text-left transition-colors',
         active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
         // Standalone row: it is its own surface. Group label: the box it
         // now lives in is, so it only gets a hover cue of its own. The
@@ -266,10 +266,12 @@ function SessionRow({
         // `terminal-tabs.css` — a seam left there when this file was
         // off-limits; it belongs on the element it describes.
         grouped
-          ? 'tt-head mb-0.5 h-6 gap-[5px] rounded-[var(--rad-xs)] px-[5px] [&>svg]:size-3'
+          ? 'tt-head mb-0.5 h-7 gap-1.5 rounded-sm px-1.5 [&>svg]:size-3.5'
           : tinted
             ? 'tt-tint tt-tint-ring'
-            : cn(!active && 'hover:bg-accent/60', active && 'bg-accent')
+            : // Zinc's active nav item: a small card on the rail (surface,
+              // hairline, shadow-sm). The ring is inset so the row never moves.
+              cn(!active && 'hover:bg-surface-muted/70', active && 'bg-surface text-foreground shadow-sm ring-1 ring-inset ring-border')
       )}
       {...attributes}
       {...listeners}
@@ -297,13 +299,13 @@ function SessionRow({
         // pane count sharing it (`dense`).
         <TabRowBody icon={icon} title={headline} secondary={secondary} dense={grouped} />
       )}
-      {tab.pinned && <Pin className="pointer-events-none size-2.5 shrink-0 text-faint" aria-label="Pinned" />}
+      {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label="Pinned" />}
       {/* Only the rows a Ctrl+N actually reaches get a number (ticket
           #34): 1…8, then 9 on the last one, where Ctrl+9 goes. */}
       {display.index !== 'never' && shortcutNumber !== null && !rename.editing && (
         <span
           className={cn(
-            'pointer-events-none shrink-0 font-mono text-[10px] tabular-nums text-faint transition-opacity',
+            'pointer-events-none shrink-0 font-mono text-[11px] tabular-nums text-faint transition-opacity',
             display.index === 'always' ? 'opacity-100' : 'opacity-0 [html[data-ctrl-held]_&]:opacity-100'
           )}
           aria-hidden
@@ -321,7 +323,7 @@ function SessionRow({
           each pane row closes that pane alone. */}
       <button
         type="button"
-        className="grid size-5 shrink-0 place-items-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+        className="grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-surface-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
         onClick={(e) => {
           e.stopPropagation();
           onClose();
@@ -332,9 +334,9 @@ function SessionRow({
         aria-label={grouped ? `Close tab and its ${panes.length} panes` : 'Close tab'}
       >
         {grouped ? (
-          <XCircle className="pointer-events-none size-3" />
+          <XCircle className="pointer-events-none size-3.5" />
         ) : (
-          <X className="pointer-events-none size-3" />
+          <X className="pointer-events-none size-3.5" />
         )}
       </button>
 
@@ -563,11 +565,11 @@ function SessionGroupHeader({
         aria-label={`${group.name} — ${summary}`}
         title={`${group.name}\n${summary}`}
         className={cn(
-          'eyebrow flex min-w-0 flex-1 items-center gap-1.5 rounded-[var(--rad-xs)] px-1 py-0.5 text-left transition-colors hover:text-foreground',
+          'eyebrow flex min-w-0 flex-1 items-center gap-1.5 rounded-sm px-1.5 py-1 text-left transition-colors hover:text-foreground',
           // Folded over the tab you are on, the header stands in for the row
           // it is hiding, so it borrows the row's plate rather than inventing
           // a second dot beside the project's own.
-          folded && holdsActive ? 'bg-accent text-foreground' : 'hover:bg-accent/60'
+          folded && holdsActive ? 'bg-surface-muted text-foreground' : 'hover:bg-surface-muted/70'
         )}
       >
         <ChevronRight
@@ -596,9 +598,9 @@ function SessionGroupHeader({
             // drag would let a twitch of the hand carry the section away
             // under an open menu.
             onPointerDown={(e) => e.stopPropagation()}
-            className="grid size-4 shrink-0 place-items-center rounded-[4px] text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/gh:opacity-100 aria-expanded:opacity-100"
+            className="grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-surface-muted hover:text-foreground focus-visible:opacity-100 group-hover/gh:opacity-100 aria-expanded:opacity-100"
           >
-            <MoreHorizontal className="size-3" />
+            <MoreHorizontal className="size-3.5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="min-w-48">
@@ -609,7 +611,7 @@ function SessionGroupHeader({
             <span className="ml-auto text-xs tabular-nums opacity-70">{closing.length}</span>
           </DropdownMenuItem>
           {reach && (
-            <p className="truncate px-2 pb-1 pl-8 text-[10.5px] leading-snug text-faint">including {reach}</p>
+            <p className="truncate px-2 pb-1 pl-8 text-xs leading-snug text-faint">including {reach}</p>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -683,8 +685,8 @@ function SessionIcon({
           onClick={onSelect}
           aria-label={title}
           className={cn(
-            'relative grid size-8 shrink-0 place-items-center rounded-[var(--rad-nav)] transition-colors',
-            active ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+            'relative grid size-8 shrink-0 place-items-center rounded-md transition-colors',
+            active ? 'bg-surface text-foreground shadow-sm ring-1 ring-inset ring-border' : 'text-muted-foreground hover:bg-surface-muted/70 hover:text-foreground'
           )}
         >
           {agent ? (
@@ -701,7 +703,7 @@ function SessionIcon({
             <span
               // Same family as the expanded rail's group card; `--tab-active-bg`
               // is an accent wash, which goes muddy over a wallpaper theme.
-              className="tt-badge absolute -bottom-0.5 -right-0.5 grid h-3 min-w-3 place-items-center rounded-full px-0.5 font-mono text-[8.5px] leading-none tabular-nums text-foreground"
+              className="tt-badge absolute -bottom-0.5 -right-0.5 grid h-3 min-w-3 place-items-center rounded-full px-0.5 font-mono text-[9px] leading-none tabular-nums text-foreground"
               aria-hidden
             >
               {paneCount}
@@ -864,8 +866,8 @@ export function SessionRail() {
       <div className={cn('flex h-10 shrink-0 items-center', collapsed ? 'justify-center' : 'gap-2 pl-3 pr-1.5')}>
         {!collapsed && (
           <>
-            <span className="font-display text-xs font-semibold tracking-tight">Sessions</span>
-            <span className="min-w-0 flex-1 truncate text-[11px] tabular-nums text-faint">
+            <span className="font-display text-[13px] font-semibold">Sessions</span>
+            <span className="min-w-0 flex-1 truncate text-xs tabular-nums text-faint">
               {scopedTabs.length === 0
                 ? 'none'
                 : [
@@ -992,7 +994,7 @@ export function SessionRail() {
       {/* Resize handle */}
       {!collapsed && (
         <div className="absolute -right-1 top-0 z-40 h-full w-2 cursor-ew-resize" onMouseDown={onResizeStart}>
-          <div className={cn('mx-auto h-full w-px transition-colors', resizing ? 'bg-primary' : 'bg-transparent hover:bg-accent-border')} />
+          <div className={cn('mx-auto h-full w-px transition-colors', resizing ? 'bg-border-strong' : 'bg-transparent hover:bg-border-strong')} />
         </div>
       )}
 

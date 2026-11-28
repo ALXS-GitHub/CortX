@@ -106,7 +106,7 @@ function DockButton({
           size="icon-sm"
           onClick={onClick}
           aria-label={label}
-          className={cn('size-7 rounded-[var(--rad-xs)]', danger && 'hover:bg-destructive/15 hover:text-destructive')}
+          className={cn('size-7 rounded-sm', danger && 'hover:bg-destructive/15 hover:text-destructive')}
         >
           {children}
         </Button>
@@ -668,7 +668,7 @@ export function TerminalPanel() {
             {hiddenTerminals.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" className="size-7 rounded-[var(--rad-xs)]" title="Hidden terminals" aria-label="Hidden terminals">
+                  <Button variant="ghost" size="icon-sm" className="size-7 rounded-sm" title="Hidden terminals" aria-label="Hidden terminals">
                     <Eye className="size-3.5" />
                   </Button>
                 </DropdownMenuTrigger>

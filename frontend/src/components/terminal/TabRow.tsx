@@ -8,7 +8,7 @@
  *     [icon]  name            [end slot]
  *             second line
  *
- * with the same type sizes (12.5 px over 10.5 px), the same `leading-tight`
+ * with the same type sizes (13 px over 12 px), the same `leading-tight`
  * column, and the same rule for what the second line is allowed to look like —
  * a path or a command is typed text and reads in mono, "Waiting" and "3 panes"
  * are prose and do not. Two copies of that agreed until they didn't: the pane
@@ -65,11 +65,11 @@ export function TabRowBody({
       >
         <span
           className={cn(
-            'truncate text-[12.5px]',
+            'truncate text-[13px]',
             strong && 'font-medium',
             // The name gives way first: what follows it is a count, or the
             // command running -- both short, both useless once cut.
-            dense && 'min-w-0 text-[11px] font-medium [flex:0_4_auto]'
+            dense && 'min-w-0 text-xs font-medium [flex:0_4_auto]'
           )}
         >
           {title}
@@ -77,15 +77,16 @@ export function TabRowBody({
         {secondary && (
           <span
             className={cn(
-              'truncate text-[10.5px]',
-              dense && 'text-[10px] [flex:0_1_auto]',
+              'truncate text-xs',
+              dense && 'text-[11px] [flex:0_1_auto]',
               // A path and a command are typed text; "Waiting" and "3 panes"
               // are prose, and reading them in mono is worse.
               (secondary.tone === 'command' || secondary.tone === 'path') && 'font-mono',
               secondary.tone === 'waiting'
                 ? 'text-[color:var(--agent-needs-you)]'
                 : secondary.tone === 'command'
-                  ? 'text-primary'
+                  ? // Never the accent: a terminal theme may make it near-black.
+                    'text-muted-foreground'
                   : 'text-faint'
             )}
           >

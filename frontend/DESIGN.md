@@ -49,7 +49,39 @@ and pushed there, never patched locally.
   own. `fill` for full-height workbenches, `narrow` for reading width.
 - The Terminal window keeps its own chrome (`layout/TitleBar`) and its Warp
   themes; when a theme is applied it writes the Zinc tokens itself
-  (`lib/terminalTheme.ts`), and the app theme stands back.
+  (`lib/terminalTheme.ts`), and the app theme stands back. See *Terminal
+  window* below.
+
+## Terminal window
+
+Same grammar as the rest of the app, its own paint. **Zinc gives the shapes,
+sizes, type and component behaviour; the terminal theme gives the colours.**
+It is not a Zinc shell: no raised panel, no page title, and the density of a
+terminal rather than of a settings page.
+
+- **From Zinc:** radii (`rounded-sm` buttons and fields, `rounded-md` cards,
+  menus and rail items, `rounded-lg` dialogs), control heights (28–32 px icon
+  buttons), the menu look (`.cortx-block-menu`, `.cortx-completion-menu` copy
+  Zinc's menu), `shadow-pop` for what floats, the eyebrow for group titles,
+  `kbd`. The active rail row and the current scope are Zinc's active item: a
+  small `bg-surface` card with an inset hairline and `shadow-sm`.
+- **Terminal's own:** xterm rendering and font, Warp themes, the wallpaper,
+  the tab colour tint (`terminal-tabs.css`), the tab strip's cells and its
+  top rule, the block overlays' colours (they follow the block, not the app).
+- **Chrome transparency stays a setting.** `.glass` / `.glass-strong` carry
+  `chromeOpacity` and `chromeBlur` in a themed Terminal window only — the one
+  exception to "no frosted glass".
+- **Text sizes:** 12 px minimum in the chrome (rail, menus, bars, dialogs);
+  11 px only for counters, eyebrows, kbd and the small overlays drawn inside a
+  pane (sticky header, fold badge, Ctrl+N digits, branch/model tags).
+- **The accent is never a surface here.** A Warp theme may pick a near-black
+  accent. Marks drawn in the accent use `accent-text` (`text-primary`,
+  `bg-accent-text/12`, `ring-accent-text/50`…), which `chromeTokens` derives to
+  be readable (4.5:1 on the surface; `focus-ring` 3:1 on the canvas). Hover,
+  pressed and highlighted states use `surface-muted`; lines that must show on
+  any theme use `foreground` at a low percentage.
+  `bg-primary` stays for solid primary buttons only (with
+  `text-primary-foreground`).
 
 ## Tokens (Tailwind classes)
 

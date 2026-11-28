@@ -97,8 +97,9 @@ export function ScopeSwitcher() {
 
   const pillClass = (active: boolean) =>
     cn(
-      'flex h-5 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium transition-colors',
-      active ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground'
+      'flex h-6 items-center gap-1.5 rounded-sm px-2 text-xs font-medium transition-colors',
+      // Zinc's segmented track: the current scope is a small card on it.
+      active ? 'bg-surface text-foreground shadow-sm ring-1 ring-inset ring-border' : 'text-muted-foreground hover:text-foreground'
     );
 
   // The project pills that do not fit: the row wraps them onto a second line,
@@ -130,9 +131,9 @@ export function ScopeSwitcher() {
   );
 
   return (
-    <div className="flex h-6 min-w-0 max-w-[min(100%,560px)] items-center gap-0.5 rounded-full border border-border bg-card/50 p-0.5">
+    <div className="flex h-7 min-w-0 max-w-[min(100%,560px)] items-center gap-0.5 rounded-md bg-surface-muted p-0.5">
       <button type="button" className={cn(pillClass(scope === 'global'), 'shrink-0')} onClick={() => setScope('global')} title="Every terminal">
-        <Globe className="size-3" />
+        <Globe className="size-3.5" />
         Global
       </button>
       {(agentCount > 0 || isAgentsScope(scope)) && (
@@ -142,13 +143,13 @@ export function ScopeSwitcher() {
           onClick={() => setScope(AGENTS_SCOPE)}
           title="Only the sessions an agent is running in"
         >
-          <Bot className="size-3" />
+          <Bot className="size-3.5" />
           Agents
           <span className="tabular-nums opacity-60">{agentCount}</span>
         </button>
       )}
       {pills.length > 0 && (
-        <div ref={rowRef} className="flex h-5 min-w-0 shrink flex-wrap items-center gap-0.5 overflow-hidden">
+        <div ref={rowRef} className="flex h-6 min-w-0 shrink flex-wrap items-center gap-0.5 overflow-hidden">
           {pills.map((p) => (
             <button
               key={p.id}
@@ -168,8 +169,8 @@ export function ScopeSwitcher() {
       <DropdownMenu>
         <DropdownMenuTrigger
           className={cn(
-            'flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-full px-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none aria-expanded:bg-accent aria-expanded:text-foreground',
-            currentHidden && 'bg-accent text-foreground'
+            'flex h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded-sm px-1 text-muted-foreground transition-colors hover:text-foreground focus:outline-none aria-expanded:bg-surface aria-expanded:text-foreground',
+            currentHidden && 'bg-surface text-foreground shadow-sm ring-1 ring-inset ring-border'
           )}
           aria-label={overflow.length > 0 ? `Scope to a project (${overflow.length} more active)` : 'Scope to a project'}
           title={
@@ -179,7 +180,7 @@ export function ScopeSwitcher() {
           }
         >
           <Ellipsis className="size-3.5" />
-          {overflow.length > 0 && <span className="text-[10px] tabular-nums">+{overflow.length}</span>}
+          {overflow.length > 0 && <span className="text-[11px] tabular-nums">+{overflow.length}</span>}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" className="max-h-[70vh] min-w-52 overflow-y-auto">
           <DropdownMenuLabel>Scope</DropdownMenuLabel>

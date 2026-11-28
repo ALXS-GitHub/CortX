@@ -140,7 +140,7 @@ export function TabRenameInput({
       onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.stopPropagation()}
-      className={cn('h-6 rounded-[var(--rad-xs)] px-1.5 text-xs shadow-none', className)}
+      className={cn('h-7 rounded-sm px-1.5 text-[13px] shadow-none', className)}
       aria-label="Tab title"
     />
   );
@@ -161,7 +161,7 @@ const SUBSHELL_CHOICES: Array<{ id: SubshellShell; label: string }> = [
  * hover highlight — the same treatment the cwd line already gets.
  */
 function ReachNote({ reach }: { reach: string }) {
-  return <p className="truncate px-2 pb-1 pl-8 text-[10.5px] leading-snug text-faint">including {reach}</p>;
+  return <p className="truncate px-2 pb-1 pl-8 text-xs leading-snug text-faint">including {reach}</p>;
 }
 
 /** The one pane a menu acts on, when it is not the whole tab's menu. */
@@ -311,7 +311,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
             Shell integration here
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="min-w-52">
-            <DropdownMenuLabel className="font-normal text-[11px] leading-snug text-faint">
+            <DropdownMenuLabel className="font-normal text-xs normal-case tracking-normal leading-snug text-faint">
               {subshell
                 ? `${subshell.what} is running here. Wait for its prompt, then pick its shell.`
                 : 'Type the CortX integration into the shell running in this pane. Only do this at a shell prompt.'}
@@ -319,7 +319,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
             {SUBSHELL_CHOICES.map((s) => (
               <DropdownMenuItem key={s.id} onClick={() => enableIn(s.id)}>
                 {s.label}
-                {subshell?.shell === s.id && <span className="ml-auto text-[10px] text-faint">detected</span>}
+                {subshell?.shell === s.id && <span className="ml-auto text-xs text-faint">detected</span>}
               </DropdownMenuItem>
             ))}
           </DropdownMenuSubContent>
@@ -405,7 +405,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
           Open in Explorer
           {shortcut(comboLabelFor('terminal.openCwd', keybindings))}
         </DropdownMenuItem>
-        {cwd && <p className="truncate px-2 pb-1 font-mono text-[10.5px] text-faint">{cwd}</p>}
+        {cwd && <p className="truncate px-2 pb-1 font-mono text-xs text-faint">{cwd}</p>}
         {/* The colour belongs to the tab, and a split shares one tab: offering
             it on a pane would let two rows of the same box disagree. */}
         {!pane && (

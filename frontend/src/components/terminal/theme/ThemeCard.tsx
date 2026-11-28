@@ -104,7 +104,7 @@ export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onL
           }}
           title={bundled ? 'Duplicate this theme and edit the copy' : 'Edit this theme'}
           aria-label={bundled ? `Duplicate ${theme.name}` : `Edit ${theme.name}`}
-          className="absolute right-1.5 top-1.5 z-10 grid size-6 place-items-center rounded-[6px] border border-border-strong bg-[var(--bg-glass)] text-foreground opacity-0 backdrop-blur transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+          className="absolute right-1.5 top-1.5 z-10 grid size-6 place-items-center rounded-[6px] border border-border-strong bg-popover text-foreground opacity-0 backdrop-blur transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
         >
           {bundled ? <Copy className="size-3" /> : <Pencil className="size-3" />}
         </button>
@@ -173,7 +173,7 @@ export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onL
           )}
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{theme.name}</span>
           {usedElsewhere && !selected && (
-            <span className="text-[10px] text-faint" title="Used by the other mode">
+            <span className="text-[11px] text-faint" title="Used by the other mode">
               in use
             </span>
           )}

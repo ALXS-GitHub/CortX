@@ -65,7 +65,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
     <div className="flex items-start justify-between gap-3 py-1.5">
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium">{label}</div>
-        {hint && <div className="text-[11px] leading-snug text-faint">{hint}</div>}
+        {hint && <div className="text-xs leading-snug text-faint">{hint}</div>}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -74,7 +74,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-[var(--rad-md)] border border-border bg-card p-3">
+    <section className="rounded-md border border-border bg-card p-3">
       <h3 className="eyebrow mb-1.5">{title}</h3>
       {children}
     </section>
@@ -96,7 +96,7 @@ function Preview({ draft }: { draft: Draft }) {
   const dim = (hex: string, pct: number) => `color-mix(in srgb, ${hex} ${pct}%, transparent)`;
   return (
     <div
-      className="relative min-h-0 flex-1 overflow-hidden rounded-[var(--rad-md)] border border-border-strong"
+      className="relative min-h-0 flex-1 overflow-hidden rounded-md border border-border-strong"
       style={{ background: bg, color: fg }}
     >
       {draft.image && <div className="absolute inset-0" style={wallpaperStyle(draft.image)} aria-hidden />}
@@ -309,7 +309,7 @@ export function ThemeStudio() {
             <DialogTitle className="whitespace-nowrap text-sm">
               {draft.key ? 'Edit theme' : 'New theme'}
             </DialogTitle>
-            <DialogDescription className="whitespace-nowrap text-[11px]">
+            <DialogDescription className="whitespace-nowrap text-xs">
               Saved to data/terminal/themes as Warp-format YAML.
             </DialogDescription>
           </div>
@@ -358,7 +358,7 @@ export function ThemeStudio() {
                   <Wand2 />
                   The background colour
                 </Button>
-                <span className="text-[11px] text-faint">
+                <span className="text-xs text-faint">
                   Five readings are offered; every one is checked for contrast before you see it.
                 </span>
               </div>
@@ -375,7 +375,7 @@ export function ThemeStudio() {
                         onClick={() => setDraft((d) => applyGenerated(d, g))}
                         title={meta.hint}
                         className={cn(
-                          'overflow-hidden rounded-[var(--rad-sm)] border text-left transition-colors',
+                          'overflow-hidden rounded-sm border text-left transition-colors',
                           chosen ? 'border-primary' : 'border-border hover:border-border-strong'
                         )}
                       >
@@ -388,7 +388,7 @@ export function ThemeStudio() {
                             ))}
                           </span>
                         </span>
-                        <span className="block px-1.5 py-1 text-[10.5px]">{meta.label}</span>
+                        <span className="block px-1.5 py-1 text-xs">{meta.label}</span>
                       </button>
                     );
                   })}
@@ -418,7 +418,7 @@ export function ThemeStudio() {
             </Group>
 
             <Group title="Light or dark">
-              <p className="mb-2 text-[11px] leading-snug text-faint">
+              <p className="mb-2 text-xs leading-snug text-faint">
                 This is what decides how far surfaces are lifted towards white — 6 % on a dark theme, 45 % on a light
                 one. It does <em>not</em> change the text colour, so a theme that declares the wrong side paints pale
                 cards under light text.
@@ -438,7 +438,7 @@ export function ThemeStudio() {
                     { value: 'lighter', label: 'Light' },
                   ]}
                 />
-                <span className="text-[11px] text-faint">
+                <span className="text-xs text-faint">
                   {draft.detailsAuto ? `Derived: ${resolvedDetails(draft)}` : 'Set by hand'}
                 </span>
               </div>
@@ -449,11 +449,11 @@ export function ThemeStudio() {
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center gap-2">
                     <span
-                      className="size-10 shrink-0 rounded-[var(--rad-sm)] border border-border bg-cover bg-center"
+                      className="size-10 shrink-0 rounded-sm border border-border bg-cover bg-center"
                       style={{ backgroundImage: `url("${draft.image.url}")` }}
                       aria-hidden
                     />
-                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-faint">{draft.image.path}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-faint">{draft.image.path}</span>
                     <Button variant="ghost" size="xs" onClick={() => patch({ image: null })}>
                       Remove
                     </Button>
@@ -509,7 +509,7 @@ export function ThemeStudio() {
                 <span className="eyebrow">Bright</span>
                 {ANSI_ORDER.map((name) => (
                   <div key={name} className="contents">
-                    <span className="text-[11px] capitalize text-muted-foreground">{name}</span>
+                    <span className="text-xs capitalize text-muted-foreground">{name}</span>
                     {(['normal', 'bright'] as const).map((set) => {
                       const w = warningFor(`${set}.${name}`);
                       return (
@@ -534,27 +534,27 @@ export function ThemeStudio() {
           {/* ---- the preview and what is wrong with it ---- */}
           <div className="flex min-h-0 flex-col gap-3">
             <Preview draft={draft} />
-            <div className="max-h-[30%] shrink-0 overflow-y-auto rounded-[var(--rad-md)] border border-border bg-card p-3">
+            <div className="max-h-[30%] shrink-0 overflow-y-auto rounded-md border border-border bg-card p-3">
               <h3 className="eyebrow mb-1.5">Legibility</h3>
               {warnings.length === 0 ? (
-                <p className="text-[11.5px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Every colour clears its contrast floor against the background.
                 </p>
               ) : (
                 <ul className="flex flex-col gap-1">
                   {warnings.map((w) => (
-                    <li key={w.field} className="flex items-start gap-1.5 text-[11.5px] leading-snug">
+                    <li key={w.field} className="flex items-start gap-1.5 text-xs leading-snug">
                       <AlertTriangle
                         className={cn('mt-0.5 size-3 shrink-0', w.severity === 'error' ? 'text-destructive' : 'text-warning')}
                       />
                       <span>
-                        <span className="font-mono text-[11px]">{w.field}</span> — {w.message}
+                        <span className="font-mono text-xs">{w.field}</span> — {w.message}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
-              <p className="mt-2 text-[10.5px] text-faint">
+              <p className="mt-2 text-xs text-faint">
                 Text needs 4.5:1, a glyph 3:1. The accent is held to the text floor because CortX paints it as text.
                 {draft.image && ' A wallpaper varies the real contrast by zone, so leave some margin.'}
               </p>

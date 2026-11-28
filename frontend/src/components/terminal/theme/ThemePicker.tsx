@@ -291,7 +291,7 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
               />
             </div>
           </div>
-          <p className="text-[11px] text-faint">
+          <p className="text-xs text-faint">
             {target === 'themeDark'
               ? follows
                 ? 'Used while the app is in dark mode.'
@@ -346,7 +346,7 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
             <FolderSymlink />
             Themes folder
           </Button>
-          <span className="ml-auto flex items-center gap-2 text-[10.5px] text-faint">
+          <span className="ml-auto flex items-center gap-2 text-xs text-faint">
             <span>Drop a .yaml in the themes folder and it shows up here.</span>
             <span>
               <span className="kbd">Esc</span> close

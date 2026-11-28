@@ -138,7 +138,7 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
       return <UserTurn turn={turn} />;
     case 'notice':
       return (
-        <div className="flex items-center gap-3 py-0.5 text-[11px] text-faint">
+        <div className="flex items-center gap-3 py-0.5 text-xs text-faint">
           <span className="h-px flex-1 bg-border/70" />
           <span className="max-w-[80%] truncate whitespace-pre-wrap" title={turn.text}>
             {turn.text}
@@ -171,7 +171,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
     <div className="group/user flex flex-col items-end gap-1.5">
       <Thumbnails images={turn.pictures.map((p, i) => ({ src: dataUrl(p), alt: `Image ${i + 1}` }))} className="max-w-[85%] justify-end" />
       {(turn.text || turn.images > 0) && (
-        <div className="agent-leading max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-foreground shadow-soft">
+        <div className="agent-leading max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-foreground">
           {turn.images > 0 && (
             <span className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
               <ImageIcon className="size-3.5" />
@@ -182,7 +182,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
         </div>
       )}
       {turn.text && <PathImages text={turn.text} className="max-w-[85%] justify-end" />}
-      <time className="pr-1 text-[10px] text-faint opacity-0 transition-opacity group-hover/user:opacity-100" dateTime={turn.timestamp}>
+      <time className="pr-1 text-[11px] text-faint opacity-0 transition-opacity group-hover/user:opacity-100" dateTime={turn.timestamp}>
         {formatTime(turn.timestamp)}
       </time>
     </div>
@@ -227,7 +227,7 @@ function AssistantTurn({
           >
             {copied ? <Check className="size-3.5 text-st-done" /> : <Copy className="size-3.5" />}
           </button>
-          <time className="text-[10px] text-faint" dateTime={turn.timestamp}>
+          <time className="text-[11px] text-faint" dateTime={turn.timestamp}>
             {formatTime(turn.timestamp)}
           </time>
         </div>
@@ -253,14 +253,14 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
       return <Todos todos={block.todos} />;
     case 'plan':
       return (
-        <div className="overflow-hidden rounded-xl border border-border bg-card/80 shadow-soft">
+        <div className="overflow-hidden rounded-md border border-border bg-card/80">
           <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5 text-xs">
             <ListChecks className="size-4 text-primary" />
             <span className="font-medium text-foreground">Plan</span>
             {block.result && (
               <span
                 className={cn(
-                  'ml-auto rounded-full px-2 py-0.5 text-[11px]',
+                  'ml-auto rounded-full px-2 py-0.5 text-xs',
                   block.result.isError ? 'bg-muted text-muted-foreground' : 'bg-st-done/15 text-st-done'
                 )}
               >
@@ -275,7 +275,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
       );
     case 'question':
       return (
-        <div className="flex items-start gap-2.5 rounded-xl border border-border bg-card/70 px-4 py-3 text-sm">
+        <div className="flex items-start gap-2.5 rounded-md border border-border bg-card/70 px-4 py-3 text-sm">
           <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-primary" />
           <div className="min-w-0 space-y-1">
             {block.questions.map((q) => (
@@ -386,7 +386,7 @@ function StepRow({ step, live, activity }: { step: Step; live: boolean; activity
           </span>
         )}
         {stats && (stats.added > 0 || stats.removed > 0) && (
-          <span className="shrink-0 font-mono text-[11px]">
+          <span className="shrink-0 font-mono text-xs">
             {stats.added > 0 && <span className="text-st-done">+{stats.added}</span>}
             {stats.removed > 0 && <span className="ml-1 text-st-blocked">−{stats.removed}</span>}
           </span>
@@ -416,7 +416,7 @@ function StepDetail({ step }: { step: Step }) {
   const output = step.result?.output ?? '';
   const shown = all || output.length <= OUTPUT_LIMIT ? output : output.slice(0, OUTPUT_LIMIT);
   return (
-    <div className="mt-1.5 mb-2 space-y-2 overflow-hidden rounded-lg border border-border/70 bg-card/70 p-2.5">
+    <div className="mt-1.5 mb-2 space-y-2 overflow-hidden rounded-md border border-border bg-card/70 p-2.5">
       {preview.kind === 'command' && (
         <pre className="overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs text-foreground">
           <span className="select-none text-faint">$ </span>
@@ -452,7 +452,7 @@ function StepDetail({ step }: { step: Step }) {
         </pre>
       )}
       {(preview.kind === 'generic' || preview.kind === 'url' || preview.kind === 'question' || preview.kind === 'plan') && (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-[11px] text-muted-foreground">
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
           {JSON.stringify(step.call.input, null, 2)}
         </pre>
       )}
@@ -467,7 +467,7 @@ function StepDetail({ step }: { step: Step }) {
             {shown || '(no output)'}
           </pre>
           {shown.length < output.length && (
-            <button type="button" onClick={() => setAll(true)} className="mt-1 text-[11px] text-primary hover:underline">
+            <button type="button" onClick={() => setAll(true)} className="mt-1 text-xs text-primary hover:underline">
               Show all ({output.length.toLocaleString()} characters)
             </button>
           )}
@@ -483,7 +483,7 @@ function StepDetail({ step }: { step: Step }) {
 function Todos({ todos }: { todos: Todo[] }) {
   const done = todos.filter((t) => t.status === 'completed').length;
   return (
-    <div className="rounded-xl border border-border bg-card/70 px-4 py-3 shadow-soft">
+    <div className="rounded-md border border-border bg-card/70 px-4 py-3">
       <div className="mb-2 flex items-center gap-2 text-xs">
         <ListChecks className="size-4 text-primary" />
         <span className="font-medium text-foreground">To-do</span>
@@ -491,7 +491,7 @@ function Todos({ todos }: { todos: Todo[] }) {
           {done}/{todos.length}
         </span>
         <span className="ml-auto h-1 w-24 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full rounded-full bg-primary transition-all" style={{ width: `${(done / Math.max(1, todos.length)) * 100}%` }} />
+          <span className="block h-full rounded-full bg-accent-text transition-all" style={{ width: `${(done / Math.max(1, todos.length)) * 100}%` }} />
         </span>
       </div>
       <ul className="space-y-1">

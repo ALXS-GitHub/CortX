@@ -165,7 +165,7 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
                       <Copy />
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span>Copy path</span>
-                        <span className="truncate font-mono text-[11px] text-faint">{cwd}</span>
+                        <span className="truncate font-mono text-xs text-faint">{cwd}</span>
                       </div>
                       <Hint>{combo('terminal.copyCwd')}</Hint>
                     </CommandItem>

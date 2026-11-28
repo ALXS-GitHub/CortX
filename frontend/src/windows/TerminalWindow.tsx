@@ -447,7 +447,7 @@ export function TerminalWindow() {
                   size="xs"
                   onClick={backToGrid}
                   aria-pressed={gridMode === 'grid'}
-                  className={cn(gridMode === 'grid' && 'bg-accent text-foreground')}
+                  className={cn(gridMode === 'grid' && 'bg-surface-muted text-foreground')}
                   title={gridMode === 'zoomed' ? `Back to the grid${gridCombo ? ` (${gridCombo})` : ''}` : 'Grid'}
                   aria-label="Grid"
                 >
@@ -460,7 +460,7 @@ export function TerminalWindow() {
                   size="xs"
                   onClick={() => setGridMode(gridMode === 'off' ? 'grid' : 'off')}
                   aria-pressed={gridMode !== 'off'}
-                  className={cn(gridMode !== 'off' && 'bg-accent text-foreground')}
+                  className={cn(gridMode !== 'off' && 'bg-surface-muted text-foreground')}
                   title={gridMode === 'off' ? 'Agent mode: the grid, the counter and the inbox' : 'Leave agent mode'}
                   aria-label="Agent mode"
                 >

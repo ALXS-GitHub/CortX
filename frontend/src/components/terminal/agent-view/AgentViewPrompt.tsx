@@ -38,7 +38,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
       return (
         <div className="space-y-1.5">
           {preview.description && <p className="text-xs text-muted-foreground">{preview.description}</p>}
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/60 px-3 py-2 font-mono text-xs text-foreground">
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs text-foreground">
             <span className="select-none text-faint">$ </span>
             {preview.command}
           </pre>
@@ -50,7 +50,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
           <p className="truncate font-mono text-xs text-muted-foreground" title={preview.path}>
             {preview.path}
           </p>
-          <div className="max-h-64 overflow-auto rounded-lg bg-muted/50 py-1.5 font-mono text-xs">
+          <div className="max-h-64 overflow-auto rounded-sm bg-surface-muted py-1.5 font-mono text-xs">
             {preview.hunks.map((hunk, i) => (
               <div key={i} className={cn(i > 0 && 'mt-1.5 border-t border-border/60 pt-1.5')}>
                 {diffLines(hunk).map((line, j) => (
@@ -76,7 +76,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
           <p className="truncate font-mono text-xs text-muted-foreground" title={preview.path}>
             {preview.path}
           </p>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 px-3 py-2 font-mono text-xs">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs">
             {preview.content}
           </pre>
         </div>
@@ -90,7 +90,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
       );
     case 'generic':
       return (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/50 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs text-muted-foreground">
           {JSON.stringify(preview.input, null, 2)}
         </pre>
       );
@@ -101,9 +101,9 @@ function Preview({ preview }: { preview: ToolPreview }) {
 
 function CardFrame({ icon: Icon, title, children }: { icon: typeof ShieldQuestion; title: string; children: React.ReactNode }) {
   return (
-    <div data-agent-view-prompt className="overflow-hidden rounded-2xl border border-border-strong bg-card shadow-pop">
+    <div data-agent-view-prompt className="overflow-hidden rounded-lg border border-border-strong bg-card shadow-pop">
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1">
-        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-primary/12 text-primary">
+        <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-accent-text/12 text-primary">
           <Icon className="size-3.5" />
         </span>
         <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
@@ -129,14 +129,14 @@ function ActionButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors',
-        variant === 'primary' && 'bg-primary text-primary-foreground shadow-soft hover:bg-primary/90',
+        'inline-flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors',
+        variant === 'primary' && 'bg-primary text-primary-foreground hover:bg-accent-hover',
         variant === 'outline' && 'border border-border-strong bg-background/60 text-foreground hover:bg-accent',
         variant === 'ghost' && 'text-muted-foreground hover:bg-accent hover:text-foreground'
       )}
     >
       {children}
-      {hint && <kbd className="font-sans text-[10px] opacity-60">{hint}</kbd>}
+      {hint && <kbd className="kbd">{hint}</kbd>}
     </button>
   );
 }
@@ -161,7 +161,7 @@ function ToolCard({ paneKey, request }: PermissionCardProps) {
     <CardFrame icon={iconFor(request.toolName)} title={title}>
       {request.description && <p className="text-xs text-muted-foreground">{request.description}</p>}
       <Preview preview={preview} />
-      {request.reason && <p className="text-[11px] text-faint">{request.reason}</p>}
+      {request.reason && <p className="text-xs text-faint">{request.reason}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
         <ActionButton variant="ghost" onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user denied this tool call.' })}>
           Deny
@@ -239,7 +239,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
       {questions.map((q) => (
         <div key={q.question} className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            {q.header && <span className="rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-medium text-primary">{q.header}</span>}
+            {q.header && <span className="rounded-full bg-accent-text/12 px-2 py-0.5 text-xs font-medium text-primary">{q.header}</span>}
             <p className="text-sm text-foreground">{q.question}</p>
           </div>
           <div className="flex flex-col gap-1">
@@ -251,13 +251,13 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
                   type="button"
                   onClick={() => choose(q, o.label)}
                   className={cn(
-                    'flex w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left transition-colors',
-                    on ? 'border-primary/50 bg-primary/10' : 'border-border/70 bg-background/40 hover:border-border-strong hover:bg-accent'
+                    'flex w-full items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors',
+                    on ? 'border-accent-text/50 bg-accent-text/10' : 'border-border/70 bg-background/40 hover:border-border-strong hover:bg-accent'
                   )}
                 >
                   <span
                     className={cn(
-                      'mt-0.5 grid size-4 shrink-0 place-items-center border text-[10px]',
+                      'mt-0.5 grid size-4 shrink-0 place-items-center border text-[11px]',
                       q.multiSelect ? 'rounded-[4px]' : 'rounded-full',
                       on ? 'border-primary bg-primary text-primary-foreground' : 'border-border-strong text-faint'
                     )}
@@ -285,7 +285,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
                 }
               }}
               placeholder="Something else…"
-              className="h-9 rounded-xl border border-border/70 bg-background/40 px-3 text-sm outline-none placeholder:text-faint focus:border-primary/50"
+              className="h-8 rounded-sm border border-border-control bg-background/40 px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent-text/60"
             />
           </div>
         </div>
@@ -302,7 +302,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
             type="button"
             disabled={!complete}
             onClick={() => submit()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground shadow-soft hover:bg-primary/90 disabled:bg-muted disabled:text-faint disabled:shadow-none"
+            className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-accent-hover disabled:opacity-50"
           >
             Submit
             <CornerDownLeft className="size-3.5" />
@@ -320,7 +320,7 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
   return (
     <CardFrame icon={ListChecks} title="Claude has a plan for you">
       {typeof plan === 'string' && plan.trim() && (
-        <div className="agent-prose max-h-[24rem] overflow-auto rounded-xl border border-border/60 bg-background/40 px-4 py-3 text-sm leading-7">
+        <div className="agent-prose max-h-[24rem] overflow-auto rounded-md border border-border bg-background/40 px-4 py-3 text-sm leading-7">
           <MessageResponse>{plan}</MessageResponse>
         </div>
       )}
@@ -328,7 +328,7 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
         value={feedback}
         onChange={(e) => setFeedback(e.target.value)}
         placeholder="Tell Claude what to change, to keep planning…"
-        className="h-9 w-full rounded-xl border border-border/70 bg-background/40 px-3 text-sm outline-none placeholder:text-faint focus:border-primary/50"
+        className="h-8 w-full rounded-sm border border-border-control bg-background/40 px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent-text/60"
       />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <ActionButton

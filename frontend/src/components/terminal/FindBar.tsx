@@ -180,7 +180,7 @@ export function FindBar() {
     const place = () => {
       // Below the pane's floating action cluster (which sits at top 8 px).
       const r = pane.getBoundingClientRect();
-      bar.style.top = `${Math.round(r.top + 40)}px`;
+      bar.style.top = `${Math.round(r.top + 48)}px`;
       bar.style.right = `${Math.round(window.innerWidth - r.right + 12)}px`;
       bar.style.maxWidth = `${Math.max(160, Math.round(r.width - 24))}px`;
     };

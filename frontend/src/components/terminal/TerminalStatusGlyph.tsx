@@ -145,7 +145,7 @@ export function TerminalStatusGlyph({ live, className }: { live: TabLiveState; c
     return (
       <span
         className={cn(
-          'flex shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-[10px] leading-4',
+          'flex shrink-0 items-center gap-0.5 rounded-full px-1.5 font-mono text-[11px] leading-4',
           ok ? 'bg-success/15 text-success' : 'bg-destructive/15 text-destructive',
           className
         )}

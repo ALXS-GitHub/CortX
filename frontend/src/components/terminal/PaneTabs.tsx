@@ -28,7 +28,7 @@
  * The two surfaces do not have the same room:
  *
  * - **Rail** (a 180–360 px column): the box above, verbatim.
- * - **Tab strip** (one row, `h-9`): the same box laid on its side, holding
+ * - **Tab strip** (one row, `h-10`): the same box laid on its side, holding
  *   one-line rows — a strip cell has no room for a second line, nor for a
  *   per-chip X, so there the pane's menu and the middle click are what close
  *   one pane.
@@ -116,7 +116,7 @@ function PaneCloseButton({ pane }: { pane: PaneEntry }) {
   return (
     <button
       type="button"
-      className="grid size-5 shrink-0 place-items-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/pane:opacity-100"
+      className="grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-surface-muted hover:text-foreground focus-visible:opacity-100 group-hover/pane:opacity-100"
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -127,7 +127,7 @@ function PaneCloseButton({ pane }: { pane: PaneEntry }) {
       title="Close this pane"
       aria-label={`Close pane ${pane.number}`}
     >
-      <X className="pointer-events-none size-3" />
+      <X className="pointer-events-none size-3.5" />
     </button>
   );
 }
@@ -168,7 +168,7 @@ function PaneRow({ tab, pane, current, tabActive, display, onSelect }: PaneItemP
       aria-pressed={current}
       data-current={current ? 'true' : 'false'}
       className={cn(
-        'tt-leaf group/pane relative flex h-10 w-full min-w-0 cursor-default select-none items-center gap-2 rounded-[var(--rad-nav)] px-2 text-left transition-colors',
+        'tt-leaf group/pane relative flex h-10 w-full min-w-0 cursor-default select-none items-center gap-2 rounded-md px-2 text-left transition-colors',
         current ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
         !tabActive && !current && 'opacity-90'
       )}
@@ -211,7 +211,7 @@ function PaneChip({ tab, pane, current, tabActive, display, onSelect }: PaneItem
       aria-pressed={current}
       data-current={current ? 'true' : 'false'}
       className={cn(
-        'tt-leaf relative flex h-[26px] min-w-0 max-w-[132px] shrink items-center gap-1.5 rounded-[var(--rad-xs)] px-1.5 text-xs transition-colors',
+        'tt-leaf relative flex h-[26px] min-w-0 max-w-[132px] shrink items-center gap-1.5 rounded-sm px-1.5 text-xs transition-colors',
         current ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
         !tabActive && !current && 'opacity-80'
       )}

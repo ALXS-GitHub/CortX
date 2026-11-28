@@ -142,7 +142,7 @@
 
 .tt-panebox {
   --tt-box: color-mix(in srgb, var(--tt-color, var(--card)) 12%, var(--card));
-  border-radius: var(--rad-md);
+  border-radius: var(--radius-md);
   background-color: color-mix(in srgb, var(--tt-box) 60%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tt-color, var(--foreground)) 14%, transparent);
   transition:

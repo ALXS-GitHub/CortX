@@ -312,7 +312,7 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
                 className="min-h-[320px] font-mono text-[12px] leading-relaxed"
               />
               {yamlError ? (
-                <p className="whitespace-pre-wrap font-mono text-[11px] text-destructive">{yamlError}</p>
+                <p className="whitespace-pre-wrap font-mono text-xs text-destructive">{yamlError}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   Validated on save. A tab's <code className="font-mono">layout</code> is either a terminal (<code className="font-mono">cwd</code>,{' '}

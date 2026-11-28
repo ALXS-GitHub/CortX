@@ -60,7 +60,7 @@ function renderWithBubbles(text: string, spans: MarkerSpan[]) {
     out.push(
       <span
         key={sp.start}
-        className="rounded-[5px] bg-primary/15 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-primary)_45%,transparent)]"
+        className="rounded-xs bg-accent-text/15 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-text)_45%,transparent)]"
       >
         <span className="text-transparent">[</span>
         {text.slice(sp.start + 1, sp.end - 1)}
@@ -470,23 +470,23 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
             <span className="max-w-[12rem] shrink-0 truncate text-muted-foreground" title={agent.name || name}>
               {agent.name || name}
             </span>
-            <span className="shrink-0 text-[11px] text-faint">{AGENT_PHASE_LABEL[phase]}</span>
+            <span className="shrink-0 text-xs text-faint">{AGENT_PHASE_LABEL[phase]}</span>
             {blocked ? (
-              <span className="min-w-0 flex-1 truncate text-[11px] text-st-blocked">
+              <span className="min-w-0 flex-1 truncate text-xs text-st-blocked">
                 · Answer {name}&rsquo;s question in the terminal
               </span>
             ) : pending ? (
-              <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground" title="Draft waiting to be sent">
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title="Draft waiting to be sent">
                 · {draft.text.split(NEWLINE)[0] || `${draft.attachments.length} attachment(s)`}
               </span>
             ) : (
               <span className="min-w-0 flex-1" />
             )}
             {!blocked && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-[var(--rad-xs)] px-1.5 py-0.5 text-[11px] text-faint transition-colors group-hover/agentbar:bg-accent group-hover/agentbar:text-foreground">
-                <MessageSquare className="size-3" />
+              <span className="inline-flex h-5 shrink-0 items-center gap-1.5 rounded-sm px-1.5 text-xs text-faint transition-colors group-hover/agentbar:bg-surface-muted group-hover/agentbar:text-foreground">
+                <MessageSquare className="size-3.5" />
                 Prompt
-                {shortcut && <kbd className="font-sans text-[10px] opacity-70">{shortcut}</kbd>}
+                {shortcut && <kbd className="kbd">{shortcut}</kbd>}
               </span>
             )}
           </button>
@@ -498,7 +498,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
             disabled={blocked}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void pickFiles()}
-            className="grid size-5 shrink-0 place-items-center rounded-[var(--rad-xs)] text-faint hover:bg-accent hover:text-foreground disabled:opacity-40"
+            className="grid size-6 shrink-0 place-items-center rounded-sm text-faint transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-50"
           >
             <Paperclip className="size-3.5" />
           </button>
@@ -507,7 +507,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
       {expanded && (
         <div className="absolute inset-x-0 bottom-0 z-20 px-2 pb-1.5">
           <div
-            className="rounded-[var(--rad-md)] border border-border-strong shadow-pop backdrop-blur-sm"
+            className="rounded-md border border-border-strong shadow-pop backdrop-blur-sm"
             style={{
               // Settings > Agents > Agent prompt: colour and opacity.
               background: `color-mix(in srgb, ${bubbleColor || 'var(--color-popover)'} ${Math.min(100, Math.max(20, bubbleOpacity))}%, transparent)`,
@@ -523,7 +523,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                   <span
                     key={a.path}
                     title={a.path}
-                    className="inline-flex max-w-[16rem] items-center gap-1 rounded-[var(--rad-xs)] border border-border bg-muted/60 py-0.5 pr-0.5 pl-1.5 text-[11px] text-muted-foreground"
+                    className="inline-flex h-6 max-w-[16rem] items-center gap-1 rounded-xs bg-surface-muted pr-0.5 pl-1.5 text-xs text-muted-foreground"
                   >
                     {a.image ? <ImageIcon className="size-3 shrink-0" /> : <FileText className="size-3 shrink-0" />}
                     <span className="truncate">{a.image && a.n !== undefined ? imageMarker(a.n).slice(1, -1) : a.name}</span>
@@ -531,7 +531,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                       type="button"
                       aria-label={`Remove ${a.name}`}
                       onClick={() => removeAttachment(a)}
-                      className="grid size-4 place-items-center rounded-[3px] hover:bg-accent hover:text-foreground"
+                      className="grid size-5 place-items-center rounded-xs hover:bg-border hover:text-foreground"
                     >
                       <X className="size-3" />
                     </button>
@@ -577,14 +577,14 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 className="relative block max-h-[33vh] w-full resize-none bg-transparent px-3 pt-2 pb-1 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap text-transparent caret-foreground outline-none [scrollbar-width:none] placeholder:text-faint select-text"
               />
             </div>
-            <div className="flex items-center gap-2 px-2 pb-1.5 text-[11px] text-faint">
+            <div className="flex items-center gap-2 px-2 pb-1.5 text-xs text-faint">
               <button
                 type="button"
                 onClick={() => void pickFiles()}
-                className="inline-flex items-center gap-1 rounded-[var(--rad-xs)] px-1.5 py-0.5 hover:bg-accent hover:text-foreground"
+                className="inline-flex h-6 items-center gap-1.5 rounded-sm px-2 transition-colors hover:bg-surface-muted hover:text-foreground"
                 title="Attach files or images (or paste an image, or drop files here)"
               >
-                <Paperclip className="size-3" />
+                <Paperclip className="size-3.5" />
                 Attach
               </button>
               <span className="ml-auto">Shift+Enter new line · Esc back to the terminal</span>
@@ -592,13 +592,11 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 type="button"
                 disabled={!canSend}
                 onClick={() => void send()}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-[var(--rad-xs)] px-2 py-0.5 font-medium',
-                  canSend ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted text-faint'
-                )}
+                // Zinc's primary button, small; disabled is opacity, not a colour.
+                className="inline-flex h-6 items-center gap-1.5 rounded-sm bg-primary px-2.5 font-medium text-primary-foreground transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:hover:bg-primary"
               >
                 Send
-                <CornerDownLeft className="size-3" />
+                <CornerDownLeft className="size-3.5" />
               </button>
             </div>
           </div>

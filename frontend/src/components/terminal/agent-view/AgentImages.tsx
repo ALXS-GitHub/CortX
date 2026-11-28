@@ -24,11 +24,11 @@ export function Thumbnails({ images, className }: { images: ViewerImage[]; class
           key={i}
           type="button"
           onClick={() => open(images, i)}
-          className="group/thumb relative overflow-hidden rounded-xl border border-border bg-muted/40 shadow-soft transition-transform hover:-translate-y-0.5 hover:shadow-pop focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none"
+          className="group/thumb relative overflow-hidden rounded-md border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
           title={img.alt || 'Open the image'}
         >
           <img src={img.src} alt={img.alt ?? ''} className="block max-h-40 max-w-[16rem] object-contain" loading="lazy" draggable={false} />
-          <span className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-md bg-background/80 text-foreground opacity-0 shadow-soft transition-opacity group-hover/thumb:opacity-100">
+          <span className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-sm bg-popover text-foreground opacity-0 transition-opacity group-hover/thumb:opacity-100">
             <Maximize className="size-3.5" />
           </span>
         </button>
@@ -87,13 +87,13 @@ export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string 
   }, [raw, cwd]);
   if (failed || !raw) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+      <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
         <ImageOff className="size-3" />
         {alt || raw || 'image'}
       </span>
     );
   }
-  if (!url) return <span className="inline-block h-24 w-36 animate-pulse rounded-xl bg-muted/60" />;
+  if (!url) return <span className="inline-block h-24 w-36 animate-pulse rounded-md bg-surface-muted" />;
   return <Thumbnails images={[{ src: url, alt }]} className="my-2" />;
 }
 

@@ -72,8 +72,8 @@ function PaneAction({ label, onClick, danger, children }: { label: string; onCli
             onClick();
           }}
           className={cn(
-            'grid size-6 place-items-center rounded-[var(--rad-xs)] text-muted-foreground transition-colors',
-            danger ? 'hover:bg-destructive/15 hover:text-destructive' : 'hover:bg-accent hover:text-foreground'
+            'grid size-7 place-items-center rounded-sm text-muted-foreground transition-colors',
+            danger ? 'hover:bg-destructive/15 hover:text-destructive' : 'hover:bg-surface-muted hover:text-foreground'
           )}
         >
           {children}
@@ -154,7 +154,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
       data-leaf-id={leaf.id}
       className={cn(
         'group/leaf relative flex min-h-0 min-w-0 flex-1 flex-col',
-        multi && isActiveLeaf && 'ring-1 ring-inset ring-primary/40'
+        multi && isActiveLeaf && 'ring-1 ring-inset ring-accent-text/45'
       )}
       onMouseDownCapture={activate}
     >
@@ -163,7 +163,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
         <XtermView terminalId={leaf.terminalId} autoFocus={focused && !agentView} />
         {ended && (
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
-            <div className="glass-strong pointer-events-auto flex items-center gap-3 rounded-lg border border-border-strong px-4 py-2.5 text-xs shadow-pop">
+            <div className="pointer-events-auto flex items-center gap-3 rounded-md border border-border bg-popover py-2 pl-4 pr-2 text-[13px] text-popover-foreground shadow-pop">
               <span className="text-muted-foreground">
                 {item ? 'Process ended' : 'Terminal not found'}
                 {item && exitCode != null && (
@@ -201,7 +201,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
       {/* Floating actions */}
       <div
         className={cn(
-          'glass absolute right-3 top-2 z-20 flex items-center gap-0.5 rounded-[var(--rad-sm)] border border-border p-0.5 shadow-soft transition-opacity',
+          'glass absolute right-3 top-2 z-20 flex items-center gap-0.5 rounded-md border border-border p-0.5 shadow-sm transition-opacity',
           (multi && isActiveLeaf) || maximized ? 'opacity-100' : 'opacity-0 focus-within:opacity-100 group-hover/leaf:opacity-100'
         )}
       >
@@ -212,7 +212,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
               e.stopPropagation();
               toggleMaximizeLeaf(tab.id, null);
             }}
-            className="flex h-6 items-center gap-1 rounded-[var(--rad-xs)] px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
             title={withCombo('Restore layout', combo('pane.maximize'))}
           >
             <Minimize2 className="size-3.5" />

@@ -111,7 +111,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
       style={style}
       data-current={isActive ? 'true' : 'false'}
       className={cn(
-        'group/tab relative flex min-w-0 cursor-grab select-none items-center text-xs transition-colors',
+        'group/tab relative flex min-w-0 cursor-grab select-none items-center text-[13px] transition-colors',
         isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
         grouped
           ? cn(
@@ -123,16 +123,16 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
               // `terminal-tabs.css` then overruled every one of those values
               // from a `div.tt-group-h` block, a seam left there while this
               // file was off-limits. The values live on the element now.
-              'h-9 max-w-[400px] gap-2 self-stretch border-r border-border px-2.5',
+              'h-10 max-w-[400px] gap-2 self-stretch border-r border-border px-2.5',
               groupCardClass(isActive, 'horizontal'),
               tinted && 'tt-tint'
             )
           : cn(
-              'h-9 max-w-[240px] gap-2 border-r border-border px-3',
+              'h-10 max-w-[240px] gap-2 border-r border-border px-3',
               // Coloured: the wash *is* the surface, at rest and on hover.
               // Uncoloured: the current tab keeps merging with the pane below
               // it, which is what `bg-terminal` (transparent here) buys.
-              tinted ? 'tt-tint' : isActive ? 'bg-terminal' : 'hover:bg-accent/40'
+              tinted ? 'tt-tint' : isActive ? 'bg-terminal' : 'hover:bg-surface-muted/60'
             ),
         isDragging && 'z-10 opacity-50'
       )}
@@ -165,7 +165,9 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
         // the rounded card that no longer exists, and `terminal-tabs.css` put
         // it back on the edges from a `div.tt-group-h > span.bg-primary` rule.)
         <span
-          className="pointer-events-none absolute inset-x-0 top-0 h-0.5 rounded-b-full bg-primary"
+          // The foreground, not the accent: a terminal theme may make the
+          // accent near-black, and the rule would vanish.
+          className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-foreground/70"
           style={accent ? { backgroundColor: accent } : undefined}
         />
       )}
@@ -177,7 +179,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
           className="pointer-events-none size-3.5 shrink-0 text-faint"
         />
       )}
-      {tab.pinned && <Pin className="pointer-events-none size-2.5 shrink-0 text-faint" aria-label="Pinned" />}
+      {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label="Pinned" />}
       {/* Grouped: each chip carries its own status, the tab-wide one would
           only repeat whichever pane happened to be loudest. */}
       {display.status && !grouped && <TerminalStatusGlyph live={live} className="pointer-events-none" />}
@@ -207,7 +209,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
         </>
       )}
       {showProject && project && (
-        <span className="pointer-events-none flex min-w-0 shrink items-center gap-1 rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground">
+        <span className="pointer-events-none flex h-5 min-w-0 shrink items-center gap-1 rounded-xs bg-surface-muted px-1.5 text-[11px] text-muted-foreground">
           <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: projectColor(project.id) }} aria-hidden />
           <span className="truncate">{project.name}</span>
         </span>
@@ -215,7 +217,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
       {showIndex && (
         <span
           className={cn(
-            'pointer-events-none ml-auto shrink-0 font-mono text-[10px] tabular-nums text-faint transition-opacity',
+            'pointer-events-none ml-auto shrink-0 font-mono text-[11px] tabular-nums text-faint transition-opacity',
             display.index === 'always' ? 'opacity-100' : 'opacity-0 [html[data-ctrl-held]_&]:opacity-100'
           )}
           aria-hidden
@@ -226,7 +228,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
       <button
         type="button"
         className={cn(
-          'grid size-5 shrink-0 place-items-center rounded-[6px] text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground group-hover/tab:opacity-100',
+          'grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-surface-muted hover:text-foreground group-hover/tab:opacity-100',
           showIndex ? '' : 'ml-auto'
         )}
         onClick={(e) => {
@@ -239,7 +241,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
         title="Close tab"
         aria-label="Close tab"
       >
-        <X className="pointer-events-none size-3" />
+        <X className="pointer-events-none size-3.5" />
       </button>
 
       <TabContextMenu tab={tab} open={menu.open} onOpenChange={menu.setOpen} pos={menu.pos} onRename={rename.start} onClose={onClose} />
@@ -299,7 +301,7 @@ export function WindowTabStrip() {
   );
 
   return (
-    <div className="flex h-9 shrink-0 items-stretch border-b border-border bg-background/70">
+    <div className="flex h-10 shrink-0 items-stretch border-b border-border bg-background/70">
       <div className="no-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto">
         <DndContext
           sensors={sensors}
@@ -330,13 +332,13 @@ export function WindowTabStrip() {
         <div className="flex shrink-0 items-center px-1">
           <Button
             variant="ghost"
-            size="icon-xs"
-            className="size-7 rounded-[var(--rad-xs)]"
+            size="icon-sm"
+            className="size-7"
             onClick={() => void openNewTerminal()}
             title={newCombo ? `New terminal (${newCombo})` : 'New terminal'}
             aria-label="New terminal"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-4" />
           </Button>
         </div>
       </div>

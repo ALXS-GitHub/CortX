@@ -94,7 +94,7 @@ function Section({
       >
         <Icon className="size-3.5 shrink-0" />
         <span className="flex-1">{title}</span>
-        {count !== undefined && <span className="text-[11px] font-normal text-faint tabular-nums">{count}</span>}
+        {count !== undefined && <span className="text-xs font-normal text-faint tabular-nums">{count}</span>}
         <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', !folded && 'rotate-90')} />
       </button>
       {!folded && <div className="px-3 pt-1.5 pb-1">{children}</div>}
@@ -170,7 +170,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Section id="session" title="Environment" icon={SquareTerminal} folded={folded.has('session')} onToggle={toggle}>
-          {state.model && <Fact label="Model">{<span className="font-mono text-[11px]">{state.model}</span>}</Fact>}
+          {state.model && <Fact label="Model">{<span className="font-mono text-xs">{state.model}</span>}</Fact>}
           <Fact label="Mode">{MODE_LABEL[state.permissionMode ?? 'default'] ?? state.permissionMode}</Fact>
           {dir && (
             <Fact label="Folder" title={dir}>
@@ -180,13 +180,13 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                 className="inline-flex max-w-full items-center gap-1 hover:text-primary"
               >
                 <FolderOpen className="size-3 shrink-0" />
-                <span className="truncate font-mono text-[11px]">{dir.split(/[\\/]/).filter(Boolean).pop()}</span>
+                <span className="truncate font-mono text-xs">{dir.split(/[\\/]/).filter(Boolean).pop()}</span>
               </button>
             </Fact>
           )}
           {branch && (
             <Fact label="Branch">
-              <span className="inline-flex items-center gap-1 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1 font-mono text-xs">
                 <GitBranch className="size-3 shrink-0" />
                 {branch}
               </span>
@@ -199,7 +199,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
               <button
                 type="button"
                 onClick={() => void writeText(state.sessionId!)}
-                className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] hover:text-primary"
+                className="inline-flex max-w-full items-center gap-1 font-mono text-xs hover:text-primary"
               >
                 <Copy className="size-3 shrink-0" />
                 <span className="truncate">{state.sessionId.slice(0, 8)}</span>
@@ -222,21 +222,21 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                 <div
                   className={cn(
                     'h-full rounded-full transition-all',
-                    pct !== null && pct > 85 ? 'bg-st-blocked' : pct !== null && pct > 60 ? 'bg-st-progress' : 'bg-primary',
+                    pct !== null && pct > 85 ? 'bg-st-blocked' : pct !== null && pct > 60 ? 'bg-st-progress' : 'bg-accent-text',
                   )}
                   style={{ width: `${pct ?? 0}%` }}
                 />
               </div>
-              <p className="mt-1.5 text-[11px] text-muted-foreground">
+              <p className="mt-1.5 text-xs text-muted-foreground">
                 {formatTokens(used)}
                 {ctxWindow ? ` of ${formatTokens(ctxWindow)} tokens` : ' tokens'}
               </p>
             </>
           ) : (
-            <p className="text-[11px] text-faint">Nothing used yet.</p>
+            <p className="text-xs text-faint">Nothing used yet.</p>
           )}
           {(state.costUsd !== null || state.turns > 0) && (
-            <p className="mt-1 text-[11px] text-faint">
+            <p className="mt-1 text-xs text-faint">
               {state.turns > 0 && `${state.turns} turn${state.turns === 1 ? '' : 's'}`}
               {state.turns > 0 && state.costUsd !== null && ' · '}
               {state.costUsd !== null && `$${state.costUsd.toFixed(2)}`}
@@ -297,9 +297,9 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                     <span className="block truncate text-foreground" title={a.description}>
                       {a.description}
                     </span>
-                    {a.kind && <span className="block text-[11px] text-faint">{a.kind}</span>}
+                    {a.kind && <span className="block text-xs text-faint">{a.kind}</span>}
                     {a.status === 'running' && state.subagents[a.id] && (
-                      <span className="block truncate text-[11px] text-muted-foreground">↳ {state.subagents[a.id]}</span>
+                      <span className="block truncate text-xs text-muted-foreground">↳ {state.subagents[a.id]}</span>
                     )}
                   </span>
                 </li>
@@ -325,7 +325,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                   </span>
                   <span className="min-w-0 flex-1">
                     {b.description && <span className="block truncate text-foreground">{b.description}</span>}
-                    <span className="block truncate font-mono text-[11px] text-muted-foreground">{b.command}</span>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">{b.command}</span>
                   </span>
                 </li>
               ))}
@@ -356,8 +356,8 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                     ) : (
                       <FileDiff className="size-3.5 shrink-0 text-muted-foreground" />
                     )}
-                    <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-foreground">{c.name}</span>
-                    <span className="shrink-0 font-mono text-[10px]">
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">{c.name}</span>
+                    <span className="shrink-0 font-mono text-[11px]">
                       {c.added > 0 && <span className="text-st-done">+{c.added}</span>}
                       {c.removed > 0 && <span className="ml-1 text-st-blocked">−{c.removed}</span>}
                     </span>
@@ -384,7 +384,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                       i,
                     )
                   }
-                  className="aspect-square overflow-hidden rounded-lg border border-border bg-muted/40 hover:ring-2 hover:ring-primary/50"
+                  className="aspect-square overflow-hidden rounded-md border border-border bg-surface-muted hover:ring-2 hover:ring-accent-text/50"
                   title={img.label}
                 >
                   <img src={dataUrl(img.image)} alt={img.label} className="size-full object-cover" loading="lazy" />
@@ -430,7 +430,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
           onToggle={toggle}
         >
           {state.info.mcpServers.length === 0 ? (
-            <p className="text-[11px] text-faint">{state.initialized ? 'No MCP server.' : 'Known once Claude has started.'}</p>
+            <p className="text-xs text-faint">{state.initialized ? 'No MCP server.' : 'Known once Claude has started.'}</p>
           ) : (
             <ul className="space-y-0.5">
               {state.info.mcpServers.map((m) => (
@@ -442,13 +442,13 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                     )}
                   />
                   <span className="min-w-0 flex-1 truncate text-foreground">{m.name}</span>
-                  <span className="text-[11px] text-faint">{m.status}</span>
+                  <span className="text-xs text-faint">{m.status}</span>
                 </li>
               ))}
             </ul>
           )}
           {(state.info.skills.length > 0 || state.info.plugins.length > 0 || state.info.tools > 0) && (
-            <p className="mt-1.5 text-[11px] text-faint">
+            <p className="mt-1.5 text-xs text-faint">
               {[
                 state.info.tools > 0 && `${state.info.tools} tools`,
                 state.info.skills.length > 0 && `${state.info.skills.length} skills`,

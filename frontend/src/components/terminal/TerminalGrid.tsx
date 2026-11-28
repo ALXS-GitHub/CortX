@@ -127,7 +127,7 @@ export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]
           groups.map((group) => (
             <section key={group.key} className="mb-2 last:mb-0">
               {group.name && (
-                <h3 className="flex h-[26px] items-center gap-1.5 px-0.5 text-[11px] font-medium text-muted-foreground">
+                <h3 className="eyebrow flex h-7 items-center gap-1.5 px-0.5">
                   {group.key !== FREE_WORKSPACE_ID && (
                     <span
                       className="size-1.5 rounded-full"
@@ -431,13 +431,13 @@ function GridTile({
   return (
     <div
       className={cn(
-        'group/tile relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[var(--rad-sm)] border bg-card transition-colors',
-        current ? 'border-primary/50' : 'border-border hover:border-border-strong',
+        'group/tile relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border bg-card transition-colors',
+        current ? 'border-accent-text/60' : 'border-border hover:border-border-strong',
         // An agent asking for you is what the grid is for: it has to stand out.
         needsYou && 'border-[color:var(--agent-needs-you)] ring-1 ring-[color:color-mix(in_srgb,var(--agent-needs-you)_40%,transparent)]'
       )}
     >
-      <div className="flex h-7 shrink-0 items-center gap-2 border-b border-border px-2 text-[12px]">
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-2.5 text-[13px]">
         {agent ? (
           <AgentProviderIcon provider={agent.provider} plain className="size-3.5 shrink-0" />
         ) : (
@@ -445,7 +445,7 @@ function GridTile({
         )}
         <span className={cn('truncate', current && 'font-medium')}>{title}</span>
         {project && (
-          <span className="flex shrink-0 items-center gap-1 text-[10.5px] text-faint">
+          <span className="flex shrink-0 items-center gap-1 text-xs text-faint">
             <span className="size-1.5 rounded-full" style={{ backgroundColor: projectColor(project.id) }} aria-hidden />
             {project.name}
           </span>
@@ -453,7 +453,7 @@ function GridTile({
         {activity && (
           <span
             className={cn(
-              'min-w-0 truncate text-[10.5px]',
+              'min-w-0 truncate text-xs',
               needsYou ? 'text-[color:var(--agent-needs-you)]' : agent ? 'text-muted-foreground' : 'font-mono text-faint'
             )}
           >
@@ -461,10 +461,10 @@ function GridTile({
           </span>
         )}
         {info.includes('branch') && agent?.gitBranch && (
-          <span className="shrink-0 truncate font-mono text-[10px] text-faint">{agent.gitBranch}</span>
+          <span className="shrink-0 truncate font-mono text-[11px] text-faint">{agent.gitBranch}</span>
         )}
         {info.includes('model') && agent?.model && (
-          <span className="shrink-0 truncate text-[10px] text-faint">{shortModel(agent.model)}</span>
+          <span className="shrink-0 truncate text-[11px] text-faint">{shortModel(agent.model)}</span>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
           {agent && phase ? <AgentPhaseDot phase={phase} needsInput={agent.needsInput} provider={agent.provider} /> : <TerminalStatusGlyph live={live} />}
@@ -472,7 +472,7 @@ function GridTile({
         </span>
       </div>
       {lines.length > 0 && (
-        <div className="shrink-0 space-y-0.5 border-b border-border px-2 py-1 text-[10.5px] leading-tight">
+        <div className="shrink-0 space-y-0.5 border-b border-border px-2.5 py-1.5 text-xs leading-tight">
           {lines.map((l) => (
             <div key={l.key} className="flex min-w-0 gap-1.5">
               <span className="shrink-0 text-faint">{l.label}</span>
@@ -498,8 +498,8 @@ function GridTile({
         aria-label={`Open ${title}`}
         title={`Open ${title}`}
         className={cn(
-          'absolute inset-x-0 top-0 z-30 cursor-zoom-in bg-transparent transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60',
-          interactive ? 'h-7 rounded-t-[var(--rad-sm)]' : 'bottom-0 rounded-[var(--rad-sm)]'
+          'absolute inset-x-0 top-0 z-30 cursor-zoom-in bg-transparent transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text/60',
+          interactive ? 'h-8 rounded-t-md' : 'bottom-0 rounded-md'
         )}
       />
     </div>
@@ -523,11 +523,11 @@ export function ZoomedBar({ tab, items, count }: { tab: TerminalTab | null; item
   const combo = comboLabelFor('window.grid', keybindings);
   const live = useMemo(() => (tab ? tabLiveState(tab, items) : null), [tab, items]);
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border px-2 text-[12px]">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border px-2 text-[13px]">
       <button
         type="button"
         onClick={backToGrid}
-        className="flex h-6 items-center gap-1.5 rounded-[var(--rad-xs)] px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
         title={combo ? `Back to the grid (${combo})` : 'Back to the grid'}
       >
         <ArrowLeft className="size-3.5" />

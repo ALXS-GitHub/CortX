@@ -43,15 +43,15 @@ function elapsedLabel(startedAt: number | null, now: number): string | null {
 
 function RunningList({ running, now }: { running: RunningCommand[]; now: number }) {
   return (
-    <ul className="mt-3 max-h-52 space-y-1.5 overflow-y-auto rounded-[var(--rad-sm)] border border-border bg-muted/40 p-2">
+    <ul className="mt-3 max-h-52 space-y-1.5 overflow-y-auto rounded-md border border-border bg-surface-subtle p-2.5">
       {running.map((item) => {
         const elapsed = elapsedLabel(item.startedAt, now);
         return (
           <li key={item.terminalId} className="min-w-0 leading-tight">
-            <p className="truncate font-mono text-[11.5px] text-foreground">
+            <p className="truncate font-mono text-xs text-foreground">
               {item.command || '(unnamed command)'}
             </p>
-            <p className="truncate text-[10.5px] text-faint">
+            <p className="truncate text-xs text-faint">
               {item.where}
               {elapsed ? ` · running ${elapsed}` : ''}
             </p>

@@ -47,9 +47,9 @@ export function AgentInboxMenu() {
       <DropdownMenuItem key={e.terminalId} onSelect={() => revealTerminal(e.terminalId)} className="gap-2">
         <AgentPhaseDot phase={e.phase} needsInput={e.agent.needsInput} />
         <span className="min-w-0 flex-1 truncate">{tabTitle(e.tab, items)}</span>
-        {project && <span className="max-w-24 shrink-0 truncate text-[11px] text-faint">{project.name}</span>}
+        {project && <span className="max-w-24 shrink-0 truncate text-xs text-faint">{project.name}</span>}
         {e.since > 0 && openedAt > e.since && (
-          <span className="shrink-0 text-[11px] tabular-nums text-faint">{formatDuration(openedAt - e.since)}</span>
+          <span className="shrink-0 text-xs tabular-nums text-faint">{formatDuration(openedAt - e.since)}</span>
         )}
       </DropdownMenuItem>
     );
@@ -81,7 +81,7 @@ export function AgentInboxMenu() {
             {queue.map(row)}
           </>
         ) : (
-          <DropdownMenuLabel className="font-normal text-faint">Nothing waiting for you.</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-[13px] font-normal normal-case tracking-normal text-faint">Nothing waiting for you.</DropdownMenuLabel>
         )}
         {working > 0 && (
           <>

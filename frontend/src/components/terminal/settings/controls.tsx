@@ -183,7 +183,7 @@ function ResetScope({ keys, title }: { keys: readonly TerminalSettingKey[]; titl
                 className="flex items-baseline justify-between gap-3 rounded-sm px-1 py-0.5 odd:bg-surface-muted"
               >
                 <span className="min-w-0 truncate">{c.label}</span>
-                <span className="shrink-0 font-mono text-[11px]">
+                <span className="shrink-0 font-mono text-xs">
                   <span className="text-muted-foreground line-through">{c.from}</span>
                   <span className="text-faint"> {'→'} </span>
                   <span className="text-foreground">{c.to}</span>

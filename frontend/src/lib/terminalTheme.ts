@@ -22,6 +22,7 @@
 import type { ITheme } from '@xterm/xterm';
 import type { AppSettings, TerminalConfig, TerminalTheme, TerminalThemeGradient, TerminalThemeSummary } from '@/types';
 import { accentForeground, setAppThemeSuspended } from '@/lib/theme';
+import { CONTRAST, parseHex as parseRgb, readableOn, toHex as rgbToHex } from '@/lib/color';
 
 export const DEFAULT_THEME_DARK = 'dark-modern';
 export const DEFAULT_THEME_LIGHT = 'light-modern';
@@ -101,6 +102,21 @@ export function mix(a: string, b: string, t: number): string {
   const cb = parseHex(b) ?? [0, 0, 0, 1];
   const k = Math.max(0, Math.min(1, t));
   return toHex([ca[0] + (cb[0] - ca[0]) * k, ca[1] + (cb[1] - ca[1]) * k, ca[2] + (cb[2] - ca[2]) * k, 1]);
+}
+
+/**
+ * `color`, moved in lightness (hue kept) just enough to reach `min`:1
+ * against `ground` — Zinc's `accent-text` rule ("the accent's readable
+ * version") applied to a terminal theme. An imported theme is free to pick an
+ * accent that disappears on its own surfaces (aespa_wda: #0c161f on a dark
+ * red); a check mark, a link or a focus ring drawn in it would be invisible.
+ * A readable accent comes back unchanged.
+ */
+function readableHex(color: string, ground: string, min: number): string {
+  const c = parseRgb(color);
+  const g = parseRgb(ground);
+  if (!c || !g) return color;
+  return rgbToHex(readableOn(c, g, min));
 }
 
 // ---------------------------------------------------------------------------
@@ -321,6 +337,11 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
   // Surfaces lift towards white on both sides: a dark theme's card is a hair
   // lighter than the canvas, a light theme's card is nearly white.
   const card = dark ? mix(bg, '#ffffff', 0.06) : mix(bg, '#ffffff', 0.45);
+  // The accent as text or icon (checks, links, the active item) and as a
+  // focus ring: Zinc's `accent-text` / `focus-ring`, the readable versions of
+  // the accent — 4.5:1 on the surfaces, 3:1 against the canvas for a ring.
+  const accentText = readableHex(ac, card, CONTRAST.text);
+  const focusRing = readableHex(ac, bg, CONTRAST.ui);
   return {
     // Transparent: the window root paints the theme colour and the wallpaper,
     // and any `bg-background` surface above them must not hide it. Inverted
@@ -342,9 +363,9 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
     '--accent': ac,
     '--accent-hover': mix(ac, dark ? '#ffffff' : '#000000', 0.12),
     '--accent-soft': rgba(ac, dark ? 0.18 : 0.14),
-    '--accent-text': ac,
+    '--accent-text': accentText,
     '--on-accent': accentForeground(ac),
-    '--focus-ring': ac,
+    '--focus-ring': focusRing,
     '--accent-foreground': fg,
     // Zinc planes, lifted from the theme's own background like `--card`.
     // `--bg` is see-through for the same reason as `--background`.
@@ -359,7 +380,7 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
     '--border': rgba(fg, 0.12),
     '--border-strong': rgba(fg, 0.2),
     '--input': rgba(fg, 0.16),
-    '--ring': ac,
+    '--ring': focusRing,
     '--text-faint': mix(fg, bg, 0.5),
     '--accent-border': rgba(ac, 0.4),
     '--bg-sidebar': rgba(card, chrome * 0.8 * alpha),

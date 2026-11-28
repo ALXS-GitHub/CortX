@@ -142,7 +142,7 @@ export function groupCardClass(active: boolean, orientation: 'vertical' | 'horiz
     'tt-group',
     active && 'tt-group-current',
     orientation === 'vertical'
-      ? 'tt-group-v flex flex-col rounded-[var(--rad-md)]'
+      ? 'tt-group-v flex flex-col rounded-md'
       : // A grouped tab is a tab: same cell, same surface as any other — its
         // geometry is written with the strip's other cells, in
         // `WindowTabStrip.tsx`, so there is nothing left here but the surface.

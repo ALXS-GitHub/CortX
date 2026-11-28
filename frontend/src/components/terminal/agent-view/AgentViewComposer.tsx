@@ -224,8 +224,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   return (
     <div
       className={cn(
-        'rounded-2xl border bg-card shadow-soft transition-colors',
-        locked ? 'border-border/60 opacity-70' : 'border-border-strong focus-within:border-primary/50'
+        'rounded-lg border bg-card shadow-sm transition-colors',
+        locked ? 'border-border/60 opacity-70' : 'border-border-strong focus-within:border-accent-text/50'
       )}
       onMouseDown={(e) => {
         // A click on the frame (not the field or a button) puts the caret in the field.
@@ -242,7 +242,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             <span
               key={a.path}
               title={a.path}
-              className="inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-muted/60 py-0.5 pr-0.5 pl-1.5 text-[11px] text-muted-foreground"
+              className="inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-muted/60 py-0.5 pr-0.5 pl-1.5 text-xs text-muted-foreground"
             >
               {a.image ? <ImageIcon className="size-3 shrink-0" /> : <FileText className="size-3 shrink-0" />}
               <span className="truncate">{a.name}</span>
@@ -259,7 +259,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         </div>
       )}
       {matches.length > 0 && (
-        <div className="mx-2 mt-2 overflow-hidden rounded-xl border border-border bg-popover py-1 shadow-pop">
+        <div className="mx-2 mt-2 overflow-hidden rounded-md border border-border bg-popover p-1 shadow-pop">
           {matches.map((c, i) => (
             <button
               key={c}
@@ -298,18 +298,18 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           type="button"
           onClick={() => void pickFiles()}
           disabled={locked}
-          className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
+          className="grid size-7 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-50"
           title="Attach files or images (or paste an image, or drop files here)"
           aria-label="Attach files"
         >
           <Paperclip className="size-4" />
         </button>
-        <div className="min-w-0 flex-1 truncate text-[11px] text-faint">{status}</div>
+        <div className="min-w-0 flex-1 truncate text-xs text-faint">{status}</div>
         {showStop ? (
           <button
             type="button"
             onClick={stop}
-            className="grid size-7 place-items-center rounded-lg bg-foreground text-background hover:bg-foreground/85"
+            className="grid size-7 place-items-center rounded-sm bg-foreground text-background hover:bg-foreground/85"
             title="Stop (Esc)"
             aria-label="Stop the agent"
           >
@@ -321,8 +321,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             disabled={!canSend}
             onClick={() => void send()}
             className={cn(
-              'grid size-7 place-items-center rounded-lg transition-colors',
-              canSend ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-muted text-faint'
+              'grid size-7 place-items-center rounded-sm transition-colors',
+              canSend ? 'bg-primary text-primary-foreground hover:bg-accent-hover' : 'bg-muted text-faint'
             )}
             title={working ? 'Send (queued until the agent is free)' : 'Send (Enter)'}
             aria-label="Send"
