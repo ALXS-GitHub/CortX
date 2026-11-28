@@ -12,7 +12,7 @@ import { initDetachGhost, useDetachGhostStore } from './detachGhost';
  * is arriving in — because either can happen to any window.
  *
  * **Leaving.** The drag overlay is clipped by the window, so once the pointer
- * is out there is nothing left to see. The pill says what releasing will do,
+ * is out there is nothing left to see. The hint says what releasing will do,
  * and a lit edge says which way the tab went, so the gesture stays anchored
  * to something even when the cursor is over the desktop.
  *
@@ -42,10 +42,12 @@ function IncomingGhost() {
     <>
       {/* The window is the drop target as a whole: outline it, and mark the
           strip the tab will join. */}
-      <div className="pointer-events-none fixed inset-0 z-[99] ring-2 ring-inset ring-primary/50" aria-hidden />
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-[99] h-9 bg-primary/10" aria-hidden />
+      {/* Foreground at a low percentage, never the accent: a terminal theme
+          may make the accent near-black, and the outline would vanish. */}
+      <div className="pointer-events-none fixed inset-0 z-[99] ring-2 ring-inset ring-foreground/35" aria-hidden />
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[99] h-10 bg-foreground/[0.06]" aria-hidden />
       <div
-        className="pointer-events-none fixed z-[101] flex h-9 max-w-[320px] items-center gap-2 rounded-[var(--rad-xs)] border border-border-strong bg-popover/95 px-3 text-xs text-foreground shadow-lg backdrop-blur"
+        className="pointer-events-none fixed z-[101] flex h-9 max-w-[320px] items-center gap-2 rounded-sm border border-border-strong bg-popover px-3 text-[13px] text-popover-foreground shadow-pop"
         style={{ left: x, top: y, transform: 'translate(-28px, -18px) rotate(-1.5deg)' }}
         aria-hidden
       >
@@ -53,7 +55,7 @@ function IncomingGhost() {
         <SquareTerminal className="size-3.5 shrink-0 text-faint" />
         <span className="truncate">{title}</span>
         {panes > 1 && (
-          <span className="flex shrink-0 items-center gap-px rounded-[5px] border border-border p-px" aria-hidden>
+          <span className="flex shrink-0 items-center gap-px rounded-xs border border-border p-px" aria-hidden>
             {Array.from({ length: Math.min(panes, 4) }, (_, i) => (
               // Not `--tab-active-bg`: it is `rgba(accent, .18)`, and a theme
               // whose accent is near-black (aespa_wda: #0c161f) turns into a
@@ -77,13 +79,13 @@ function LeavingHint() {
     <>
       {edge && (
         <div
-          className={cn('pointer-events-none fixed z-[100] from-primary/70 to-transparent', EDGE_CLASS[edge])}
+          className={cn('pointer-events-none fixed z-[100] from-foreground/50 to-transparent', EDGE_CLASS[edge])}
           aria-hidden
         />
       )}
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex justify-center">
-        <div className="flex items-center gap-2 rounded-full border border-border-strong bg-popover/95 px-3.5 py-1.5 text-xs text-foreground shadow-lg backdrop-blur">
-          {targetName ? <AppWindow className="size-3.5 text-primary" /> : <ExternalLink className="size-3.5 text-primary" />}
+        <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-popover px-3 text-[13px] text-popover-foreground shadow-pop">
+          {targetName ? <AppWindow className="size-4 text-muted-foreground" /> : <ExternalLink className="size-4 text-muted-foreground" />}
           {targetName ? `Release to move to ${targetName}` : 'Release to open in a new window'}
         </div>
       </div>

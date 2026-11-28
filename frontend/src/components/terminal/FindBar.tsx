@@ -101,8 +101,10 @@ function BarButton({ label, active, onClick, children }: { label: string; active
           onMouseDown={(e) => e.preventDefault()}
           onClick={onClick}
           className={cn(
-            'grid size-6 place-items-center rounded-[var(--rad-xs)] transition-colors hover:bg-accent hover:text-foreground',
-            active ? 'bg-accent text-primary' : 'text-muted-foreground'
+            'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]',
+            // On, a modifier is a pressed key: the hover ground plus a hairline,
+            // never the accent (near-black on some themes, see DESIGN.md).
+            active ? 'bg-surface-muted text-foreground ring-1 ring-inset ring-border-strong' : 'text-muted-foreground'
           )}
         >
           {children}
@@ -314,7 +316,7 @@ export function FindBar() {
     <div
       ref={barRef}
       role="search"
-      className="glass-strong fixed z-40 flex items-center gap-1 rounded-[var(--rad-sm)] border border-border-strong p-1 pl-2 shadow-pop"
+      className="fixed z-40 flex items-center gap-0.5 rounded-md border border-border bg-popover p-1 pl-2.5 text-popover-foreground shadow-pop"
       onMouseDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -344,11 +346,11 @@ export function FindBar() {
         aria-label="Find in terminal"
         spellCheck={false}
         autoComplete="off"
-        className="h-6 w-44 min-w-0 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-faint"
+        className="h-7 w-48 min-w-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
       />
       <span
         className={cn(
-          'min-w-12 shrink-0 text-right text-[10.5px] tabular-nums',
+          'min-w-14 shrink-0 pr-1 text-right text-xs tabular-nums',
           counter === 'No match' ? 'text-st-blocked' : 'text-faint'
         )}
         aria-live="polite"

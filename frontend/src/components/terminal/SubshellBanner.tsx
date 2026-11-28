@@ -121,7 +121,7 @@ export function SubshellBanner() {
               {SHELLS.map((s) => (
                 <DropdownMenuItem key={s.id} onClick={() => void run(s.id)}>
                   {s.label}
-                  {s.id === suggested && <span className="ml-auto text-[10px] text-faint">detected</span>}
+                  {s.id === suggested && <span className="ml-auto text-xs text-faint">detected</span>}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
@@ -138,7 +138,7 @@ export function SubshellBanner() {
         <span className="font-medium">{target.match.what}</span> is running here without CortX shell
         integration.
       </p>
-      <p className="truncate text-[11px] text-faint">
+      <p className="truncate text-xs text-muted-foreground">
         Wait for its prompt, then enable it: CortX types one line to set up the cwd and command tracking.
       </p>
     </NoticeBar>

@@ -133,18 +133,20 @@ export function NoticeBar({
         anchor === 'fixed' ? 'fixed' : 'absolute'
       )}
     >
-      <div className="pointer-events-auto flex max-w-[min(680px,100%)] items-center gap-3 rounded-[var(--rad-md)] border border-border-strong bg-popover/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
-        <Icon className="size-4 shrink-0 text-primary" />
+      {/* Zinc's floating surface (border, radius-md, shadow-pop). The icon is
+          neutral: the accent is the terminal theme's, often unreadable here. */}
+      <div className="pointer-events-auto flex max-w-[min(680px,100%)] items-center gap-3 rounded-md border border-border bg-popover py-2 pl-3 pr-2 text-[13px] text-popover-foreground shadow-pop">
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">{children}</div>
         {actions && <div className="flex shrink-0 items-center">{actions}</div>}
         <button
           type="button"
-          className="grid size-5 shrink-0 place-items-center rounded-[6px] text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
           onClick={onDismiss}
           title={dismissLabel}
           aria-label={dismissLabel}
         >
-          <X className="size-3" />
+          <X className="size-3.5" />
         </button>
       </div>
     </div>
@@ -234,7 +236,7 @@ export function ShellNoteBanner({
   return (
     <NoticeBar icon={Info} anchor={anchor} onDismiss={() => dismiss(shown.name)} dismissLabel="Got it">
       <p className="font-medium">{headline}</p>
-      {detail && <p className="text-[11px] leading-relaxed text-faint">{detail}</p>}
+      {detail && <p className="text-xs leading-relaxed text-muted-foreground">{detail}</p>}
     </NoticeBar>
   );
 }

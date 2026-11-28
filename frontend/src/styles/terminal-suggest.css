@@ -40,50 +40,57 @@
 /* Floating completion menu (see lib/terminalSuggest.ts + components/terminal/
    complete/CompletionMenu.tsx). Positioned `fixed` at the cursor cell, so it
    never changes the size of the pane and never resizes the PTY. It holds no
-   focusable node: the keyboard stays with the terminal at all times. */
+   focusable node: the keyboard stays with the terminal at all times.
+
+   A Zinc menu (surface, border, radius-md, shadow-pop), at the density of a
+   toolbar (`control-sm` rows): it pops up while typing and must not cover
+   half the pane. The highlighted row is the hover ground, never the accent,
+   which a terminal theme is free to make near-black. */
 .cortx-completion-menu {
   position: fixed;
   z-index: 60;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 4px;
+  box-sizing: border-box;
+  padding: var(--space-1);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  /* `--surface-raised` / `--surface` are not defined anywhere in this app, so
-     both fell through and the list drew with *no* fill at all — the terminal
-     text showed straight through it. `--popover` is the token the rest of the
-     floating UI already uses, and it keeps the intended override working. */
-  background: var(--surface-raised, var(--surface, var(--popover)));
-  box-shadow: 0 12px 32px rgb(0 0 0 / 35%);
-  font-size: 12px;
-  line-height: 1.4;
-  font-family: inherit;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
 }
 
 .cortx-completion-row {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 3px 8px;
-  border-radius: 5px;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   white-space: nowrap;
 }
 
+.cortx-completion-row:hover,
 .cortx-completion-row[data-active='true'] {
-  background: var(--accent-soft, var(--accent, rgb(255 255 255 / 10%)));
+  background: var(--surface-muted);
 }
 
 .cortx-completion-value {
-  color: var(--text, var(--popover-foreground));
-  font-family: var(--font-mono, monospace);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--type-code-size);
   flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .cortx-completion-detail {
-  color: var(--text-muted, var(--muted-foreground));
+  color: var(--text-muted);
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -95,25 +102,27 @@
    while the list scrolls, and holds nothing clickable. */
 .cortx-completion-hint {
   position: sticky;
-  bottom: -4px;
-  margin: 4px -4px -4px;
-  padding: 4px 8px;
+  bottom: calc(var(--space-1) * -1);
+  margin: var(--space-1) calc(var(--space-1) * -1) calc(var(--space-1) * -1);
+  padding: var(--space-1) var(--space-2);
   border-top: 1px solid var(--border);
-  background: var(--surface-raised, var(--surface, var(--popover)));
-  color: var(--text-muted, var(--muted-foreground));
-  font-family: var(--font-mono, monospace);
-  font-size: 11px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+/* The kind tag: Zinc's eyebrow (11 px capitals, faint). */
 .cortx-completion-kind {
-  color: var(--text-faint, var(--muted-foreground));
+  color: var(--text-faint);
   margin-left: auto;
-  padding-left: 8px;
-  font-size: 10px;
+  padding-left: var(--space-2);
+  font-size: var(--type-eyebrow-size);
+  font-weight: var(--type-eyebrow-weight);
+  letter-spacing: var(--type-eyebrow-tracking);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
   flex: none;
 }

@@ -394,8 +394,8 @@
   padding: 0 3px;
   box-sizing: border-box;
   /* The same shape as the pane's own action cluster above it (LeafPane:
-     `rounded-[var(--rad-sm)]`), so the two read as one family of bars. */
-  border-radius: var(--rad-sm, 6px);
+     `rounded-sm`), so the two read as one family of bars. */
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--cortx-block-fg) 20%, transparent);
   background: color-mix(in srgb, var(--cortx-block-bg) 86%, transparent);
   backdrop-filter: blur(8px);
@@ -419,7 +419,7 @@
    different palette. The blur goes with the transparency: there is nothing
    left to see through. */
 .cortx-blocks-actions[data-occluded='true'] {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(
     in srgb,
     var(--cortx-block-fg) 7%,
@@ -448,7 +448,7 @@
   min-height: 11px;
   padding: 0;
   border: 0;
-  border-radius: var(--rad-xs, 4px);
+  border-radius: var(--radius-xs);
   background: transparent;
   color: color-mix(in srgb, var(--cortx-block-fg) 68%, transparent);
   cursor: pointer;
@@ -501,15 +501,15 @@
   gap: 7px;
   padding: 0 10px 0 8px;
   box-sizing: border-box;
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   border: 1px solid color-mix(in srgb, var(--cortx-block-fg) 18%, transparent);
   border-left: 0;
   background: color-mix(in srgb, var(--cortx-block-bg) 88%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.22);
   color: color-mix(in srgb, var(--cortx-block-fg) 72%, transparent);
-  font-family: ui-monospace, monospace;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: var(--type-eyebrow-size);
   line-height: 1;
   white-space: nowrap;
   pointer-events: auto;
@@ -555,9 +555,9 @@
   bottom: 10px;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in srgb, var(--cortx-block-fg) 18%, transparent);
   background: color-mix(in srgb, var(--cortx-block-bg) 88%, transparent);
   backdrop-filter: blur(8px);
@@ -590,8 +590,8 @@
   gap: 0.4rem;
   padding-inline: 0.5rem;
   overflow: hidden;
-  border-radius: 3px;
-  font-size: 10.5px;
+  border-radius: var(--radius-xs);
+  font-size: var(--type-eyebrow-size);
   line-height: 1.2;
   letter-spacing: 0.01em;
   color: color-mix(in srgb, var(--cortx-block-fg) 62%, transparent);
@@ -618,49 +618,56 @@
   position: fixed;
   z-index: 90;
   min-width: 236px;
-  padding: 4px;
-  border-radius: var(--rad-sm, 8px);
-  border: 1px solid var(--border-strong, var(--border));
-  background: var(--popover, var(--card));
-  color: var(--popover-foreground, var(--foreground));
-  box-shadow: var(--shadow-pop, 0 12px 32px rgb(0 0 0 / 0.28));
-  font-size: 12px;
+  padding: var(--space-1);
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font-family: var(--font-sans);
+  font-size: var(--type-body-size);
 }
+/* The command the menu acts on: displayed, so mono (Zinc's `code`). */
 .cortx-block-menu-header {
-  padding: 4px 8px 6px;
-  color: var(--text-faint, var(--muted-foreground));
-  font-family: ui-monospace, monospace;
-  font-size: 10.5px;
+  padding: var(--space-2) var(--space-2) var(--space-1);
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .cortx-block-menu-sep {
   height: 1px;
-  margin: 4px 6px;
+  margin: var(--space-1) calc(var(--space-1) * -1);
   background: var(--border);
 }
 .cortx-block-menu-item {
   display: flex;
   width: 100%;
+  min-height: var(--control-md);
+  box-sizing: border-box;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 5px 8px;
+  gap: var(--space-4);
+  padding: 0 var(--space-2);
   border: 0;
-  border-radius: var(--rad-xs, 5px);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.cortx-block-menu-item:hover:not(:disabled) {
+.cortx-block-menu-item:hover:not(:disabled),
+.cortx-block-menu-item:focus-visible {
   background: var(--surface-muted);
-  color: var(--accent-foreground, inherit);
+  outline: none;
 }
 .cortx-block-menu-item:disabled {
-  opacity: 0.45;
+  opacity: 0.5;
   cursor: default;
 }
 /* Same glyph as the hover toolbar, so the two surfaces read as one feature. */
@@ -668,17 +675,18 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .cortx-block-menu-label > svg {
-  width: 13px;
-  height: 13px;
+  width: var(--icon-md);
+  height: var(--icon-md);
   flex: none;
-  opacity: 0.65;
+  color: var(--text-muted);
 }
 .cortx-block-menu-hint {
-  color: var(--text-faint, var(--muted-foreground));
-  font-size: 10.5px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-eyebrow-size);
   white-space: nowrap;
 }
 
@@ -729,6 +737,15 @@
 :root.terminal-window .cortx-xterm .xterm .xterm-viewport,
 :root.terminal-window .terminal-dock {
   background: transparent !important;
+}
+/* The chrome (title bar, rail, pane cluster) is the one place Zinc's "no
+   frosted glass" gives way: over a wallpaper, its opacity and blur are the
+   user's own settings (Settings > Terminal > Window, `chromeOpacity` /
+   `chromeBlur`), written by `chromeTokens`. Only in a themed window — the
+   app look elsewhere stays flat. */
+:root.terminal-window .glass,
+:root.terminal-window .glass-strong {
+  backdrop-filter: blur(var(--glass-strong-blur, 0px)) saturate(var(--glass-saturate, 100%));
 }
 :root.terminal-window ::selection {
   background: var(--terminal-selection, color-mix(in srgb, var(--primary) 30%, transparent));

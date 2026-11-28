@@ -70,7 +70,7 @@ export function WinButton({
         'grid h-full w-[46px] place-items-center text-muted-foreground transition-colors focus:outline-none',
         danger
           ? 'hover:bg-destructive hover:text-destructive-foreground'
-          : 'hover:bg-accent hover:text-foreground'
+          : 'hover:bg-surface-muted hover:text-foreground'
       )}
     >
       {children}
@@ -79,9 +79,12 @@ export function WinButton({
 }
 
 /**
- * Custom title bar (frosted glass). The whole strip drags the window; the
- * close button hides the app to the tray (the tray keeps the global hotkey
- * and the running services alive) — "Quit" lives in the app menu.
+ * The Terminal window's title bar. Same grammar as the main window's
+ * `AppTopBar` (Zinc shapes, sizes and menu) but its own plane: it sits on the
+ * terminal theme's chrome colour (`glass-strong`, whose opacity and blur are
+ * the user's chrome settings) with a hairline under it, because the content
+ * below is a terminal, not a panel. The whole strip drags the window; "Quit"
+ * lives in the app menu.
  */
 interface TitleBarProps {
   onOpenPalette?: () => void;
@@ -126,38 +129,24 @@ export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, traili
   return (
     <header
       data-tauri-drag-region
-      className="glass-strong relative z-40 flex h-9 shrink-0 select-none items-center border-b border-border"
+      className="glass-strong relative z-40 flex h-10 shrink-0 select-none items-center border-b border-border"
     >
       {/* Branding */}
       <div
         data-tauri-drag-region
-        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 pr-3', center && 'basis-0', isMac ? 'pl-[76px]' : 'pl-3')}
+        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 pr-3', center && 'basis-0', isMac ? 'pl-[76px]' : 'pl-3.5')}
       >
         <img src="/cortx-logo.png" alt="" className="size-[18px] shrink-0 rounded-[4px]" draggable={false} />
-        <span data-tauri-drag-region className="truncate font-display text-xs font-medium tracking-tight text-muted-foreground">
+        <span data-tauri-drag-region className="truncate font-display text-[13.5px] font-semibold text-foreground">
           {title}
         </span>
         {badge}
         {appVersion && (
-          <span data-tauri-drag-region className="shrink-0 font-mono text-[10px] text-muted-foreground/60">
-            v{appVersion}
+          <span data-tauri-drag-region className="shrink-0 font-mono text-[11px] text-faint">
+            {appVersion}
           </span>
         )}
       </div>
-
-      {/* Centre: command palette launcher */}
-      {onOpenPalette && (
-        <button
-          type="button"
-          onClick={onOpenPalette}
-          className="absolute left-1/2 top-1/2 hidden h-6 w-[280px] -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border border-border bg-card/50 px-3 text-[11px] text-faint transition-colors hover:border-border-strong hover:bg-card/80 hover:text-muted-foreground md:flex"
-          title="Command palette"
-        >
-          <Search className="size-3" />
-          <span className="flex-1 truncate text-left">Search projects, scripts, tools…</span>
-          <span className="kbd">Ctrl K</span>
-        </button>
-      )}
       {/* In the flow, not on top: between two equal flexible sides it sits in
           the middle while there is room, and is squeezed (never laid over the
           buttons) once there is not. */}
@@ -168,19 +157,19 @@ export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, traili
         {trailing && <div className="flex items-center pr-1">{trailing}</div>}
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="grid h-full w-9 place-items-center text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none"
+            className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus:outline-none"
             aria-label="App menu"
             title="App menu"
           >
-            <ChevronDown className="size-3.5" />
+            <ChevronDown className="size-4" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuContent align="end" className="min-w-52">
             {onOpenPalette && (
               <>
                 <DropdownMenuItem onClick={onOpenPalette}>
                   <Search />
                   Command palette
-                  {paletteShortcut && <span className="ml-auto text-[10px] text-faint">{paletteShortcut}</span>}
+                  {paletteShortcut && <span className="ml-auto text-xs text-faint">{paletteShortcut}</span>}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
               </>
