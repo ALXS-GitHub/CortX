@@ -287,6 +287,133 @@ fn probe_login_shell_path() -> Option<String> {
     }
 }
 
+/// The environment of the user's own shell, as a terminal they open has it:
+/// login *and* interactive, so `~/.zshrc` (or `~/.bashrc`, `config.fish`…) is
+/// read too — not only `~/.zprofile`. A Claude Code started by CortX outside
+/// a terminal (the agent view) gets this, so its tools find what the user's
+/// rc files put on the PATH (`~/.bun/bin`…) in the same order as in a
+/// terminal. Asked once (up to ten seconds), then kept; `None` on Windows,
+/// without an absolute `$SHELL`, or when the shell fails or takes too long.
+pub fn user_shell_env() -> Option<&'static std::collections::HashMap<String, String>> {
+    static CACHE: std::sync::OnceLock<Option<std::collections::HashMap<String, String>>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(probe_user_shell_env).as_ref()
+}
+
+const ENV_MARKER: &str = "__CORTX_SHELL_ENV_5c1e__";
+
+fn probe_user_shell_env() -> Option<std::collections::HashMap<String, String>> {
+    if cfg!(windows) {
+        return None;
+    }
+    let shell = std::env::var("SHELL").ok()?;
+    let shell = shell.trim().to_string();
+    if shell.is_empty() || !std::path::Path::new(&shell).is_absolute() {
+        return None;
+    }
+    let mut command = std::process::Command::new(&shell);
+    // What rc files print around it (a banner, a fortune…) is ignored:
+    // only what lies between the markers is read.
+    command
+        .args([
+            "-l",
+            "-i",
+            "-c",
+            &format!(
+                "printf '%s' {m}; command env; printf '%s' {m}",
+                m = ENV_MARKER
+            ),
+        ])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // An interactive shell takes the terminal it is attached to (job
+        // control): a session of its own leaves CortX's, if it has one, alone.
+        unsafe {
+            command.pre_exec(|| {
+                libc::setsid();
+                Ok(())
+            });
+        }
+    }
+    let started = std::time::Instant::now();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("cortx-shell-env".into())
+        .spawn(move || {
+            let _ = tx.send(command.output().ok());
+        })
+        .ok()?;
+    let output = match rx.recv_timeout(std::time::Duration::from_secs(10)) {
+        Ok(Some(output)) => output,
+        _ => {
+            log::warn!(
+                "Shell environment: `{} -l -i` gave no answer in time; using CortX's own",
+                shell
+            );
+            return None;
+        }
+    };
+    let env = parse_env_block(&String::from_utf8_lossy(&output.stdout), ENV_MARKER);
+    match &env {
+        Some(env) => log::info!(
+            "Shell environment: {} variables from `{} -l -i` in {} ms",
+            env.len(),
+            shell,
+            started.elapsed().as_millis()
+        ),
+        None => log::warn!(
+            "Shell environment: could not read `{} -l -i`'s; using CortX's own",
+            shell
+        ),
+    }
+    env
+}
+
+/// The variables `env` printed between two markers. A line that does not
+/// start a `NAME=` continues the value before it (a value with newlines).
+/// What only describes the shell that printed them (`PWD`, `SHLVL`, `_`…)
+/// is left out.
+pub fn parse_env_block(
+    output: &str,
+    marker: &str,
+) -> Option<std::collections::HashMap<String, String>> {
+    let start = output.find(marker)? + marker.len();
+    let end = start + output[start..].find(marker)?;
+    let block = &output[start..end];
+    let mut env: Vec<(String, String)> = Vec::new();
+    for line in block.split('\n') {
+        let name_end = line.find('=').filter(|&i| {
+            i > 0
+                && line[..i].chars().enumerate().all(|(n, c)| {
+                    c == '_' || c.is_ascii_alphabetic() || (n > 0 && c.is_ascii_digit())
+                })
+        });
+        match name_end {
+            Some(i) => env.push((line[..i].to_string(), line[i + 1..].to_string())),
+            None => {
+                if let Some(last) = env.last_mut() {
+                    last.1.push('\n');
+                    last.1.push_str(line);
+                }
+            }
+        }
+    }
+    let skip = ["_", "PWD", "OLDPWD", "SHLVL"];
+    let env: std::collections::HashMap<String, String> = env
+        .into_iter()
+        .filter(|(k, _)| !skip.contains(&k.as_str()))
+        .collect();
+    if env.contains_key("PATH") {
+        Some(env)
+    } else {
+        None
+    }
+}
+
 /// The PATH a command launched by CortX in `working_dir` should see, built on
 /// top of `base` (the PATH the child would have had otherwise).
 ///
@@ -338,10 +465,33 @@ pub fn run_path_from(working_dir: &str, base: &str, extra: Option<&str>) -> Stri
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{GlobalScript, ScriptParameter, ScriptParamType};
+
+    #[test]
+    fn env_block_between_markers() {
+        let out = "Welcome!\nMKA=1\nPATH=/Users/a/.bun/bin:/usr/bin\nMULTI=one\ntwo\nPWD=/x\n_=/usr/bin/env\nMKbye";
+        let env = parse_env_block(out, "MK").unwrap();
+        assert_eq!(env.get("A").map(String::as_str), Some("1"));
+        assert_eq!(
+            env.get("PATH").map(String::as_str),
+            Some("/Users/a/.bun/bin:/usr/bin")
+        );
+        assert_eq!(env.get("MULTI").map(String::as_str), Some("one\ntwo"));
+        assert!(!env.contains_key("PWD") && !env.contains_key("_"));
+    }
+
+    #[test]
+    fn env_block_needs_both_markers_and_a_path() {
+        assert!(parse_env_block("MKPATH=/bin", "MK").is_none());
+        assert!(parse_env_block("MKA=1\nMK", "MK").is_none());
+    }
+    use crate::models::{GlobalScript, ScriptParamType, ScriptParameter};
     use chrono::Utc;
 
-    fn make_script(command: &str, script_path: Option<&str>, params: Vec<ScriptParameter>) -> GlobalScript {
+    fn make_script(
+        command: &str,
+        script_path: Option<&str>,
+        params: Vec<ScriptParameter>,
+    ) -> GlobalScript {
         GlobalScript {
             id: "test".to_string(),
             name: "test".to_string(),
@@ -364,7 +514,13 @@ mod tests {
         }
     }
 
-    fn make_param(name: &str, param_type: ScriptParamType, long_flag: Option<&str>, short_flag: Option<&str>, nargs: Option<&str>) -> ScriptParameter {
+    fn make_param(
+        name: &str,
+        param_type: ScriptParamType,
+        long_flag: Option<&str>,
+        short_flag: Option<&str>,
+        nargs: Option<&str>,
+    ) -> ScriptParameter {
         ScriptParameter {
             name: name.to_string(),
             param_type,
@@ -382,7 +538,10 @@ mod tests {
     fn template_substitution() {
         let script = make_script("python {{SCRIPT_FILE}}", Some("/path/to/script.py"), vec![]);
         let result = build_command(&script, &HashMap::new(), &[]);
-        assert_eq!(result, Some(("python".to_string(), vec!["/path/to/script.py".to_string()])));
+        assert_eq!(
+            result,
+            Some(("python".to_string(), vec!["/path/to/script.py".to_string()]))
+        );
     }
 
     #[test]
@@ -437,36 +596,71 @@ mod tests {
 
     #[test]
     fn nargs_keeps_quoted_paths_together() {
-        let params = vec![make_param("files", ScriptParamType::String, Some("--files"), None, Some("+"))];
+        let params = vec![make_param(
+            "files",
+            ScriptParamType::String,
+            Some("--files"),
+            None,
+            Some("+"),
+        )];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
         values.insert("files".to_string(), "\"a b.txt\" c.txt".to_string());
         let result = build_command(&script, &values, &[]);
-        assert_eq!(result, Some(("myapp".to_string(), vec![
-            "--files".to_string(), "a b.txt".to_string(), "c.txt".to_string()
-        ])));
+        assert_eq!(
+            result,
+            Some((
+                "myapp".to_string(),
+                vec![
+                    "--files".to_string(),
+                    "a b.txt".to_string(),
+                    "c.txt".to_string()
+                ]
+            ))
+        );
     }
 
     #[test]
     fn no_template_no_script_path() {
         let script = make_script("echo hello world", None, vec![]);
         let result = build_command(&script, &HashMap::new(), &[]);
-        assert_eq!(result, Some(("echo".to_string(), vec!["hello".to_string(), "world".to_string()])));
+        assert_eq!(
+            result,
+            Some((
+                "echo".to_string(),
+                vec!["hello".to_string(), "world".to_string()]
+            ))
+        );
     }
 
     #[test]
     fn bool_param_true() {
-        let params = vec![make_param("verbose", ScriptParamType::Bool, Some("--verbose"), None, None)];
+        let params = vec![make_param(
+            "verbose",
+            ScriptParamType::Bool,
+            Some("--verbose"),
+            None,
+            None,
+        )];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
         values.insert("verbose".to_string(), "true".to_string());
         let result = build_command(&script, &values, &[]);
-        assert_eq!(result, Some(("myapp".to_string(), vec!["--verbose".to_string()])));
+        assert_eq!(
+            result,
+            Some(("myapp".to_string(), vec!["--verbose".to_string()]))
+        );
     }
 
     #[test]
     fn bool_param_false() {
-        let params = vec![make_param("verbose", ScriptParamType::Bool, Some("--verbose"), None, None)];
+        let params = vec![make_param(
+            "verbose",
+            ScriptParamType::Bool,
+            Some("--verbose"),
+            None,
+            None,
+        )];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
         values.insert("verbose".to_string(), "false".to_string());
@@ -476,7 +670,13 @@ mod tests {
 
     #[test]
     fn bool_param_short_flag() {
-        let params = vec![make_param("verbose", ScriptParamType::Bool, None, Some("-v"), None)];
+        let params = vec![make_param(
+            "verbose",
+            ScriptParamType::Bool,
+            None,
+            Some("-v"),
+            None,
+        )];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
         values.insert("verbose".to_string(), "true".to_string());
@@ -486,32 +686,65 @@ mod tests {
 
     #[test]
     fn nargs_splits_whitespace() {
-        let params = vec![make_param("files", ScriptParamType::String, Some("--files"), None, Some("+"))];
+        let params = vec![make_param(
+            "files",
+            ScriptParamType::String,
+            Some("--files"),
+            None,
+            Some("+"),
+        )];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
         values.insert("files".to_string(), "a.txt b.txt c.txt".to_string());
         let result = build_command(&script, &values, &[]);
-        assert_eq!(result, Some(("myapp".to_string(), vec![
-            "--files".to_string(), "a.txt".to_string(), "b.txt".to_string(), "c.txt".to_string()
-        ])));
+        assert_eq!(
+            result,
+            Some((
+                "myapp".to_string(),
+                vec![
+                    "--files".to_string(),
+                    "a.txt".to_string(),
+                    "b.txt".to_string(),
+                    "c.txt".to_string()
+                ]
+            ))
+        );
     }
 
     #[test]
     fn quote_stripping() {
-        let params = vec![make_param("msg", ScriptParamType::String, Some("--msg"), None, None)];
+        let params = vec![make_param(
+            "msg",
+            ScriptParamType::String,
+            Some("--msg"),
+            None,
+            None,
+        )];
         let script = make_script("myapp", None, params);
 
         // Double quotes
         let mut values = HashMap::new();
         values.insert("msg".to_string(), "\"hello world\"".to_string());
         let result = build_command(&script, &values, &[]);
-        assert_eq!(result, Some(("myapp".to_string(), vec!["--msg".to_string(), "hello world".to_string()])));
+        assert_eq!(
+            result,
+            Some((
+                "myapp".to_string(),
+                vec!["--msg".to_string(), "hello world".to_string()]
+            ))
+        );
 
         // Single quotes
         let mut values = HashMap::new();
         values.insert("msg".to_string(), "'hello world'".to_string());
         let result = build_command(&script, &values, &[]);
-        assert_eq!(result, Some(("myapp".to_string(), vec!["--msg".to_string(), "hello world".to_string()])));
+        assert_eq!(
+            result,
+            Some((
+                "myapp".to_string(),
+                vec!["--msg".to_string(), "hello world".to_string()]
+            ))
+        );
     }
 
     #[test]
@@ -519,7 +752,13 @@ mod tests {
         let script = make_script("myapp", None, vec![]);
         let extra = vec!["--flag".to_string(), "value".to_string()];
         let result = build_command(&script, &HashMap::new(), &extra);
-        assert_eq!(result, Some(("myapp".to_string(), vec!["--flag".to_string(), "value".to_string()])));
+        assert_eq!(
+            result,
+            Some((
+                "myapp".to_string(),
+                vec!["--flag".to_string(), "value".to_string()]
+            ))
+        );
     }
 
     #[test]
@@ -531,7 +770,13 @@ mod tests {
 
     #[test]
     fn empty_value_skipped() {
-        let params = vec![make_param("name", ScriptParamType::String, Some("--name"), None, None)];
+        let params = vec![make_param(
+            "name",
+            ScriptParamType::String,
+            Some("--name"),
+            None,
+            None,
+        )];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
         values.insert("name".to_string(), "".to_string());
@@ -543,7 +788,13 @@ mod tests {
     fn definition_order_preserved() {
         let params = vec![
             make_param("beta", ScriptParamType::String, Some("--beta"), None, None),
-            make_param("alpha", ScriptParamType::String, Some("--alpha"), None, None),
+            make_param(
+                "alpha",
+                ScriptParamType::String,
+                Some("--alpha"),
+                None,
+                None,
+            ),
         ];
         let script = make_script("myapp", None, params);
         let mut values = HashMap::new();
@@ -551,10 +802,18 @@ mod tests {
         values.insert("beta".to_string(), "2".to_string());
         let result = build_command(&script, &values, &[]);
         // beta is defined first, so it should appear first
-        assert_eq!(result, Some(("myapp".to_string(), vec![
-            "--beta".to_string(), "2".to_string(),
-            "--alpha".to_string(), "1".to_string(),
-        ])));
+        assert_eq!(
+            result,
+            Some((
+                "myapp".to_string(),
+                vec![
+                    "--beta".to_string(),
+                    "2".to_string(),
+                    "--alpha".to_string(),
+                    "1".to_string(),
+                ]
+            ))
+        );
     }
 
     #[test]
@@ -665,7 +924,12 @@ mod tests {
 
         // (c) It brings entries of its own: they land last, in their order,
         // and what `base` already had keeps its place.
-        let extra = sep(&["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin", "/opt/homebrew/bin"]);
+        let extra = sep(&[
+            "/usr/bin",
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/opt/homebrew/bin",
+        ]);
         let path = run_path_from(&dir, &base, Some(&extra));
         let parts: Vec<&str> = path.split(PATH_SEP).collect();
         assert_eq!(parts.len(), 4, "{path}");

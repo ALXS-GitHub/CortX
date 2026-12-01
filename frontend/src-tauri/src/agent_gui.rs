@@ -444,6 +444,18 @@ pub fn agent_gui_start(
     if !cwd.trim().is_empty() {
         cmd.current_dir(&cwd);
     }
+    // The environment of a terminal the user would open (their `~/.zshrc`
+    // read), not only the one CortX was launched with: launched from the
+    // Dock, that one lacks what the rc files add, and the agent's tools would
+    // not find `bun`, Homebrew's `python3`…
+    let shell_env = cortx_core::command_builder::user_shell_env();
+    if let Some(env) = shell_env {
+        for (name, value) in env {
+            if name != "PATH" {
+                cmd.env(name, value);
+            }
+        }
+    }
     // As in the terminals: whoever launched CortX must not make the agent
     // believe it is somebody's child session.
     for var in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NODE_OPTIONS"] {
@@ -452,8 +464,13 @@ pub fn agent_gui_start(
     // What the TypeScript Agent SDK sets: the CLI knows it is driven by a
     // program, not a person at a terminal.
     cmd.env("CLAUDE_CODE_ENTRYPOINT", "sdk-ts");
-    let base_path = std::env::var("PATH").unwrap_or_default();
-    cmd.env("PATH", cortx_core::command_builder::run_path(&cwd, &base_path));
+    let own_path = std::env::var("PATH").unwrap_or_default();
+    let path = match shell_env.and_then(|env| env.get("PATH")) {
+        // The shell's PATH in its own order first, CortX's after it.
+        Some(shell_path) => cortx_core::command_builder::run_path_from(&cwd, shell_path, Some(&own_path)),
+        None => cortx_core::command_builder::run_path(&cwd, &own_path),
+    };
+    cmd.env("PATH", path);
     cmd.env("CORTX_AGENT_GUI", "1");
     // File checkpoints, as Claude Code's TUI keeps them: what lets the view
     // restore the code to before a prompt (`rewind_files`).

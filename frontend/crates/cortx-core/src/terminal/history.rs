@@ -225,7 +225,10 @@ impl CommandHistory {
                 }
             }
         }
-        let mut file = OpenOptions::new().create(true).append(true).open(&self.path)?;
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)?;
         let line = serde_json::to_string(record).map_err(std::io::Error::other)?;
         writeln!(file, "{}", line)
     }
@@ -300,7 +303,11 @@ impl CommandHistory {
     /// the frontend would have to redo on every keystroke. One streamed pass
     /// answers the page, the match count and the facet lists at once.
     pub fn query(&self, q: &HistoryQuery) -> HistoryPage {
-        let limit = if q.limit == 0 { DEFAULT_PAGE } else { q.limit.min(MAX_PAGE) };
+        let limit = if q.limit == 0 {
+            DEFAULT_PAGE
+        } else {
+            q.limit.min(MAX_PAGE)
+        };
         let offset = q.offset.min(MAX_OFFSET);
         let filter = Filter::new(q);
         // Only the last `offset + limit` matches can end up on the page, so
@@ -357,7 +364,8 @@ impl CommandHistory {
             }
         }
 
-        let records: Vec<CommandRecord> = window.into_iter().rev().skip(offset).take(limit).collect();
+        let records: Vec<CommandRecord> =
+            window.into_iter().rev().skip(offset).take(limit).collect();
         HistoryPage {
             has_more: offset + records.len() < total,
             records,
@@ -670,7 +678,11 @@ impl Filter {
                 .map(str::to_lowercase)
                 .collect(),
             project_id: q.project_id.clone().filter(|s| !s.is_empty()),
-            cwd: q.cwd.as_deref().map(normalise_cwd).filter(|s| !s.is_empty()),
+            cwd: q
+                .cwd
+                .as_deref()
+                .map(normalise_cwd)
+                .filter(|s| !s.is_empty()),
             terminal_id: q.terminal_id.clone().filter(|s| !s.is_empty()),
             failures_only: q.failures_only,
             min_duration_ms: q.min_duration_ms.unwrap_or(0),
@@ -951,7 +963,6 @@ pub fn rank_commands(
     out
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1072,7 +1083,11 @@ mod tests {
         ];
         let ranked = rank_commands(
             &records,
-            &SuggestContext { cwd: None, project_id: None, now_ms: now },
+            &SuggestContext {
+                cwd: None,
+                project_id: None,
+                now_ms: now,
+            },
             10,
         );
         assert_eq!(ranked.len(), 1);
@@ -1087,10 +1102,17 @@ mod tests {
         records.push(rec(now - HOUR / 10, "ls", "/work", Some(0)));
         let ranked = rank_commands(
             &records,
-            &SuggestContext { cwd: None, project_id: None, now_ms: now },
+            &SuggestContext {
+                cwd: None,
+                project_id: None,
+                now_ms: now,
+            },
             10,
         );
-        assert_eq!(ranked[0].command, "git status", "8 runs beat one very recent run");
+        assert_eq!(
+            ranked[0].command, "git status",
+            "8 runs beat one very recent run"
+        );
         assert_eq!(ranked[0].count, 8);
     }
 
@@ -1103,7 +1125,11 @@ mod tests {
         let unknown = rec(0, "sleep 1", "/work", None);
         let ranked = rank_commands(
             &[blank, no_cmd, unknown],
-            &SuggestContext { cwd: None, project_id: None, now_ms: 0 },
+            &SuggestContext {
+                cwd: None,
+                project_id: None,
+                now_ms: 0,
+            },
             10,
         );
         assert_eq!(ranked.len(), 1);
@@ -1116,12 +1142,19 @@ mod tests {
         let records: Vec<_> = (0..20)
             .map(|i| rec(0, &format!("cmd{:02}", i), "/w", Some(0)))
             .collect();
-        let ctx = SuggestContext { cwd: None, project_id: None, now_ms: 0 };
+        let ctx = SuggestContext {
+            cwd: None,
+            project_id: None,
+            now_ms: 0,
+        };
         let a = rank_commands(&records, &ctx, 5);
         let b = rank_commands(&records, &ctx, 5);
         assert_eq!(a, b);
         assert_eq!(a.len(), 5);
-        assert_eq!(a[0].command, "cmd00", "equal scores fall back to the command name");
+        assert_eq!(
+            a[0].command, "cmd00",
+            "equal scores fall back to the command name"
+        );
     }
 
     #[test]
@@ -1131,7 +1164,11 @@ mod tests {
         hist.append(&rec(1, "cargo build", "/work", Some(0)));
         hist.append(&rec(2, "cargo bench", "/elsewhere", Some(0)));
         let ranked = hist.suggestions(
-            &SuggestContext { cwd: Some("/work".into()), project_id: None, now_ms: 3 },
+            &SuggestContext {
+                cwd: Some("/work".into()),
+                project_id: None,
+                now_ms: 3,
+            },
             500,
             10,
         );
@@ -1145,13 +1182,19 @@ mod tests {
 
     #[test]
     fn head_parses_a_branch_a_detached_commit_and_junk() {
-        assert_eq!(parse_head("ref: refs/heads/main\n").as_deref(), Some("main"));
+        assert_eq!(
+            parse_head("ref: refs/heads/main\n").as_deref(),
+            Some("main")
+        );
         assert_eq!(
             parse_head("ref: refs/heads/feat/terminal-mode\n").as_deref(),
             Some("feat/terminal-mode")
         );
         // A ref that is not a branch (a tag checkout) keeps its full name.
-        assert_eq!(parse_head("ref: refs/tags/v1.2\n").as_deref(), Some("refs/tags/v1.2"));
+        assert_eq!(
+            parse_head("ref: refs/tags/v1.2\n").as_deref(),
+            Some("refs/tags/v1.2")
+        );
         assert_eq!(
             parse_head("8e1cb4529b6f1d0a3c5e7f9012345678abcdef01\n").as_deref(),
             Some("8e1cb452"),
@@ -1160,7 +1203,11 @@ mod tests {
         assert_eq!(parse_head(""), None);
         assert_eq!(parse_head("   \n"), None);
         assert_eq!(parse_head("ref:\n"), None);
-        assert_eq!(parse_head("deadbee\n").as_deref(), Some("deadbee"), "7 is the shortest id");
+        assert_eq!(
+            parse_head("deadbee\n").as_deref(),
+            Some("deadbee"),
+            "7 is the shortest id"
+        );
         assert_eq!(parse_head("nope\n"), None, "too short to be a commit id");
     }
 
@@ -1173,7 +1220,11 @@ mod tests {
         let git = root.join("repo").join(".git");
         fs::create_dir_all(&git).unwrap();
         fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-        assert_eq!(git_head(&deep).as_deref(), Some("main"), "found from a nested directory");
+        assert_eq!(
+            git_head(&deep).as_deref(),
+            Some("main"),
+            "found from a nested directory"
+        );
         // Outside any repository.
         assert_eq!(git_head(&root), None);
 
@@ -1197,7 +1248,8 @@ mod tests {
     fn old_history_files_without_git_head_still_read() {
         // Byte-for-byte a line written before `gitHead` existed.
         let old = r#"{"ts":1757000000000,"terminalId":"shell:a","projectId":"p1","cwd":"/work","command":"cargo build","exitCode":0,"durationMs":4200}"#;
-        let parsed: CommandRecord = serde_json::from_str(old).expect("an old line must still parse");
+        let parsed: CommandRecord =
+            serde_json::from_str(old).expect("an old line must still parse");
         assert_eq!(parsed.command.as_deref(), Some("cargo build"));
         assert_eq!(parsed.git_head, None);
 
@@ -1218,8 +1270,13 @@ mod tests {
         // A record without a branch must not write the key at all, so a file
         // read by an older build stays exactly what it was.
         let line = serde_json::to_string(&rec(1, "ls", "/work", Some(0))).unwrap();
-        assert!(!line.contains("gitHead"), "no null noise in the file: {line}");
-        assert!(serde_json::to_string(&fresh).unwrap().contains(r#""gitHead":"main""#));
+        assert!(
+            !line.contains("gitHead"),
+            "no null noise in the file: {line}"
+        );
+        assert!(serde_json::to_string(&fresh)
+            .unwrap()
+            .contains(r#""gitHead":"main""#));
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1271,12 +1328,18 @@ mod tests {
         let found = q(|q| q.search = Some("docker".into()));
         assert_eq!(found.total, 2);
         let found = q(|q| q.search = Some("UP compose".into()));
-        assert_eq!(found.total, 1, "words match in any order, case-insensitively");
+        assert_eq!(
+            found.total, 1,
+            "words match in any order, case-insensitively"
+        );
 
         // Failures only: a non-zero code, never an unknown one.
         let failures = q(|q| q.failures_only = true);
         assert_eq!(failures.total, 2);
-        assert!(failures.records.iter().all(|r| r.exit_code.unwrap_or(0) != 0));
+        assert!(failures
+            .records
+            .iter()
+            .all(|r| r.exit_code.unwrap_or(0) != 0));
 
         // Long commands.
         let slow = q(|q| q.min_duration_ms = Some(10_000));
@@ -1302,7 +1365,10 @@ mod tests {
     #[test]
     fn query_pages_without_holding_the_whole_file() {
         let (dir, hist) = seeded();
-        let mut q = HistoryQuery { limit: 2, ..Default::default() };
+        let mut q = HistoryQuery {
+            limit: 2,
+            ..Default::default()
+        };
         let first = hist.query(&q);
         assert_eq!(first.records.len(), 2);
         assert_eq!(first.total, 5);
@@ -1327,8 +1393,14 @@ mod tests {
         assert_eq!(
             page.projects,
             vec![
-                HistoryFacet { value: "cortx".into(), count: 3 },
-                HistoryFacet { value: "zorg".into(), count: 2 },
+                HistoryFacet {
+                    value: "cortx".into(),
+                    count: 3
+                },
+                HistoryFacet {
+                    value: "zorg".into(),
+                    count: 2
+                },
             ]
         );
         assert_eq!(page.cwds.len(), 3);
@@ -1340,8 +1412,16 @@ mod tests {
             ..Default::default()
         });
         assert_eq!(narrowed.total, 2);
-        assert_eq!(narrowed.projects.len(), 2, "the project facet ignores the project filter");
-        assert_eq!(narrowed.cwds.len(), 2, "directories are narrowed to the project");
+        assert_eq!(
+            narrowed.projects.len(),
+            2,
+            "the project facet ignores the project filter"
+        );
+        assert_eq!(
+            narrowed.cwds.len(),
+            2,
+            "directories are narrowed to the project"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1357,7 +1437,10 @@ mod tests {
         fs::write(hist.path(), "{not json}\n\n").unwrap();
         hist.append(&rec(1, "ls", "/w", Some(0)));
         let page = hist.query(&HistoryQuery::default());
-        assert_eq!(page.scanned, 2, "the blank line is skipped, the junk one is counted");
+        assert_eq!(
+            page.scanned, 2,
+            "the blank line is skipped, the junk one is counted"
+        );
         assert_eq!(page.total, 1, "and only the readable record comes back");
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1384,12 +1467,18 @@ mod tests {
         }
 
         let size = fs::metadata(hist.path()).unwrap().len();
-        assert!(size <= SMALL_CAP + 1024, "the file stops growing: {size} bytes");
+        assert!(
+            size <= SMALL_CAP + 1024,
+            "the file stops growing: {size} bytes"
+        );
         assert!(
             !hist.path().with_extension("jsonl.1").exists(),
             "the rotation that nothing read is gone: no orphan archive"
         );
-        assert!(!hist.path().with_extension("jsonl.tmp").exists(), "no temporary is left behind");
+        assert!(
+            !hist.path().with_extension("jsonl.tmp").exists(),
+            "no temporary is left behind"
+        );
 
         // The newest commands are still there — this is exactly what the old
         // rotation threw away wholesale.
@@ -1400,8 +1489,15 @@ mod tests {
         // And every line kept is a whole one: the copy started at a line
         // boundary, so nothing is half a record.
         let page = hist.query(&HistoryQuery::default());
-        assert_eq!(page.total, page.scanned, "no truncated line survived compaction");
-        assert!(page.total > 10, "a useful window is kept, not a handful: {}", page.total);
+        assert_eq!(
+            page.total, page.scanned,
+            "no truncated line survived compaction"
+        );
+        assert!(
+            page.total > 10,
+            "a useful window is kept, not a handful: {}",
+            page.total
+        );
         assert_eq!(page.records[0].command.as_deref(), Some("cmd0399"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1414,7 +1510,9 @@ mod tests {
         let archive = hist.path().with_extension("jsonl.1");
         let mut rotated = String::new();
         for i in 0..20i64 {
-            rotated.push_str(&serde_json::to_string(&rec(i, &format!("old{i:02}"), "/work", Some(0))).unwrap());
+            rotated.push_str(
+                &serde_json::to_string(&rec(i, &format!("old{i:02}"), "/work", Some(0))).unwrap(),
+            );
             rotated.push('\n');
         }
         fs::write(&archive, rotated).unwrap();
@@ -1424,7 +1522,10 @@ mod tests {
 
         // The history view sees both files, oldest last.
         let page = hist.query(&HistoryQuery::default());
-        assert_eq!(page.total, 30, "the rotated archive is not invisible any more");
+        assert_eq!(
+            page.total, 30,
+            "the rotated archive is not invisible any more"
+        );
         assert_eq!(page.records[0].command.as_deref(), Some("new109"));
         assert_eq!(page.records[29].command.as_deref(), Some("old00"));
 
@@ -1443,7 +1544,10 @@ mod tests {
         for i in 200..400i64 {
             hist.append(&rec(i, &format!("cmd{i}"), "/work", Some(0)));
         }
-        assert!(!archive.exists(), "one file is left, not an archive nobody reads");
+        assert!(
+            !archive.exists(),
+            "one file is left, not an archive nobody reads"
+        );
         assert_eq!(hist.recent(1)[0].command.as_deref(), Some("cmd399"));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1463,9 +1567,17 @@ mod tests {
             .filter_map(|l| serde_json::from_str(l).ok())
             .take(7)
             .collect();
-        assert_eq!(hist.recent(7), whole_file, "same answer as the old whole-file read");
+        assert_eq!(
+            hist.recent(7),
+            whole_file,
+            "same answer as the old whole-file read"
+        );
         assert!(hist.recent(0).is_empty());
-        assert_eq!(hist.recent(5_000).len(), 2_000, "asking for more than exists returns all of it");
+        assert_eq!(
+            hist.recent(5_000).len(),
+            2_000,
+            "asking for more than exists returns all of it"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1473,7 +1585,8 @@ mod tests {
     fn tail_reading_survives_blanks_junk_and_a_missing_final_newline() {
         let (dir, hist) = temp_history("ragged", DEFAULT_MAX_HISTORY_BYTES);
         fs::create_dir_all(&dir).unwrap();
-        let one = |ts: i64, cmd: &str| serde_json::to_string(&rec(ts, cmd, "/work", Some(0))).unwrap();
+        let one =
+            |ts: i64, cmd: &str| serde_json::to_string(&rec(ts, cmd, "/work", Some(0))).unwrap();
         fs::write(
             hist.path(),
             format!(
@@ -1484,7 +1597,11 @@ mod tests {
             ),
         )
         .unwrap();
-        let commands: Vec<String> = hist.recent(10).into_iter().filter_map(|r| r.command).collect();
+        let commands: Vec<String> = hist
+            .recent(10)
+            .into_iter()
+            .filter_map(|r| r.command)
+            .collect();
         assert_eq!(
             commands,
             vec!["third", "second", "first"],
@@ -1526,18 +1643,28 @@ mod tests {
         // The file itself — this is the thing the ticket is about.
         let raw = fs::read_to_string(hist.path()).unwrap();
         assert!(!raw.contains("abcdef123456"), "no secret on disk:\n{raw}");
-        assert!(raw.contains("export GITHUB_TOKEN="), "the shape of the command is kept");
-        assert!(raw.contains("Authorization: "), "so is how it authenticated");
-        assert!(raw.contains("cargo test -p cortx-core"), "ordinary commands are untouched");
+        assert!(
+            raw.contains("export GITHUB_TOKEN="),
+            "the shape of the command is kept"
+        );
+        assert!(
+            raw.contains("Authorization: "),
+            "so is how it authenticated"
+        );
+        assert!(
+            raw.contains("cargo test -p cortx-core"),
+            "ordinary commands are untouched"
+        );
 
         // And therefore the history view, the Ctrl+R search and the ranking,
         // because all three read this same file back.
         let page = hist.query(&HistoryQuery::default());
         assert_eq!(page.total, 3);
-        assert!(page
-            .records
-            .iter()
-            .all(|r| !r.command.as_deref().unwrap_or_default().contains("abcdef")));
+        assert!(page.records.iter().all(|r| !r
+            .command
+            .as_deref()
+            .unwrap_or_default()
+            .contains("abcdef")));
         let suggestions = hist.suggestions(&SuggestContext::default(), 100, 10);
         assert!(suggestions.iter().all(|s| !s.command.contains("abcdef")));
         let _ = fs::remove_dir_all(&root);
@@ -1591,23 +1718,40 @@ mod tests {
         )
         .unwrap();
         let before = fs::read_to_string(hist.path()).unwrap();
-        assert!(before.contains("abcdef123456"), "the old file really is in the clear");
+        assert!(
+            before.contains("abcdef123456"),
+            "the old file really is in the clear"
+        );
 
         // Nothing happens until it is asked for: appending again leaves the
         // old lines exactly where they were.
         hist.append(&rec(4, "ls", "/w", Some(0)));
-        assert!(fs::read_to_string(hist.path()).unwrap().contains("abcdef123456"));
+        assert!(fs::read_to_string(hist.path())
+            .unwrap()
+            .contains("abcdef123456"));
 
         let report = hist.redact_existing().unwrap();
         assert_eq!(report.scanned, 5);
         assert_eq!(report.redacted, 2);
-        assert_eq!(report.skipped, 1, "the unreadable line is counted, not silently dropped");
+        assert_eq!(
+            report.skipped, 1,
+            "the unreadable line is counted, not silently dropped"
+        );
 
         let after = fs::read_to_string(hist.path()).unwrap();
-        assert!(!after.contains("abcdef123456"), "the secret is gone:\n{after}");
+        assert!(
+            !after.contains("abcdef123456"),
+            "the secret is gone:\n{after}"
+        );
         assert!(!after.contains("hunter2"));
-        assert!(after.contains("cargo build --release"), "ordinary lines survive");
-        assert!(after.contains("{not json}"), "and so does what could not be parsed");
+        assert!(
+            after.contains("cargo build --release"),
+            "ordinary lines survive"
+        );
+        assert!(
+            after.contains("{not json}"),
+            "and so does what could not be parsed"
+        );
         assert!(!hist.path().with_extension("jsonl.redact.tmp").exists());
 
         // Still a readable history afterwards, minus the secrets.
@@ -1628,7 +1772,11 @@ mod tests {
         ];
         let ranked = rank_commands(
             &records,
-            &SuggestContext { cwd: Some("/work".into()), project_id: None, now_ms: now },
+            &SuggestContext {
+                cwd: Some("/work".into()),
+                project_id: None,
+                now_ms: now,
+            },
             10,
         );
         // The marker is ordinary text to the ranking: two identical masked
@@ -1663,12 +1811,18 @@ mod tests {
         fs::write(&tmp, "{\"ts\":1,\"terminal").unwrap();
         let interrupted = hist.query(&HistoryQuery::default());
         assert!(interrupted.total > 0, "the history is intact after a crash");
-        assert_eq!(interrupted.total, interrupted.scanned, "and holds no half record");
+        assert_eq!(
+            interrupted.total, interrupted.scanned,
+            "and holds no half record"
+        );
 
         for i in 200..400i64 {
             hist.append(&rec(i, &format!("cmd{i:04}"), "/work", Some(0)));
         }
-        assert!(!tmp.exists(), "the next compaction reuses and renames the temporary away");
+        assert!(
+            !tmp.exists(),
+            "the next compaction reuses and renames the temporary away"
+        );
         let page = hist.query(&HistoryQuery::default());
         assert_eq!(page.total, page.scanned);
         assert_eq!(page.records[0].command.as_deref(), Some("cmd0399"));

@@ -141,7 +141,8 @@ pub fn warp_launch_config_dir() -> Option<PathBuf> {
 
 /// Write `<name>.yaml` and return its path.
 pub fn write_warp_launch_config(name: &str, tabs: &[WarpTab]) -> Result<PathBuf, String> {
-    let dir = warp_launch_config_dir().ok_or("Cannot locate the Warp launch configuration folder")?;
+    let dir =
+        warp_launch_config_dir().ok_or("Cannot locate the Warp launch configuration folder")?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Cannot create {}: {}", dir.display(), e))?;
     let path = dir.join(format!("{}.yaml", name));
     std::fs::write(&path, warp_launch_config_yaml(name, tabs))
@@ -164,10 +165,15 @@ mod tests {
 
     #[test]
     fn builds_commands() {
-        let c = build_resume_command(AgentProvider::ClaudeCode, "93ab4258-5362", false, "C:\\x").unwrap();
+        let c = build_resume_command(AgentProvider::ClaudeCode, "93ab4258-5362", false, "C:\\x")
+            .unwrap();
         assert_eq!(c.command_line(), "claude --resume 93ab4258-5362");
-        let c = build_resume_command(AgentProvider::ClaudeCode, "93ab4258-5362", true, "C:\\x").unwrap();
-        assert_eq!(c.command_line(), "claude --resume 93ab4258-5362 --fork-session");
+        let c = build_resume_command(AgentProvider::ClaudeCode, "93ab4258-5362", true, "C:\\x")
+            .unwrap();
+        assert_eq!(
+            c.command_line(),
+            "claude --resume 93ab4258-5362 --fork-session"
+        );
         let c = build_resume_command(AgentProvider::Codex, "01a05322-b2c8", false, "/p").unwrap();
         assert_eq!(c.command_line(), "codex resume 01a05322-b2c8");
         let c = build_resume_command(AgentProvider::Codex, "01a05322-b2c8", true, "/p").unwrap();
@@ -189,6 +195,9 @@ mod tests {
         assert!(y.contains(r#"cwd: "C:\\Users\\Me\\Proj""#));
         assert!(y.contains(r#"title: "Dashboard \"agents\"""#));
         assert!(y.contains("- exec: \"claude --resume 93ab4258\""));
-        assert_eq!(warp_config_name("93ab4258-5362-418c"), "cortx-agent-93ab4258");
+        assert_eq!(
+            warp_config_name("93ab4258-5362-418c"),
+            "cortx-agent-93ab4258"
+        );
     }
 }

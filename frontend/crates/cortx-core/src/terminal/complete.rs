@@ -101,7 +101,11 @@ pub fn complete_path(cwd: &Path, fragment: &str, limit: usize) -> Vec<PathComple
         if is_dir {
             value.push(sep);
         }
-        out.push(PathCompletion { name, value, is_dir });
+        out.push(PathCompletion {
+            name,
+            value,
+            is_dir,
+        });
         if out.len() > DEFAULT_MAX_ENTRIES * 4 {
             break;
         }

@@ -63,7 +63,10 @@ mod opt_text_tests {
     fn create_path_flattens_blanks_to_none() {
         assert_eq!(opt_text(Some("  ".to_string())), None);
         assert_eq!(opt_text(None), None);
-        assert_eq!(opt_text(Some(" Active ".to_string())), Some("Active".to_string()));
+        assert_eq!(
+            opt_text(Some(" Active ".to_string())),
+            Some("Active".to_string())
+        );
     }
 }
 
@@ -313,7 +316,8 @@ where
 {
     use serde::de::IntoDeserializer;
     let raw = String::deserialize(deserializer)?;
-    let value: serde::de::value::StringDeserializer<serde::de::value::Error> = raw.into_deserializer();
+    let value: serde::de::value::StringDeserializer<serde::de::value::Error> =
+        raw.into_deserializer();
     Ok(T::deserialize(value).unwrap_or_default())
 }
 
@@ -2637,7 +2641,8 @@ mod tests {
         }"#;
         // `defaults` is a section ticket #64 removed: still in the JSON above,
         // so this also proves an older file loads.
-        let settings: AppSettings = serde_json::from_str(json).expect("unknown values must not fail the parse");
+        let settings: AppSettings =
+            serde_json::from_str(json).expect("unknown values must not fail the parse");
         assert_eq!(settings.terminal.preset, TerminalPreset::default());
         assert_eq!(settings.terminal.renderer, TerminalRenderer::default());
         assert_eq!(settings.terminal.cursor_style, CursorStyle::default());
@@ -2650,8 +2655,10 @@ mod tests {
     /// and a file that still has them reads as it always did.
     #[test]
     fn the_legacy_terminal_booleans_are_migrated_on_load() {
-        let old: TerminalConfig =
-            serde_json::from_str(r#"{ "notifyOnLongCommand": false, "dockUsesTerminalTheme": true }"#).unwrap();
+        let old: TerminalConfig = serde_json::from_str(
+            r#"{ "notifyOnLongCommand": false, "dockUsesTerminalTheme": true }"#,
+        )
+        .unwrap();
         assert_eq!(old.notify_when, Some(TerminalNotifyWhen::Never));
         assert_eq!(old.dock_theme, Some(DockThemeMode::Chrome));
         let json = serde_json::to_string(&old).unwrap();
@@ -2663,8 +2670,10 @@ mod tests {
         assert_eq!(again.dock_theme, Some(DockThemeMode::Chrome));
 
         // The default values of the booleans meant "nothing chosen".
-        let plain: TerminalConfig =
-            serde_json::from_str(r#"{ "notifyOnLongCommand": true, "dockUsesTerminalTheme": false }"#).unwrap();
+        let plain: TerminalConfig = serde_json::from_str(
+            r#"{ "notifyOnLongCommand": true, "dockUsesTerminalTheme": false }"#,
+        )
+        .unwrap();
         assert_eq!(plain.notify_when, None);
         assert_eq!(plain.dock_theme, None);
 
@@ -2681,7 +2690,10 @@ mod tests {
             r#"{ "terminal": { "notifyOnLongCommand": false }, "appearance": { "theme": "dark" } }"#,
         )
         .unwrap();
-        assert_eq!(settings.terminal.notify_when, Some(TerminalNotifyWhen::Never));
+        assert_eq!(
+            settings.terminal.notify_when,
+            Some(TerminalNotifyWhen::Never)
+        );
     }
 
     /// Ticket #39 / #41. There is no snapshot of `TerminalConfig::default()`
@@ -2728,8 +2740,16 @@ mod tests {
         }
         // Everything else is written, which is what makes the command a
         // complete answer for the settings the panel marks.
-        for present in ["scrollbackLines", "inputPosition", "redactSecrets", "tabDisplay"] {
-            assert!(written.contains_key(present), "{present} must be written by serde");
+        for present in [
+            "scrollbackLines",
+            "inputPosition",
+            "redactSecrets",
+            "tabDisplay",
+        ] {
+            assert!(
+                written.contains_key(present),
+                "{present} must be written by serde"
+            );
         }
     }
 
@@ -2739,7 +2759,10 @@ mod tests {
     /// which is what Linux used to get and which did nothing at all.
     #[test]
     fn a_fresh_install_launches_into_cortxs_own_terminal() {
-        assert_eq!(TerminalConfig::default().preset, TerminalPreset::CortxTerminal);
+        assert_eq!(
+            TerminalConfig::default().preset,
+            TerminalPreset::CortxTerminal
+        );
     }
 
     /// Ticket #38/#39: the dock's three modes, optional — absent when never

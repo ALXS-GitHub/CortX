@@ -232,8 +232,14 @@ pub fn image_of_block(block: &serde_json::Value) -> Option<AgentImage> {
     if data.len() > MAX_IMAGE_CHARS {
         return None;
     }
-    let media_type = source.get("media_type").and_then(|m| m.as_str()).unwrap_or("image/png");
-    Some(AgentImage { media_type: media_type.to_string(), data: data.to_string() })
+    let media_type = source
+        .get("media_type")
+        .and_then(|m| m.as_str())
+        .unwrap_or("image/png");
+    Some(AgentImage {
+        media_type: media_type.to_string(),
+        data: data.to_string(),
+    })
 }
 
 /// The images of a `tool_result.content` array.
@@ -636,7 +642,9 @@ impl AgentIndex {
                 .retain(AgentProvider::ClaudeCode, |k| present.contains(k));
             self.reload_live_registry(&claude_dir.join("sessions"));
         } else {
-            self.cache.write().retain(AgentProvider::ClaudeCode, |_| false);
+            self.cache
+                .write()
+                .retain(AgentProvider::ClaudeCode, |_| false);
             self.live.write().clear();
         }
 
@@ -913,8 +921,7 @@ impl AgentIndex {
                 if seen.contains(id) {
                     continue;
                 }
-                let path =
-                    claude_code::transcript_path_for(&projects_dir, &live_entry.cwd, id);
+                let path = claude_code::transcript_path_for(&projects_dir, &live_entry.cwd, id);
                 let placeholder = CacheEntry::placeholder(AgentProvider::ClaudeCode);
                 out.push(claude_code::build_session(
                     id,
@@ -984,9 +991,11 @@ impl AgentIndex {
         {
             let cache = self.cache.read();
             for (path, entry) in cache.iter(AgentProvider::ClaudeCode) {
-                let id = entry.summary.session_id.as_deref().or_else(|| {
-                    Path::new(path).file_stem().and_then(|s| s.to_str())
-                });
+                let id = entry
+                    .summary
+                    .session_id
+                    .as_deref()
+                    .or_else(|| Path::new(path).file_stem().and_then(|s| s.to_str()));
                 if id == Some(session_id) {
                     return Some((AgentProvider::ClaudeCode, PathBuf::from(path)));
                 }
@@ -1132,7 +1141,10 @@ impl AgentIndex {
     /// agent found in a terminal gets them — for the panes in GUI mode, whose
     /// agent CortX runs itself, outside any terminal (CORT-66). Keyed by
     /// session id; a session with neither is left out.
-    pub fn claude_session_labels(&self, ids: &[String]) -> HashMap<String, (Option<String>, Option<String>)> {
+    pub fn claude_session_labels(
+        &self,
+        ids: &[String],
+    ) -> HashMap<String, (Option<String>, Option<String>)> {
         if ids.is_empty() || !self.settings().claude_enabled {
             return HashMap::new();
         }
@@ -1157,10 +1169,7 @@ impl AgentIndex {
 
     /// Session titles (`ai-title`, `/rename`, `--name`) of the live sessions,
     /// read from the index cache in one pass.
-    fn claude_live_titles(
-        &self,
-        wanted: impl Fn(&str) -> bool,
-    ) -> HashMap<String, String> {
+    fn claude_live_titles(&self, wanted: impl Fn(&str) -> bool) -> HashMap<String, String> {
         let cache = self.cache.read();
         let mut out = HashMap::new();
         for (path, entry) in cache.iter(AgentProvider::ClaudeCode) {
@@ -1429,9 +1438,18 @@ mod tests {
 
     fn projects() -> Vec<(String, String)> {
         vec![
-            ("p-cortx".into(), r"C:\Users\Me\Desktop\Programmes\Perso\CortX".into()),
-            ("p-cortx-front".into(), r"C:\Users\Me\Desktop\Programmes\Perso\CortX\frontend".into()),
-            ("p-other".into(), r"C:\Users\Me\Desktop\Programmes\Perso\CortXtra".into()),
+            (
+                "p-cortx".into(),
+                r"C:\Users\Me\Desktop\Programmes\Perso\CortX".into(),
+            ),
+            (
+                "p-cortx-front".into(),
+                r"C:\Users\Me\Desktop\Programmes\Perso\CortX\frontend".into(),
+            ),
+            (
+                "p-other".into(),
+                r"C:\Users\Me\Desktop\Programmes\Perso\CortXtra".into(),
+            ),
         ]
     }
 
@@ -1444,8 +1462,11 @@ mod tests {
         );
         // Sub-folder: longest prefix wins.
         assert_eq!(
-            resolve_project(r"C:\Users\Me\Desktop\Programmes\Perso\CortX\frontend\src", &p)
-                .as_deref(),
+            resolve_project(
+                r"C:\Users\Me\Desktop\Programmes\Perso\CortX\frontend\src",
+                &p
+            )
+            .as_deref(),
             Some("p-cortx-front")
         );
         // Sibling with a common string prefix but no segment boundary.
@@ -1500,7 +1521,10 @@ mod tests {
         let (t, s) = pick_title(Some("  "), Some("Auto"), Some("prompt"), "id");
         assert_eq!((t.as_str(), s), ("Auto", AgentTitleSource::Auto));
         let (t, s) = pick_title(None, None, Some("a very\nlong   prompt"), "id");
-        assert_eq!((t.as_str(), s), ("a very long prompt", AgentTitleSource::FirstPrompt));
+        assert_eq!(
+            (t.as_str(), s),
+            ("a very long prompt", AgentTitleSource::FirstPrompt)
+        );
         let (t, s) = pick_title(None, None, None, "93ab4258");
         assert_eq!((t.as_str(), s), ("93ab4258", AgentTitleSource::FirstPrompt));
         // First prompt is truncated to TITLE_MAX_CHARS.
@@ -1608,7 +1632,10 @@ mod tests {
         assert_eq!(claude_agent.state, AgentState::Waiting);
         assert_eq!(claude_agent.session_id.as_deref(), Some(sid));
         // A derived name (`cortx-80`) is not a title: the ai-title wins.
-        assert_eq!(claude_agent.name.as_deref(), Some("Terminal agent statuses"));
+        assert_eq!(
+            claude_agent.name.as_deref(),
+            Some("Terminal agent statuses")
+        );
 
         let codex_agent = &agents[1];
         assert_eq!(codex_agent.terminal_id, "shell:two");
@@ -1635,7 +1662,10 @@ mod tests {
         let renamed = "dddd4444-0000-4000-8000-000000000004";
         std::fs::write(
             proj.join(format!("{}.jsonl", titled)),
-            format!("{{\"type\":\"ai-title\",\"aiTitle\":\"GUI parity\",\"sessionId\":\"{}\"}}\n", titled),
+            format!(
+                "{{\"type\":\"ai-title\",\"aiTitle\":\"GUI parity\",\"sessionId\":\"{}\"}}\n",
+                titled
+            ),
         )
         .unwrap();
         // `/rename` lands in the live registry first.
@@ -1648,13 +1678,26 @@ mod tests {
             ),
         )
         .unwrap();
-        let settings = AgentsSettings { claude_config_dir: Some(claude.to_string_lossy().to_string()), ..Default::default() };
+        let settings = AgentsSettings {
+            claude_config_dir: Some(claude.to_string_lossy().to_string()),
+            ..Default::default()
+        };
         let index = AgentIndex::new(settings, &runtime);
         index.refresh_all();
 
-        let labels = index.claude_session_labels(&[titled.to_owned(), renamed.to_owned(), "nope".to_owned()]);
-        assert_eq!(labels.get(titled).and_then(|l| l.0.as_deref()), Some("GUI parity"));
-        assert_eq!(labels.get(renamed).and_then(|l| l.0.as_deref()), Some("My session"));
+        let labels = index.claude_session_labels(&[
+            titled.to_owned(),
+            renamed.to_owned(),
+            "nope".to_owned(),
+        ]);
+        assert_eq!(
+            labels.get(titled).and_then(|l| l.0.as_deref()),
+            Some("GUI parity")
+        );
+        assert_eq!(
+            labels.get(renamed).and_then(|l| l.0.as_deref()),
+            Some("My session")
+        );
         assert!(!labels.contains_key("nope"));
         assert!(index.claude_session_labels(&[]).is_empty());
     }
@@ -1680,8 +1723,17 @@ mod tests {
         };
         std::fs::write(
             &transcript,
-            line("user", "u1", "\"Fix DEV-11 please\"", "2026-09-02T20:24:10.000Z")
-                + &line("assistant", "a1", "[{\"type\":\"text\",\"text\":\"Sure.\"}]", "2026-09-02T20:24:20.000Z"),
+            line(
+                "user",
+                "u1",
+                "\"Fix DEV-11 please\"",
+                "2026-09-02T20:24:10.000Z",
+            ) + &line(
+                "assistant",
+                "a1",
+                "[{\"type\":\"text\",\"text\":\"Sure.\"}]",
+                "2026-09-02T20:24:20.000Z",
+            ),
         )
         .unwrap();
         // Codex rollout + no sqlite => fallback to session_meta.
@@ -1699,15 +1751,25 @@ mod tests {
         let index = AgentIndex::new(settings.clone(), &runtime);
         index.refresh_all();
         let projects = vec![("p1".to_string(), r"C:\Users\Me\Proj\CortX".to_string())];
-        let sessions = index.list(&ListAgentSessionsOptions::default(), &projects, &HashMap::new());
+        let sessions = index.list(
+            &ListAgentSessionsOptions::default(),
+            &projects,
+            &HashMap::new(),
+        );
         assert_eq!(sessions.len(), 2, "{:#?}", sessions);
-        let claude_s = sessions.iter().find(|s| s.provider == AgentProvider::ClaudeCode).unwrap();
+        let claude_s = sessions
+            .iter()
+            .find(|s| s.provider == AgentProvider::ClaudeCode)
+            .unwrap();
         assert_eq!(claude_s.id, sid);
         assert_eq!(claude_s.project_id.as_deref(), Some("p1"));
         assert_eq!(claude_s.state, AgentState::Stopped);
         assert_eq!(claude_s.message_count, 2);
         assert_eq!(claude_s.ticket_refs, vec!["DEV-11"]);
-        let codex_s = sessions.iter().find(|s| s.provider == AgentProvider::Codex).unwrap();
+        let codex_s = sessions
+            .iter()
+            .find(|s| s.provider == AgentProvider::Codex)
+            .unwrap();
         assert_eq!(codex_s.title, "Hello codex");
         assert_eq!(codex_s.kind.as_deref(), Some("cli"));
         assert!(codex_s.project_id.is_none());
@@ -1715,7 +1777,10 @@ mod tests {
         // `sinceDays` filter drops stopped sessions older than the cutoff but
         // never live ones (the Codex rollout was just written => `running`).
         let recent = index.list(
-            &ListAgentSessionsOptions { since_days: Some(0), include_hidden: false },
+            &ListAgentSessionsOptions {
+                since_days: Some(0),
+                include_hidden: false,
+            },
             &projects,
             &HashMap::new(),
         );
@@ -1726,8 +1791,12 @@ mod tests {
         // Append a turn, then refresh only that path.
         {
             use std::io::Write;
-            let mut f = std::fs::OpenOptions::new().append(true).open(&transcript).unwrap();
-            f.write_all(line("user", "u2", "\"And #42\"", "2026-09-02T20:25:00.000Z").as_bytes()).unwrap();
+            let mut f = std::fs::OpenOptions::new()
+                .append(true)
+                .open(&transcript)
+                .unwrap();
+            f.write_all(line("user", "u2", "\"And #42\"", "2026-09-02T20:25:00.000Z").as_bytes())
+                .unwrap();
         }
         assert!(index.refresh_paths(&[transcript.clone()]));
         let s = index.session(sid, &projects, &HashMap::new()).unwrap();
@@ -1735,33 +1804,58 @@ mod tests {
         assert_eq!(s.last_user_prompt.as_deref(), Some("And #42"));
 
         // Transcript pagination: end=None, limit=2 => last two messages.
-        let page = index.transcript(sid, &AgentTranscriptQuery { end: None, limit: 2 }).unwrap();
+        let page = index
+            .transcript(
+                sid,
+                &AgentTranscriptQuery {
+                    end: None,
+                    limit: 2,
+                },
+            )
+            .unwrap();
         assert_eq!(page.total_messages, 3);
         assert_eq!(page.offset, 1);
         assert!(page.has_more);
         assert_eq!(page.messages.len(), 2);
-        let page0 = index.transcript(sid, &AgentTranscriptQuery { end: Some(1), limit: 2 }).unwrap();
+        let page0 = index
+            .transcript(
+                sid,
+                &AgentTranscriptQuery {
+                    end: Some(1),
+                    limit: 2,
+                },
+            )
+            .unwrap();
         assert_eq!(page0.offset, 0);
         assert!(!page0.has_more);
         assert_eq!(page0.messages.len(), 1);
 
         // Annotations: override project + custom name; hidden filtered.
         let mut ann = HashMap::new();
-        ann.insert(sid.to_string(), AgentAnnotations {
-            custom_name: Some("My run".into()),
-            project_id_override: Some("p9".into()),
-            hidden: true,
-            ..Default::default()
-        });
+        ann.insert(
+            sid.to_string(),
+            AgentAnnotations {
+                custom_name: Some("My run".into()),
+                project_id_override: Some("p9".into()),
+                hidden: true,
+                ..Default::default()
+            },
+        );
         let s = index.session(sid, &projects, &ann).unwrap();
         assert_eq!(s.title, "My run");
         assert_eq!(s.title_source, AgentTitleSource::Custom);
         assert_eq!(s.project_id.as_deref(), Some("p9"));
-        assert!(index.list(&ListAgentSessionsOptions::default(), &projects, &ann).iter().all(|s| s.id != sid));
+        assert!(index
+            .list(&ListAgentSessionsOptions::default(), &projects, &ann)
+            .iter()
+            .all(|s| s.id != sid));
 
         // Resume command.
         let cmd = index.resume_command(sid, true).unwrap();
-        assert_eq!(cmd.command_line(), format!("claude --resume {} --fork-session", sid));
+        assert_eq!(
+            cmd.command_line(),
+            format!("claude --resume {} --fork-session", sid)
+        );
         assert_eq!(cmd.cwd, r"C:\Users\Me\Proj\CortX");
 
         // A second index instance reuses the persisted cache (no rescan needed).
@@ -1793,10 +1887,23 @@ mod tests {
         assert_eq!(v["toolId"], "t1");
         assert_eq!(v["isError"], false);
         assert!(v.get("name").is_none());
-        let image = serde_json::to_value(AgentPart::Image { media_type: "image/png".into(), data: "AAA".into() }).unwrap();
-        assert_eq!(image, serde_json::json!({ "type": "image", "mediaType": "image/png", "data": "AAA" }));
+        let image = serde_json::to_value(AgentPart::Image {
+            media_type: "image/png".into(),
+            data: "AAA".into(),
+        })
+        .unwrap();
+        assert_eq!(
+            image,
+            serde_json::json!({ "type": "image", "mediaType": "image/png", "data": "AAA" })
+        );
         let block = serde_json::json!({ "type": "image", "source": { "type": "base64", "media_type": "image/jpeg", "data": "QQ==" } });
-        assert_eq!(images_of_content(Some(&serde_json::json!([block, { "type": "text", "text": "x" }]))).len(), 1);
+        assert_eq!(
+            images_of_content(Some(
+                &serde_json::json!([block, { "type": "text", "text": "x" }])
+            ))
+            .len(),
+            1
+        );
         assert_eq!(
             serde_json::to_value(AgentProvider::ClaudeCode).unwrap(),
             "claude-code"
@@ -1809,7 +1916,10 @@ mod tests {
         assert!(s.claude_enabled && s.codex_enabled);
         assert_eq!(s.codex_live_threshold_minutes, 5);
         assert_eq!(s.recent_days, 7);
-        let a: AgentAnnotations = serde_json::from_str(r#"{"tags":[],"pinned":true,"hidden":false,"updatedAt":"2026-01-01T00:00:00Z"}"#).unwrap();
+        let a: AgentAnnotations = serde_json::from_str(
+            r#"{"tags":[],"pinned":true,"hidden":false,"updatedAt":"2026-01-01T00:00:00Z"}"#,
+        )
+        .unwrap();
         assert!(a.pinned);
     }
 }

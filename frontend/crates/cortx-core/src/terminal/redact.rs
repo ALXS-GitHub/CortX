@@ -467,10 +467,7 @@ fn collect_named_spans(line: &str, spans: &mut Vec<(usize, usize)>) {
                     .or_else(|| rest.strip_prefix("Env:"))
                     .or_else(|| rest.strip_prefix("ENV:"));
                 if let Some(name) = name {
-                    if is_secret_name(name)
-                        && i + 2 < range.end
-                        && raw(line, toks[i + 1]) == "="
-                    {
+                    if is_secret_name(name) && i + 2 < range.end && raw(line, toks[i + 1]) == "=" {
                         let v = toks[i + 2];
                         push_value(line, v.start, v.end, spans);
                         i += 3;
@@ -487,7 +484,10 @@ fn collect_named_spans(line: &str, spans: &mut Vec<(usize, usize)>) {
 
             // --- `Authorization: Bearer …` inside an argument ---------------
             let after_header_flag = i > range.start
-                && matches!(raw(line, toks[i - 1]), "-H" | "--header" | "-b" | "--cookie");
+                && matches!(
+                    raw(line, toks[i - 1]),
+                    "-H" | "--header" | "-b" | "--cookie"
+                );
             header_spans(line, t, after_header_flag, spans);
 
             // --- URLs -------------------------------------------------------
@@ -796,7 +796,10 @@ mod tests {
     /// `redact`, asserting the line really did change.
     fn hide(line: &str) -> String {
         let out = redact(line);
-        assert!(matches!(&out, Cow::Owned(_)), "nothing was masked in: {line}");
+        assert!(
+            matches!(&out, Cow::Owned(_)),
+            "nothing was masked in: {line}"
+        );
         out.into_owned()
     }
 
@@ -828,10 +831,19 @@ mod tests {
             hide("export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMIK7MDENGbPxRfiCYEXAMPLEKEY"),
             format!("export AWS_SECRET_ACCESS_KEY={M}")
         );
-        assert_eq!(hide("export GITHUB_TOKEN=abcdef123456"), format!("export GITHUB_TOKEN={M}"));
+        assert_eq!(
+            hide("export GITHUB_TOKEN=abcdef123456"),
+            format!("export GITHUB_TOKEN={M}")
+        );
         // Quotes come off with the value.
-        assert_eq!(hide(r#"export DB_PASSWORD="hunter2""#), format!("export DB_PASSWORD={M}"));
-        assert_eq!(hide("export API_KEY='hunter2'"), format!("export API_KEY={M}"));
+        assert_eq!(
+            hide(r#"export DB_PASSWORD="hunter2""#),
+            format!("export DB_PASSWORD={M}")
+        );
+        assert_eq!(
+            hide("export API_KEY='hunter2'"),
+            format!("export API_KEY={M}")
+        );
         // A bare assignment with no `export` at all.
         assert_eq!(hide("STRIPE_SECRET=whatever"), format!("STRIPE_SECRET={M}"));
         // An environment prefix in front of a command: the command survives.
@@ -840,7 +852,10 @@ mod tests {
             format!("NPM_TOKEN={M} npm publish --access public")
         );
         // Windows `cmd`.
-        assert_eq!(hide("set API_TOKEN=abcdef123456"), format!("set API_TOKEN={M}"));
+        assert_eq!(
+            hide("set API_TOKEN=abcdef123456"),
+            format!("set API_TOKEN={M}")
+        );
         // A dotted name, as `git config` and `helm --set` spell them.
         assert_eq!(
             hide("helm install app . --set db.password=hunter2"),
@@ -854,29 +869,59 @@ mod tests {
             hide(&format!("set -x GITHUB_TOKEN {}", fake_gh_token())),
             format!("set -x GITHUB_TOKEN {M}")
         );
-        assert_eq!(hide("set -gx OPENAI_API_KEY abcdef123456"), format!("set -gx OPENAI_API_KEY {M}"));
+        assert_eq!(
+            hide("set -gx OPENAI_API_KEY abcdef123456"),
+            format!("set -gx OPENAI_API_KEY {M}")
+        );
         assert_eq!(
             hide(r#"$env:GITHUB_TOKEN = "abcdef123456""#),
             format!("$env:GITHUB_TOKEN = {M}")
         );
-        assert_eq!(hide(r#"$env:API_KEY="abcdef123456""#), format!("$env:API_KEY={M}"));
-        assert_eq!(hide("setx CORTX_SECRET abcdef123456"), format!("setx CORTX_SECRET {M}"));
+        assert_eq!(
+            hide(r#"$env:API_KEY="abcdef123456""#),
+            format!("$env:API_KEY={M}")
+        );
+        assert_eq!(
+            hide("setx CORTX_SECRET abcdef123456"),
+            format!("setx CORTX_SECRET {M}")
+        );
     }
 
     #[test]
     fn flags_long_short_and_glued() {
-        assert_eq!(hide("gh auth login --token abcdef123456"), format!("gh auth login --token {M}"));
-        assert_eq!(hide("mytool --token=abcdef123456"), format!("mytool --token={M}"));
-        assert_eq!(hide("mytool --password hunter2"), format!("mytool --password {M}"));
-        assert_eq!(hide("mytool --api-key abcdef123456"), format!("mytool --api-key {M}"));
-        assert_eq!(hide("mytool --secret abcdef123456"), format!("mytool --secret {M}"));
+        assert_eq!(
+            hide("gh auth login --token abcdef123456"),
+            format!("gh auth login --token {M}")
+        );
+        assert_eq!(
+            hide("mytool --token=abcdef123456"),
+            format!("mytool --token={M}")
+        );
+        assert_eq!(
+            hide("mytool --password hunter2"),
+            format!("mytool --password {M}")
+        );
+        assert_eq!(
+            hide("mytool --api-key abcdef123456"),
+            format!("mytool --api-key {M}")
+        );
+        assert_eq!(
+            hide("mytool --secret abcdef123456"),
+            format!("mytool --secret {M}")
+        );
         assert_eq!(
             hide("vault login --client-secret=abcdef123456"),
             format!("vault login --client-secret={M}")
         );
         // `-p` glued, only where it means a password.
-        assert_eq!(hide("mysql -uroot -phunter2 mydb"), format!("mysql -uroot -p{M} mydb"));
-        assert_eq!(hide("redis-cli -a hunter2 ping"), format!("redis-cli -a {M} ping"));
+        assert_eq!(
+            hide("mysql -uroot -phunter2 mydb"),
+            format!("mysql -uroot -p{M} mydb")
+        );
+        assert_eq!(
+            hide("redis-cli -a hunter2 ping"),
+            format!("redis-cli -a {M} ping")
+        );
         // `docker login -p` is scoped to the `login` subcommand.
         assert_eq!(
             hide("docker login -u alexis -p hunter2 ghcr.io"),
@@ -941,8 +986,14 @@ mod tests {
             let out = hide(case);
             assert!(out.contains(M), "{case} -> {out}");
             // The command word is never eaten by a shape rule.
-            assert!(out.starts_with(case.split(' ').next().unwrap()), "{case} -> {out}");
-            assert!(!out.contains("0000"), "nothing of the value survives: {out}");
+            assert!(
+                out.starts_with(case.split(' ').next().unwrap()),
+                "{case} -> {out}"
+            );
+            assert!(
+                !out.contains("0000"),
+                "nothing of the value survives: {out}"
+            );
         }
         assert_eq!(hide("echo AKIAIOSFODNN7EXAMPLE"), format!("echo {M}"));
     }
@@ -953,7 +1004,10 @@ mod tests {
         let out = hide(line);
         assert!(!out.contains("AAAA0000BBBB"), "{out}");
         assert!(!out.contains("BEGIN RSA PRIVATE KEY"), "{out}");
-        assert!(out.ends_with("> k.pem"), "the rest of the line is intact: {out}");
+        assert!(
+            out.ends_with("> k.pem"),
+            "the rest of the line is intact: {out}"
+        );
         // An unterminated paste is masked to the end of the line.
         let open = "echo -----BEGIN OPENSSH PRIVATE KEY-----b3BlbnNzaC1rZXktdjEAAAAA";
         assert_eq!(hide(open), format!("echo {M}"));
@@ -1066,7 +1120,13 @@ mod tests {
 
     #[test]
     fn bash_set_options_are_not_assignments() {
-        for line in ["set -e", "set -euo pipefail", "set -x", "set +x", "set -o vi"] {
+        for line in [
+            "set -e",
+            "set -euo pipefail",
+            "set -x",
+            "set +x",
+            "set -o vi",
+        ] {
             keep(line);
         }
     }
@@ -1128,11 +1188,17 @@ mod tests {
         // Nothing a shell would read as a redirection, a glob or an expansion:
         // these lines come back as ghost text and can be accepted and run.
         for c in ['<', '>', '*', '?', '$', '`', '|', '&', ';', '(', ')'] {
-            assert!(!out.contains(c), "the marker must be inert, found {c:?} in {out}");
+            assert!(
+                !out.contains(c),
+                "the marker must be inert, found {c:?} in {out}"
+            );
         }
         // The half that makes the record useful is still there.
         assert!(out.starts_with("export GITHUB_TOKEN="));
-        assert!(out.contains('\u{2022}'), "one character is enough to grep for");
+        assert!(
+            out.contains('\u{2022}'),
+            "one character is enough to grep for"
+        );
     }
 
     #[test]

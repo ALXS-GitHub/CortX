@@ -26,9 +26,10 @@ pub fn parse_help_output(help_text: &str) -> Vec<ScriptParameter> {
         &format!(r"^[ \t]{{1,8}}(-[a-zA-Z0-9])(?:[ \t]*,?[ \t]*(--[\w][\w-]*))?(?:[ \t]+(?:=[ \t]*)?({value_hint}))?(?:[ \t]{{2,}}(.+))?$")
     ).unwrap();
 
-    let long_only_re = Regex::new(
-        &format!(r"^[ \t]{{2,}}(--[\w][\w-]*)(?:[ \t]+(?:=[ \t]*)?({value_hint}))?(?:[ \t]{{2,}}(.+))?$")
-    ).unwrap();
+    let long_only_re = Regex::new(&format!(
+        r"^[ \t]{{2,}}(--[\w][\w-]*)(?:[ \t]+(?:=[ \t]*)?({value_hint}))?(?:[ \t]{{2,}}(.+))?$"
+    ))
+    .unwrap();
 
     // Continuation line: starts with lots of whitespace, no dashes
     let continuation_re = Regex::new(r"^[ \t]{10,}(\S.*)$").unwrap();
@@ -38,9 +39,8 @@ pub fn parse_help_output(help_text: &str) -> Vec<ScriptParameter> {
 
     // Positional argument line: "  argname             Description text"
     // Must be a simple word (no dashes) followed by enough spacing and a description
-    let positional_re = Regex::new(
-        r"^[ \t]{2,8}([a-zA-Z][a-zA-Z0-9_-]*)(?:[ \t]{2,}(.+))?$"
-    ).unwrap();
+    let positional_re =
+        Regex::new(r"^[ \t]{2,8}([a-zA-Z][a-zA-Z0-9_-]*)(?:[ \t]{2,}(.+))?$").unwrap();
 
     let mut in_positional_section = false;
     let mut i = 0;
@@ -288,8 +288,11 @@ fn detect_nargs(value_hint: Option<&str>) -> Option<String> {
         return Some("+".to_string());
     }
     // Multiple uppercase words without brackets → fixed nargs  e.g. "MIN MAX"
-    let words: Vec<&str> = hint.split_whitespace()
-        .filter(|w| w.chars().next().map_or(false, |c| c.is_ascii_uppercase()) && !w.starts_with('['))
+    let words: Vec<&str> = hint
+        .split_whitespace()
+        .filter(|w| {
+            w.chars().next().map_or(false, |c| c.is_ascii_uppercase()) && !w.starts_with('[')
+        })
         .collect();
     if words.len() > 1 {
         return Some(words.len().to_string());
@@ -312,7 +315,11 @@ fn derive_name(long: Option<&str>, short: Option<&str>) -> String {
 /// `is_positional` indicates a positional argument (no flags), where description
 /// hints are used to infer the type. For flag-based options without a value hint,
 /// the type is always Bool.
-fn deduce_type(value_hint: Option<&str>, description: Option<&str>, is_positional: bool) -> (ScriptParamType, bool) {
+fn deduce_type(
+    value_hint: Option<&str>,
+    description: Option<&str>,
+    is_positional: bool,
+) -> (ScriptParamType, bool) {
     let has_value = value_hint.is_some();
 
     if !has_value {
@@ -320,10 +327,16 @@ fn deduce_type(value_hint: Option<&str>, description: Option<&str>, is_positiona
             // For positional args, use description to guess the type
             if let Some(desc) = description {
                 let desc_lower = desc.to_lowercase();
-                if desc_lower.contains("number") || desc_lower.contains("count") || desc_lower.contains("port") {
+                if desc_lower.contains("number")
+                    || desc_lower.contains("count")
+                    || desc_lower.contains("port")
+                {
                     return (ScriptParamType::Number, true);
                 }
-                if desc_lower.contains("path") || desc_lower.contains("directory") || desc_lower.contains("file") {
+                if desc_lower.contains("path")
+                    || desc_lower.contains("directory")
+                    || desc_lower.contains("file")
+                {
                     return (ScriptParamType::Path, true);
                 }
             }
@@ -344,9 +357,7 @@ fn deduce_type(value_hint: Option<&str>, description: Option<&str>, is_positiona
         "NUM" | "NUMBER" | "COUNT" | "N" | "PORT" | "INT" | "INTEGER" => {
             (ScriptParamType::Number, true)
         }
-        "FILE" | "PATH" | "DIR" | "DIRECTORY" | "FOLDER" => {
-            (ScriptParamType::Path, true)
-        }
+        "FILE" | "PATH" | "DIR" | "DIRECTORY" | "FOLDER" => (ScriptParamType::Path, true),
         _ => (ScriptParamType::String, true),
     }
 }
@@ -356,13 +367,13 @@ fn extract_default(description: Option<&str>) -> Option<String> {
     let desc = description?;
     // Match patterns like: (default: value), [default: value], (default: val1 val2)
     // Require opening bracket to avoid matching "Default number..." as a default value
-    let default_re = Regex::new(
-        r#"(?i)(?:\(|\[)\s*defaults?\s*[:=]\s*['"]?([^'"\)\]]+?)['"]?\s*(?:\)|\])"#
-    ).unwrap();
+    let default_re =
+        Regex::new(r#"(?i)(?:\(|\[)\s*defaults?\s*[:=]\s*['"]?([^'"\)\]]+?)['"]?\s*(?:\)|\])"#)
+            .unwrap();
 
-    default_re.captures(desc).map(|caps| {
-        caps.get(1).unwrap().as_str().trim().to_string()
-    })
+    default_re
+        .captures(desc)
+        .map(|caps| caps.get(1).unwrap().as_str().trim().to_string())
 }
 
 /// Extract the subcommands listed in a `--help` page (#17).
@@ -387,9 +398,10 @@ pub fn parse_help_subcommands(help_text: &str) -> Vec<(String, Option<String>)> 
     // npm lists its commands as a wrapped, comma-separated run of bare names
     // ("access, adduser, audit, ..."). Two names or more, so a wrapped
     // description line can't be mistaken for one.
-    let bare_list_re =
-        Regex::new(r"^[a-zA-Z][a-zA-Z0-9_.:+-]*(?:[ \t]*,[ \t]*[a-zA-Z][a-zA-Z0-9_.:+-]*)+[ \t]*,?$")
-            .unwrap();
+    let bare_list_re = Regex::new(
+        r"^[a-zA-Z][a-zA-Z0-9_.:+-]*(?:[ \t]*,[ \t]*[a-zA-Z][a-zA-Z0-9_.:+-]*)+[ \t]*,?$",
+    )
+    .unwrap();
 
     let mut out: Vec<(String, Option<String>)> = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -408,7 +420,8 @@ pub fn parse_help_subcommands(help_text: &str) -> Vec<(String, Option<String>)> 
             // mentions commands, and closes it when it introduces something
             // else (`Options:`, `Examples:`, ...). Anything else (git's group
             // titles) leaves the current state alone.
-            if lower.contains("command") && (lower.ends_with(':') || lower.ends_with("situations:")) {
+            if lower.contains("command") && (lower.ends_with(':') || lower.ends_with("situations:"))
+            {
                 in_section = true;
             } else if lower.ends_with(':') {
                 in_section = false;
@@ -456,7 +469,6 @@ pub fn parse_help_subcommands(help_text: &str) -> Vec<(String, Option<String>)> 
     }
     out
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -508,7 +520,13 @@ options:
         let params = parse_help_output(help);
 
         // Should find: directory (positional), help, exclude, files
-        assert_eq!(params.len(), 4, "Expected 4 params, got {}: {:?}", params.len(), params.iter().map(|p| &p.name).collect::<Vec<_>>());
+        assert_eq!(
+            params.len(),
+            4,
+            "Expected 4 params, got {}: {:?}",
+            params.len(),
+            params.iter().map(|p| &p.name).collect::<Vec<_>>()
+        );
 
         // Positional argument
         let directory = params.iter().find(|p| p.name == "directory").unwrap();
@@ -516,11 +534,19 @@ options:
         assert!(directory.short_flag.is_none());
         assert!(directory.long_flag.is_none());
         assert!(directory.required);
-        assert!(directory.description.as_deref().unwrap().contains("root directory"));
+        assert!(directory
+            .description
+            .as_deref()
+            .unwrap()
+            .contains("root directory"));
 
         let exclude = params.iter().find(|p| p.name == "exclude").unwrap();
         assert_eq!(exclude.long_flag.as_deref(), Some("--exclude"));
-        assert!(exclude.description.as_deref().unwrap().contains("folders to exclude"));
+        assert!(exclude
+            .description
+            .as_deref()
+            .unwrap()
+            .contains("folders to exclude"));
 
         let files = params.iter().find(|p| p.name == "files").unwrap();
         assert_eq!(files.param_type, ScriptParamType::Bool); // flag with no value hint = bool
@@ -543,7 +569,13 @@ options:
 "#;
         let params = parse_help_output(help);
 
-        assert_eq!(params.len(), 4, "Expected 4 params, got {}: {:?}", params.len(), params.iter().map(|p| &p.name).collect::<Vec<_>>());
+        assert_eq!(
+            params.len(),
+            4,
+            "Expected 4 params, got {}: {:?}",
+            params.len(),
+            params.iter().map(|p| &p.name).collect::<Vec<_>>()
+        );
 
         let source = params.iter().find(|p| p.name == "source").unwrap();
         assert!(source.required);
@@ -587,35 +619,57 @@ options:
         let params = parse_help_output(help);
 
         // --players with nargs='+' (PLAYER [PLAYER ...])
-        let players = params.iter().find(|p| p.name == "players").expect("players param not found");
+        let players = params
+            .iter()
+            .find(|p| p.name == "players")
+            .expect("players param not found");
         assert_eq!(players.long_flag.as_deref(), Some("--players"));
         assert_eq!(players.param_type, ScriptParamType::String);
         assert_eq!(players.nargs.as_deref(), Some("+"));
-        assert!(players.description.as_deref().unwrap().contains("Players for this session"));
+        assert!(players
+            .description
+            .as_deref()
+            .unwrap()
+            .contains("Players for this session"));
 
         // --speed-range with nargs=2 (MIN MAX)
-        let speed_range = params.iter().find(|p| p.name == "speed_range").expect("speed_range param not found");
+        let speed_range = params
+            .iter()
+            .find(|p| p.name == "speed_range")
+            .expect("speed_range param not found");
         assert_eq!(speed_range.long_flag.as_deref(), Some("--speed-range"));
         assert_eq!(speed_range.nargs.as_deref(), Some("2"));
         assert_eq!(speed_range.default_value.as_deref(), Some("0 150"));
 
         // --nb-impostor with single value N
-        let nb_impostor = params.iter().find(|p| p.name == "nb_impostor").expect("nb_impostor param not found");
+        let nb_impostor = params
+            .iter()
+            .find(|p| p.name == "nb_impostor")
+            .expect("nb_impostor param not found");
         assert_eq!(nb_impostor.long_flag.as_deref(), Some("--nb-impostor"));
         assert_eq!(nb_impostor.param_type, ScriptParamType::Number);
         assert_eq!(nb_impostor.default_value.as_deref(), Some("1"));
         assert!(nb_impostor.nargs.is_none());
 
         // --special-impostor-odds JSON
-        let odds = params.iter().find(|p| p.name == "special_impostor_odds").expect("special_impostor_odds param not found");
+        let odds = params
+            .iter()
+            .find(|p| p.name == "special_impostor_odds")
+            .expect("special_impostor_odds param not found");
         assert_eq!(odds.param_type, ScriptParamType::String);
 
         // --player-list (bool flag)
-        let player_list = params.iter().find(|p| p.name == "player_list").expect("player_list param not found");
+        let player_list = params
+            .iter()
+            .find(|p| p.name == "player_list")
+            .expect("player_list param not found");
         assert_eq!(player_list.param_type, ScriptParamType::Bool);
 
         // --dry-run (bool flag)
-        let dry_run = params.iter().find(|p| p.name == "dry_run").expect("dry_run param not found");
+        let dry_run = params
+            .iter()
+            .find(|p| p.name == "dry_run")
+            .expect("dry_run param not found");
         assert_eq!(dry_run.param_type, ScriptParamType::Bool);
     }
 

@@ -16,7 +16,8 @@ use std::path::{Path, PathBuf};
 const MAX_SNAPSHOT_BYTES: usize = 256 * 1024;
 
 /// Separator written between the restored tail and the new shell's output.
-pub const RESTORE_SEPARATOR: &[u8] = b"\r\n\x1b[2m\xe2\x94\x80\xe2\x94\x80 restored session \xe2\x94\x80\xe2\x94\x80\x1b[0m\r\n";
+pub const RESTORE_SEPARATOR: &[u8] =
+    b"\r\n\x1b[2m\xe2\x94\x80\xe2\x94\x80 restored session \xe2\x94\x80\xe2\x94\x80\x1b[0m\r\n";
 
 pub fn snapshots_dir(runtime_dir: &Path) -> PathBuf {
     runtime_dir.join("terminal-snapshots")
@@ -121,7 +122,9 @@ pub fn save_all(hub: &TerminalHub, runtime_dir: &Path, ids: Option<&[String]>, m
 
 /// Read (and keep) a snapshot.
 pub fn load(runtime_dir: &Path, terminal_id: &str) -> Option<Vec<u8>> {
-    fs::read(file_for(runtime_dir, terminal_id)).ok().filter(|b| !b.is_empty())
+    fs::read(file_for(runtime_dir, terminal_id))
+        .ok()
+        .filter(|b| !b.is_empty())
 }
 
 pub fn remove(runtime_dir: &Path, terminal_id: &str) {
@@ -162,7 +165,10 @@ mod tests {
         hub.push("shell:a", b"hello\nworld\n");
         hub.push("shell:b", b"x\n");
         save_all(&hub, &dir, None, 200);
-        assert_eq!(load(&dir, "shell:a").as_deref(), Some(&b"hello\nworld\n"[..]));
+        assert_eq!(
+            load(&dir, "shell:a").as_deref(),
+            Some(&b"hello\nworld\n"[..])
+        );
         prune_except(&dir, &["shell:a".to_string()]);
         assert!(load(&dir, "shell:b").is_none());
         remove(&dir, "shell:a");

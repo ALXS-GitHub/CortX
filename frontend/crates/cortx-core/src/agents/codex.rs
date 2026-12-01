@@ -105,7 +105,8 @@ pub fn load_threads(codex_dir: &Path) -> Result<Vec<CodexThread>, String> {
     .map_err(|e| format!("{}: {}", db.display(), e))?;
     let _ = conn.busy_timeout(std::time::Duration::from_millis(750));
 
-    const FULL: &str = "SELECT id, rollout_path, cwd, title, name, first_user_message, git_branch, \
+    const FULL: &str =
+        "SELECT id, rollout_path, cwd, title, name, first_user_message, git_branch, \
         model, cli_version, source, created_at, updated_at, created_at_ms, updated_at_ms \
         FROM threads WHERE archived = 0";
     // Older schemas: no name / model / *_ms columns.
@@ -146,7 +147,10 @@ pub fn load_threads(codex_dir: &Path) -> Result<Vec<CodexThread>, String> {
     match read(FULL) {
         Ok(t) => Ok(t),
         Err(e) => {
-            log::info!("Codex threads: full query failed ({}), trying minimal schema", e);
+            log::info!(
+                "Codex threads: full query failed ({}), trying minimal schema",
+                e
+            );
             read(MINIMAL).map_err(|e| format!("{}: {}", db.display(), e))
         }
     }
@@ -307,10 +311,7 @@ fn is_context_injection(text: &str) -> bool {
     if !t.starts_with('<') {
         return false;
     }
-    let tag: String = t[1..]
-        .chars()
-        .take_while(|c| *c != '>')
-        .collect();
+    let tag: String = t[1..].chars().take_while(|c| *c != '>').collect();
     !tag.is_empty()
         && tag.len() < 64
         && tag
@@ -750,13 +751,19 @@ mod tests {
         for l in FIXTURE.lines().filter(|l| !l.is_empty()) {
             update_summary(&mut s, l);
         }
-        assert_eq!(s.session_id.as_deref(), Some("01a05322-b2c8-7861-960f-dde9cdbc9a60"));
+        assert_eq!(
+            s.session_id.as_deref(),
+            Some("01a05322-b2c8-7861-960f-dde9cdbc9a60")
+        );
         assert_eq!(s.cwd.as_deref(), Some(r"C:\Users\Me\Proj\Fruits"));
         assert_eq!(s.version.as_deref(), Some("0.147.0"));
         assert_eq!(s.kind.as_deref(), Some("exec"));
         assert_eq!(s.git_branch.as_deref(), Some("main"));
         assert_eq!(s.model.as_deref(), Some("gpt-x"));
-        assert_eq!(s.first_prompt.as_deref(), Some("Generate ONE image for ticket FR-12"));
+        assert_eq!(
+            s.first_prompt.as_deref(),
+            Some("Generate ONE image for ticket FR-12")
+        );
         assert_eq!(s.last_assistant_text.as_deref(), Some("Saved icon."));
         // response_item messages: 1 user (context injection skipped) + 1 assistant.
         assert_eq!(s.message_count, 2);
@@ -813,7 +820,9 @@ mod tests {
             }
             other => panic!("{:?}", other),
         }
-        assert!(matches!(&msgs[4].parts[0], AgentPart::Reasoning { text } if text == "Thinking about it"));
+        assert!(
+            matches!(&msgs[4].parts[0], AgentPart::Reasoning { text } if text == "Thinking about it")
+        );
         match &msgs[4].parts[1] {
             AgentPart::ToolCall { input, name, .. } => {
                 assert_eq!(name, "wait");
@@ -861,7 +870,9 @@ mod tests {
         std::fs::write(dir.path().join("state_10.sqlite"), "").unwrap();
         std::fs::write(dir.path().join("state_10.sqlite-wal"), "").unwrap();
         std::fs::write(dir.path().join("logs_2.sqlite"), "").unwrap();
-        assert!(find_state_db(dir.path()).unwrap().ends_with("state_10.sqlite"));
+        assert!(find_state_db(dir.path())
+            .unwrap()
+            .ends_with("state_10.sqlite"));
         assert!(load_threads(dir.path()).is_err());
     }
 }

@@ -1,9 +1,9 @@
 use crate::agents::AgentAnnotations;
 use crate::models::*;
-use std::collections::HashMap;
 use directories::ProjectDirs;
 use fs2::FileExt;
 use parking_lot::RwLock;
+use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::Write as IoWrite;
 use std::path::{Path, PathBuf};
@@ -269,11 +269,7 @@ impl Storage {
     // Services (within projects)
     // ========================================================================
 
-    pub fn add_service(
-        &self,
-        project_id: &str,
-        service: Service,
-    ) -> Result<Service, StorageError> {
+    pub fn add_service(&self, project_id: &str, service: Service) -> Result<Service, StorageError> {
         let service_clone = service.clone();
         {
             let mut projects = self.projects.write();
@@ -350,11 +346,7 @@ impl Storage {
     // Scripts (within projects)
     // ========================================================================
 
-    pub fn add_script(
-        &self,
-        project_id: &str,
-        script: Script,
-    ) -> Result<Script, StorageError> {
+    pub fn add_script(&self, project_id: &str, script: Script) -> Result<Script, StorageError> {
         let script_clone = script.clone();
         {
             let mut projects = self.projects.write();
@@ -489,10 +481,7 @@ impl Storage {
             .cloned()
     }
 
-    pub fn create_global_script(
-        &self,
-        script: GlobalScript,
-    ) -> Result<GlobalScript, StorageError> {
+    pub fn create_global_script(&self, script: GlobalScript) -> Result<GlobalScript, StorageError> {
         {
             let mut scripts = self.global_scripts.write();
             scripts.push(script.clone());
@@ -558,10 +547,7 @@ impl Storage {
         self.tag_definitions.read().clone()
     }
 
-    pub fn create_tag_definition(
-        &self,
-        def: TagDefinition,
-    ) -> Result<TagDefinition, StorageError> {
+    pub fn create_tag_definition(&self, def: TagDefinition) -> Result<TagDefinition, StorageError> {
         {
             let mut defs = self.tag_definitions.write();
             // Prevent duplicate names (case-insensitive)
@@ -627,15 +613,15 @@ impl Storage {
 
     fn save_execution_history(&self) -> Result<(), StorageError> {
         self.set_suppress_watcher();
-        let result = write_json_locked(&self.execution_history_path(), &*self.execution_history.read());
+        let result = write_json_locked(
+            &self.execution_history_path(),
+            &*self.execution_history.read(),
+        );
         self.clear_suppress_watcher();
         result
     }
 
-    pub fn add_execution_record(
-        &self,
-        record: ExecutionRecord,
-    ) -> Result<(), StorageError> {
+    pub fn add_execution_record(&self, record: ExecutionRecord) -> Result<(), StorageError> {
         {
             let mut history = self.execution_history.write();
             history.push(record);
@@ -659,11 +645,7 @@ impl Storage {
         Ok(())
     }
 
-    pub fn get_execution_history(
-        &self,
-        script_id: &str,
-        limit: usize,
-    ) -> Vec<ExecutionRecord> {
+    pub fn get_execution_history(&self, script_id: &str, limit: usize) -> Vec<ExecutionRecord> {
         let history = self.execution_history.read();
         history
             .iter()
@@ -827,7 +809,10 @@ impl Storage {
             let name_lower = alias.name.to_lowercase();
             let alias_id = alias.id.clone();
             let alias_clone = alias.clone();
-            if aliases.iter().any(|a| a.id != alias_id && a.name.to_lowercase() == name_lower) {
+            if aliases
+                .iter()
+                .any(|a| a.id != alias_id && a.name.to_lowercase() == name_lower)
+            {
                 // Revert in-memory mutation by reloading from disk
                 drop(aliases);
                 let _ = self.load_aliases();
@@ -1180,8 +1165,7 @@ impl Storage {
 
     /// Preview an import file and return counts per category without side effects
     pub fn preview_import(json: &str) -> Result<ExportSummary, StorageError> {
-        let import: ScriptExport =
-            serde_json::from_str(json).map_err(StorageError::Json)?;
+        let import: ScriptExport = serde_json::from_str(json).map_err(StorageError::Json)?;
         Ok(ExportSummary {
             version: import.version,
             exported_at: import.exported_at,
@@ -1198,9 +1182,12 @@ impl Storage {
 
     /// Import data from a ScriptExport JSON string with selective categories.
     /// Merges with existing data (skips items with duplicate IDs/names).
-    pub fn import_scripts_config(&self, json: &str, options: &ImportOptions) -> Result<ImportResult, StorageError> {
-        let import: ScriptExport =
-            serde_json::from_str(json).map_err(StorageError::Json)?;
+    pub fn import_scripts_config(
+        &self,
+        json: &str,
+        options: &ImportOptions,
+    ) -> Result<ImportResult, StorageError> {
+        let import: ScriptExport = serde_json::from_str(json).map_err(StorageError::Json)?;
 
         let mut scripts_added = 0u32;
         let mut skipped = 0u32;
@@ -1216,13 +1203,19 @@ impl Storage {
         if options.tags_and_statuses {
             let existing_defs = self.get_all_tag_definitions();
             for def in import.tag_definitions {
-                if existing_defs.iter().any(|d| d.name.to_lowercase() == def.name.to_lowercase()) {
+                if existing_defs
+                    .iter()
+                    .any(|d| d.name.to_lowercase() == def.name.to_lowercase())
+                {
                     skipped += 1;
                     continue;
                 }
                 {
                     let mut defs = self.tag_definitions.write();
-                    if defs.iter().any(|d| d.name.to_lowercase() == def.name.to_lowercase()) {
+                    if defs
+                        .iter()
+                        .any(|d| d.name.to_lowercase() == def.name.to_lowercase())
+                    {
                         skipped += 1;
                         continue;
                     }
@@ -1304,7 +1297,10 @@ impl Storage {
         if options.shell_config {
             let existing_aliases = self.get_all_aliases();
             for alias in import.aliases {
-                if existing_aliases.iter().any(|a| a.id == alias.id || a.name.to_lowercase() == alias.name.to_lowercase()) {
+                if existing_aliases
+                    .iter()
+                    .any(|a| a.id == alias.id || a.name.to_lowercase() == alias.name.to_lowercase())
+                {
                     skipped += 1;
                     continue;
                 }
@@ -1410,10 +1406,12 @@ impl Storage {
             .backup_repo_path
             .as_deref()
             .filter(|s| !s.is_empty())
-            .ok_or_else(|| StorageError::Io(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "No backup repo path configured in settings",
-            )))?;
+            .ok_or_else(|| {
+                StorageError::Io(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "No backup repo path configured in settings",
+                ))
+            })?;
 
         let repo = Path::new(repo_path);
         if !repo.join(".git").exists() {
@@ -1478,7 +1476,10 @@ impl Storage {
         if !commit.status.success() {
             return Err(StorageError::Io(std::io::Error::new(
                 std::io::ErrorKind::Other,
-                format!("git commit failed: {}", String::from_utf8_lossy(&commit.stderr)),
+                format!(
+                    "git commit failed: {}",
+                    String::from_utf8_lossy(&commit.stderr)
+                ),
             )));
         }
 
@@ -1516,7 +1517,11 @@ fn copy_dir_filtered(src: &Path, dst: &Path, max_bytes: u64) -> Result<usize, St
             fs::copy(&path, &target)?;
             copied += 1;
         } else {
-            log::warn!("Backup: skipping {} ({} bytes > limit)", path.display(), meta.len());
+            log::warn!(
+                "Backup: skipping {} ({} bytes > limit)",
+                path.display(),
+                meta.len()
+            );
         }
     }
     Ok(copied)

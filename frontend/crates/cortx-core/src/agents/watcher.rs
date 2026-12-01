@@ -38,7 +38,10 @@ where
     let mut watched_roots = Vec::new();
     for root in roots {
         if !root.is_dir() {
-            log::info!("Agent watcher: root {} does not exist, skipping", root.display());
+            log::info!(
+                "Agent watcher: root {} does not exist, skipping",
+                root.display()
+            );
             continue;
         }
         match debouncer
@@ -107,13 +110,25 @@ mod tests {
         .unwrap();
         std::thread::sleep(Duration::from_millis(200));
         std::fs::write(nested.join("ignored.txt"), "x").unwrap();
-        std::fs::write(nested.join("abc.jsonl"), "{}
-").unwrap();
+        std::fs::write(
+            nested.join("abc.jsonl"),
+            "{}
+",
+        )
+        .unwrap();
         let changed = rx
             .recv_timeout(Duration::from_secs(5))
             .expect("watcher should report the jsonl write");
-        assert!(changed.iter().any(|p| p.ends_with("abc.jsonl")), "{:?}", changed);
-        assert!(changed.iter().all(|p| !p.ends_with("ignored.txt")), "{:?}", changed);
+        assert!(
+            changed.iter().any(|p| p.ends_with("abc.jsonl")),
+            "{:?}",
+            changed
+        );
+        assert!(
+            changed.iter().all(|p| !p.ends_with("ignored.txt")),
+            "{:?}",
+            changed
+        );
     }
 
     #[test]

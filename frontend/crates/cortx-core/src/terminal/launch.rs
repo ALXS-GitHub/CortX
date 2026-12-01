@@ -99,7 +99,9 @@ impl LaunchNode {
     fn validate(&self, path: &str) -> Result<(), String> {
         match self {
             LaunchNode::Leaf { .. } => Ok(()),
-            LaunchNode::Split { children, sizes, .. } => {
+            LaunchNode::Split {
+                children, sizes, ..
+            } => {
                 if children.len() < 2 {
                     return Err(format!("{}: a split needs at least two children", path));
                 }
@@ -279,7 +281,9 @@ tabs:
         assert_eq!(cfg.window, LaunchTarget::Terminal);
         assert_eq!(cfg.tabs.len(), 2);
         match &cfg.tabs[0].layout {
-            LaunchNode::Split { split, children, .. } => {
+            LaunchNode::Split {
+                split, children, ..
+            } => {
                 assert_eq!(*split, LaunchSplit::Horizontal);
                 assert_eq!(children.len(), 2);
             }
@@ -294,9 +298,13 @@ tabs:
     fn rejects_invalid_configs() {
         assert!(LaunchConfig::from_yaml("id: a\nname: A\ntabs: []\n").is_err());
         let one_child = "id: a\nname: A\ntabs:\n  - layout:\n      split: horizontal\n      children:\n        - { cwd: . }\n";
-        assert!(LaunchConfig::from_yaml(one_child).unwrap_err().contains("two children"));
+        assert!(LaunchConfig::from_yaml(one_child)
+            .unwrap_err()
+            .contains("two children"));
         let bad_sizes = "id: a\nname: A\ntabs:\n  - layout:\n      split: horizontal\n      sizes: [1]\n      children:\n        - { cwd: . }\n        - { cwd: . }\n";
-        assert!(LaunchConfig::from_yaml(bad_sizes).unwrap_err().contains("sizes"));
+        assert!(LaunchConfig::from_yaml(bad_sizes)
+            .unwrap_err()
+            .contains("sizes"));
     }
 
     #[test]

@@ -85,7 +85,10 @@ pub fn migrate(layout: Value) -> Value {
     // `openWindows` (which windows to reopen on the next start) did not
     // exist in v1; `windowOpen` said whether the only one was up.
     if !map.get("openWindows").is_some_and(Value::is_array) {
-        let open = map.get("windowOpen").and_then(Value::as_bool).unwrap_or(false);
+        let open = map
+            .get("windowOpen")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
         let list = if open {
             vec![Value::String(PRIMARY_TERMINAL_WINDOW.to_string())]
         } else {
@@ -117,7 +120,10 @@ impl LayoutStore {
             .map(migrate)
             .unwrap_or(Value::Null);
         Self {
-            doc: Mutex::new(LayoutDoc { revision: 0, layout }),
+            doc: Mutex::new(LayoutDoc {
+                revision: 0,
+                layout,
+            }),
             path,
         }
     }
@@ -297,7 +303,10 @@ mod tests {
     #[test]
     fn migration_leaves_unknown_shapes_alone() {
         assert_eq!(migrate(Value::Null), Value::Null);
-        assert_eq!(migrate(serde_json::json!([1, 2])), serde_json::json!([1, 2]));
+        assert_eq!(
+            migrate(serde_json::json!([1, 2])),
+            serde_json::json!([1, 2])
+        );
     }
 
     #[test]

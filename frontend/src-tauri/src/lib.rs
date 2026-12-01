@@ -429,6 +429,12 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            // Read the user's shell environment (their `~/.zshrc` included)
+            // now, off the main thread, so the first agent view started
+            // does not wait for it.
+            std::thread::spawn(|| {
+                let _ = cortx_core::command_builder::user_shell_env();
+            });
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()

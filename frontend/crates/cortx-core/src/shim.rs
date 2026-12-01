@@ -93,7 +93,10 @@ fn shim_files(dir: &Path, name: &str) -> Vec<PathBuf> {
 
 /// The two files of a launcher shim: the `.exe` copy and its `.shim` spec.
 fn exe_shim_files(dir: &Path, name: &str) -> [PathBuf; 2] {
-    [dir.join(format!("{name}.exe")), dir.join(format!("{name}.shim"))]
+    [
+        dir.join(format!("{name}.exe")),
+        dir.join(format!("{name}.shim")),
+    ]
 }
 
 /// The alias command as program + arguments, for the launcher's `.shim` file.
@@ -615,7 +618,10 @@ mod tests {
             split_command("  git   -C 'D:/my repo'  status "),
             words(&["git", "-C", "D:/my repo", "status"])
         );
-        assert_eq!(split_command("tool --name \"\""), words(&["tool", "--name", ""]));
+        assert_eq!(
+            split_command("tool --name \"\""),
+            words(&["tool", "--name", ""])
+        );
     }
 
     #[test]
@@ -685,8 +691,12 @@ mod tests {
         let launcher = root.join(LAUNCHER_FILE);
         fs::write(&launcher, b"MZ launcher").unwrap();
 
-        write_shim_with(&bin, &func_alias("uttool", "uttool-real.exe", true), Some(&launcher))
-            .unwrap();
+        write_shim_with(
+            &bin,
+            &func_alias("uttool", "uttool-real.exe", true),
+            Some(&launcher),
+        )
+        .unwrap();
         fs::write(bin.join("someone-else.exe"), b"MZ other").unwrap();
         fs::write(bin.join("uttool.exe.0.cortx-old"), b"MZ old").unwrap();
 
