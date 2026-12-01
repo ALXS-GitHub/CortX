@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import {
   agentGuiRunning,
   agentGuiSend,
+  agentGuiShell,
   agentGuiStart,
   agentGuiStop,
   getAgentTranscript,
@@ -40,7 +41,10 @@ import {
   reduce,
   reduceText,
   userMessage,
+  shellMessageText,
   withPendingControl,
+  withShellCommand,
+  withShellOutput,
   withUserPrompt,
   type GuiAgentState,
   withQueuedPrompt,
@@ -369,6 +373,39 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
     return true;
   } catch (error) {
     toast.error('The prompt could not be sent', { description: String(error) });
+    return false;
+  }
+}
+
+/**
+ * Run a `!` command (Claude Code's bash mode, as the Claude desktop app has
+ * it): in the session's folder, then into the conversation — the command and
+ * its output, as Claude Code's own `!` writes them, without a turn
+ * (`shouldQuery: false`). Claude reads them with your next prompt.
+ */
+export async function runPaneShell(key: string, command: string): Promise<boolean> {
+  const line = command.trim();
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane || !line) return false;
+  if (pane.status !== 'running' && !(await startPaneAgent(key))) return false;
+  const uuid = crypto.randomUUID();
+  const store = useAgentGuiStore.getState();
+  store.patch(key, (p) => ({ ...p, state: withShellCommand(p.state, uuid, line) }));
+  let text: string;
+  try {
+    const out = await agentGuiShell(pane.cwd, line);
+    const stderr = out.code !== null && out.code !== 0 && !out.stderr ? `Exit code ${out.code}` : out.stderr;
+    text = shellMessageText(line, { stdout: out.stdout, stderr });
+  } catch (error) {
+    text = shellMessageText(line, { stdout: '', stderr: String(error) });
+  }
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, state: withShellOutput(p.state, uuid, text) }));
+  try {
+    const sessionId = useAgentGuiStore.getState().panes[key]?.state.sessionId ?? null;
+    await agentGuiSend(key, userMessage([{ type: 'text', text }], sessionId, { uuid, shouldQuery: false }));
+    return true;
+  } catch (error) {
+    toast.error('The command output could not be added to the conversation', { description: String(error) });
     return false;
   }
 }

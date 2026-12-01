@@ -53,6 +53,17 @@ export type Turn =
       uuid?: string;
     }
   | { kind: 'notice'; id: string; timestamp: string; text: string }
+  | {
+      /** A `!` command you ran (Claude Code's bash mode), with what it printed. */
+      kind: 'shell';
+      id: string;
+      timestamp: string;
+      command: string;
+      /** Null while it runs (or when the transcript lost it). */
+      output: { stdout: string; stderr: string } | null;
+      running: boolean;
+      uuid?: string;
+    }
   | { kind: 'assistant'; id: string; timestamp: string; blocks: Block[] };
 
 /** Tools drawn as content of the answer, not as steps. */
@@ -62,7 +73,9 @@ const HIDDEN_USER_TEXT = /^\s*<(system-reminder|local-command-caveat|task-notifi
 const COMMAND_RE = /<command-name>\s*([^<]*?)\s*<\/command-name>/;
 const COMMAND_ARGS_RE = /<command-args>([\s\S]*?)<\/command-args>/;
 const STDOUT_RE = /^\s*<local-command-(stdout|stderr)>([\s\S]*?)<\/local-command-(stdout|stderr)>\s*$/;
-const BASH_INPUT_RE = /^\s*<bash-input>([\s\S]*?)<\/bash-input>\s*$/;
+const BASH_INPUT_RE = /^\s*<bash-input>([\s\S]*?)<\/bash-input>([\s\S]*)$/;
+const BASH_STDOUT_RE = /<bash-stdout>([\s\S]*?)<\/bash-stdout>/;
+const BASH_STDERR_RE = /<bash-stderr>([\s\S]*?)<\/bash-stderr>/;
 const BASH_OUT_RE = /^\s*<bash-(stdout|stderr)>/;
 const INTERRUPTED_RE = /^\s*\[Request interrupted by user(?: for tool use)?\]\s*$/;
 const IMAGE_MARKER_RE = /\[Image #\d+\]/g;
@@ -96,6 +109,16 @@ export function answerOf(output: string): string {
   return output.replace(/^User has answered your questions?:\s*/i, '').split(/\.\s+You can now/i)[0].trim();
 }
 
+/** The agent view's own prompts, before Claude Code has them (see `streamJson.ts`). */
+const LOCAL_PREFIX = 'local:';
+
+function shellOutputOf(text: string): { stdout: string; stderr: string } | null {
+  const stdout = BASH_STDOUT_RE.exec(text);
+  const stderr = BASH_STDERR_RE.exec(text);
+  if (!stdout && !stderr) return null;
+  return { stdout: (stdout?.[1] ?? '').replace(/\s+$/, ''), stderr: (stderr?.[1] ?? '').replace(/\s+$/, '') };
+}
+
 /** What a user message shows, or null when it is bookkeeping. */
 function userTurn(m: AgentMessage): Turn | null {
   const texts = m.parts.filter((p): p is Extract<AgentPart, { type: 'text' }> => p.type === 'text').map((p) => p.text);
@@ -121,7 +144,15 @@ function userTurn(m: AgentMessage): Turn | null {
     }
     const bash = BASH_INPUT_RE.exec(t);
     if (bash) {
-      return { kind: 'user', id: m.id, timestamp: m.timestamp, text: '', pictures: [], images: 0, command: { name: '!', args: bash[1].trim() } };
+      return {
+        kind: 'shell',
+        id: m.id,
+        timestamp: m.timestamp,
+        command: bash[1].trim(),
+        output: shellOutputOf(bash[2]),
+        running: m.id.startsWith(LOCAL_PREFIX) && !BASH_OUT_RE.test(bash[2]),
+        uuid: m.uuid,
+      };
     }
     kept.push(t);
   }
@@ -143,6 +174,15 @@ export function buildTurns(messages: readonly AgentMessage[]): Turn[] {
     if (m.role === 'system') continue;
     if (m.role === 'user') {
       if (isToolResultOnly(m)) continue;
+      // The output of a `!` command, written by the TUI as a message of its own.
+      const prev = turns[turns.length - 1];
+      if (prev?.kind === 'shell' && !prev.output) {
+        const text = m.parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+        if (BASH_OUT_RE.test(text)) {
+          prev.output = shellOutputOf(text);
+          continue;
+        }
+      }
       const turn = userTurn(m);
       if (!turn) continue;
       turns.push(turn);

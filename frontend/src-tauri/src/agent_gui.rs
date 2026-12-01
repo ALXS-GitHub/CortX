@@ -389,6 +389,134 @@ fn shell_command(line: &str) -> Command {
     }
 }
 
+/// The environment of a terminal the user would open (their `~/.zshrc`
+/// read), not only the one CortX was launched with: launched from the Dock,
+/// that one lacks what the rc files add, and the agent's tools would not find
+/// `bun`, Homebrew's `python3`… Its PATH comes first, in its own order, then
+/// CortX's; the project's local bins before both.
+fn apply_user_env(cmd: &mut Command, cwd: &str) {
+    let shell_env = cortx_core::command_builder::user_shell_env();
+    if let Some(env) = shell_env {
+        for (name, value) in env {
+            if name != "PATH" {
+                cmd.env(name, value);
+            }
+        }
+    }
+    let own_path = std::env::var("PATH").unwrap_or_default();
+    let path = match shell_env.and_then(|env| env.get("PATH")) {
+        Some(shell_path) => cortx_core::command_builder::run_path_from(cwd, shell_path, Some(&own_path)),
+        None => cortx_core::command_builder::run_path(cwd, &own_path),
+    };
+    cmd.env("PATH", path);
+}
+
+/// What a `!` command of the agent view printed.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellOutput {
+    pub stdout: String,
+    pub stderr: String,
+    pub code: Option<i32>,
+    pub timed_out: bool,
+}
+
+/// As Claude Code keeps a command's output: its end matters most.
+const SHELL_OUTPUT_MAX: usize = 30_000;
+const SHELL_TIMEOUT_SECS: u64 = 120;
+
+fn capped(bytes: &[u8]) -> String {
+    let text = String::from_utf8_lossy(bytes);
+    let text = text.trim_end_matches(['\n', '\r']);
+    let count = text.chars().count();
+    if count <= SHELL_OUTPUT_MAX {
+        return text.to_string();
+    }
+    let tail: String = text.chars().skip(count - SHELL_OUTPUT_MAX).collect();
+    format!("[… {} characters cut]\n{}", count - SHELL_OUTPUT_MAX, tail)
+}
+
+/// Run a `!` command of the agent view (Claude Code's bash mode) in the
+/// session's folder, with the user's shell and environment. Its output goes
+/// into the conversation as Claude Code's own `!` puts it there.
+#[tauri::command]
+pub async fn agent_gui_shell(cwd: String, command: String) -> Result<ShellOutput, String> {
+    tauri::async_runtime::spawn_blocking(move || run_shell(&cwd, &command))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn run_shell(cwd: &str, command: &str) -> Result<ShellOutput, String> {
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new("powershell.exe");
+        cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command]);
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        cmd
+    };
+    #[cfg(not(target_os = "windows"))]
+    let mut cmd = {
+        use std::os::unix::process::CommandExt;
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|s| std::path::Path::new(s.trim()).is_absolute())
+            .unwrap_or_else(|| "/bin/sh".to_string());
+        let mut cmd = Command::new(shell.trim());
+        cmd.args(["-c", command]);
+        // A group of its own: a timeout stops what it started too.
+        cmd.process_group(0);
+        cmd
+    };
+    if !cwd.trim().is_empty() {
+        cmd.current_dir(cwd);
+    }
+    apply_user_env(&mut cmd, cwd);
+    for var in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"] {
+        cmd.env_remove(var);
+    }
+    cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("Could not run the command: {}", e))?;
+    let read = |pipe: Option<Box<dyn std::io::Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = std::io::Read::read_to_end(&mut pipe, &mut buf);
+            }
+            buf
+        })
+    };
+    let out = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
+    let err = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
+    let started = std::time::Instant::now();
+    let mut timed_out = false;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break Some(status),
+            Ok(None) if started.elapsed().as_secs() >= SHELL_TIMEOUT_SECS => {
+                timed_out = true;
+                #[cfg(not(target_os = "windows"))]
+                {
+                    let _ = Command::new("kill").args(["-KILL", "--", &format!("-{}", child.id())]).status();
+                }
+                let _ = child.kill();
+                break child.wait().ok();
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Err(e) => return Err(e.to_string()),
+        }
+    };
+    let stdout = capped(&out.join().unwrap_or_default());
+    let mut stderr = capped(&err.join().unwrap_or_default());
+    if timed_out {
+        if !stderr.is_empty() {
+            stderr.push('\n');
+        }
+        stderr.push_str(&format!("Stopped after {} s", SHELL_TIMEOUT_SECS));
+    }
+    Ok(ShellOutput { stdout, stderr, code: status.and_then(|s| s.code()), timed_out })
+}
+
 fn emit(app: &AppHandle, event: AgentGuiEvent) {
     let _ = app.emit("agent-gui", event);
 }
@@ -444,18 +572,7 @@ pub fn agent_gui_start(
     if !cwd.trim().is_empty() {
         cmd.current_dir(&cwd);
     }
-    // The environment of a terminal the user would open (their `~/.zshrc`
-    // read), not only the one CortX was launched with: launched from the
-    // Dock, that one lacks what the rc files add, and the agent's tools would
-    // not find `bun`, Homebrew's `python3`…
-    let shell_env = cortx_core::command_builder::user_shell_env();
-    if let Some(env) = shell_env {
-        for (name, value) in env {
-            if name != "PATH" {
-                cmd.env(name, value);
-            }
-        }
-    }
+    apply_user_env(&mut cmd, &cwd);
     // As in the terminals: whoever launched CortX must not make the agent
     // believe it is somebody's child session.
     for var in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NODE_OPTIONS"] {
@@ -464,13 +581,6 @@ pub fn agent_gui_start(
     // What the TypeScript Agent SDK sets: the CLI knows it is driven by a
     // program, not a person at a terminal.
     cmd.env("CLAUDE_CODE_ENTRYPOINT", "sdk-ts");
-    let own_path = std::env::var("PATH").unwrap_or_default();
-    let path = match shell_env.and_then(|env| env.get("PATH")) {
-        // The shell's PATH in its own order first, CortX's after it.
-        Some(shell_path) => cortx_core::command_builder::run_path_from(&cwd, shell_path, Some(&own_path)),
-        None => cortx_core::command_builder::run_path(&cwd, &own_path),
-    };
-    cmd.env("PATH", path);
     cmd.env("CORTX_AGENT_GUI", "1");
     // File checkpoints, as Claude Code's TUI keeps them: what lets the view
     // restore the code to before a prompt (`rewind_files`).
@@ -664,6 +774,25 @@ pub fn agent_gui_git_branch(cwd: String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn shell_runs_in_the_folder_and_splits_its_output() {
+        let dir = std::env::temp_dir();
+        let out = run_shell(dir.to_str().unwrap(), "pwd; echo oops >&2; exit 3").unwrap();
+        assert_eq!(std::fs::canonicalize(&out.stdout).unwrap(), std::fs::canonicalize(&dir).unwrap());
+        assert_eq!(out.stderr, "oops");
+        assert_eq!(out.code, Some(3));
+        assert!(!out.timed_out);
+    }
+
+    #[test]
+    fn long_output_keeps_its_end() {
+        let text = format!("{}END", "x".repeat(SHELL_OUTPUT_MAX + 10));
+        let out = capped(text.as_bytes());
+        assert!(out.starts_with("[… 13 characters cut]"));
+        assert!(out.ends_with("END"));
+    }
 
     #[test]
     fn command_line_resumes_up_to_a_message_in_a_branch() {

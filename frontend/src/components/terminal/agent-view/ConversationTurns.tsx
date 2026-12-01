@@ -144,6 +144,8 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
   switch (turn.kind) {
     case 'user':
       return <UserTurn turn={turn} />;
+    case 'shell':
+      return <ShellTurn turn={turn} />;
     case 'notice':
       return (
         <div className="flex items-center gap-3 py-0.5 text-xs text-faint">
@@ -214,6 +216,68 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
 }
 
 /** Under a prompt, on hover: when, copy, edit, rewind — as in the Claude apps. */
+/**
+ * A `!` command you ran: the command, then what it printed — part of the
+ * conversation (Claude reads it with your next message), not a prompt.
+ */
+function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
+  const actions = useContext(TurnActionsContext);
+  const [open, setOpen] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const out = turn.output;
+  const hasOutput = !!out && (!!out.stdout || !!out.stderr);
+  const button = 'grid size-6 place-items-center rounded-sm text-faint transition-colors hover:bg-accent hover:text-foreground';
+  return (
+    <div className="group/user flex flex-col items-end gap-1">
+      <div className="av-bubble w-full max-w-[85%] overflow-hidden rounded-xl border border-border bg-card/70">
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs"
+          title="A shell command you ran — its output is in the conversation, Claude reads it with your next message"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <span className="font-semibold text-primary">!</span>
+          <span className="min-w-0 flex-1 truncate text-foreground">{turn.command}</span>
+          {turn.running ? (
+            <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
+          ) : hasOutput ? (
+            <ChevronRight className={cn('size-3.5 shrink-0 text-faint transition-transform', open && 'rotate-90')} />
+          ) : (
+            <span className="shrink-0 font-sans text-[11px] text-faint">{out ? 'No output' : ''}</span>
+          )}
+        </button>
+        {open && hasOutput && (
+          <pre className="av-code max-h-72 overflow-auto whitespace-pre-wrap break-words border-t border-border/70 bg-muted/40 px-3 py-2 font-mono text-xs text-foreground">
+            {out.stdout}
+            {out.stdout && out.stderr ? '\n' : ''}
+            {out.stderr && <span className="text-st-blocked">{out.stderr}</span>}
+          </pre>
+        )}
+      </div>
+      {actions && (
+        <div className="flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-hover/user:opacity-100">
+          <time className="mr-1 text-[11px] text-faint" dateTime={turn.timestamp}>
+            {formatTime(turn.timestamp)}
+          </time>
+          <button
+            type="button"
+            className={button}
+            title="Copy the command"
+            aria-label="Copy the command"
+            onClick={() => {
+              actions.copy(`!${turn.command}`);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1200);
+            }}
+          >
+            {copied ? <Check className="size-3.5 text-st-done" /> : <Copy className="size-3.5" />}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'user' }>; text: string; onEdit: (() => void) | null }) {
   const actions = useContext(TurnActionsContext)!;
   const [copied, setCopied] = useState(false);

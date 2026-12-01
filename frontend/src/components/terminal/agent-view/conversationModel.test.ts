@@ -110,6 +110,23 @@ test('edit stats and answers', () => {
   assert.equal(answerOf('User has answered your questions: "A?"="x", "B?"="y". You can now continue.'), 'x · y');
 });
 
+test('a `!` command shows with its output, in one message or two', () => {
+  const turns = buildTurns([
+    msg('user', [text('<bash-input>ls</bash-input>\n<bash-stdout>a\nb\n</bash-stdout><bash-stderr></bash-stderr>')]),
+    msg('user', [text('<bash-input>false</bash-input>')]),
+    msg('user', [text('<bash-stdout></bash-stdout><bash-stderr>nope</bash-stderr>')]),
+  ]) as { kind: string; command?: string; output?: unknown; running?: boolean }[];
+  assert.equal(turns.map((t) => [t.kind, t.command, t.output, t.running]), [
+    ['shell', 'ls', { stdout: 'a\nb', stderr: '' }, false],
+    ['shell', 'false', { stdout: '', stderr: 'nope' }, false],
+  ]);
+});
+
+test('a `!` command of the view runs until its output is in', () => {
+  const turns = buildTurns([{ id: 'local:u1', role: 'user', timestamp: at, parts: [text('<bash-input>sleep 1</bash-input>')], isSidechain: false } as never]);
+  assert.equal((turns[0] as { running?: boolean }).running, true);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

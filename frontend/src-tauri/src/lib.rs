@@ -903,6 +903,7 @@ pub fn run() {
             agent_gui::agent_gui_running,
             agent_gui::agent_gui_stop,
             agent_gui::agent_gui_git_branch,
+            agent_gui::agent_gui_shell,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,
             commands::resume_agent_session,

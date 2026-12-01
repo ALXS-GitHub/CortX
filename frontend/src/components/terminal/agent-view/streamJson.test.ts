@@ -10,7 +10,10 @@ import {
   parseContextUsage,
   parseMcpStatus,
   reduce,
+  shellMessageText,
   userMessage,
+  withShellCommand,
+  withShellOutput,
   withQueuedPrompt,
   visibleMessages,
   withPendingControl,
@@ -257,6 +260,22 @@ test('a prompt says who typed it, and how urgent it is', () => {
     uuid: 'u',
     priority: 'now',
   });
+});
+
+test('a `!` command: shown at once, its echo and its turn-less result change nothing else', () => {
+  let s = { ...initialState(), costUsd: 1.5, turns: 4 };
+  s = withShellCommand(s, 'sh1', 'ls', 0);
+  assert.equal(s.busy, false);
+  const text = shellMessageText('ls', { stdout: 'a', stderr: '' });
+  s = withShellOutput(s, 'sh1', text);
+  s = fold(
+    s,
+    { type: 'user', uuid: 'sh1', isReplay: true, message: { role: 'user', content: [{ type: 'text', text }] } },
+    { type: 'result', subtype: 'success', num_turns: 0, total_cost_usd: 0, user_message_uuids: ['sh1'] }
+  );
+  assert.equal(s.messages.length, 1);
+  assert.equal(s.messages[0].parts, [{ type: 'text', text }]);
+  assert.equal([s.costUsd, s.turns, s.lastResult], [1.5, 4, null]);
 });
 
 if (failures.length > 0) {

@@ -560,6 +560,12 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       if (Array.isArray(message.user_message_uuids)) {
         state = consumeQueued(state, message.user_message_uuids.filter((u): u is string => typeof u === 'string'), now);
       }
+      // The answer to a `!` command added to the conversation (no model
+      // turn): nothing about the agent's own turns changes.
+      const read = Array.isArray(message.user_message_uuids) ? message.user_message_uuids : [];
+      if (read.length > 0 && read.every((u) => typeof u === 'string' && isShellMessage(state.messages.find((m) => m.uuid === u)))) {
+        return state;
+      }
       const result: TurnResult = {
         isError: message.is_error === true,
         subtype: str(message.subtype) ?? 'success',
@@ -837,6 +843,41 @@ export function withUserPrompt(
     uuid,
   };
   return { ...state, busy: true, lastResult: null, messages: [...state.messages, message] };
+}
+
+/** The text of a `!` command in the conversation, as Claude Code's own bash mode writes it. */
+export function shellMessageText(command: string, output?: { stdout: string; stderr: string }): string {
+  const input = `<bash-input>${command}</bash-input>`;
+  if (!output) return input;
+  return `${input}\n<bash-stdout>${output.stdout}</bash-stdout><bash-stderr>${output.stderr}</bash-stderr>`;
+}
+
+function isShellMessage(m: AgentMessage | undefined): boolean {
+  return !!m && m.role === 'user' && m.parts.some((p) => p.type === 'text' && /^\s*<bash-input>/.test(p.text));
+}
+
+/**
+ * A `!` command run from the composer, shown at once (running) — it is not
+ * a prompt: the agent does not start working on it.
+ */
+export function withShellCommand(state: GuiAgentState, uuid: string, command: string, now: number = Date.now()): GuiAgentState {
+  const message: AgentMessage = {
+    id: `${LOCAL_PROMPT}${uuid}`,
+    role: 'user',
+    timestamp: new Date(now).toISOString(),
+    parts: [{ type: 'text', text: shellMessageText(command) }],
+    isSidechain: false,
+    uuid,
+  };
+  return { ...state, messages: [...state.messages, message] };
+}
+
+/** A `!` command's message, its output added (or what made it fail). */
+export function withShellOutput(state: GuiAgentState, uuid: string, text: string): GuiAgentState {
+  return {
+    ...state,
+    messages: state.messages.map((m) => (m.uuid === uuid ? { ...m, parts: [{ type: 'text', text }] } : m)),
+  };
 }
 
 /** Remember a control request of ours, to read its response. */

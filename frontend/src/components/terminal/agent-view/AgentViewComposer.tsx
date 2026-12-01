@@ -8,7 +8,7 @@ import { imageMarker, visibleAttachments } from '../agentPromptParts';
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
 import { matchCommands, panelOf, type NativePanel, type SlashItem } from './slashCommands';
 import { applyMention, mentionAt, mentionItems, type MentionItem } from './mentions';
-import { fileSuggestions, interruptPaneAgent, sendPanePrompt } from './agentGuiStore';
+import { fileSuggestions, interruptPaneAgent, runPaneShell, sendPanePrompt } from './agentGuiStore';
 
 export interface AgentViewComposerHandle {
   focus: () => void;
@@ -49,6 +49,12 @@ const sentHistory = new Map<string, string[]>();
  * (Claude Code takes it after the current step) and Stop / Esc interrupt it.
  * `/` opens the agent's own slash commands.
  */
+
+/** A line for the shell (`!ls`), not for Claude: `!` first, then a command. */
+function isShellLine(text: string): boolean {
+  return /^\s*!\S/.test(text);
+}
+
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
   { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status },
   ref
@@ -136,6 +142,25 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     if (panel) {
       setDraft({ text: '', attachments: [] });
       onPanel(panel);
+      return;
+    }
+    // `!ls`: a shell command (Claude Code's bash mode), run here, its
+    // output put in the conversation — not a prompt.
+    if (value.attachments.length === 0 && isShellLine(value.text)) {
+      const line = value.text.trim();
+      setSending(true);
+      try {
+        const run = runPaneShell(terminalId, line.slice(1));
+        const list = sentHistory.get(terminalId) ?? [];
+        if (list[list.length - 1] !== line) list.push(line);
+        sentHistory.set(terminalId, list.slice(-50));
+        recall.current = -1;
+        setDraft({ text: '', attachments: [] });
+        await run;
+      } finally {
+        setSending(false);
+        fieldRef.current?.focus();
+      }
       return;
     }
     setSending(true);
@@ -349,6 +374,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }));
   const chips = visibleAttachments(draft.text, draft.attachments);
 
+  const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;
 
@@ -356,7 +382,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     <div
       className={cn(
         'av-composer rounded-lg border bg-card shadow-sm transition-colors',
-        locked ? 'border-border/60 opacity-70' : 'border-border-strong focus-within:border-accent-text/50'
+        locked
+          ? 'border-border/60 opacity-70'
+          : shellMode
+            ? 'border-primary/70 focus-within:border-primary'
+            : 'border-border-strong focus-within:border-accent-text/50'
       )}
       onMouseDown={(e) => {
         // A click on the frame (not the field or a button) puts the caret in the field.
@@ -458,6 +488,15 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           ))}
         </div>
       )}
+      {shellMode && (
+        <div className="flex items-center gap-1.5 px-4 pt-2 text-[11px] text-muted-foreground">
+          <span className="rounded-sm bg-primary/15 px-1.5 font-mono font-semibold text-primary">!</span>
+          <span className="truncate">
+            Shell command in <span className="font-mono">{(cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? 'the project'}</span> — its output goes into the
+            conversation, without starting a turn
+          </span>
+        </div>
+      )}
       <textarea
         ref={fieldRef}
         value={draft.text}
@@ -473,7 +512,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         onBlur={() => setMention(null)}
         onKeyDown={onKeyDown}
         onPaste={(e) => void onPaste(e)}
-        className="block max-h-[33vh] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed"
+        spellCheck={!shellMode}
+        className={cn(
+          'block max-h-[33vh] w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed',
+          shellMode ? 'pt-1 font-mono' : 'pt-3'
+        )}
       />
       <div className="flex items-center gap-2 px-2.5 pb-2.5">
         <button
@@ -509,7 +552,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               'grid size-7 place-items-center rounded-sm transition-colors',
               canSend ? 'bg-primary text-primary-foreground hover:bg-accent-hover' : 'bg-muted text-faint'
             )}
-            title={working ? 'Send (queued until the agent is free)' : 'Send (Enter)'}
+            title={shellMode ? 'Run the command (Enter)' : working ? 'Send (queued until the agent is free)' : 'Send (Enter)'}
             aria-label="Send"
           >
             <ArrowUp className="size-4" />

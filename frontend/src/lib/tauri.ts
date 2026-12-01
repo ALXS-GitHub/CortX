@@ -1206,3 +1206,14 @@ export async function setTerminalWindowEffect(
 ): Promise<void> {
   return invoke('set_terminal_window_effect', { effect, opacity, tint: tint ?? null, dark: dark ?? null });
 }
+
+/** What a `!` command of the agent view printed. */
+export interface ShellOutput {
+  stdout: string;
+  stderr: string;
+  code: number | null;
+  timedOut: boolean;
+}
+
+/** Run a `!` command (Claude Code's bash mode) in a session's folder. */
+export const agentGuiShell = (cwd: string, command: string) => invoke<ShellOutput>('agent_gui_shell', { cwd, command });
