@@ -1,10 +1,22 @@
 import { useState } from 'react';
-import { Check, CornerDownLeft, FileCode2, Globe, ListChecks, MessageCircleQuestion, ShieldQuestion, SquareTerminal } from 'lucide-react';
+import {
+  Check,
+  CornerDownLeft,
+  FileCode2,
+  Globe,
+  ListChecks,
+  MessageCircleQuestion,
+  ShieldQuestion,
+  SquareTerminal,
+  TriangleAlert,
+  Workflow,
+} from 'lucide-react';
 import { MessageResponse } from '@/components/ai-elements/message';
 import { cn } from '@/lib/utils';
 import type { PermissionRequest } from './streamJson';
 import { questionAnswers, setModeUpdate } from './streamJson';
-import { answerPermission } from './agentGuiStore';
+import { answerPermission, type PermissionDecision } from './agentGuiStore';
+import { workflowMeta } from './workflow';
 import { diffLines, toolCardTitle, toolPreview, type ToolPreview } from './pendingTool';
 
 interface PermissionCardProps {
@@ -58,7 +70,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
                     key={j}
                     className={cn(
                       'whitespace-pre-wrap break-words px-3',
-                      line.sign === '-' ? 'bg-destructive/10 text-destructive' : 'bg-st-done/10 text-st-done'
+                      line.sign === '-' ? 'bg-destructive/10 text-destructive' : 'bg-st-done/10 text-st-done',
                     )}
                   >
                     <span className="mr-2 select-none opacity-60">{line.sign}</span>
@@ -132,7 +144,7 @@ function ActionButton({
         'inline-flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors',
         variant === 'primary' && 'bg-primary text-primary-foreground hover:bg-accent-hover',
         variant === 'outline' && 'border border-border-strong bg-background/60 text-foreground hover:bg-accent',
-        variant === 'ghost' && 'text-muted-foreground hover:bg-accent hover:text-foreground'
+        variant === 'ghost' && 'text-muted-foreground hover:bg-accent hover:text-foreground',
       )}
     >
       {children}
@@ -150,7 +162,60 @@ function ActionButton({
 export function PermissionCard({ paneKey, request }: PermissionCardProps) {
   if (request.toolName === 'AskUserQuestion') return <QuestionCard paneKey={paneKey} request={request} />;
   if (request.toolName === 'ExitPlanMode') return <PlanCard paneKey={paneKey} request={request} />;
+  if (request.toolName === 'Workflow') return <WorkflowCard paneKey={paneKey} request={request} />;
   return <ToolCard paneKey={paneKey} request={request} />;
+}
+
+/**
+ * A workflow about to start, as the Claude desktop app asks for it: its
+ * name, its phases, a word on what it may cost — Once, Always, Deny.
+ */
+function WorkflowCard({ paneKey, request }: PermissionCardProps) {
+  const meta = workflowMeta(request.input);
+  // "Always": Claude Code's own suggestion when it made one, else workflows
+  // allowed for the rest of this session.
+  const always: PermissionDecision =
+    request.suggestions.length > 0 && !request.suppressAlways
+      ? { kind: 'allow', always: true }
+      : {
+          kind: 'allow',
+          updatedPermissions: [{ type: 'addRules', rules: [{ toolName: 'Workflow' }], behavior: 'allow', destination: 'session' }],
+        };
+  return (
+    <CardFrame icon={Workflow} title={`Run the workflow “${meta.name}”?`}>
+      {(meta.description ?? request.description) && (
+        <p className="text-xs text-muted-foreground">{meta.description ?? request.description}</p>
+      )}
+      {meta.phases.length > 0 && (
+        <ol className="space-y-1">
+          {meta.phases.map((phase, i) => (
+            <li key={`${i}:${phase}`} className="flex items-center gap-2 text-xs text-foreground">
+              <span className="grid size-4 shrink-0 place-items-center rounded-full bg-muted font-mono text-[10px] text-muted-foreground">
+                {i + 1}
+              </span>
+              {phase}
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className="flex items-start gap-1.5 rounded-md bg-st-progress/10 px-2.5 py-1.5 text-xs text-muted-foreground">
+        <TriangleAlert className="mt-px size-3.5 shrink-0 text-st-progress" />A workflow runs several agents at once: it can use a large
+        share of your usage.
+      </p>
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
+        <ActionButton
+          variant="ghost"
+          onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to run this workflow.' })}
+        >
+          Deny
+        </ActionButton>
+        <ActionButton onClick={() => void answerPermission(paneKey, request, always)}>Always</ActionButton>
+        <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
+          Once
+        </ActionButton>
+      </div>
+    </CardFrame>
+  );
 }
 
 function ToolCard({ paneKey, request }: PermissionCardProps) {
@@ -163,7 +228,10 @@ function ToolCard({ paneKey, request }: PermissionCardProps) {
       <Preview preview={preview} />
       {request.reason && <p className="text-xs text-faint">{request.reason}</p>}
       <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-        <ActionButton variant="ghost" onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user denied this tool call.' })}>
+        <ActionButton
+          variant="ghost"
+          onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user denied this tool call.' })}
+        >
           Deny
         </ActionButton>
         {canAlways && (
@@ -252,14 +320,16 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
                   onClick={() => choose(q, o.label)}
                   className={cn(
                     'flex w-full items-start gap-2.5 rounded-md border px-3 py-2 text-left transition-colors',
-                    on ? 'border-accent-text/50 bg-accent-text/10' : 'border-border/70 bg-background/40 hover:border-border-strong hover:bg-accent'
+                    on
+                      ? 'border-accent-text/50 bg-accent-text/10'
+                      : 'border-border/70 bg-background/40 hover:border-border-strong hover:bg-accent',
                   )}
                 >
                   <span
                     className={cn(
                       'mt-0.5 grid size-4 shrink-0 place-items-center border text-[11px]',
                       q.multiSelect ? 'rounded-[4px]' : 'rounded-full',
-                      on ? 'border-primary bg-primary text-primary-foreground' : 'border-border-strong text-faint'
+                      on ? 'border-primary bg-primary text-primary-foreground' : 'border-border-strong text-faint',
                     )}
                   >
                     {on ? <Check className="size-3" /> : q.multiSelect ? '' : i + 1}
@@ -342,7 +412,9 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
         >
           Keep planning
         </ActionButton>
-        <ActionButton onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('default')] })}>
+        <ActionButton
+          onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('default')] })}
+        >
           Approve, ask before edits
         </ActionButton>
         <ActionButton
