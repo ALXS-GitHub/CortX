@@ -15,6 +15,7 @@ import { PermissionCard } from './AgentViewPrompt';
 import { ConversationTurns } from './ConversationTurns';
 import { ensurePaneAgent, setPanePermissionMode, startPaneAgent, useAgentGuiStore } from './agentGuiStore';
 import { visibleMessages } from './streamJson';
+import { surfaceStyle } from './surfaces';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
 import { AgentSidePanel } from './AgentSidePanel';
@@ -131,6 +132,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
   const width = useAppStore((s) => s.settings?.terminal?.agentViewWidth ?? 'wide');
   const lineHeight = useAppStore((s) => s.settings?.terminal?.agentViewLineHeight ?? 'normal');
   const terminalFont = useAppStore((s) => s.settings?.terminal?.fontFamily);
+  // Settings > Agents > Agent view colours (`surfaces.ts`).
+  const terminalCfg = useAppStore((s) => s.settings?.terminal);
+  const surfaces = useMemo(() => surfaceStyle(terminalCfg as unknown as Record<string, unknown> | undefined), [terminalCfg]);
   const column = WIDTH_CLASS[width] ?? WIDTH_CLASS.wide;
   const zoom = useAgentViewZoom(terminalId);
 
@@ -212,6 +216,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
         data-agent-view={terminalId}
         // Drops attach to the composer (`pasteDroppedPaths`).
         data-agent-bar={terminalId}
+        data-av-surfaces={surfaces.on || undefined}
         className={cn(
           'agent-view absolute inset-0 z-10 flex flex-col outline-none',
           background === 'app' ? 'bg-background' : 'bg-terminal',
@@ -221,6 +226,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
           {
             '--agent-view-text': `${Math.min(18, Math.max(12, textSize))}px`,
             '--agent-view-leading': LEADING[lineHeight] ?? LEADING.normal,
+            ...surfaces.vars,
             ...(font === 'terminal' && terminalFont ? { fontFamily: terminalFont } : {}),
           } as React.CSSProperties
         }

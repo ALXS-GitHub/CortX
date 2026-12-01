@@ -337,6 +337,7 @@ export type GroupId =
   // Agents
   | 'agentNew'
   | 'agentView'
+  | 'agentViewColors'
   | 'agentPrompt'
   | 'grid'
   | 'agentColors';
@@ -369,6 +370,7 @@ export const GROUP_CARD: Record<GroupId, CardId> = {
   bell: 'notifications',
   agentNew: 'agents',
   agentView: 'agents',
+  agentViewColors: 'agents',
   agentPrompt: 'agents',
   grid: 'agents',
   agentColors: 'agents',
@@ -576,6 +578,19 @@ export const TERMINAL_SETTINGS = {
   agentViewTextSize: { label: 'Agent view text size', group: 'agentView', fallback: 14 },
   agentViewWidth: { label: 'Agent view width', group: 'agentView', fallback: 'wide' },
   agentViewLineHeight: { label: 'Agent view line spacing', group: 'agentView', fallback: 'normal' },
+  agentViewBubbleColor: { label: 'Agent view messages colour', group: 'agentViewColors', fallback: undefined },
+  agentViewBubbleOpacity: { label: 'Agent view messages opacity', group: 'agentViewColors', fallback: 100 },
+  agentViewCodeColor: { label: 'Agent view code colour', group: 'agentViewColors', fallback: undefined },
+  agentViewCodeOpacity: { label: 'Agent view code opacity', group: 'agentViewColors', fallback: 100 },
+  agentViewTableColor: { label: 'Agent view tables colour', group: 'agentViewColors', fallback: undefined },
+  agentViewTableOpacity: { label: 'Agent view tables opacity', group: 'agentViewColors', fallback: 100 },
+  agentViewCardColor: { label: 'Agent view cards colour', group: 'agentViewColors', fallback: undefined },
+  agentViewCardOpacity: { label: 'Agent view cards opacity', group: 'agentViewColors', fallback: 75 },
+  agentViewComposerColor: { label: 'Agent view composer colour', group: 'agentViewColors', fallback: undefined },
+  agentViewComposerOpacity: { label: 'Agent view composer opacity', group: 'agentViewColors', fallback: 100 },
+  agentViewPanelColor: { label: 'Agent view side panel colour', group: 'agentViewColors', fallback: undefined },
+  agentViewPanelOpacity: { label: 'Agent view side panel opacity', group: 'agentViewColors', fallback: 40 },
+  agentViewSurfaceBlur: { label: 'Agent view blur', group: 'agentViewColors', fallback: 0 },
 
   agentPromptBar: { label: 'Agent prompt (Ctrl+G)', group: 'agentPrompt', fallback: FROM_RUST },
   agentStatusBar: { label: 'Agent status bar', group: 'agentPrompt', fallback: FROM_RUST },

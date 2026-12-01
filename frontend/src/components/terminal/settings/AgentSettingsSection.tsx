@@ -37,6 +37,8 @@ import {
 import type { AgentPhase } from '../agentPhase';
 import { Group, SelectField, SettingField, SliderField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
+import { BLUR_KEY, SURFACES, surfaceSetting } from '../agent-view/surfaces';
+import type { TerminalSettingKey } from './terminalDefaults';
 
 type ColorSetting = 'agentColorWorking' | 'agentColorNeedsYou' | 'agentColorDone' | 'agentColorIdle';
 
@@ -216,6 +218,53 @@ export function AgentSettingsSection() {
           Switch a pane between the TUI and the GUI with its button or Ctrl+Shift+M. Zoom one conversation with Ctrl + =
           / − / 0 or Ctrl + wheel.
         </SectionNote>
+      </Group>
+
+      <Group group="agentViewColors">
+        {SURFACES.map((surface) => {
+          const { color, opacity } = surfaceSetting(terminal as unknown as Record<string, unknown> | null, surface);
+          const colorKey = surface.colorKey as TerminalSettingKey;
+          const opacityKey = surface.opacityKey as TerminalSettingKey;
+          return (
+            <div key={surface.id} className="contents">
+              <SettingField k={colorKey} label={surface.label} hint={surface.hint}>
+                <ColorField
+                  value={color ?? ''}
+                  onChange={(hex) => patch({ [surface.colorKey]: hex || undefined } as Partial<TerminalConfig>)}
+                  clearable
+                  placeholder="Theme"
+                  disabled={off}
+                  aria-label={`${surface.label} colour`}
+                  className={CONTROL_WIDTH}
+                />
+              </SettingField>
+              <SliderField
+                k={opacityKey}
+                id={`agent-view-${surface.id}-opacity`}
+                label="Opacity"
+                hint={opacity === surface.defaultOpacity ? "The theme's look." : 'How much of the background shows through.'}
+                value={opacity}
+                min={0}
+                max={100}
+                unit="%"
+                onChange={(v) => patch({ [surface.opacityKey]: v } as Partial<TerminalConfig>)}
+                disabled={off}
+              />
+            </div>
+          );
+        })}
+        <SliderField
+          k={BLUR_KEY as TerminalSettingKey}
+          id="agent-view-surface-blur"
+          label="Blur behind"
+          hint="Frosted glass behind every surface, over the wallpaper. 0 = none."
+          value={typeof terminal?.agentViewSurfaceBlur === 'number' ? terminal.agentViewSurfaceBlur : 0}
+          min={0}
+          max={40}
+          unit="px"
+          onChange={(v) => patch({ agentViewSurfaceBlur: v })}
+          disabled={off}
+        />
       </Group>
 
       <Group group="agentPrompt">

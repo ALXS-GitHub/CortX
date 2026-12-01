@@ -38,7 +38,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
       return (
         <div className="space-y-1.5">
           {preview.description && <p className="text-xs text-muted-foreground">{preview.description}</p>}
-          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs text-foreground">
+          <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words av-code rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs text-foreground">
             <span className="select-none text-faint">$ </span>
             {preview.command}
           </pre>
@@ -50,7 +50,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
           <p className="truncate font-mono text-xs text-muted-foreground" title={preview.path}>
             {preview.path}
           </p>
-          <div className="max-h-64 overflow-auto rounded-sm bg-surface-muted py-1.5 font-mono text-xs">
+          <div className="max-h-64 overflow-auto av-code rounded-sm bg-surface-muted py-1.5 font-mono text-xs">
             {preview.hunks.map((hunk, i) => (
               <div key={i} className={cn(i > 0 && 'mt-1.5 border-t border-border/60 pt-1.5')}>
                 {diffLines(hunk).map((line, j) => (
@@ -76,7 +76,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
           <p className="truncate font-mono text-xs text-muted-foreground" title={preview.path}>
             {preview.path}
           </p>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs">
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words av-code rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs">
             {preview.content}
           </pre>
         </div>
@@ -90,7 +90,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
       );
     case 'generic':
       return (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs text-muted-foreground">
+        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words av-code rounded-sm bg-surface-muted px-3 py-2 font-mono text-xs text-muted-foreground">
           {JSON.stringify(preview.input, null, 2)}
         </pre>
       );
@@ -101,7 +101,7 @@ function Preview({ preview }: { preview: ToolPreview }) {
 
 function CardFrame({ icon: Icon, title, children }: { icon: typeof ShieldQuestion; title: string; children: React.ReactNode }) {
   return (
-    <div data-agent-view-prompt className="overflow-hidden rounded-lg border border-border-strong bg-card shadow-pop">
+    <div data-agent-view-prompt className="av-card overflow-hidden rounded-lg border border-border-strong bg-card shadow-pop">
       <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1">
         <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-accent-text/12 text-primary">
           <Icon className="size-3.5" />

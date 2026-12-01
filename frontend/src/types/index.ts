@@ -183,6 +183,32 @@ export interface TerminalConfig {
   agentViewWidth?: AgentViewWidth;
   /** Agent view: spacing of the lines. Default `normal`. */
   agentViewLineHeight?: AgentViewLineHeight;
+  /** Agent view colours: your message bubbles, background colour (CSS). Unset = the theme's. */
+  agentViewBubbleColor?: string;
+  /** Agent view colours: your message bubbles, opacity 0–100 (%). Unset = the theme's look. */
+  agentViewBubbleOpacity?: number;
+  /** Agent view colours: code blocks, inline code and step code, background colour (CSS). Unset = the theme's. */
+  agentViewCodeColor?: string;
+  /** Agent view colours: code blocks, inline code and step code, opacity 0–100 (%). Unset = the theme's look. */
+  agentViewCodeOpacity?: number;
+  /** Agent view colours: tables, background colour (CSS). Unset = the theme's. */
+  agentViewTableColor?: string;
+  /** Agent view colours: tables, opacity 0–100 (%). Unset = the theme's look. */
+  agentViewTableOpacity?: number;
+  /** Agent view colours: cards (to-do, plan, questions, permissions, step details), background colour (CSS). Unset = the theme's. */
+  agentViewCardColor?: string;
+  /** Agent view colours: cards (to-do, plan, questions, permissions, step details), opacity 0–100 (%). Unset = the theme's look. */
+  agentViewCardOpacity?: number;
+  /** Agent view colours: the composer, background colour (CSS). Unset = the theme's. */
+  agentViewComposerColor?: string;
+  /** Agent view colours: the composer, opacity 0–100 (%). Unset = the theme's look. */
+  agentViewComposerOpacity?: number;
+  /** Agent view colours: the side panel, background colour (CSS). Unset = the theme's. */
+  agentViewPanelColor?: string;
+  /** Agent view colours: the side panel, opacity 0–100 (%). Unset = the theme's look. */
+  agentViewPanelOpacity?: number;
+  /** Agent view colours: blur behind the surfaces, px (0–40). Default 0. */
+  agentViewSurfaceBlur?: number;
   /** GUI mode: the permission mode an agent starts in. Unset = whatever
    *  the GUI command says (an alias shim may carry its own flags). */
   agentGuiPermissionMode?: AgentPermissionMode;

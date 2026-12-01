@@ -165,7 +165,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
     <aside
       className={cn(
         'flex h-full w-72 shrink-0 flex-col border-l border-border/60',
-        overlay ? 'absolute top-0 right-0 bottom-0 z-20 bg-popover shadow-pop' : 'bg-card/40 backdrop-blur-sm',
+        overlay ? 'absolute top-0 right-0 bottom-0 z-20 bg-popover shadow-pop' : 'av-panel bg-card/40 backdrop-blur-sm',
       )}
     >
       <div className="min-h-0 flex-1 overflow-y-auto">

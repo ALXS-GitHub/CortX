@@ -146,6 +146,11 @@ export const TERMINAL_GROUPS: Record<GroupId, TerminalGroupMeta> = {
     description: 'The GUI mode: a conversation view of Claude Code instead of its terminal interface.',
     keywords: 'gui conversation background font text size width line spacing',
   },
+  agentViewColors: {
+    title: 'Agent view colours',
+    description: 'The colour and opacity of each surface of the conversation. Empty = the theme.',
+    keywords: 'gui colour color opacity transparency bubble message code block table card composer panel blur glass frosted',
+  },
   agentPrompt: {
     title: 'Agent prompt',
     keywords: 'prompt bar ctrl g editor status bar bubble colour opacity',

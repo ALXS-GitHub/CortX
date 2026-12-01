@@ -1,0 +1,56 @@
+/* ============================================================
+   Agent view (ticket CORT-62): the colours and opacities of its surfaces,
+   set in Settings > Agents > Agent view colours.
+
+   The view lists the surfaces the user set in `data-av-surfaces` and gives
+   each one `--av-<id>-bg` (`agent-view/surfaces.ts`). A surface not listed
+   keeps the theme's look, so nothing here applies until something is set.
+   `!important`: the elements carry the theme's own background as a
+   Tailwind class, and Streamdown its own on its code blocks and tables.
+
+   Kept out of index.css, which the design system regenerates.
+   ============================================================ */
+
+/* Your messages */
+.agent-view[data-av-surfaces~='bubble'] .av-bubble {
+  background-color: var(--av-bubble-bg) !important;
+}
+
+/* Code: Streamdown's blocks (frame + body as one surface), inline code, and
+   the commands / diffs / outputs of the steps and permission cards. */
+.agent-view[data-av-surfaces~='code'] [data-streamdown='code-block'],
+.agent-view[data-av-surfaces~='code'] [data-streamdown='inline-code'],
+.agent-view[data-av-surfaces~='code'] .av-code {
+  background-color: var(--av-code-bg) !important;
+}
+.agent-view[data-av-surfaces~='code'] [data-streamdown='code-block-body'] {
+  background-color: transparent !important;
+}
+
+/* Tables: the frame, and a header a shade apart from it. */
+.agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper'] {
+  background-color: var(--av-table-bg) !important;
+}
+.agent-view[data-av-surfaces~='table'] [data-streamdown='table-header'] {
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+}
+
+/* Cards: to-do, plan, questions, permission requests, step details. */
+.agent-view[data-av-surfaces~='card'] .av-card {
+  background-color: var(--av-card-bg) !important;
+}
+
+.agent-view[data-av-surfaces~='composer'] .av-composer {
+  background-color: var(--av-composer-bg) !important;
+}
+
+.agent-view[data-av-surfaces~='panel'] .av-panel {
+  background-color: var(--av-panel-bg) !important;
+}
+
+/* Frosted glass behind every surface, over the wallpaper. */
+.agent-view[data-av-surfaces~='blur']
+  :is(.av-bubble, .av-card, .av-composer, .av-panel, [data-streamdown='code-block'], [data-streamdown='table-wrapper']) {
+  -webkit-backdrop-filter: blur(var(--av-blur));
+  backdrop-filter: blur(var(--av-blur));
+}

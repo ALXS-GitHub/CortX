@@ -171,7 +171,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
     <div className="group/user flex flex-col items-end gap-1.5">
       <Thumbnails images={turn.pictures.map((p, i) => ({ src: dataUrl(p), alt: `Image ${i + 1}` }))} className="max-w-[85%] justify-end" />
       {(turn.text || turn.images > 0) && (
-        <div className="agent-leading max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-foreground">
+        <div className="av-bubble agent-leading max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-foreground">
           {turn.images > 0 && (
             <span className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
               <ImageIcon className="size-3.5" />
@@ -253,7 +253,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
       return <Todos todos={block.todos} />;
     case 'plan':
       return (
-        <div className="overflow-hidden rounded-md border border-border bg-card/80">
+        <div className="av-card overflow-hidden rounded-md border border-border bg-card/80">
           <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5 text-xs">
             <ListChecks className="size-4 text-primary" />
             <span className="font-medium text-foreground">Plan</span>
@@ -275,7 +275,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
       );
     case 'question':
       return (
-        <div className="flex items-start gap-2.5 rounded-md border border-border bg-card/70 px-4 py-3 text-sm">
+        <div className="av-card flex items-start gap-2.5 rounded-md border border-border bg-card/70 px-4 py-3 text-sm">
           <MessageCircleQuestion className="mt-0.5 size-4 shrink-0 text-primary" />
           <div className="min-w-0 space-y-1">
             {block.questions.map((q) => (
@@ -416,15 +416,15 @@ function StepDetail({ step }: { step: Step }) {
   const output = step.result?.output ?? '';
   const shown = all || output.length <= OUTPUT_LIMIT ? output : output.slice(0, OUTPUT_LIMIT);
   return (
-    <div className="mt-1.5 mb-2 space-y-2 overflow-hidden rounded-md border border-border bg-card/70 p-2.5">
+    <div className="av-card mt-1.5 mb-2 space-y-2 overflow-hidden rounded-md border border-border bg-card/70 p-2.5">
       {preview.kind === 'command' && (
-        <pre className="overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs text-foreground">
+        <pre className="av-code overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs text-foreground">
           <span className="select-none text-faint">$ </span>
           {preview.command}
         </pre>
       )}
       {preview.kind === 'edit' && (
-        <div className="max-h-80 overflow-auto rounded-md bg-muted/40 py-1 font-mono text-xs">
+        <div className="av-code max-h-80 overflow-auto rounded-md bg-muted/40 py-1 font-mono text-xs">
           <p className="truncate px-2.5 pb-1 text-faint" title={preview.path}>
             {preview.path}
           </p>
@@ -447,12 +447,12 @@ function StepDetail({ step }: { step: Step }) {
         </div>
       )}
       {preview.kind === 'write' && (
-        <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-xs">
+        <pre className="av-code max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-xs">
           {preview.content}
         </pre>
       )}
       {(preview.kind === 'generic' || preview.kind === 'url' || preview.kind === 'question' || preview.kind === 'plan') && (
-        <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
+        <pre className="av-code max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
           {JSON.stringify(step.call.input, null, 2)}
         </pre>
       )}
@@ -483,7 +483,7 @@ function StepDetail({ step }: { step: Step }) {
 function Todos({ todos }: { todos: Todo[] }) {
   const done = todos.filter((t) => t.status === 'completed').length;
   return (
-    <div className="rounded-md border border-border bg-card/70 px-4 py-3">
+    <div className="av-card rounded-md border border-border bg-card/70 px-4 py-3">
       <div className="mb-2 flex items-center gap-2 text-xs">
         <ListChecks className="size-4 text-primary" />
         <span className="font-medium text-foreground">To-do</span>

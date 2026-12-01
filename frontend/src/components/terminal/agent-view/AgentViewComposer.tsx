@@ -224,7 +224,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   return (
     <div
       className={cn(
-        'rounded-lg border bg-card shadow-sm transition-colors',
+        'av-composer rounded-lg border bg-card shadow-sm transition-colors',
         locked ? 'border-border/60 opacity-70' : 'border-border-strong focus-within:border-accent-text/50'
       )}
       onMouseDown={(e) => {

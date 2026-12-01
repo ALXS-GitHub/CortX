@@ -11,6 +11,8 @@ import './styles/terminal-block-view.css'
 import './styles/terminal-input.css'
 // No ligatures in code shown as text (`!=` stays `!=`, not `≠`).
 import './styles/code-text.css'
+// The agent view's surface colours (Settings > Agents > Agent view colours).
+import './styles/agent-view-surfaces.css'
 import App from './App.tsx'
 import { TerminalWindow } from './windows/TerminalWindow.tsx'
 

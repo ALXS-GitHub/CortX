@@ -524,6 +524,58 @@ pub struct TerminalConfig {
     /// None = `normal`. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_line_height: Option<String>,
+    /// Agent view colours: background colour of your message bubbles (any CSS colour).
+    /// None = the theme's. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_bubble_color: Option<String>,
+    /// Agent view colours: opacity of your message bubbles, 0–100 (%). None = the
+    /// theme's look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_bubble_opacity: Option<u8>,
+    /// Agent view colours: background colour of code blocks, inline code and step code (any CSS colour).
+    /// None = the theme's. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_code_color: Option<String>,
+    /// Agent view colours: opacity of code blocks, inline code and step code, 0–100 (%). None = the
+    /// theme's look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_code_opacity: Option<u8>,
+    /// Agent view colours: background colour of tables (any CSS colour).
+    /// None = the theme's. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_table_color: Option<String>,
+    /// Agent view colours: opacity of tables, 0–100 (%). None = the
+    /// theme's look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_table_opacity: Option<u8>,
+    /// Agent view colours: background colour of cards (to-do, plan, questions, permissions, step details) (any CSS colour).
+    /// None = the theme's. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_card_color: Option<String>,
+    /// Agent view colours: opacity of cards (to-do, plan, questions, permissions, step details), 0–100 (%). None = the
+    /// theme's look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_card_opacity: Option<u8>,
+    /// Agent view colours: background colour of the composer (any CSS colour).
+    /// None = the theme's. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_composer_color: Option<String>,
+    /// Agent view colours: opacity of the composer, 0–100 (%). None = the
+    /// theme's look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_composer_opacity: Option<u8>,
+    /// Agent view colours: background colour of the side panel (any CSS colour).
+    /// None = the theme's. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_panel_color: Option<String>,
+    /// Agent view colours: opacity of the side panel, 0–100 (%). None = the
+    /// theme's look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_panel_opacity: Option<u8>,
+    /// Agent view colours: blur behind those surfaces, in px (0–40). None =
+    /// none. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_surface_blur: Option<u8>,
     /// GUI mode: the permission mode an agent starts in (`default`,
     /// `acceptEdits`, `plan`, `bypassPermissions`). None = whatever the GUI
     /// command says. Only the frontend reads this.
@@ -1399,6 +1451,19 @@ impl Default for TerminalConfig {
             agent_view_text_size: None,
             agent_view_width: None,
             agent_view_line_height: None,
+            agent_view_bubble_color: None,
+            agent_view_bubble_opacity: None,
+            agent_view_code_color: None,
+            agent_view_code_opacity: None,
+            agent_view_table_color: None,
+            agent_view_table_opacity: None,
+            agent_view_card_color: None,
+            agent_view_card_opacity: None,
+            agent_view_composer_color: None,
+            agent_view_composer_opacity: None,
+            agent_view_panel_color: None,
+            agent_view_panel_opacity: None,
+            agent_view_surface_blur: None,
             agent_gui_permission_mode: None,
             font_family: None,
             font_size: None,
