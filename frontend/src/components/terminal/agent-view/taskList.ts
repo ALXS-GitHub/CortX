@@ -38,7 +38,9 @@ function field(input: unknown, ...keys: string[]): string | null {
 function ids(input: unknown, key: string): string[] {
   if (!input || typeof input !== 'object') return [];
   const v = (input as Record<string, unknown>)[key];
-  return Array.isArray(v) ? v.map((x) => (typeof x === 'number' ? String(x) : typeof x === 'string' ? x.replace(/^#/, '') : '')).filter(Boolean) : [];
+  return Array.isArray(v)
+    ? v.map((x) => (typeof x === 'number' ? String(x) : typeof x === 'string' ? x.replace(/^#/, '') : '')).filter(Boolean)
+    : [];
 }
 
 function statusOf(value: string | null): TaskItemStatus | 'deleted' | null {
@@ -69,7 +71,9 @@ export function taskListOf(messages: readonly AgentMessage[]): TaskItem[] {
         const list = (call.input as { todos?: unknown } | null)?.todos;
         if (!Array.isArray(list)) continue;
         items = list
-          .filter((t): t is Record<string, unknown> => !!t && typeof t === 'object' && typeof (t as { content?: unknown }).content === 'string')
+          .filter(
+            (t): t is Record<string, unknown> => !!t && typeof t === 'object' && typeof (t as { content?: unknown }).content === 'string',
+          )
           .map((t, i) => ({
             id: String(i + 1),
             subject: String(t.content),
@@ -114,7 +118,7 @@ export function taskListOf(messages: readonly AgentMessage[]): TaskItem[] {
                 activeForm: field(call.input, 'activeForm', 'active_form') ?? t.activeForm,
                 status: status ?? t.status,
                 blockedBy: [...new Set([...t.blockedBy, ...ids(call.input, 'addBlockedBy')])],
-              }
+              },
         );
       }
     }

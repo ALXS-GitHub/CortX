@@ -12,7 +12,7 @@ import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Bot, Check, ChevronRight, Circle, Cloud, Cog, Loader2, Plug, Square, SquareTerminal, Workflow, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
-import { paneTaskOutput, stopPaneTask } from './agentGuiStore';
+import { backgroundPaneTasks, paneTaskOutput, stopPaneTask } from './agentGuiStore';
 import { taskActive, type BackgroundTask } from './streamJson';
 
 /** How long an ended task stays over the composer, as Claude Code keeps its row. */
@@ -112,9 +112,7 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
         </span>
         <span className="ml-auto font-mono tabular-nums">{taskFacts(task, now)}</span>
       </div>
-      {active && (task.summary || task.lastTool) && (
-        <p className="text-foreground">{task.summary ?? `Using ${task.lastTool}`}</p>
-      )}
+      {active && (task.summary || task.lastTool) && <p className="text-foreground">{task.summary ?? `Using ${task.lastTool}`}</p>}
       {!active && task.summary && <p className="whitespace-pre-wrap break-words text-foreground">{task.summary}</p>}
       {task.error && <p className="whitespace-pre-wrap break-words text-st-blocked">{task.error}</p>}
       {task.prompt && (
@@ -123,23 +121,41 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
             <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
             Prompt
           </summary>
-          <p className="av-code mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2 py-1.5">{task.prompt}</p>
+          <p className="av-code mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2 py-1.5">
+            {task.prompt}
+          </p>
         </details>
       )}
       {isCommand && (
         <pre className="av-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2 py-1.5 font-mono text-[11px]">
-          {output ? (output.truncated ? `…\n${output.output}` : output.output) || '(no output yet)' : active ? 'Reading its output…' : '(output no longer available)'}
+          {output
+            ? (output.truncated ? `…\n${output.output}` : output.output) || '(no output yet)'
+            : active
+              ? 'Reading its output…'
+              : '(output no longer available)'}
         </pre>
       )}
       {active && (
-        <button
-          type="button"
-          onClick={() => void stopPaneTask(paneKey, task.id)}
-          className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:border-st-blocked/60 hover:text-st-blocked"
-        >
-          <Square className="size-2.5 fill-current" />
-          Stop
-        </button>
+        <div className="flex items-center gap-1.5">
+          {!task.backgrounded && task.toolUseId && (
+            <button
+              type="button"
+              onClick={() => void backgroundPaneTasks(paneKey, task.toolUseId ?? undefined)}
+              title="The turn goes on without waiting for it; it keeps running (Ctrl+B in the terminal)"
+              className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              Move to background
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void stopPaneTask(paneKey, task.id)}
+            className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:border-st-blocked/60 hover:text-st-blocked"
+          >
+            <Square className="size-2.5 fill-current" />
+            Stop
+          </button>
+        </div>
       )}
     </div>
   );
@@ -155,7 +171,9 @@ function ordered(tasks: Record<string, BackgroundTask>): { task: BackgroundTask;
   }
   const out: { task: BackgroundTask; depth: number }[] = [];
   const walk = (parent: string | null, depth: number) => {
-    const children = (byParent.get(parent) ?? []).sort((a, b) => Number(taskActive(b)) - Number(taskActive(a)) || a.startedAt - b.startedAt);
+    const children = (byParent.get(parent) ?? []).sort(
+      (a, b) => Number(taskActive(b)) - Number(taskActive(a)) || a.startedAt - b.startedAt,
+    );
     for (const t of children) {
       out.push({ task: t, depth });
       walk(t.id, depth + 1);
@@ -175,7 +193,7 @@ export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<
   const now = useNow(anyActive || recent);
   const shown = useMemo(
     () => ordered(tasks).filter(({ task }) => taskActive(task) || (task.endedAt !== null && now - task.endedAt < LINGER_MS)),
-    [tasks, now]
+    [tasks, now],
   );
   if (shown.length === 0) return null;
   const running = shown.filter(({ task }) => taskActive(task)).length;
@@ -192,13 +210,15 @@ export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<
                 type="button"
                 className={cn(
                   'av-card group/chip inline-flex h-7 max-w-[16rem] shrink-0 items-center gap-1.5 rounded-full border bg-card/80 pr-1 pl-2 text-xs backdrop-blur-sm transition-colors hover:bg-accent data-[state=open]:bg-accent',
-                  active ? 'border-primary/40 text-foreground' : 'border-border text-muted-foreground'
+                  active ? 'border-primary/40 text-foreground' : 'border-border text-muted-foreground',
                 )}
                 title={`${TYPE_LABEL[task.type] ?? 'Task'}: ${taskTitle(task)}`}
               >
                 {active ? <Icon className="size-3.5 shrink-0 text-primary" /> : <TaskStatusIcon task={task} />}
                 <span className="truncate">{taskTitle(task)}</span>
-                <span className="shrink-0 font-mono text-[10px] text-faint tabular-nums">{formatElapsed((task.endedAt ?? now) - task.startedAt)}</span>
+                <span className="shrink-0 font-mono text-[10px] text-faint tabular-nums">
+                  {formatElapsed((task.endedAt ?? now) - task.startedAt)}
+                </span>
                 {active ? (
                   <span
                     aria-hidden

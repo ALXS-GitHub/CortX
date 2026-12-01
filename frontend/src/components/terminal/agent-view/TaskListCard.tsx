@@ -53,7 +53,10 @@ export function TaskListCard({ items, working }: { items: TaskItem[]; working: b
           {done}/{items.length}
         </span>
         <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
-          <span className="block h-full rounded-full bg-st-done transition-[width] duration-500" style={{ width: `${(done / items.length) * 100}%` }} />
+          <span
+            className="block h-full rounded-full bg-st-done transition-[width] duration-500"
+            style={{ width: `${(done / items.length) * 100}%` }}
+          />
         </span>
         {!open && current && (
           <span className="min-w-0 truncate text-muted-foreground">
@@ -65,7 +68,12 @@ export function TaskListCard({ items, working }: { items: TaskItem[]; working: b
       {open && (
         <ul ref={listRef} className="max-h-[7.75rem] space-y-0.5 overflow-y-auto px-3 pb-2 [scrollbar-width:thin]">
           {items.map((t) => (
-            <li key={t.id} data-current={t === current ? '' : undefined} className="flex items-start gap-2 text-xs leading-5" title={t.description ?? undefined}>
+            <li
+              key={t.id}
+              data-current={t === current ? '' : undefined}
+              className="flex items-start gap-2 text-xs leading-5"
+              title={t.description ?? undefined}
+            >
               {t.status === 'completed' ? (
                 <Check className="mt-0.5 size-3.5 shrink-0 text-st-done" />
               ) : t.status === 'in_progress' ? (
@@ -80,7 +88,7 @@ export function TaskListCard({ items, working }: { items: TaskItem[]; working: b
                   'min-w-0 break-words',
                   t.status === 'completed' && 'text-faint line-through',
                   t.status === 'in_progress' && 'font-medium text-foreground',
-                  t.status === 'pending' && 'text-muted-foreground'
+                  t.status === 'pending' && 'text-muted-foreground',
                 )}
               >
                 {t.status === 'in_progress' && working ? <Shimmer as="span">{taskLabel(t)}</Shimmer> : taskLabel(t)}
