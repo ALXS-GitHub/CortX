@@ -1,0 +1,31 @@
+/* ============================================================
+   Code is shown as typed: no ligatures.
+
+   The mono fonts CortX uses (JetBrains Mono, and whatever the user picks
+   for the terminal) turn `!=` into `≠`, `==` / `===` into long bars, `->`
+   into an arrow, `**` into one glyph… Pretty, but it is not what the code
+   says — and in a snippet you read or copy, it should be exactly that.
+
+   So every place the app shows code or mono text — code blocks and inline
+   code (the agent view's markdown, Shiki blocks), commands, paths, diffs,
+   the finished terminal blocks' headers — draws each character as itself.
+   The terminal itself is not affected: its ligatures are its own setting
+   (Settings > Terminal > Appearance), drawn by xterm.
+
+   Kept out of index.css, which the design system regenerates.
+   ============================================================ */
+code,
+pre,
+kbd,
+samp,
+.font-mono,
+.cortx-blocks-sticky,
+.cortx-block-menu-header,
+.cortx-block-menu-hint {
+  font-variant-ligatures: none;
+  font-feature-settings:
+    'liga' 0,
+    'clig' 0,
+    'calt' 0,
+    'dlig' 0;
+}

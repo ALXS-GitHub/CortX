@@ -9,6 +9,8 @@ import './styles/terminal-block-view.css'
 // The universal input editor's block (ticket #15) keeps its own file so it
 // never has to share a stylesheet with the command blocks.
 import './styles/terminal-input.css'
+// No ligatures in code shown as text (`!=` stays `!=`, not `≠`).
+import './styles/code-text.css'
 import App from './App.tsx'
 import { TerminalWindow } from './windows/TerminalWindow.tsx'
 
