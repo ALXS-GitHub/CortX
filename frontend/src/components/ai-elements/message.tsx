@@ -331,7 +331,9 @@ export const MessageResponse = memo(
   ),
   (prevProps, nextProps) =>
     prevProps.children === nextProps.children &&
-    nextProps.isAnimating === prevProps.isAnimating
+    nextProps.isAnimating === prevProps.isAnimating &&
+    nextProps.tableMaxHeight === prevProps.tableMaxHeight &&
+    nextProps.codeBlockMaxHeight === prevProps.codeBlockMaxHeight
 );
 
 MessageResponse.displayName = "MessageResponse";

@@ -565,6 +565,10 @@ Hover one of your prompts for its time and buttons:
 
 Rewinding during a turn asks first, since it stops it. Each answer of Claude also has a **Copy** button.
 
+### Long tables and code
+
+A table taller than about 300 px, or a code block taller than 400 px, scrolls inside its box. When an answer has one, a **Show in full** button under it shows them whole; **Collapse** puts the boxes back. The full-screen button of a table (or a diagram) still opens it over the whole window.
+
 ### Ctrl+C twice: back to the terminal
 
 As in Claude Code's terminal, **`Ctrl+C`** stops the turn under way (or clears the composer when Claude is idle), and a second **`Ctrl+C`** within a second quits: the GUI agent stops and the pane shows its shell again (the session stays in the history, to resume later). With text selected, `Ctrl+C` copies it instead.

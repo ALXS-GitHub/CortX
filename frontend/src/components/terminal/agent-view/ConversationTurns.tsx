@@ -1,10 +1,12 @@
-import { memo, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react';
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react';
 import { motion } from 'motion/react';
 import {
   Bot,
   Brain,
   Check,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Circle,
   CircleDot,
   Copy,
@@ -90,12 +92,58 @@ const MARKDOWN_COMPONENTS = { img: MarkdownImage, a: MarkdownLink } as const;
 const MARKDOWN_PLUGINS = { code: codeHighlighter } as const;
 const NO_LINK_SAFETY = { enabled: false } as const;
 
-/** The agent's markdown, as the Claude desktop app renders it: code highlighted, links to the browser. */
+/** Something in this element scrolls inside a height cap (a long table, a long code block). */
+function hasCappedOverflow(root: HTMLElement): boolean {
+  return [...root.querySelectorAll<HTMLElement>('[style*="max-height"]')].some((el) => el.scrollHeight > el.clientHeight + 2);
+}
+
+/**
+ * The agent's markdown, as the Claude desktop app renders it: code
+ * highlighted, links to the browser. A long table or code block scrolls in a
+ * capped box; "Show in full" lifts the cap for this answer.
+ */
 function Markdown({ text }: { text: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [capped, setCapped] = useState(false);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const check = () => setCapped(hasCappedOverflow(root));
+    const frame = requestAnimationFrame(check);
+    const resize = new ResizeObserver(check);
+    resize.observe(root);
+    const mutations = new MutationObserver(check);
+    mutations.observe(root, { childList: true, subtree: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutations.disconnect();
+    };
+  }, []);
   return (
-    <MessageResponse components={MARKDOWN_COMPONENTS} plugins={MARKDOWN_PLUGINS} linkSafety={NO_LINK_SAFETY}>
-      {text}
-    </MessageResponse>
+    <div ref={ref}>
+      <MessageResponse
+        components={MARKDOWN_COMPONENTS}
+        plugins={MARKDOWN_PLUGINS}
+        linkSafety={NO_LINK_SAFETY}
+        tableMaxHeight={expanded ? 'none' : undefined}
+        codeBlockMaxHeight={expanded ? 'none' : undefined}
+      >
+        {text}
+      </MessageResponse>
+      {(capped || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((e) => !e)}
+          className="mt-1.5 inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          title={expanded ? 'Back to the scrolling boxes' : 'Show the tables and code of this answer without scrolling'}
+        >
+          {expanded ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}
+          {expanded ? 'Collapse' : 'Show in full'}
+        </button>
+      )}
+    </div>
   );
 }
 
