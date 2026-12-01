@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, Check, Gauge, Loader2, Minus, PanelRight, Plus, RotateCcw, SlidersHorizontal, Sparkles, SquareTerminal, TriangleAlert } from 'lucide-react';
+import { ArrowDown, Check, Gauge, Loader2, Minus, PanelRight, Plus, RotateCcw, SlidersHorizontal, Sparkles, SquareTerminal, TriangleAlert, X } from 'lucide-react';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -17,6 +17,8 @@ import {
   editPrompt,
   ensurePaneAgent,
   rewindPrompt,
+  sendQueuedNow,
+  takeBackQueued,
   setPanePermissionMode,
   startPaneAgent,
   useAgentGuiStore,
@@ -374,6 +376,19 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                 <TurnActionsContext.Provider value={turnActions}>
                   <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
                 </TurnActionsContext.Provider>
+                {(state?.queue ?? []).map((q) => (
+                  <QueuedRow
+                    key={q.uuid}
+                    text={q.text}
+                    images={q.images.length}
+                    onSendNow={() => void sendQueuedNow(terminalId, q.uuid)}
+                    onTakeBack={() =>
+                      void takeBackQueued(terminalId, q.uuid).then((text) => {
+                        if (text !== null) setComposerText(terminalId, text);
+                      })
+                    }
+                  />
+                ))}
                 {busy && permissions.length === 0 && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <span className="relative flex size-2.5">
@@ -451,6 +466,15 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                 locked={permissions.length > 0}
                 commands={slashItems}
                 onPanel={setNativePanel}
+                queued={state?.queue.length ?? 0}
+                onTakeBackQueue={async () => {
+                  const texts: string[] = [];
+                  for (const q of useAgentGuiStore.getState().panes[terminalId]?.state.queue ?? []) {
+                    const text = await takeBackQueued(terminalId, q.uuid);
+                    if (text !== null) texts.push(text);
+                  }
+                  return texts.length > 0 ? texts.join('\n') : null;
+                }}
                 status={
                   statusBarOn && state ? (
                     <StatusBar
@@ -585,5 +609,37 @@ function ViewOptions({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/**
+ * A prompt waiting in the agent's queue, as Claude Code shows one: in gray,
+ * under the conversation, until the agent reads it. Send now makes room for
+ * it at once; ✕ takes it back to the composer (while it is still unread).
+ */
+function QueuedRow({ text, images, onSendNow, onTakeBack }: { text: string; images: number; onSendNow: () => void; onTakeBack: () => void }) {
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <div className="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-border-strong px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-muted-foreground opacity-80">
+        {images > 0 && <span className="mb-1 block text-xs text-faint">{images === 1 ? '1 image' : `${images} images`}</span>}
+        {text}
+      </div>
+      <div className="flex items-center gap-1 text-[11px] text-faint">
+        <span>Queued</span>
+        <span>·</span>
+        <button type="button" onClick={onSendNow} className="rounded-sm px-1.5 py-0.5 text-accent-text hover:bg-accent" title="Send now (Ctrl+Enter)">
+          Send now
+        </button>
+        <button
+          type="button"
+          onClick={onTakeBack}
+          className="grid size-5 place-items-center rounded-sm hover:bg-accent hover:text-foreground"
+          title="Take it back to edit (↑)"
+          aria-label="Take the queued message back"
+        >
+          <X className="size-3" />
+        </button>
+      </div>
+    </div>
   );
 }

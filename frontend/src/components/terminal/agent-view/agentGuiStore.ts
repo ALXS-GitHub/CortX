@@ -43,6 +43,7 @@ import {
   withPendingControl,
   withUserPrompt,
   type GuiAgentState,
+  withQueuedPrompt,
   type OutgoingContent,
   type PermissionRequest,
 } from './streamJson';
@@ -321,7 +322,7 @@ export interface PromptInput {
 }
 
 /** Send a prompt (starting the agent first when it is not running). */
-export async function sendPanePrompt(key: string, input: PromptInput): Promise<boolean> {
+export async function sendPanePrompt(key: string, input: PromptInput, options: { now?: boolean } = {}): Promise<boolean> {
   const pane = useAgentGuiStore.getState().panes[key];
   if (!pane) return false;
   if (pane.status !== 'running' && !(await startPaneAgent(key))) return false;
@@ -349,18 +350,60 @@ export async function sendPanePrompt(key: string, input: PromptInput): Promise<b
   if (content.length === 0) return false;
 
   const store = useAgentGuiStore.getState();
+  const uuid = crypto.randomUUID();
+  const shownText = input.text.trim() || paths.join(' ');
+  // While the agent works, the prompt waits in its queue (Claude Code reads
+  // it as soon as the running tools finish) — shown as queued until then.
+  // "Send now" makes room for it at once instead.
+  const queued = !!useAgentGuiStore.getState().panes[key]?.state.busy && !options.now;
   store.patch(key, (p) => ({
     ...p,
-    state: withUserPrompt(p.state, input.text.trim() || paths.join(' '), shown),
+    state: queued
+      ? withQueuedPrompt(p.state, { uuid, text: shownText, images: shown, content })
+      : withUserPrompt(p.state, shownText, shown, Date.now(), uuid),
     turnStartedAt: p.turnStartedAt ?? Date.now(),
   }));
   try {
-    await agentGuiSend(key, userMessage(content, useAgentGuiStore.getState().panes[key]?.state.sessionId ?? null));
+    const sessionId = useAgentGuiStore.getState().panes[key]?.state.sessionId ?? null;
+    await agentGuiSend(key, userMessage(content, sessionId, { uuid, priority: options.now ? 'now' : undefined }));
     return true;
   } catch (error) {
     toast.error('The prompt could not be sent', { description: String(error) });
     return false;
   }
+}
+
+/**
+ * Take a queued prompt back, before the agent reads it: out of its queue,
+ * back to you (the composer). Null when it was too late — the agent already
+ * read it, and it stays in the conversation.
+ */
+export async function takeBackQueued(key: string, uuid: string): Promise<string | null> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  const queued = pane?.state.queue.find((q) => q.uuid === uuid);
+  if (!pane || !queued) return null;
+  const answer = await sendControl(key, 'cancel_async_message', { message_uuid: uuid });
+  const cancelled = (answer.response as { cancelled?: unknown } | undefined)?.cancelled === true;
+  if (!cancelled) {
+    toast('Claude already read it', { description: 'It stays in the conversation.' });
+    return null;
+  }
+  patchState(key, (s) => ({ ...s, queue: s.queue.filter((q) => q.uuid !== uuid) }));
+  return queued.text;
+}
+
+/** Send a queued prompt now: taken out of the queue, sent again with priority `now`. */
+export async function sendQueuedNow(key: string, uuid: string) {
+  const pane = useAgentGuiStore.getState().panes[key];
+  const queued = pane?.state.queue.find((q) => q.uuid === uuid);
+  if (!pane || !queued) return;
+  const answer = await sendControl(key, 'cancel_async_message', { message_uuid: uuid });
+  if ((answer.response as { cancelled?: unknown } | undefined)?.cancelled !== true) return; // already read
+  const fresh = crypto.randomUUID();
+  patchState(key, (s) => ({ ...s, queue: s.queue.map((q) => (q.uuid === uuid ? { ...q, uuid: fresh } : q)) }));
+  await agentGuiSend(key, userMessage(queued.content, pane.state.sessionId, { uuid: fresh, priority: 'now' })).catch((error) =>
+    toast.error('The prompt could not be sent', { description: String(error) })
+  );
 }
 
 /** Stop the current turn (the SDK's interrupt). */

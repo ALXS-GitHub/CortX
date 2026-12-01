@@ -10,6 +10,8 @@ import {
   parseContextUsage,
   parseMcpStatus,
   reduce,
+  userMessage,
+  withQueuedPrompt,
   visibleMessages,
   withPendingControl,
   withUserPrompt,
@@ -221,6 +223,40 @@ test('context usage and MCP status answers', () => {
   assert.equal(parseMcpStatus({ mcpServers: [{ name: 'zorg', status: 'connected', transport: 'http' }] }), [
     { name: 'zorg', status: 'connected', error: null, transport: 'http', scope: null, source: null },
   ]);
+});
+
+test('a queued prompt stays queued until the agent reads it, then joins the conversation', () => {
+  const q = (uuid: string) => ({ uuid, text: `msg ${uuid}`, images: [], content: [{ type: 'text' as const, text: `msg ${uuid}` }] });
+  let s = withQueuedPrompt(withQueuedPrompt(withUserPrompt(initialState(), 'go', [], 0, 'u0'), q('q1')), q('q2'));
+  // Its echo does not show it twice, nor take it out of the queue.
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'q1', message: { role: 'user', content: [{ type: 'text', text: 'msg q1' }] } });
+  assert.equal([s.messages.length, s.queue.map((x) => x.uuid)], [1, ['q1', 'q2']]);
+  // Read mid-turn (command_lifecycle), then by a frame that answers it.
+  s = fold(s, { type: 'command_lifecycle', command_uuid: 'q1', state: 'started' });
+  assert.equal([s.messages.map((m) => m.uuid), s.queue.map((x) => x.uuid)], [['u0', 'q1'], ['q2']]);
+  s = fold(s, { type: 'assistant', user_message_uuid: 'q2', message: { id: 'm', content: [{ type: 'text', text: 'ok' }] } });
+  assert.equal([s.messages.map((m) => m.uuid ?? m.role), s.queue], [['u0', 'q1', 'q2', 'assistant'], []]);
+});
+
+test('a cancelled queued prompt leaves; a result lists the prompts its turn read', () => {
+  const q = (uuid: string) => ({ uuid, text: uuid, images: [], content: [] });
+  let s = withQueuedPrompt(withQueuedPrompt(initialState(), q('a')), q('b'));
+  s = fold(s, { type: 'command_lifecycle', command_uuid: 'a', state: 'cancelled' });
+  assert.equal(s.queue.map((x) => x.uuid), ['b']);
+  s = fold(s, { type: 'result', subtype: 'success', user_message_uuids: ['b'] });
+  assert.equal([s.queue, s.messages.map((m) => m.uuid)], [[], ['b']]);
+});
+
+test('a prompt says who typed it, and how urgent it is', () => {
+  assert.equal(userMessage([{ type: 'text', text: 'hi' }], 's', { uuid: 'u', priority: 'now' }), {
+    type: 'user',
+    message: { role: 'user', content: [{ type: 'text', text: 'hi' }] },
+    parent_tool_use_id: null,
+    session_id: 's',
+    origin: { kind: 'human' },
+    uuid: 'u',
+    priority: 'now',
+  });
 });
 
 if (failures.length > 0) {

@@ -27,6 +27,10 @@ interface AgentViewComposerProps {
   commands: SlashItem[];
   /** Open one of the view's panels (`/mcp`, `/model`…). */
   onPanel: (panel: NativePanel) => void;
+  /** Prompts waiting in the agent's queue (↑ on an empty field takes them back). */
+  queued: number;
+  /** Take the queued prompts back: their text, one per line (null: none could be). */
+  onTakeBackQueue: () => Promise<string | null>;
   /** Under the field: the model, the permission mode… */
   status?: React.ReactNode;
 }
@@ -43,7 +47,7 @@ const sentHistory = new Map<string, string[]>();
  * `/` opens the agent's own slash commands.
  */
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, onPanel, status },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, status },
   ref
 ) {
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
@@ -120,7 +124,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
 
   const stop = useCallback(() => void interruptPaneAgent(terminalId), [terminalId]);
 
-  const send = async (override?: string) => {
+  const send = async (override?: string, now = false) => {
     if (sending || locked) return;
     const value = override !== undefined ? { ...draft, text: override } : draft;
     if (!value.text.trim() && value.attachments.length === 0) return;
@@ -134,11 +138,15 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     setSending(true);
     try {
       const text = value.text.replace(/\[Image #\d+\]/g, '').trim();
-      const ok = await sendPanePrompt(terminalId, {
-        text,
-        images: value.attachments.filter((a) => a.image).map((a) => a.path),
-        files: value.attachments.filter((a) => !a.image).map((a) => a.path),
-      });
+      const ok = await sendPanePrompt(
+        terminalId,
+        {
+          text,
+          images: value.attachments.filter((a) => a.image).map((a) => a.path),
+          files: value.attachments.filter((a) => !a.image).map((a) => a.path),
+        },
+        { now }
+      );
       if (!ok) return;
       if (text) {
         const list = sentHistory.get(terminalId) ?? [];
@@ -195,9 +203,25 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         return;
       }
     }
+    // Ctrl / ⌘ + Enter: send now — while the agent works, it makes room for
+    // the prompt at once instead of queueing it (Claude Code's send-now key).
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      void send(undefined, working);
+      return;
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
       void send();
+      return;
+    }
+    // ↑ on an empty field with prompts waiting: take them back to edit
+    // (Claude Code's own ↑ on its queue).
+    if (e.key === 'ArrowUp' && queued > 0 && draft.text === '' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      void onTakeBackQueue().then((text) => {
+        if (text) setDraft((d) => ({ ...d, text }));
+      });
       return;
     }
     if (e.key === 'Escape' && working) {
@@ -338,7 +362,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         value={draft.text}
         rows={1}
         disabled={locked}
-        placeholder={locked ? `Answer ${agentName} above first…` : working ? `Queue a message for ${agentName}…` : `Reply to ${agentName}…`}
+        placeholder={locked ? `Answer ${agentName} above first…` : working ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…` : `Reply to ${agentName}…`}
         onChange={(e) => {
           recall.current = -1;
           setDraft((d) => ({ ...d, text: e.target.value }));

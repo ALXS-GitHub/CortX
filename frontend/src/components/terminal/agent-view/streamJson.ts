@@ -97,6 +97,12 @@ export interface GuiAgentState {
   effort: string | null;
   /** How full the context is (`get_context_usage`), null until asked. */
   context: ContextUsage | null;
+  /**
+   * Prompts sent while the agent works, that it has not read yet — shown in
+   * gray under the conversation, as Claude Code shows them, until it reads
+   * them: then they join the conversation where they were read.
+   */
+  queue: QueuedPrompt[];
   /** From `init`: where it runs, its version, its connectors (MCP servers)… */
   info: SessionInfo;
   /** Token usage of the last answer (main thread), for the context meter. */
@@ -202,6 +208,14 @@ export function parseMcpStatus(v: unknown): McpServerInfo[] {
     }));
 }
 
+export interface QueuedPrompt {
+  uuid: string;
+  text: string;
+  images: AgentImage[];
+  /** What was sent, to send it again (Send now). */
+  content: OutgoingContent[];
+}
+
 export interface Usage {
   input_tokens?: number;
   output_tokens?: number;
@@ -243,6 +257,7 @@ export function initialState(): GuiAgentState {
     agents: [],
     effort: null,
     context: null,
+    queue: [],
     info: { cwd: null, version: null, outputStyle: null, mcpServers: [], tools: 0, skills: [], plugins: [], account: null },
     usage: null,
     contextWindow: null,
@@ -366,8 +381,26 @@ function subagentActivity(parts: AgentPart[]): string | null {
   return null;
 }
 
+/** The queued prompts the agent has read: they join the conversation, in the order they were sent. */
+export function consumeQueued(state: GuiAgentState, uuids: readonly string[], now: number = Date.now()): GuiAgentState {
+  if (state.queue.length === 0 || uuids.length === 0) return state;
+  const read = state.queue.filter((q) => uuids.includes(q.uuid));
+  if (read.length === 0) return state;
+  const messages = [...state.messages];
+  for (const q of read) {
+    const parts: AgentPart[] = [];
+    if (q.text.trim()) parts.push({ type: 'text', text: q.text });
+    for (const image of q.images) parts.push({ type: 'image', ...image });
+    messages.push({ id: `${LOCAL_PROMPT}${q.uuid}`, role: 'user', timestamp: new Date(now).toISOString(), parts, isSidechain: false, uuid: q.uuid });
+  }
+  return { ...state, messages, queue: state.queue.filter((q) => !uuids.includes(q.uuid)) };
+}
+
 /** Fold one stdout message into the state. */
 export function reduce(state: GuiAgentState, message: Json, now: number = Date.now()): GuiAgentState {
+  // A frame of the turn that answers a queued prompt: the agent read it.
+  const answering = str(message.user_message_uuid);
+  if (answering && state.queue.some((q) => q.uuid === answering)) state = consumeQueued(state, [answering], now);
   const type = str(message.type);
   const parent = str(message.parent_tool_use_id);
 
@@ -428,6 +461,16 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         const content = str(message.content);
         return content ? { ...state, messages: [...state.messages, systemNote(str(message.uuid) ?? `out:${now}`, content, now)] } : state;
       }
+      return state;
+    }
+
+    case 'command_lifecycle': {
+      // The fate of a queued prompt: read (started / completed), or dropped.
+      const id = str(message.command_uuid);
+      const fate = str(message.state);
+      if (!id || !state.queue.some((q) => q.uuid === id)) return state;
+      if (fate === 'started' || fate === 'completed') return consumeQueued(state, [id], now);
+      if (fate === 'cancelled' || fate === 'discarded' || fate === 'refused') return { ...state, queue: state.queue.filter((q) => q.uuid !== id) };
       return state;
     }
 
@@ -493,6 +536,10 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       // uuid Claude Code gave it: the prompt is already shown — it only gets
       // its uuid (its checkpoint id, for a rewind).
       const isPrompt = !parts.some((p) => p.type === 'tool-result');
+      // A queued prompt echoed back: it stays in the queue until read.
+      if (isPrompt && uuid && state.queue.some((q) => q.uuid === uuid)) return state;
+      // A prompt of ours echoed back with the uuid we gave it.
+      if (isPrompt && uuid && state.messages.some((m) => m.uuid === uuid)) return state;
       if (isPrompt) {
         const pending = [...state.messages].reverse().find((m) => m.role === 'user' && m.id.startsWith(LOCAL_PROMPT) && !m.uuid);
         if (pending) {
@@ -509,6 +556,10 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
     }
 
     case 'result': {
+      // The prompts this turn read, queued ones included.
+      if (Array.isArray(message.user_message_uuids)) {
+        state = consumeQueued(state, message.user_message_uuids.filter((u): u is string => typeof u === 'string'), now);
+      }
       const result: TurnResult = {
         isError: message.is_error === true,
         subtype: str(message.subtype) ?? 'success',
@@ -691,13 +742,34 @@ export function newRequestId(): string {
 export type OutgoingContent = { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } };
 
 /** A prompt of yours. */
-export function userMessage(content: OutgoingContent[], sessionId: string | null): Json {
+/**
+ * A prompt of yours. `uuid` matches it with what the agent says about it
+ * (its echo, the queue, its checkpoint); `priority`: `next` (the default)
+ * is read as soon as the running tools finish, `now` makes room for it at
+ * once (Send now), `later` waits for the turn to end. Typed by a person:
+ * `origin: human`, which `now` needs to move work to the background rather
+ * than interrupt.
+ */
+export function userMessage(
+  content: OutgoingContent[],
+  sessionId: string | null,
+  options: { uuid?: string; priority?: 'now' | 'next' | 'later'; shouldQuery?: boolean } = {}
+): Json {
   return {
     type: 'user',
     message: { role: 'user', content },
     parent_tool_use_id: null,
     session_id: sessionId ?? '',
+    origin: { kind: 'human' },
+    ...(options.uuid ? { uuid: options.uuid } : {}),
+    ...(options.priority ? { priority: options.priority } : {}),
+    ...(options.shouldQuery === false ? { shouldQuery: false } : {}),
   };
+}
+
+/** A prompt sent while the agent works: shown as queued until read. */
+export function withQueuedPrompt(state: GuiAgentState, prompt: QueuedPrompt): GuiAgentState {
+  return { ...state, queue: [...state.queue, prompt] };
 }
 
 /** One of our control requests (`interrupt`, `initialize`, `set_permission_mode`…). */
@@ -746,16 +818,23 @@ export function setModeUpdate(mode: string): Json {
 /** Id prefix of a prompt of ours, shown before the agent echoes it back. */
 export const LOCAL_PROMPT = 'local:';
 
-export function withUserPrompt(state: GuiAgentState, text: string, images: AgentImage[], now: number = Date.now()): GuiAgentState {
+export function withUserPrompt(
+  state: GuiAgentState,
+  text: string,
+  images: AgentImage[],
+  now: number = Date.now(),
+  uuid?: string
+): GuiAgentState {
   const parts: AgentPart[] = [];
   if (text.trim()) parts.push({ type: 'text', text });
   for (const image of images) parts.push({ type: 'image', ...image });
   const message: AgentMessage = {
-    id: `${LOCAL_PROMPT}${now}-${state.messages.length}`,
+    id: `${LOCAL_PROMPT}${uuid ?? `${now}-${state.messages.length}`}`,
     role: 'user',
     timestamp: new Date(now).toISOString(),
     parts,
     isSidechain: false,
+    uuid,
   };
   return { ...state, busy: true, lastResult: null, messages: [...state.messages, message] };
 }
