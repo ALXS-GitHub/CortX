@@ -20,11 +20,31 @@ import {
   X,
 } from 'lucide-react';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-import { agentGuiGitBranch, openAppUrl, openInEditor, openInExplorer } from '@/lib/tauri';
+import { agentGuiGitBranch, openAppUrl, openInEditor, openInExplorer, openTerminalPath, revealInFileManager } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import { dataUrl, useLightbox } from './agentImageStore';
-import { contextUsed, sessionPanel, type ItemStatus } from './sessionPanel';
+import { contextUsed, sessionPanel, type DocumentKind, type ItemStatus } from './sessionPanel';
+import {
+  BookOpen,
+  FileImage,
+  FileSpreadsheet,
+  FileText,
+  FileType,
+  Files,
+  Globe as GlobeIcon,
+  type LucideIcon,
+} from 'lucide-react';
+
+const DOCUMENT_ICON: Record<DocumentKind, LucideIcon> = {
+  text: FileText,
+  pdf: FileType,
+  office: FileText,
+  data: FileSpreadsheet,
+  web: GlobeIcon,
+  image: FileImage,
+  notebook: BookOpen,
+};
 import type { GuiAgentState } from './streamJson';
 
 interface AgentSidePanelProps {
@@ -329,6 +349,39 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
                   </span>
                 </li>
               ))}
+            </ul>
+          </Section>
+        )}
+
+        {panel.documents.length > 0 && (
+          <Section id="documents" title="Documents" icon={Files} count={panel.documents.length} folded={folded.has('documents')} onToggle={toggle}>
+            <ul className="space-y-0.5">
+              {panel.documents.map((d) => {
+                const Icon = DOCUMENT_ICON[d.kind];
+                return (
+                  <li key={d.path} className="group/doc flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void openTerminalPath(d.path)}
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-xs hover:bg-accent"
+                      title={`${d.path} — open`}
+                    >
+                      <Icon className="size-4 shrink-0 text-accent-text" />
+                      <span className="min-w-0 flex-1 truncate text-foreground">{d.name}</span>
+                      <span className="shrink-0 text-[10px] text-faint">{d.created ? 'new' : 'edited'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void revealInFileManager(d.path)}
+                      className="grid size-6 shrink-0 place-items-center rounded-md text-faint opacity-0 hover:bg-accent hover:text-foreground group-hover/doc:opacity-100"
+                      title="Show in its folder"
+                      aria-label={`Show ${d.name} in its folder`}
+                    >
+                      <FolderOpen className="size-3.5" />
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </Section>
         )}

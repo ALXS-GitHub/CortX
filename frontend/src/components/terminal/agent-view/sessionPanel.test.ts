@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/sessionPanel.test.ts
  */
-import { contextUsed, sessionPanel } from './sessionPanel.ts';
+import { contextUsed, documentKind, sessionPanel } from './sessionPanel.ts';
 
 const failures: string[] = [];
 let passed = 0;
@@ -77,6 +77,25 @@ test('a killed shell is stopped; a sub-agent left without result after the turn 
   );
   assert.equal(panel.background[0].status, 'stopped');
   assert.equal(panel.subagents[0].status, 'failed');
+});
+
+test('documents: the docs among the changed files, latest first; code is not one', () => {
+  const panel = sessionPanel(
+    [
+      ...messages,
+      msg('assistant', [
+        call('w2', 'Write', { file_path: '/p/docs/report.pdf', content: 'x' }),
+        call('w3', 'Write', { file_path: '/p/src/b.ts', content: 'x' }),
+      ]),
+      msg('user', [result('w2'), result('w3')]),
+    ],
+    false
+  );
+  assert.equal(panel.documents, [
+    { path: '/p/docs/report.pdf', name: 'report.pdf', kind: 'pdf', created: true },
+    { path: '/p/new.md', name: 'new.md', kind: 'text', created: true },
+  ]);
+  assert.equal([documentKind('/p/README.md'), documentKind('/p/a.ts'), documentKind('/p/.env'), documentKind('/p/Data.CSV')], ['text', null, null, 'data']);
 });
 
 test('context used', () => {

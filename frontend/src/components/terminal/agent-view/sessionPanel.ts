@@ -56,8 +56,64 @@ export interface SessionPanelData {
   subagents: SubagentItem[];
   background: BackgroundItem[];
   changes: ChangedFile[];
+  /** The documents among the changed files (Markdown, PDF, Office, data, web, images), latest first. */
+  documents: DocumentFile[];
   images: PanelImage[];
   sources: WebSource[];
+}
+
+export type DocumentKind = 'text' | 'pdf' | 'office' | 'data' | 'web' | 'image' | 'notebook';
+
+export interface DocumentFile {
+  path: string;
+  name: string;
+  kind: DocumentKind;
+  /** Written from scratch rather than edited. */
+  created: boolean;
+}
+
+const DOCUMENT_KINDS: Record<string, DocumentKind> = {
+  md: 'text',
+  mdx: 'text',
+  markdown: 'text',
+  txt: 'text',
+  rst: 'text',
+  adoc: 'text',
+  org: 'text',
+  pdf: 'pdf',
+  docx: 'office',
+  doc: 'office',
+  odt: 'office',
+  rtf: 'office',
+  xlsx: 'office',
+  xls: 'office',
+  ods: 'office',
+  pptx: 'office',
+  ppt: 'office',
+  odp: 'office',
+  csv: 'data',
+  tsv: 'data',
+  html: 'web',
+  htm: 'web',
+  svg: 'image',
+  png: 'image',
+  jpg: 'image',
+  jpeg: 'image',
+  gif: 'image',
+  webp: 'image',
+  ipynb: 'notebook',
+};
+
+/**
+ * A changed file that is a document — what a person opens and reads, as the
+ * Claude desktop app lists the files Claude made — rather than code. Null
+ * for code, config and the rest. `README.md` counts: it is read, not run.
+ */
+export function documentKind(path: string): DocumentKind | null {
+  const name = basename(path).toLowerCase();
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0) return null;
+  return DOCUMENT_KINDS[name.slice(dot + 1)] ?? null;
 }
 
 function str(input: unknown, key: string): string | null {
@@ -181,11 +237,18 @@ export function sessionPanel(messages: readonly AgentMessage[], live: boolean): 
 
   for (const b of background) if (b.shellId && killed.has(b.shellId)) b.status = 'stopped';
 
+  const changed = [...changes.values()];
+  const documents: DocumentFile[] = [];
+  for (let i = changed.length - 1; i >= 0; i--) {
+    const kind = documentKind(changed[i].path);
+    if (kind) documents.push({ path: changed[i].path, name: changed[i].name, kind, created: changed[i].created });
+  }
   return {
     todos,
     subagents,
     background,
-    changes: [...changes.values()],
+    changes: changed,
+    documents,
     images,
     sources,
   };
