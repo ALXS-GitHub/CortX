@@ -216,6 +216,8 @@ export interface TerminalConfig {
   /** GUI mode: the permission mode an agent starts in. Unset = whatever
    *  the GUI command says (an alias shim may carry its own flags). */
   agentGuiPermissionMode?: AgentPermissionMode;
+  /** GUI mode: offer Claude its task-list tools (default on). */
+  agentGuiTaskList?: boolean;
   /** Typed in the terminal "New agent" opens. Default `claude`. */
   agentLaunchCommand?: string;
   /** Ask before closing a terminal — or quitting CortX — while a command is

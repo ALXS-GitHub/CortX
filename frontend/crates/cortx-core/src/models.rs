@@ -590,6 +590,13 @@ pub struct TerminalConfig {
     /// command says. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_gui_permission_mode: Option<String>,
+    /// GUI mode: offer Claude its task-list tools (TaskCreate, TaskUpdate…,
+    /// `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`), which Claude Code no longer offers
+    /// by default on recent models — the Claude desktop app keeps them, and
+    /// the view pins the list over the composer. None = on. Only the
+    /// frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_gui_task_list: Option<bool>,
     /// Font of every terminal (dock and window). None = bundled default stack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
@@ -1476,6 +1483,7 @@ impl Default for TerminalConfig {
             agent_view_status_bar: None,
             agent_view_status_items: None,
             agent_gui_permission_mode: None,
+            agent_gui_task_list: None,
             font_family: None,
             font_size: None,
             window_zoom: 0,

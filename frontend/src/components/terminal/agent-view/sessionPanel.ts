@@ -8,6 +8,7 @@
  */
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
 import { basename, editStats, type Todo } from './conversationModel.ts';
+import { taskListOf } from './taskList.ts';
 
 type ToolCall = Extract<AgentPart, { type: 'tool-call' }>;
 type ToolResult = Extract<AgentPart, { type: 'tool-result' }>;
@@ -242,6 +243,11 @@ export function sessionPanel(messages: readonly AgentMessage[], live: boolean): 
   for (let i = changed.length - 1; i >= 0; i--) {
     const kind = documentKind(changed[i].path);
     if (kind) documents.push({ path: changed[i].path, name: changed[i].name, kind, created: changed[i].created });
+  }
+  // The task list, TaskCreate / TaskUpdate as well as TodoWrite.
+  const tasks = taskListOf(messages);
+  if (tasks.length > 0 || todos.length === 0) {
+    todos = tasks.map((t) => ({ content: t.subject, status: t.status, activeForm: t.activeForm ?? undefined }));
   }
   return {
     todos,

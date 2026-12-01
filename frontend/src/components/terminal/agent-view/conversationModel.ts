@@ -263,7 +263,7 @@ function hostOf(url: string): string {
   }
 }
 
-export type StepCategory = 'read' | 'edit' | 'command' | 'search' | 'web' | 'agent' | 'other';
+export type StepCategory = 'read' | 'edit' | 'command' | 'search' | 'web' | 'agent' | 'task' | 'other';
 
 export interface StepLabel {
   category: StepCategory;
@@ -315,6 +315,23 @@ export function stepLabel(call: ToolCallPart, done: boolean): StepLabel {
     case 'Task':
     case 'Agent':
       return { category: 'agent', verb: v('Ran an agent:', 'Running an agent:'), target: oneLine(str(input, 'description') ?? str(input, 'prompt') ?? ''), mono: false };
+    case 'TaskCreate':
+      return { category: 'task', verb: v('Added the task', 'Adding the task'), target: oneLine(str(input, 'subject') ?? ''), mono: false };
+    case 'TaskUpdate': {
+      const id = str(input, 'taskId') ?? str(input, 'task_id') ?? str(input, 'id') ?? '';
+      const status = str(input, 'status');
+      const target = oneLine(str(input, 'subject') ?? (id ? `#${id.replace(/^#/, '')}` : ''));
+      if (status === 'completed') return { category: 'task', verb: v('Completed the task', 'Completing the task'), target, mono: false };
+      if (status === 'in_progress') return { category: 'task', verb: v('Started the task', 'Starting the task'), target, mono: false };
+      if (status === 'deleted') return { category: 'task', verb: v('Removed the task', 'Removing the task'), target, mono: false };
+      return { category: 'task', verb: v('Updated the task', 'Updating the task'), target, mono: false };
+    }
+    case 'TaskList':
+      return { category: 'task', verb: v('Checked the task list', 'Checking the task list'), target: '', mono: false };
+    case 'TaskGet':
+      return { category: 'task', verb: v('Read the task', 'Reading the task'), target: `#${(str(input, 'taskId') ?? '').replace(/^#/, '')}`, mono: false };
+    case 'TodoWrite':
+      return { category: 'task', verb: v('Updated the task list', 'Updating the task list'), target: '', mono: false };
     case 'Skill':
       return { category: 'other', verb: v('Used the skill', 'Using the skill'), target: str(input, 'skill') ?? str(input, 'command') ?? '', mono: true };
     default: {
@@ -361,6 +378,7 @@ const CATEGORY_WORDS: Record<StepCategory, [string, string, string]> = {
   search: ['Searched', 'time', 'times'],
   web: ['Browsed', 'page', 'pages'],
   agent: ['Ran', 'agent', 'agents'],
+  task: ['Updated', 'task', 'tasks'],
   other: ['Used', 'tool', 'tools'],
 };
 

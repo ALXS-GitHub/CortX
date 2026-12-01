@@ -256,7 +256,7 @@ export async function startPaneAgent(key: string): Promise<boolean> {
   const store = useAgentGuiStore.getState();
   store.patch(key, (p) => ({ ...p, status: 'starting', error: null, exitCode: null }));
   try {
-    const started = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode(), pane.resumeAt);
+    const started = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode(), pane.resumeAt, useAppStore.getState().settings?.terminal?.agentGuiTaskList ?? true);
     const generation = started.generation;
     store.patch(key, (p) => ({ ...p, resumeAt: null }));
     // The mode it starts in: the agent itself only says at the first prompt.
@@ -265,12 +265,20 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       generation,
       status: 'running',
       startedAt: Date.now(),
-      state: { ...p.state, permissionMode: started.permissionMode ?? 'default' },
+      // A new process: its background tasks start from none (the level
+      // signal is per process).
+      state: { ...p.state, permissionMode: started.permissionMode ?? 'default', tasks: {} },
     }));
     // The SDK's handshake: the agent answers with its commands, models…
     const id = newRequestId();
     store.patch(key, (p) => ({ ...p, state: withPendingControl(p.state, id, 'initialize') }));
-    await agentGuiSend(key, controlRequest(id, { subtype: 'initialize', hooks: null }));
+    await agentGuiSend(key, controlRequest(id, {
+        subtype: 'initialize',
+        hooks: null,
+        // The view has a Stop per background task (as the Claude desktop
+        // app): Esc stops the turn, not the sub-agents working beside it.
+        perTaskStopAffordance: true,
+      }));
     // As the SDK does: the first prompt waits for the handshake's answer.
     await waitFor(key, (p) => p.state.initialized || p.status === 'exited', INIT_TIMEOUT_MS);
     const running = useAgentGuiStore.getState().panes[key]?.status === 'running';
@@ -682,6 +690,34 @@ export async function loadPaneUsage(key: string): Promise<{ cost: string | null;
   const [cost, usage] = await Promise.all([sendControl(key, 'get_session_cost', {}), sendControl(key, 'get_usage', {})]);
   const text = (cost.response as { text?: unknown } | undefined)?.text;
   return { cost: typeof text === 'string' ? text : null, usage: (usage.response as Record<string, unknown> | undefined) ?? null };
+}
+
+/** Stop one background task (a sub-agent, a command…): its notification follows. */
+export async function stopPaneTask(key: string, taskId: string): Promise<void> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (pane?.status !== 'running') return;
+  const answer = await sendControl(key, 'stop_task', { task_id: taskId });
+  if (answer.subtype === 'error') toast.error('The task could not be stopped', { description: String(answer.error ?? '') });
+}
+
+/**
+ * Move what the turn is waiting on (a command, a sub-agent) to the
+ * background — Ctrl+B in the terminal: the turn goes on, the work too.
+ */
+export async function backgroundPaneTasks(key: string, toolUseId?: string): Promise<void> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (pane?.status !== 'running') return;
+  await sendControl(key, 'background_tasks', toolUseId ? { tool_use_id: toolUseId } : {});
+}
+
+/** The end of a background command's output (its last 8 KiB), null when it has none to give. */
+export async function paneTaskOutput(key: string, taskId: string): Promise<{ output: string; truncated: boolean } | null> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (pane?.status !== 'running') return null;
+  const answer = await sendControl(key, 'get_task_output', { task_id: taskId });
+  const response = answer.response as { output?: unknown; truncated?: unknown } | undefined;
+  if (answer.subtype === 'error' || typeof response?.output !== 'string') return null;
+  return { output: response.output, truncated: response.truncated === true };
 }
 
 export function forgetPaneAgent(key: string) {

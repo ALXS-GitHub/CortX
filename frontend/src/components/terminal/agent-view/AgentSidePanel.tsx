@@ -46,8 +46,10 @@ const DOCUMENT_ICON: Record<DocumentKind, LucideIcon> = {
   notebook: BookOpen,
 };
 import type { GuiAgentState } from './streamJson';
+import { BackgroundTaskList } from './BackgroundTasks';
 
 interface AgentSidePanelProps {
+  paneKey: string;
   state: GuiAgentState;
   messages: AgentMessage[];
   busy: boolean;
@@ -154,7 +156,7 @@ const MODE_LABEL: Record<string, string> = {
  * through — the to-do list, the sub-agents, the background commands, the
  * files it changed, the images, the web pages it read.
  */
-export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: AgentSidePanelProps) {
+export function AgentSidePanel({ paneKey, state, messages, busy, cwd, overlay = false }: AgentSidePanelProps) {
   const [folded, toggle] = useFolded();
   const panel = useMemo(() => sessionPanel(messages, busy), [messages, busy]);
   const openImages = useLightbox((s) => s.open);
@@ -179,6 +181,11 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
   const todosDone = panel.todos.filter((t) => t.status === 'completed').length;
   const runningAgents = panel.subagents.filter((a) => a.status === 'running').length;
   const runningBg = panel.background.filter((b) => b.status === 'running').length;
+  // Claude Code's own account of the work beside the conversation (its
+  // task events), when it gave one; the conversation's tool calls otherwise
+  // (a resumed session's past, an older Claude Code).
+  const liveTasks = Object.values(state.tasks).filter((t) => !t.ambient);
+  const runningTasks = liveTasks.filter((t) => t.status === 'running' || t.status === 'pending' || t.status === 'paused').length;
   const connected = state.info.mcpServers.filter((m) => m.status === 'connected').length;
 
   return (
@@ -298,7 +305,20 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
           </Section>
         )}
 
-        {panel.subagents.length > 0 && (
+        {liveTasks.length > 0 && (
+          <Section
+            id="tasks-bg"
+            title="Background tasks"
+            icon={Bot}
+            count={runningTasks > 0 ? `${runningTasks} running` : liveTasks.length}
+            folded={folded.has('tasks-bg')}
+            onToggle={toggle}
+          >
+            <BackgroundTaskList paneKey={paneKey} tasks={state.tasks} />
+          </Section>
+        )}
+
+        {liveTasks.length === 0 && panel.subagents.length > 0 && (
           <Section
             id="agents"
             title="Sub-agents"
@@ -328,7 +348,7 @@ export function AgentSidePanel({ state, messages, busy, cwd, overlay = false }: 
           </Section>
         )}
 
-        {panel.background.length > 0 && (
+        {liveTasks.length === 0 && panel.background.length > 0 && (
           <Section
             id="background"
             title="Background"

@@ -23,7 +23,7 @@ import {
   startPaneAgent,
   useAgentGuiStore,
 } from './agentGuiStore';
-import { setComposerText, TurnActionsContext, type TurnActions } from './turnActions';
+import { RunningTasksContext, setComposerText, TurnActionsContext, type TurnActions } from './turnActions';
 import { allCommands, type NativePanel } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
@@ -31,7 +31,10 @@ import { statusItemsOf } from './statusItems';
 import type { RewindMode } from './rewind';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
-import { visibleMessages } from './streamJson';
+import { runningTaskTools, visibleMessages, type BackgroundTask } from './streamJson';
+import { taskListOf } from './taskList';
+import { TaskListCard } from './TaskListCard';
+import { TasksStrip } from './BackgroundTasks';
 import { surfaceStyle } from './surfaces';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
@@ -85,6 +88,7 @@ interface AgentViewProps {
 }
 
 const NO_AGENTS: { name: string; description: string }[] = [];
+const NO_TASKS: Record<string, BackgroundTask> = {};
 
 const WIDTH_CLASS: Record<string, string> = {
   narrow: 'max-w-3xl',
@@ -164,6 +168,13 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
   const live = useMemo(() => (state ? visibleMessages(state) : []), [state]);
   const history = pane?.history;
   const messages = useMemo(() => [...(history ?? []), ...live], [history, live]);
+  const taskItems = useMemo(() => taskListOf(messages), [messages]);
+  const tasks = state?.tasks ?? NO_TASKS;
+  // Background tasks by the tool call that started them (a sub-agent whose call returned at once).
+  const runningByTool = useMemo(() => {
+    const ids = runningTaskTools(tasks);
+    return new Map(Object.values(tasks).filter((t) => t.toolUseId && ids.has(t.toolUseId)).map((t) => [t.toolUseId!, t]));
+  }, [tasks]);
   const busy = !!state?.busy;
   const permissions = state?.permissions ?? [];
   const elapsed = useElapsed(busy ? (pane?.turnStartedAt ?? null) : null);
@@ -376,7 +387,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                   </div>
                 )}
                 <TurnActionsContext.Provider value={turnActions}>
-                  <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                  <RunningTasksContext.Provider value={runningByTool}>
+                    <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                  </RunningTasksContext.Provider>
                 </TurnActionsContext.Provider>
                 {(state?.queue ?? []).map((q) => (
                   <QueuedRow
@@ -459,6 +472,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                   }}
                 />
               )}
+              <TaskListCard items={taskItems} working={busy} />
+              <TasksStrip paneKey={terminalId} tasks={tasks} />
               <AgentViewComposer
                 ref={composerRef}
                 terminalId={terminalId}
@@ -493,7 +508,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
               />
             </div>
           </div>
-          {showPanel && state && <AgentSidePanel state={state} messages={messages} busy={busy} cwd={workDir} overlay={narrowPane} />}
+          {showPanel && state && <AgentSidePanel paneKey={terminalId} state={state} messages={messages} busy={busy} cwd={workDir} overlay={narrowPane} />}
         </div>
         <ImageLightbox />
       </div>

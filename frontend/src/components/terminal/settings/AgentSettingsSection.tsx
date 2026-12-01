@@ -149,6 +149,15 @@ export function AgentSettingsSection() {
           onChange={(v) => patch({ agentGuiPermissionMode: v === 'command' ? undefined : v })}
           disabled={off}
         />
+        <SwitchField
+          k="agentGuiTaskList"
+          id="agent-gui-task-list"
+          label="Task list in GUI mode"
+          hint="Lets Claude keep a task list (TaskCreate, TaskUpdate…), pinned over the composer as in the Claude desktop app. Claude Code no longer offers these tools by default on recent models. Applies to agents started from then on."
+          checked={terminal?.agentGuiTaskList ?? true}
+          onChange={(v) => patch({ agentGuiTaskList: v })}
+          disabled={off}
+        />
       </Group>
 
       <Group group="agentView">

@@ -4,6 +4,7 @@
  * the agent view, used by the user turns.
  */
 import { createContext } from 'react';
+import type { BackgroundTask } from './streamJson';
 import type { RewindMode } from './rewind';
 
 export interface TurnActions {
@@ -21,3 +22,10 @@ export const AGENT_VIEW_DRAFT_EVENT = 'cortx:agent-view-draft';
 export function setComposerText(terminalId: string, text: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text } }));
 }
+
+/**
+ * The tasks still running, by the tool call that started them: a sub-agent
+ * sent to the background has its call answered at once, yet works on — its
+ * step keeps showing it.
+ */
+export const RunningTasksContext = createContext<ReadonlyMap<string, BackgroundTask>>(new Map());

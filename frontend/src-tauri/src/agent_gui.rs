@@ -543,6 +543,7 @@ pub fn agent_gui_start(
     resume: Option<String>,
     permission_mode: Option<String>,
     resume_at: Option<String>,
+    task_list: Option<bool>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
@@ -585,6 +586,12 @@ pub fn agent_gui_start(
     // File checkpoints, as Claude Code's TUI keeps them: what lets the view
     // restore the code to before a prompt (`rewind_files`).
     cmd.env("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING", "true");
+    // The task-list tools (TaskCreate, TaskUpdate…) that recent models are
+    // no longer offered by default: the Claude desktop app keeps them, and
+    // the view pins the list over the composer.
+    if task_list.unwrap_or(true) {
+        cmd.env("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1");
+    }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = cmd

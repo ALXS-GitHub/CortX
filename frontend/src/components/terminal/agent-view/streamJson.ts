@@ -113,6 +113,190 @@ export interface GuiAgentState {
   costUsd: number | null;
   /** Turns of this process (`num_turns` of the last result). */
   turns: number;
+  /**
+   * The work running beside the conversation (sub-agents, background
+   * commands, workflows), from Claude Code's `task_*` events, by task id —
+   * finished ones kept, with how they ended.
+   */
+  tasks: Record<string, BackgroundTask>;
+}
+
+export type BackgroundTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'stopped' | 'paused';
+
+export interface BackgroundTask {
+  id: string;
+  /** `local_agent` (a sub-agent), `local_bash` (a command, a monitor), `local_workflow`, `mcp_task`, `remote_agent`… */
+  type: string;
+  description: string;
+  /** A sub-agent's type (`Explore`, `general-purpose`, a custom agent). */
+  subagentType: string | null;
+  workflowName: string | null;
+  /** What a sub-agent was asked. */
+  prompt: string | null;
+  /** The tool call that started it (an `Agent` or `Bash` call of the conversation). */
+  toolUseId: string | null;
+  /** The sub-agent that launched it (null: the main conversation). */
+  parentTaskId: string | null;
+  status: BackgroundTaskStatus;
+  /** In the background (false: its tool call waits for it). */
+  backgrounded: boolean;
+  startedAt: number;
+  endedAt: number | null;
+  tokens: number | null;
+  toolUses: number | null;
+  /** The tool it used last. */
+  lastTool: string | null;
+  /** A one-line status (a sub-agent's progress summary, an MCP task's message) or, once ended, its summary. */
+  summary: string | null;
+  error: string | null;
+  /** Housekeeping: not shown as activity. */
+  ambient: boolean;
+}
+
+/** A task still working. */
+export function taskActive(task: BackgroundTask): boolean {
+  return task.status === 'running' || task.status === 'pending' || task.status === 'paused';
+}
+
+/** Ids of the tool calls whose task still runs (a background sub-agent whose call already returned). */
+export function runningTaskTools(tasks: Record<string, BackgroundTask>): Set<string> {
+  const ids = new Set<string>();
+  for (const t of Object.values(tasks)) if (t.toolUseId && taskActive(t)) ids.add(t.toolUseId);
+  return ids;
+}
+
+function newTask(id: string, now: number): BackgroundTask {
+  return {
+    id,
+    type: 'local_agent',
+    description: '',
+    subagentType: null,
+    workflowName: null,
+    prompt: null,
+    toolUseId: null,
+    parentTaskId: null,
+    status: 'running',
+    backgrounded: false,
+    startedAt: now,
+    endedAt: null,
+    tokens: null,
+    toolUses: null,
+    lastTool: null,
+    summary: null,
+    error: null,
+    ambient: false,
+  };
+}
+
+function usageOf(value: unknown): { tokens: number | null; toolUses: number | null } | null {
+  const u = obj(value);
+  if (!u) return null;
+  return {
+    tokens: typeof u.total_tokens === 'number' ? u.total_tokens : null,
+    toolUses: typeof u.tool_uses === 'number' ? u.tool_uses : null,
+  };
+}
+
+/** Claude Code's `task_started` / `task_progress` / `task_updated` / `task_notification` / `background_tasks_changed`. */
+function reduceTaskEvent(state: GuiAgentState, subtype: string, message: Json, now: number): GuiAgentState | null {
+  const put = (task: BackgroundTask) => ({ ...state, tasks: { ...state.tasks, [task.id]: task } });
+  if (subtype === 'background_tasks_changed') {
+    // The full set of live background tasks: the level signal. Anything it
+    // names is running; what it no longer names has ended (its own
+    // task_notification says how — this only clears a missed one).
+    const live = Array.isArray(message.tasks) ? message.tasks.map((t) => obj(t)).filter((t): t is Json => !!t && !!str(t.task_id)) : [];
+    const liveIds = new Set(live.map((t) => str(t.task_id)!));
+    const tasks = { ...state.tasks };
+    for (const t of live) {
+      const id = str(t.task_id)!;
+      const known = tasks[id] ?? newTask(id, now);
+      tasks[id] = {
+        ...known,
+        type: str(t.task_type) ?? known.type,
+        description: str(t.description) ?? known.description,
+        subagentType: str(t.subagent_type) ?? known.subagentType,
+        parentTaskId: str(t.parent_task_id) ?? known.parentTaskId,
+        ambient: t.ambient === true,
+        backgrounded: true,
+        status: taskActive(known) ? known.status : 'running',
+        endedAt: taskActive(known) ? known.endedAt : null,
+      };
+    }
+    for (const [id, task] of Object.entries(tasks)) {
+      if (task.backgrounded && taskActive(task) && !liveIds.has(id)) tasks[id] = { ...task, status: 'completed', endedAt: task.endedAt ?? now };
+    }
+    return { ...state, tasks };
+  }
+  const id = str(message.task_id);
+  if (!id) return null;
+  const known = state.tasks[id];
+  if (subtype === 'task_started') {
+    const task = known ?? newTask(id, now);
+    return put({
+      ...task,
+      type: str(message.task_type) ?? task.type,
+      description: str(message.description) ?? task.description,
+      subagentType: str(message.subagent_type) ?? task.subagentType,
+      workflowName: str(message.workflow_name) ?? task.workflowName,
+      // A resumed sub-agent keeps the prompt an earlier run gave.
+      prompt: str(message.prompt) ?? task.prompt,
+      toolUseId: str(message.tool_use_id) ?? task.toolUseId,
+      parentTaskId: str(message.parent_task_id) ?? task.parentTaskId,
+      backgrounded: message.is_backgrounded === true,
+      ambient: message.ambient === true || message.skip_transcript === true,
+      status: 'running',
+      startedAt: known && taskActive(known) ? known.startedAt : now,
+      endedAt: null,
+      error: null,
+    });
+  }
+  if (subtype === 'task_progress') {
+    const task = known ?? newTask(id, now);
+    const usage = usageOf(message.usage);
+    return put({
+      ...task,
+      description: str(message.description) ?? task.description,
+      subagentType: str(message.subagent_type) ?? task.subagentType,
+      toolUseId: str(message.tool_use_id) ?? task.toolUseId,
+      tokens: usage?.tokens ?? task.tokens,
+      toolUses: usage?.toolUses ?? task.toolUses,
+      lastTool: str(message.last_tool_name) ?? task.lastTool,
+      summary: str(message.summary) ?? task.summary,
+    });
+  }
+  if (subtype === 'task_updated') {
+    const patch = obj(message.patch);
+    if (!patch) return state;
+    const task = known ?? newTask(id, now);
+    const status = str(patch.status);
+    const next: BackgroundTask = {
+      ...task,
+      description: str(patch.description) ?? task.description,
+      error: str(patch.error) ?? task.error,
+      backgrounded: typeof patch.is_backgrounded === 'boolean' ? patch.is_backgrounded : task.backgrounded,
+    };
+    if (status) {
+      next.status = status === 'killed' ? 'stopped' : (status as BackgroundTaskStatus);
+      if (!taskActive(next)) next.endedAt = typeof patch.end_time === 'number' ? patch.end_time : (task.endedAt ?? now);
+    }
+    return put(next);
+  }
+  if (subtype === 'task_notification') {
+    const task = known ?? newTask(id, now);
+    const status = str(message.status);
+    const usage = usageOf(message.usage);
+    return put({
+      ...task,
+      toolUseId: str(message.tool_use_id) ?? task.toolUseId,
+      status: status === 'failed' ? 'failed' : status === 'stopped' ? 'stopped' : 'completed',
+      endedAt: task.endedAt ?? now,
+      summary: str(message.summary) ?? task.summary,
+      tokens: usage?.tokens ?? task.tokens,
+      toolUses: usage?.toolUses ?? task.toolUses,
+      ambient: task.ambient || message.ambient === true || message.skip_transcript === true,
+    });
+  }
+  return null;
 }
 
 export interface ModelOption {
@@ -247,6 +431,7 @@ export function initialState(): GuiAgentState {
     permissions: [],
     lastResult: null,
     subagents: {},
+    tasks: {},
     logs: [],
     pendingControl: {},
     controlError: null,
@@ -456,6 +641,9 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         const attempt = typeof message.attempt === 'number' ? message.attempt : null;
         const max = typeof message.max_retries === 'number' ? message.max_retries : null;
         return { ...state, activity: `Retrying${attempt !== null ? ` (${attempt}${max !== null ? `/${max}` : ''})` : ''}` };
+      }
+      if (subtype && (subtype.startsWith('task_') || subtype === 'background_tasks_changed')) {
+        return reduceTaskEvent(state, subtype, message, now) ?? state;
       }
       if (subtype === 'local_command_output') {
         const content = str(message.content);

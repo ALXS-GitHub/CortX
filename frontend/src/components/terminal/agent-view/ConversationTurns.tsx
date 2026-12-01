@@ -42,7 +42,7 @@ import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { codeHighlighter } from './codeHighlighter';
 import { dataUrl } from './agentImageStore';
-import { TurnActionsContext } from './turnActions';
+import { RunningTasksContext, TurnActionsContext } from './turnActions';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -57,6 +57,7 @@ const CATEGORY_ICON: Record<StepCategory, ComponentType<{ className?: string }>>
   search: Search,
   web: Globe,
   agent: Bot,
+  task: ListChecks,
   other: Wrench,
 };
 
@@ -575,9 +576,15 @@ function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subag
   );
 }
 
-function StepRow({ step, live, activity }: { step: Step; live: boolean; activity?: string }) {
+function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step; live: boolean; activity?: string }) {
   const [open, setOpen] = useState(false);
-  const done = !!step.result;
+  // A sub-agent (or command) sent to the background: its call returned, it works on.
+  const background = useContext(RunningTasksContext).get(step.call.toolId);
+  const live = turnLive || !!background;
+  const activity = background
+    ? (background.summary ?? (background.lastTool ? `Using ${background.lastTool}` : 'Working in the background'))
+    : turnActivity;
+  const done = !!step.result && !background;
   const label = stepLabel(step.call, done || !live);
   const Icon = CATEGORY_ICON[label.category];
   const stats = editStats(step.call);

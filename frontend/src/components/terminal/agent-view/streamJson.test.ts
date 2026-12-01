@@ -10,6 +10,7 @@ import {
   parseContextUsage,
   parseMcpStatus,
   reduce,
+  runningTaskTools,
   shellMessageText,
   userMessage,
   withShellCommand,
@@ -276,6 +277,33 @@ test('a `!` command: shown at once, its echo and its turn-less result change not
   assert.equal(s.messages.length, 1);
   assert.equal(s.messages[0].parts, [{ type: 'text', text }]);
   assert.equal([s.costUsd, s.turns, s.lastResult], [1.5, 4, null]);
+});
+
+test('background tasks: started, progress, stopped, and the level signal', () => {
+  const sys = (subtype: string, extra: Record<string, unknown>) => ({ type: 'system', subtype, ...extra });
+  let s = fold(
+    initialState(),
+    sys('task_started', { task_id: 't1', tool_use_id: 'call1', description: 'Explore the repo', task_type: 'local_agent', subagent_type: 'Explore', is_backgrounded: true, prompt: 'Find it' }),
+    sys('task_started', { task_id: 't2', description: 'npm test', task_type: 'local_bash', parent_task_id: 't1' }),
+    sys('task_progress', { task_id: 't1', description: 'Explore the repo', usage: { total_tokens: 1200, tool_uses: 3, duration_ms: 900 }, last_tool_name: 'Grep' }),
+    sys('task_updated', { task_id: 't2', patch: { status: 'killed', end_time: 5 } })
+  );
+  assert.equal(
+    Object.values(s.tasks).map((t) => [t.id, t.type, t.status, t.tokens, t.lastTool, t.parentTaskId, t.endedAt]),
+    [
+      ['t1', 'local_agent', 'running', 1200, 'Grep', null, null],
+      ['t2', 'local_bash', 'stopped', null, null, 't1', 5],
+    ]
+  );
+  assert.equal([...runningTaskTools(s.tasks)], ['call1']);
+  // A turn ending does not end the work beside it.
+  s = fold(s, { type: 'result', subtype: 'success', num_turns: 1 });
+  assert.equal(s.tasks.t1.status, 'running');
+  // The level signal: what it no longer names has ended.
+  s = fold(s, sys('background_tasks_changed', { tasks: [] }));
+  assert.equal(s.tasks.t1.status, 'completed');
+  s = fold(s, sys('task_notification', { task_id: 't1', status: 'failed', summary: 'It broke', output_file: '' }));
+  assert.equal([s.tasks.t1.status, s.tasks.t1.summary], ['failed', 'It broke']);
 });
 
 if (failures.length > 0) {
