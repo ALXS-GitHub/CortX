@@ -10,7 +10,9 @@
 //! - `sysinfo` enumerates processes + parent relationships → process-tree walk.
 //! - `netstat2` enumerates TCP sockets with their associated PIDs.
 
-use netstat2::{iterate_sockets_info, AddressFamilyFlags, ProtocolFlags, ProtocolSocketInfo};
+use netstat2::{
+    iterate_sockets_info, AddressFamilyFlags, ProtocolFlags, ProtocolSocketInfo,
+};
 use std::collections::HashSet;
 use sysinfo::{ProcessRefreshKind, System};
 

@@ -191,7 +191,9 @@ impl TerminalHub {
             return;
         }
         let mut entries = self.entries.lock();
-        let entry = entries.entry(id.to_string()).or_insert_with(Entry::new);
+        let entry = entries
+            .entry(id.to_string())
+            .or_insert_with(Entry::new);
         entry.scrollback.extend_from_slice(data);
         entry.last_output = Some(std::time::Instant::now());
         let cap = self.max_bytes.load(Ordering::Relaxed);
@@ -205,11 +207,7 @@ impl TerminalHub {
     /// How long the terminal has written nothing; `None` before its first
     /// byte or for an unknown id. Read-only observation of the output stream.
     pub fn output_idle(&self, id: &str) -> Option<std::time::Duration> {
-        self.entries
-            .lock()
-            .get(id)?
-            .last_output
-            .map(|t| t.elapsed())
+        self.entries.lock().get(id)?.last_output.map(|t| t.elapsed())
     }
 
     /// Register a live sink. The current scrollback is delivered through the
@@ -219,7 +217,9 @@ impl TerminalHub {
     pub fn attach(&self, id: &str, sink: SinkFn) -> u64 {
         let token = self.next_token.fetch_add(1, Ordering::Relaxed);
         let mut entries = self.entries.lock();
-        let entry = entries.entry(id.to_string()).or_insert_with(Entry::new);
+        let entry = entries
+            .entry(id.to_string())
+            .or_insert_with(Entry::new);
         if !entry.scrollback.is_empty() {
             // If the snapshot can't be delivered the sink is already dead —
             // don't bother registering it.
@@ -547,10 +547,7 @@ mod tests {
         assert_eq!(scrollback_bytes_for_lines(100_000), 100_000 * 128);
         assert_eq!(scrollback_bytes_for_lines(200_000), 200_000 * 128);
         // Only a settings file edited by hand can reach the ceiling.
-        assert_eq!(
-            scrollback_bytes_for_lines(u32::MAX),
-            MAX_SCROLLBACK_BYTES_CEILING
-        );
+        assert_eq!(scrollback_bytes_for_lines(u32::MAX), MAX_SCROLLBACK_BYTES_CEILING);
     }
 
     #[test]
@@ -581,10 +578,7 @@ mod tests {
     #[test]
     fn terminal_id_format_matches_frontend() {
         assert_eq!(terminal_id(TerminalKind::Service, "abc"), "service:abc");
-        assert_eq!(
-            terminal_id(TerminalKind::GlobalScript, "g"),
-            "global-script:g"
-        );
+        assert_eq!(terminal_id(TerminalKind::GlobalScript, "g"), "global-script:g");
         assert_eq!(terminal_id(TerminalKind::Shell, "s"), "shell:s");
     }
 }

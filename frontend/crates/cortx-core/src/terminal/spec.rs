@@ -345,8 +345,7 @@ impl SpecStore {
     }
 
     fn file_for(&self, command: &str) -> PathBuf {
-        self.dir
-            .join(format!("{}.json", command.to_ascii_lowercase()))
+        self.dir.join(format!("{}.json", command.to_ascii_lowercase()))
     }
 
     /// Read the cached spec without running anything. `None` when there is
@@ -428,15 +427,7 @@ mod tests {
 
     #[test]
     fn safe_names_reject_anything_that_could_escape() {
-        for ok in [
-            "git",
-            "npm",
-            "cargo",
-            "docker-compose",
-            "python3.12",
-            "g++",
-            "_x",
-        ] {
+        for ok in ["git", "npm", "cargo", "docker-compose", "python3.12", "g++", "_x"] {
             assert!(is_safe_command_name(ok), "{ok} should be allowed");
         }
         for bad in [
@@ -539,9 +530,7 @@ Options:
         assert!(store.get_or_learn("rm -rf /", false).is_none());
         assert!(store.get_or_learn("../evil", false).is_none());
         assert!(store.get_or_learn("sudo", false).is_none());
-        assert!(store
-            .get_or_learn("definitely-not-a-real-program-9137", false)
-            .is_none());
+        assert!(store.get_or_learn("definitely-not-a-real-program-9137", false).is_none());
         assert!(!dir.join("command-specs").exists(), "nothing was written");
         let _ = std::fs::remove_dir_all(&dir);
     }

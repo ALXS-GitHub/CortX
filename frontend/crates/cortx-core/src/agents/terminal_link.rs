@@ -216,10 +216,7 @@ pub const PERMISSION_SILENCE: std::time::Duration = std::time::Duration::from_mi
 /// the notifications every time CortX started.
 ///
 /// Pure observation — nothing here writes to the agent or its files.
-pub fn mark_needs_input(
-    agents: &mut [TerminalAgent],
-    output_idle: impl Fn(&str) -> Option<std::time::Duration>,
-) {
+pub fn mark_needs_input(agents: &mut [TerminalAgent], output_idle: impl Fn(&str) -> Option<std::time::Duration>) {
     for agent in agents.iter_mut() {
         agent.needs_input = None;
         let Some(tool) = agent.details.pending_tool.as_deref() else {
@@ -318,7 +315,10 @@ impl ProcessSnapshot {
             if let Some(parent) = process.parent() {
                 parents.insert(pid, parent.as_u32());
             }
-            names.insert(pid, process.name().to_string_lossy().to_ascii_lowercase());
+            names.insert(
+                pid,
+                process.name().to_string_lossy().to_ascii_lowercase(),
+            );
             let start = process.start_time();
             if start > 0 {
                 starts.insert(pid, start);
@@ -556,11 +556,7 @@ mod tests {
 
     #[test]
     fn direct_child_is_linked() {
-        let out = correlate(
-            &[claude(101, AgentState::Running)],
-            &terminals(),
-            &snapshot(),
-        );
+        let out = correlate(&[claude(101, AgentState::Running)], &terminals(), &snapshot());
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].terminal_id, "shell:a");
         assert_eq!(out[0].state, AgentState::Running);
@@ -656,10 +652,7 @@ mod tests {
             Some(AgentProvider::Codex)
         );
         // The pitfall: an agent's name inside somebody else's arguments.
-        assert_eq!(
-            agent_provider_of_command(r#"git commit -m "fix claude thing""#),
-            None
-        );
+        assert_eq!(agent_provider_of_command(r#"git commit -m "fix claude thing""#), None);
         assert_eq!(agent_provider_of_command("echo claude"), None);
         assert_eq!(agent_provider_of_command("pwsh -NoLogo"), None);
         assert_eq!(agent_provider_of_command(""), None);
@@ -669,8 +662,10 @@ mod tests {
     fn a_registry_pid_that_now_runs_a_shell_is_not_an_agent() {
         // The tab's own `pwsh` inherited the pid of a `claude` that exited
         // and left its `<pid>.json` behind. It is a terminal, not a session.
-        let snap =
-            ProcessSnapshot::from_entries(vec![(1, None, "init"), (100, Some(1), "pwsh.exe")]);
+        let snap = ProcessSnapshot::from_entries(vec![
+            (1, None, "init"),
+            (100, Some(1), "pwsh.exe"),
+        ]);
         let terms = vec![TerminalProcess {
             terminal_id: "shell:new-tab".into(),
             pid: 100,
@@ -682,18 +677,16 @@ mod tests {
 
     #[test]
     fn a_dead_registry_pid_is_not_an_agent() {
-        let out = correlate(
-            &[claude(4242, AgentState::Running)],
-            &terminals(),
-            &snapshot(),
-        );
+        let out = correlate(&[claude(4242, AgentState::Running)], &terminals(), &snapshot());
         assert!(out.is_empty(), "{out:?}");
     }
 
     #[test]
     fn an_npm_shim_running_under_node_still_counts() {
-        let snap =
-            ProcessSnapshot::from_entries(vec![(100, None, "bash"), (101, Some(100), "node")]);
+        let snap = ProcessSnapshot::from_entries(vec![
+            (100, None, "bash"),
+            (101, Some(100), "node"),
+        ]);
         let terms = vec![TerminalProcess {
             terminal_id: "shell:a".into(),
             pid: 100,
@@ -709,9 +702,9 @@ mod tests {
         // died; that number now belongs to the shell of a tab opened at
         // t=500. Walking up must stop, not hand the agent to the new tab.
         let snap = ProcessSnapshot::from_dated_entries(vec![
-            (100, Some(50), "pwsh.exe", 90u64),  // Warp's shell, parent gone
-            (101, Some(100), "claude.exe", 100), // the agent
-            (50, None, "pwsh.exe", 500),         // the fresh CortX tab
+            (100, Some(50), "pwsh.exe", 90u64),   // Warp's shell, parent gone
+            (101, Some(100), "claude.exe", 100),  // the agent
+            (50, None, "pwsh.exe", 500),          // the fresh CortX tab
         ]);
         let terms = vec![TerminalProcess {
             terminal_id: "shell:new-tab".into(),
@@ -763,9 +756,7 @@ mod tests {
             &snapshot(),
         );
         assert_eq!(
-            out.iter()
-                .map(|a| a.terminal_id.as_str())
-                .collect::<Vec<_>>(),
+            out.iter().map(|a| a.terminal_id.as_str()).collect::<Vec<_>>(),
             vec!["shell:a", "shell:b"]
         );
     }
@@ -780,75 +771,40 @@ mod tests {
             name: None,
             cwd: None,
             kind: None,
-            details: AgentDetails {
-                pending_tool: tool.map(Into::into),
-                ..Default::default()
-            },
+            details: AgentDetails { pending_tool: tool.map(Into::into), ..Default::default() },
             needs_input: None,
         }
     }
 
     fn needs(agent: TerminalAgent, idle_ms: Option<u64>) -> Option<NeedsInput> {
         let mut agents = vec![agent];
-        mark_needs_input(&mut agents, |_| {
-            idle_ms.map(std::time::Duration::from_millis)
-        });
+        mark_needs_input(&mut agents, |_| idle_ms.map(std::time::Duration::from_millis));
         agents[0].needs_input
     }
 
     #[test]
     fn a_pending_question_needs_you_at_once() {
-        assert_eq!(
-            needs(
-                live_agent(AgentState::Running, Some("AskUserQuestion")),
-                Some(0)
-            ),
-            Some(NeedsInput::Question)
-        );
-        assert_eq!(
-            needs(live_agent(AgentState::Running, Some("ExitPlanMode")), None),
-            Some(NeedsInput::Question)
-        );
+        assert_eq!(needs(live_agent(AgentState::Running, Some("AskUserQuestion")), Some(0)), Some(NeedsInput::Question));
+        assert_eq!(needs(live_agent(AgentState::Running, Some("ExitPlanMode")), None), Some(NeedsInput::Question));
         // An idle turn with a question still pending was interrupted.
-        assert_eq!(
-            needs(
-                live_agent(AgentState::Waiting, Some("AskUserQuestion")),
-                None
-            ),
-            None
-        );
+        assert_eq!(needs(live_agent(AgentState::Waiting, Some("AskUserQuestion")), None), None);
     }
 
     #[test]
     fn a_tool_call_waits_for_permission_once_the_terminal_goes_quiet() {
         // Spinner still redrawing: the tool is running.
-        assert_eq!(
-            needs(live_agent(AgentState::Running, Some("Bash")), Some(300)),
-            None
-        );
+        assert_eq!(needs(live_agent(AgentState::Running, Some("Bash")), Some(300)), None);
         // Silent: the prompt is drawn and waits.
-        assert_eq!(
-            needs(live_agent(AgentState::Running, Some("Bash")), Some(4000)),
-            Some(NeedsInput::Permission)
-        );
+        assert_eq!(needs(live_agent(AgentState::Running, Some("Bash")), Some(4000)), Some(NeedsInput::Permission));
         // Turn reported idle with the call still pending: interrupted, not a prompt.
-        assert_eq!(
-            needs(live_agent(AgentState::Waiting, Some("Edit")), None),
-            None
-        );
+        assert_eq!(needs(live_agent(AgentState::Waiting, Some("Edit")), None), None);
     }
 
     #[test]
     fn nothing_pending_needs_nothing() {
-        assert_eq!(
-            needs(live_agent(AgentState::Running, None), Some(60_000)),
-            None
-        );
+        assert_eq!(needs(live_agent(AgentState::Running, None), Some(60_000)), None);
         assert_eq!(needs(live_agent(AgentState::Waiting, None), None), None);
-        assert_eq!(
-            needs(live_agent(AgentState::Unknown, Some("Bash")), Some(60_000)),
-            None
-        );
+        assert_eq!(needs(live_agent(AgentState::Unknown, Some("Bash")), Some(60_000)), None);
     }
 
     #[test]

@@ -71,8 +71,9 @@ pub fn unsupported_shell_note(program: &str) -> Option<String> {
 }
 
 const SHELL_BUILTINS: &[&str] = &[
-    "cd", "exit", "source", "eval", "exec", "export", "alias", "unalias", "set", "unset", "return",
-    "shift", "test", "true", "false", "echo", "printf", "read", "type", "which", "command",
+    "cd", "exit", "source", "eval", "exec", "export", "alias", "unalias",
+    "set", "unset", "return", "shift", "test", "true", "false", "echo",
+    "printf", "read", "type", "which", "command",
 ];
 
 /// Validate an alias name. Returns Ok(()) if valid, Err with message otherwise.
@@ -83,14 +84,8 @@ pub fn validate_alias_name(name: &str) -> Result<(), String> {
     if name.contains(char::is_whitespace) {
         return Err("Alias name cannot contain spaces".to_string());
     }
-    if !name
-        .chars()
-        .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
-    {
-        return Err(
-            "Alias name can only contain alphanumeric characters, hyphens, and underscores"
-                .to_string(),
-        );
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
+        return Err("Alias name can only contain alphanumeric characters, hyphens, and underscores".to_string());
     }
     Ok(())
 }
@@ -117,11 +112,7 @@ pub fn is_shell_builtin(name: &str) -> bool {
 /// the OSC 7 / 133 block from [`shell_integration_snippet`] is appended
 /// last, so it wraps whatever prompt the aliases (starship, oh-my-posh…)
 /// installed.
-pub fn generate_init_script(
-    shell: &Shell,
-    aliases: &[ShellAlias],
-    shell_integration: bool,
-) -> String {
+pub fn generate_init_script(shell: &Shell, aliases: &[ShellAlias], shell_integration: bool) -> String {
     generate_init_script_ext(
         shell,
         aliases,
@@ -143,21 +134,19 @@ pub struct InitOptions {
     pub disable_shell_predictions: bool,
 }
 
-pub fn generate_init_script_ext(
-    shell: &Shell,
-    aliases: &[ShellAlias],
-    opts: InitOptions,
-) -> String {
+pub fn generate_init_script_ext(shell: &Shell, aliases: &[ShellAlias], opts: InitOptions) -> String {
     let shell_integration = opts.shell_integration;
     let shell_key = shell.key();
 
     // Sort: execution_order set first (ascending), then the rest by order
     let mut sorted: Vec<&ShellAlias> = aliases.iter().collect();
-    sorted.sort_by(|a, b| match (a.execution_order, b.execution_order) {
-        (Some(ao), Some(bo)) => ao.cmp(&bo),
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (None, None) => a.order.cmp(&b.order),
+    sorted.sort_by(|a, b| {
+        match (a.execution_order, b.execution_order) {
+            (Some(ao), Some(bo)) => ao.cmp(&bo),
+            (Some(_), None) => std::cmp::Ordering::Less,
+            (None, Some(_)) => std::cmp::Ordering::Greater,
+            (None, None) => a.order.cmp(&b.order),
+        }
     });
 
     let mut output = String::new();
@@ -221,10 +210,16 @@ pub fn generate_init_script_ext(
                                     ));
                                 }
                                 Shell::Bash | Shell::Zsh => {
-                                    output.push_str(&format!("eval \"$({})\"\n", init_cmd.trim()));
+                                    output.push_str(&format!(
+                                        "eval \"$({})\"\n",
+                                        init_cmd.trim()
+                                    ));
                                 }
                                 Shell::Fish => {
-                                    output.push_str(&format!("{} | source\n", init_cmd.trim()));
+                                    output.push_str(&format!(
+                                        "{} | source\n",
+                                        init_cmd.trim()
+                                    ));
                                 }
                                 Shell::Nu => {
                                     // Nushell has no `eval`: `source` is
@@ -276,8 +271,10 @@ pub fn generate_init_script_ext(
                     }
                     Shell::Bash | Shell::Zsh => {
                         let escaped_cmd = alias.command.replace('\'', "'\\''");
-                        output
-                            .push_str(&format!("{}() {{ {} \"$@\"; }}\n", alias.name, escaped_cmd));
+                        output.push_str(&format!(
+                            "{}() {{ {} \"$@\"; }}\n",
+                            alias.name, escaped_cmd
+                        ));
                     }
                     Shell::Fish => {
                         output.push_str(&format!(
@@ -555,8 +552,7 @@ pub fn nu_string(value: &str) -> String {
 /// emitted on an explicit user action (see `components/terminal/subshell.ts`).
 pub fn subshell_injection(shell: &Shell, terminal_id: &str, opts: InitOptions) -> String {
     use base64::Engine;
-    let b64 = base64::engine::general_purpose::STANDARD
-        .encode(shell_integration_snippet(shell).as_bytes());
+    let b64 = base64::engine::general_purpose::STANDARD.encode(shell_integration_snippet(shell).as_bytes());
     match shell {
         Shell::PowerShell => {
             // PowerShell needs no base64 helper on the far side: it decodes
@@ -1047,13 +1043,8 @@ mod tests {
     /// Every shell CortX carries a snippet for. A test that loops over this
     /// rather than over a hand-written list is a test a new shell cannot be
     /// added behind the back of.
-    const ALL_SHELLS: [Shell; 5] = [
-        Shell::PowerShell,
-        Shell::Bash,
-        Shell::Zsh,
-        Shell::Fish,
-        Shell::Nu,
-    ];
+    const ALL_SHELLS: [Shell; 5] =
+        [Shell::PowerShell, Shell::Bash, Shell::Zsh, Shell::Fish, Shell::Nu];
 
     #[test]
     fn every_supported_shell_is_reachable_by_name_and_by_program() {
@@ -1066,10 +1057,7 @@ mod tests {
         assert_eq!(SUPPORTED_SHELLS.len(), ALL_SHELLS.len());
         assert_eq!(Shell::from_str("nushell"), Some(Shell::Nu));
         assert_eq!(shell_for_program("/usr/local/bin/nu"), Some(Shell::Nu));
-        assert_eq!(
-            shell_for_program(r"C:\Program Files\nu\bin\nu.exe"),
-            Some(Shell::Nu)
-        );
+        assert_eq!(shell_for_program(r"C:\Program Files\nu\bin\nu.exe"), Some(Shell::Nu));
     }
 
     /// A shell CortX has no snippet for used to give a terminal with its
@@ -1104,11 +1092,7 @@ mod tests {
             assert!(with.starts_with(&without), "{:?}", shell);
             assert!(!without.contains("133;A"), "{:?}", shell);
             let snippet = shell_integration_snippet(&shell);
-            assert!(
-                with.contains(&shell_integration_block(&shell)),
-                "{:?}",
-                shell
-            );
+            assert!(with.contains(&shell_integration_block(&shell)), "{:?}", shell);
             assert!(snippet.contains("CORTX_TERMINAL_ID"), "{:?}", shell);
             assert!(snippet.contains("133;A"), "{:?}", shell);
             assert!(snippet.contains("133;C;cmd="), "{:?}", shell);
@@ -1133,9 +1117,7 @@ mod tests {
             let line = code_lines[0];
             let start = line.find("FromBase64String('").unwrap() + "FromBase64String('".len();
             let end = line[start..].find('\'').unwrap() + start;
-            let decoded = base64::engine::general_purpose::STANDARD
-                .decode(&line[start..end])
-                .unwrap();
+            let decoded = base64::engine::general_purpose::STANDARD.decode(&line[start..end]).unwrap();
             assert_eq!(
                 String::from_utf8(decoded).unwrap(),
                 shell_integration_snippet_for(&Shell::PowerShell, spacing)
@@ -1156,10 +1138,7 @@ mod tests {
                 for token in [GAP_TOKEN, SETTINGS_TOKEN, MARK_TOKEN] {
                     assert!(!snippet.contains(token), "{shell:?}: {token} left in place");
                 }
-                assert!(
-                    snippet.contains("__cortx_gap"),
-                    "{shell:?}: no spacing flag"
-                );
+                assert!(snippet.contains("__cortx_gap"), "{shell:?}: no spacing flag");
             }
             // Exactly one character apart: the digit the counter starts at.
             // (Spelled out as a diff rather than a `replace`, because the
@@ -1171,11 +1150,7 @@ mod tests {
                 .filter(|((_, a), b)| a != b)
                 .map(|((i, _), _)| i)
                 .collect();
-            assert_eq!(
-                diffs.len(),
-                1,
-                "{shell:?}: the setting changed more than the flag"
-            );
+            assert_eq!(diffs.len(), 1, "{shell:?}: the setting changed more than the flag");
             let line = on[..diffs[0]].rfind('\n').map(|i| i + 1).unwrap_or(0);
             assert!(
                 on[line..diffs[0]].contains("__cortx_gap"),
@@ -1192,18 +1167,9 @@ mod tests {
     fn every_shell_re_reads_the_spacing_from_the_settings_file() {
         for shell in ALL_SHELLS {
             let snippet = shell_integration_snippet_for(&shell, TerminalBlockSpacing::Normal);
-            assert!(
-                snippet.contains("__cortx_read_gap"),
-                "{shell:?}: no re-read"
-            );
-            assert!(
-                snippet.contains("__cortx_gap_file"),
-                "{shell:?}: no settings path"
-            );
-            assert!(
-                snippet.contains("blockSpacing"),
-                "{shell:?}: the key is not looked for"
-            );
+            assert!(snippet.contains("__cortx_read_gap"), "{shell:?}: no re-read");
+            assert!(snippet.contains("__cortx_gap_file"), "{shell:?}: no settings path");
+            assert!(snippet.contains("blockSpacing"), "{shell:?}: the key is not looked for");
             // Every value the setting can take is understood, or a mode would
             // silently keep whatever the shell started with.
             for value in ["compact", "normal", "comfortable"] {
@@ -1217,10 +1183,7 @@ mod tests {
             let opener = if shell == Shell::Nu { '"' } else { '\'' };
             assert!(literal.starts_with(opener), "{shell:?}: {literal}");
             assert!(literal.ends_with(opener), "{shell:?}: {literal}");
-            assert!(
-                snippet.contains(&literal),
-                "{shell:?}: {literal} not embedded"
-            );
+            assert!(snippet.contains(&literal), "{shell:?}: {literal} not embedded");
         }
         // bash and zsh match the value with globs (`*compact*`), which only
         // stays honest while no value contains another. `comfortable` and
@@ -1228,10 +1191,7 @@ mod tests {
         let values = ["compact", "normal", "comfortable"];
         for a in values {
             for b in values {
-                assert!(
-                    a == b || !a.contains(b),
-                    "{b} hides inside {a}: the glob match would lie"
-                );
+                assert!(a == b || !a.contains(b), "{b} hides inside {a}: the glob match would lie");
             }
         }
     }
@@ -1252,10 +1212,7 @@ mod tests {
         assert_eq!(pwsh.matches(&mark).count(), 2, "{pwsh}");
         assert!(pwsh.contains(&format!("$src.Contains('{mark}')")), "{pwsh}");
         // …and an older marker (no stamp) is inherited from, not deferred to.
-        assert!(
-            pwsh.contains("$inner = $global:__cortx_inner_prompt"),
-            "{pwsh}"
-        );
+        assert!(pwsh.contains("$inner = $global:__cortx_inner_prompt"), "{pwsh}");
         // The marker still sits inside the prompt function, which is the only
         // thing `$function:prompt.ToString()` can be searched for.
         let body = pwsh.find("function global:prompt {").unwrap();
@@ -1268,8 +1225,7 @@ mod tests {
     #[test]
     fn the_version_stamp_is_the_same_for_every_spacing_and_stable() {
         let a = shell_integration_snippet_for(&Shell::PowerShell, TerminalBlockSpacing::Compact);
-        let b =
-            shell_integration_snippet_for(&Shell::PowerShell, TerminalBlockSpacing::Comfortable);
+        let b = shell_integration_snippet_for(&Shell::PowerShell, TerminalBlockSpacing::Comfortable);
         let stamp = version_stamp(POWERSHELL_INTEGRATION);
         assert!(a.contains(&stamp) && b.contains(&stamp));
         // FNV-1a, spelled out: the same text must hash the same in every build
@@ -1289,10 +1245,7 @@ mod tests {
     fn the_version_stamp_is_stable_for_one_text_and_moves_for_another() {
         // Stable: the same text, hashed again, and hashed a third time after
         // other work. Nothing in it may depend on process state.
-        assert_eq!(
-            version_stamp(POWERSHELL_INTEGRATION),
-            version_stamp(POWERSHELL_INTEGRATION)
-        );
+        assert_eq!(version_stamp(POWERSHELL_INTEGRATION), version_stamp(POWERSHELL_INTEGRATION));
         let once = version_stamp(POWERSHELL_INTEGRATION);
         let _ = version_stamp(BASH_INTEGRATION);
         assert_eq!(once, version_stamp(POWERSHELL_INTEGRATION));
@@ -1314,11 +1267,7 @@ mod tests {
             }
         }
         let edited = POWERSHELL_INTEGRATION.replacen("__cortx_ran", "__cortx_RAN", 1);
-        assert_ne!(
-            version_stamp(&edited),
-            once,
-            "an edit to the snippet kept its version"
-        );
+        assert_ne!(version_stamp(&edited), once, "an edit to the snippet kept its version");
         // A fixed width, because it goes into the marker verbatim.
         for stamp in &stamps {
             assert_eq!(stamp.len(), 16, "{stamp}");
@@ -1334,8 +1283,7 @@ mod tests {
     #[test]
     fn the_settings_path_is_quoted_the_way_each_shell_quotes() {
         use std::path::Path;
-        let windows =
-            Path::new(r"C:\Users\Alexis Munch\AppData\Roaming\cortx\Cortx\data\settings.json");
+        let windows = Path::new(r"C:\Users\Alexis Munch\AppData\Roaming\cortx\Cortx\data\settings.json");
         let unix = Path::new("/home/alexis/.local/share/cortx/settings.json");
         // A `'` in the path: the one character that can close the literal and
         // let the rest of the path run as code.
@@ -1354,25 +1302,15 @@ mod tests {
             // The space and the backslashes came through untouched.
             let lit = quoted_path(&shell, Some(windows));
             assert!(lit.contains("Alexis Munch"), "{shell:?}: {lit}");
-            let kept = if shell == Shell::Nu {
-                r"\\AppData\\"
-            } else {
-                r"\AppData\"
-            };
+            let kept = if shell == Shell::Nu { r"\\AppData\\" } else { r"\AppData\" };
             assert!(lit.contains(kept), "{shell:?}: {lit}");
             // Every `'` is escaped — or, for Nushell, put where it needs no
             // escaping — and the literal still opens and closes exactly once
             // as far as the shell is concerned.
             let lit = quoted_path(&shell, Some(quoted));
-            assert!(
-                lit.contains("o") && lit.contains("brien"),
-                "{shell:?}: {lit}"
-            );
+            assert!(lit.contains("o") && lit.contains("brien"), "{shell:?}: {lit}");
             if shell != Shell::Nu {
-                assert!(
-                    !lit.contains("o'brien"),
-                    "{shell:?}: bare quote left in {lit}"
-                );
+                assert!(!lit.contains("o'brien"), "{shell:?}: bare quote left in {lit}");
             }
         }
 
@@ -1402,7 +1340,10 @@ mod tests {
             "\"C:\\\\Users\\\\Alexis Munch\\\\AppData\\\\Roaming\\\\cortx\\\\Cortx\\\\data\\\\settings.json\""
         );
         // A `"` in the path would otherwise close it and let the rest run.
-        assert_eq!(nu_string(r#"a"b\c"#), r#""a\"b\\c""#);
+        assert_eq!(
+            nu_string(r#"a"b\c"#),
+            r#""a\"b\\c""#
+        );
     }
 
     /// No settings file to point at — a machine that has never opened the
@@ -1421,10 +1362,10 @@ mod tests {
                 Shell::Fish => FISH_INTEGRATION,
                 Shell::Nu => NU_INTEGRATION,
             };
-            let snippet = template
-                .replace(GAP_TOKEN, "2")
-                .replace(MARK_TOKEN, "0")
-                .replace(SETTINGS_TOKEN, &quoted_path(&shell, None));
+            let snippet = template.replace(GAP_TOKEN, "2").replace(MARK_TOKEN, "0").replace(
+                SETTINGS_TOKEN,
+                &quoted_path(&shell, None),
+            );
             assert!(!snippet.contains(SETTINGS_TOKEN), "{shell:?}");
             // The assignment is still an assignment, not a syntax hole.
             let assignment = match shell {
@@ -1433,10 +1374,7 @@ mod tests {
                 Shell::Nu => "$env.__cortx_gap_file = \"\"",
                 _ => "__cortx_gap_file=''",
             };
-            assert!(
-                snippet.contains(assignment),
-                "{shell:?}: {assignment} missing"
-            );
+            assert!(snippet.contains(assignment), "{shell:?}: {assignment} missing");
             // …and the helper refuses to read it rather than reading `''`.
             let bail = match shell {
                 Shell::PowerShell => "if (-not $global:__cortx_gap_file) { return }",
@@ -1444,10 +1382,7 @@ mod tests {
                 Shell::Nu => "if ($env.__cortx_gap_file | is-empty) { return }",
                 _ => r#"[ -r "$__cortx_gap_file" ] || return 0"#,
             };
-            assert!(
-                snippet.contains(bail),
-                "{shell:?}: no guard on an empty path"
-            );
+            assert!(snippet.contains(bail), "{shell:?}: no guard on an empty path");
         }
     }
 
@@ -1460,17 +1395,11 @@ mod tests {
     #[test]
     fn the_gap_counts_rows_not_newlines() {
         let pwsh = shell_integration_snippet_for(&Shell::PowerShell, TerminalBlockSpacing::Normal);
-        assert!(
-            pwsh.contains("$Host.UI.RawUI.CursorPosition.X -gt 0"),
-            "{pwsh}"
-        );
+        assert!(pwsh.contains("$Host.UI.RawUI.CursorPosition.X -gt 0"), "{pwsh}");
         // Guarded: a host without a real console throws on the cursor.
         let at = pwsh.find("$Host.UI.RawUI.CursorPosition.X").unwrap();
         let line_start = pwsh[..at].rfind('\n').unwrap() + 1;
-        assert!(
-            pwsh[line_start..at].trim_start().starts_with("try {"),
-            "{pwsh}"
-        );
+        assert!(pwsh[line_start..at].trim_start().starts_with("try {"), "{pwsh}");
     }
 
     /// Evaluating the bash block twice — the profile's `cortx init` and the
@@ -1517,9 +1446,7 @@ mod tests {
         // `__cortx_precmd`, all inside the `__cortx_ran` branch, and `A`
         // comes after it.
         let nu = shell_integration_snippet_for(&Shell::Nu, TerminalBlockSpacing::Normal);
-        let ran = nu
-            .find("if ($env.__cortx_ran? | default 0) == 1 {")
-            .unwrap();
+        let ran = nu.find("if ($env.__cortx_ran? | default 0) == 1 {").unwrap();
         let d = nu.find("133;D;($env.LAST_EXIT_CODE").unwrap();
         let gap = nu.find("if $env.__cortx_gap >= 1 {").unwrap();
         let a = nu.find(r#"__cortx_osc "133;A""#).unwrap();
@@ -1546,17 +1473,12 @@ mod tests {
         // Claimed by the owner, compared in both hooks, and claimed and
         // compared again by the install-once guard: five mentions in all.
         assert_eq!(nu.matches(&stamp).count(), 5, "{nu}");
-        assert!(
-            nu.contains(&format!("$env.__cortx_owner = \"{stamp}\"")),
-            "{nu}"
-        );
+        assert!(nu.contains(&format!("$env.__cortx_owner = \"{stamp}\"")), "{nu}");
         for hook in ["__cortx_preexec", "__cortx_precmd"] {
             let at = nu.find(&format!("def --env {hook} [")).unwrap();
             let body = &nu[at..];
             let guard = body
-                .find(&format!(
-                    "if ($env.__cortx_owner? | default \"\") != \"{stamp}\" {{ return }}"
-                ))
+                .find(&format!("if ($env.__cortx_owner? | default \"\") != \"{stamp}\" {{ return }}"))
                 .unwrap_or_else(|| panic!("{hook} does not check the stamp: {nu}"));
             // …and it checks before it prints anything.
             assert!(guard < body.find("__cortx_osc").unwrap(), "{hook}: {nu}");
@@ -1571,10 +1493,7 @@ mod tests {
             )),
             "{nu}"
         );
-        assert!(
-            nu.contains(&format!("$env.__cortx_hooked = $\"{stamp}:($nu.pid)\"")),
-            "{nu}"
-        );
+        assert!(nu.contains(&format!("$env.__cortx_hooked = $\"{stamp}:($nu.pid)\"")), "{nu}");
         let hooked = nu.find("$env.__cortx_hooked =").unwrap();
         let append = nu.find("$env.config.hooks.pre_execution =").unwrap();
         assert!(hooked < append, "the guard is set after the hooks: {nu}");
@@ -1590,19 +1509,9 @@ mod tests {
     #[test]
     fn the_nu_helpers_are_defined_at_the_top_level_and_still_guarded() {
         let nu = shell_integration_snippet_for(&Shell::Nu, TerminalBlockSpacing::Normal);
-        let guard = nu
-            .find(r#"if ($env.CORTX_TERMINAL_ID? | default "") != "" {"#)
-            .unwrap();
-        for def in [
-            "__cortx_read_gap",
-            "__cortx_osc",
-            "__cortx_urlencode",
-            "__cortx_preexec",
-            "__cortx_precmd",
-        ] {
-            let at = nu
-                .find(&format!(" {def} ["))
-                .unwrap_or_else(|| panic!("{def} is not defined: {nu}"));
+        let guard = nu.find(r#"if ($env.CORTX_TERMINAL_ID? | default "") != "" {"#).unwrap();
+        for def in ["__cortx_read_gap", "__cortx_osc", "__cortx_urlencode", "__cortx_preexec", "__cortx_precmd"] {
+            let at = nu.find(&format!(" {def} [")).unwrap_or_else(|| panic!("{def} is not defined: {nu}"));
             assert!(at < guard, "{def} is defined inside the guard: {nu}");
         }
         // Nothing is emitted outside a CortX terminal all the same: defining
@@ -1610,21 +1519,11 @@ mod tests {
         // printing helpers are the two hooks, which are installed behind the
         // guard and nowhere else.
         assert_eq!(nu.matches("$env.config.hooks").count(), 4, "{nu}");
-        assert!(
-            nu[guard..].contains("$env.config.hooks.pre_execution ="),
-            "{nu}"
-        );
-        assert!(
-            nu[guard..].contains("$env.config.hooks.pre_prompt ="),
-            "{nu}"
-        );
+        assert!(nu[guard..].contains("$env.config.hooks.pre_execution ="), "{nu}");
+        assert!(nu[guard..].contains("$env.config.hooks.pre_prompt ="), "{nu}");
         // Every statement on its own line, or the sub-shell one-liner
         // ([`subshell_injection`]) could not be built by joining them.
-        for line in nu
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        {
+        for line in nu.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
             assert_eq!(
                 line.matches('{').count(),
                 line.matches('}').count(),
@@ -1641,10 +1540,7 @@ mod tests {
         assert!(pwsh.contains("$head -match '^\\r?\\n'"), "{pwsh}");
         for shell in [Shell::Bash, Shell::Zsh] {
             let snippet = shell_integration_snippet_for(&shell, TerminalBlockSpacing::Normal);
-            assert!(
-                snippet.contains("$PS1"),
-                "{shell:?}: the prompt is not looked at"
-            );
+            assert!(snippet.contains("$PS1"), "{shell:?}: the prompt is not looked at");
             assert!(snippet.contains("__cortx_gap_line"), "{shell:?}");
         }
     }
@@ -1672,10 +1568,7 @@ mod tests {
                     snippet.matches('}').count(),
                     "{shell:?} {spacing:?}: unbalanced braces"
                 );
-                assert!(
-                    snippet.trim_end().ends_with("fi"),
-                    "{shell:?}: the guard is not closed"
-                );
+                assert!(snippet.trim_end().ends_with("fi"), "{shell:?}: the guard is not closed");
             }
             // Nushell: braces and parentheses both, because a closure and a
             // pipeline are both delimited and the whole block is also joined
@@ -1728,12 +1621,8 @@ mod tests {
         use base64::Engine;
         for shell in [Shell::PowerShell, Shell::Bash, Shell::Zsh, Shell::Fish] {
             let line = subshell_injection(&shell, "shell:abc", InitOptions::default());
-            let b64 = base64::engine::general_purpose::STANDARD
-                .encode(shell_integration_snippet(&shell).as_bytes());
-            assert!(
-                line.contains(&b64),
-                "{shell:?} does not carry its own snippet"
-            );
+            let b64 = base64::engine::general_purpose::STANDARD.encode(shell_integration_snippet(&shell).as_bytes());
+            assert!(line.contains(&b64), "{shell:?} does not carry its own snippet");
         }
     }
 
@@ -1754,10 +1643,7 @@ mod tests {
             .collect();
         assert!(statements.len() >= 6, "{statements:?}");
         for statement in &statements {
-            assert!(
-                line.contains(statement),
-                "missing from the line: {statement}"
-            );
+            assert!(line.contains(statement), "missing from the line: {statement}");
         }
         assert!(line.contains(&statements.join("; ")), "{line}");
         // Nothing to decode and nothing to source on the far side: the two
@@ -1771,27 +1657,15 @@ mod tests {
         let line = subshell_injection(&Shell::Bash, "shell:'; rm -rf /; #", InitOptions::default());
         // The quote is closed, escaped and reopened, so the rest stays a
         // literal value instead of becoming a second command.
-        assert!(
-            line.contains(r#"CORTX_TERMINAL_ID='shell:'\''; rm -rf /; #'"#),
-            "{line}"
-        );
+        assert!(line.contains(r#"CORTX_TERMINAL_ID='shell:'\''; rm -rf /; #'"#), "{line}");
         let pwsh = subshell_injection(&Shell::PowerShell, "shell:'; rm x", InitOptions::default());
-        assert!(
-            pwsh.contains("$env:CORTX_TERMINAL_ID = 'shell:''; rm x'"),
-            "{pwsh}"
-        );
+        assert!(pwsh.contains("$env:CORTX_TERMINAL_ID = 'shell:''; rm x'"), "{pwsh}");
         // Nushell reads `"` and `\` inside a double-quoted literal, and only
         // those two; a `'` is ordinary text there.
         let nu = subshell_injection(&Shell::Nu, r#"shell:"; rm x"#, InitOptions::default());
-        assert!(
-            nu.contains(r#"$env.CORTX_TERMINAL_ID = "shell:\"; rm x""#),
-            "{nu}"
-        );
+        assert!(nu.contains(r#"$env.CORTX_TERMINAL_ID = "shell:\"; rm x""#), "{nu}");
         let nu = subshell_injection(&Shell::Nu, "shell:'; rm x", InitOptions::default());
-        assert!(
-            nu.contains(r#"$env.CORTX_TERMINAL_ID = "shell:'; rm x""#),
-            "{nu}"
-        );
+        assert!(nu.contains(r#"$env.CORTX_TERMINAL_ID = "shell:'; rm x""#), "{nu}");
     }
 
     /// Nushell's alias: `--wrapped` is what lets the rest of the line through
@@ -1809,10 +1683,7 @@ mod tests {
         // needs `&`.
         let a = func_alias("payledger", r#""/opt/a b/payledger""#);
         let out = generate_init_script(&Shell::Nu, std::slice::from_ref(&a), false);
-        assert!(
-            out.contains(r#"{ ^"/opt/a b/payledger" ...$rest }"#),
-            "got: {out}"
-        );
+        assert!(out.contains(r#"{ ^"/opt/a b/payledger" ...$rest }"#), "got: {out}");
         assert!(!out.contains("^^"), "got: {out}");
     }
 
@@ -1824,15 +1695,11 @@ mod tests {
     fn nu_init_aliases_are_written_to_the_autoload_directory() {
         let mut a = func_alias("starship", "starship init nu");
         a.alias_type = "init".to_string();
-        a.script = Some(std::collections::HashMap::from([(
-            "nu".to_string(),
-            "starship init nu".to_string(),
-        )]));
+        a.script = Some(std::collections::HashMap::from([
+            ("nu".to_string(), "starship init nu".to_string()),
+        ]));
         let out = generate_init_script(&Shell::Nu, std::slice::from_ref(&a), false);
-        assert!(
-            out.contains(r#"mkdir ($nu.data-dir | path join "vendor" "autoload")"#),
-            "got: {out}"
-        );
+        assert!(out.contains(r#"mkdir ($nu.data-dir | path join "vendor" "autoload")"#), "got: {out}");
         assert!(
             out.contains(r#"starship init nu | save --force ($nu.data-dir | path join "vendor" "autoload" "starship.nu")"#),
             "got: {out}"
@@ -1844,10 +1711,7 @@ mod tests {
 
     #[test]
     fn powershell_subshell_injection_can_add_the_psreadline_guard() {
-        let opts = InitOptions {
-            shell_integration: true,
-            disable_shell_predictions: true,
-        };
+        let opts = InitOptions { shell_integration: true, disable_shell_predictions: true };
         let line = subshell_injection(&Shell::PowerShell, "shell:abc", opts);
         assert!(line.contains("Set-PSReadLineOption"), "{line}");
         assert!(!line.contains('\n'), "{line}");
@@ -1879,10 +1743,7 @@ mod tests {
     fn powershell_existing_call_operator_is_not_doubled() {
         let a = func_alias("zorg", r#"& "C:\a b\zorg.exe""#);
         let out = generate_init_script(&Shell::PowerShell, std::slice::from_ref(&a), false);
-        assert!(
-            out.contains(r#"{ & "C:\a b\zorg.exe" @args }"#),
-            "got: {out}"
-        );
+        assert!(out.contains(r#"{ & "C:\a b\zorg.exe" @args }"#), "got: {out}");
         assert!(!out.contains("& &"), "got: {out}");
     }
 
@@ -1891,14 +1752,8 @@ mod tests {
         // In sh and fish a quoted string is a perfectly good command word.
         let a = func_alias("payledger", r#""/opt/a b/payledger""#);
         let bash = generate_init_script(&Shell::Bash, std::slice::from_ref(&a), false);
-        assert!(
-            bash.contains(r#"payledger() { "/opt/a b/payledger" "$@"; }"#),
-            "got: {bash}"
-        );
+        assert!(bash.contains(r#"payledger() { "/opt/a b/payledger" "$@"; }"#), "got: {bash}");
         let fish = generate_init_script(&Shell::Fish, std::slice::from_ref(&a), false);
-        assert!(
-            fish.contains(r#""/opt/a b/payledger" $argv"#),
-            "got: {fish}"
-        );
+        assert!(fish.contains(r#""/opt/a b/payledger" $argv"#), "got: {fish}");
     }
 }

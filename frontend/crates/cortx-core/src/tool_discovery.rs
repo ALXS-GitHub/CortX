@@ -158,10 +158,12 @@ fn parse_scoop_export(json: &str) -> Vec<DiscoveredTool> {
                 return None;
             }
             let name = line.split_whitespace().next()?;
-            let version = line.find("(v:").and_then(|start| {
-                let rest = &line[start + 3..];
-                rest.find(')').map(|end| rest[..end].to_string())
-            });
+            let version = line
+                .find("(v:")
+                .and_then(|start| {
+                    let rest = &line[start + 3..];
+                    rest.find(')').map(|end| rest[..end].to_string())
+                });
 
             let home = home_dir();
             let install_location = home.map(|h| {

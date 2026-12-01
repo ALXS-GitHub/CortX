@@ -106,12 +106,7 @@ pub trait ProcessEventEmitter: Send + Sync {
     /// The block splitter (`terminal::blocks`, CORT-57) froze a block,
     /// dropped them all (`clear`), or saw the alternate screen come or go.
     /// Default no-op: only the GUI draws blocks.
-    fn emit_terminal_block(
-        &self,
-        _terminal_id: &str,
-        _event: &crate::terminal::blocks::BlockEvent,
-    ) {
-    }
+    fn emit_terminal_block(&self, _terminal_id: &str, _event: &crate::terminal::blocks::BlockEvent) {}
 }
 
 /// Who to tell about shell-integration events for one PTY, plus the project
@@ -316,8 +311,9 @@ impl ProcessManager {
         let mut out: Vec<TerminalProcess> = Vec::new();
         for entry in self.shells.lock().values() {
             let terminal_id = format!("shell:{}", entry.info.id);
-            let cwd = live_cwd(&terminal_id)
-                .or_else(|| Some(entry.info.cwd.clone()).filter(|c| !c.is_empty()));
+            let cwd = live_cwd(&terminal_id).or_else(|| {
+                Some(entry.info.cwd.clone()).filter(|c| !c.is_empty())
+            });
             out.push(TerminalProcess {
                 terminal_id,
                 pid: entry.info.pid,
@@ -440,17 +436,14 @@ impl ProcessManager {
 
         // A fresh shell state for this id: a restarted service must not
         // inherit the previous run's cwd / exit code.
-        self.terminal_states.lock().insert(
-            terminal_id.to_string(),
-            TerminalShellState::new(terminal_id),
-        );
+        self.terminal_states
+            .lock()
+            .insert(terminal_id.to_string(), TerminalShellState::new(terminal_id));
 
         // A restarted service starts with no blocks, like it starts with a
         // fresh shell state.
         self.terminal_blocks.remove(terminal_id);
-        let blocks = self
-            .terminal_blocks
-            .get_or_create(terminal_id, size.cols, size.rows);
+        let blocks = self.terminal_blocks.get_or_create(terminal_id, size.cols, size.rows);
 
         spawn_pty_reader(
             reader,
@@ -511,7 +504,10 @@ impl ProcessManager {
         // another instance — store is the canonical view).
         if let Some(existing) = self.runtime_store.get(&service_id) {
             if runtime_state::is_pid_alive(existing.pid) {
-                return Err(format!("Service is already running (PID {})", existing.pid));
+                return Err(format!(
+                    "Service is already running (PID {})",
+                    existing.pid
+                ));
             }
             // Stale entry from a crashed instance — let register() overwrite it.
         }
@@ -534,7 +530,9 @@ impl ProcessManager {
             cmd,
             default_size(),
             Some(log_path),
-            Box::new(move |line| line_emitter.emit_service_log(&line_id, LogStream::Stdout, line)),
+            Box::new(move |line| {
+                line_emitter.emit_service_log(&line_id, LogStream::Stdout, line)
+            }),
             Some(PtyObserver {
                 emitter: emitter.clone(),
                 project_id: meta.project_id.clone(),
@@ -559,11 +557,7 @@ impl ProcessManager {
             arg_preset: arg_preset.clone(),
         };
         if let Err(e) = self.runtime_store.register(&entry) {
-            log::warn!(
-                "Failed to register service {} in runtime store: {}",
-                service_id,
-                e
-            );
+            log::warn!("Failed to register service {} in runtime store: {}", service_id, e);
         }
 
         self.processes.lock().insert(
@@ -637,8 +631,8 @@ impl ProcessManager {
                     break;
                 };
 
-                let ports =
-                    crate::port_detector::get_listening_ports_for_pid_tree(pid).unwrap_or_default();
+                let ports = crate::port_detector::get_listening_ports_for_pid_tree(pid)
+                    .unwrap_or_default();
 
                 if !emitted_at_least_once || ports != last_ports {
                     emitter.emit_service_ports(&service_id, ports.clone());
@@ -646,11 +640,7 @@ impl ProcessManager {
                     emitted_at_least_once = true;
                 }
 
-                let interval_ms = if start.elapsed().as_secs() < 15 {
-                    1500
-                } else {
-                    5000
-                };
+                let interval_ms = if start.elapsed().as_secs() < 15 { 1500 } else { 5000 };
                 thread::sleep(Duration::from_millis(interval_ms));
             }
             // Service is no longer running — emit an empty port list to clear UI.
@@ -681,7 +671,9 @@ impl ProcessManager {
                 .runtime_store
                 .get(service_id)
                 .ok_or_else(|| "Service is not running".to_string())?;
-            if matches!(entry.kind, EntityKind::Service) && runtime_state::is_pid_alive(entry.pid) {
+            if matches!(entry.kind, EntityKind::Service)
+                && runtime_state::is_pid_alive(entry.pid)
+            {
                 runtime_state::kill_pid_tree(entry.pid)?;
             }
             (entry.mode, entry.arg_preset)
@@ -731,7 +723,10 @@ impl ProcessManager {
     ) -> Result<u32, String> {
         if let Some(existing) = self.runtime_store.get(&script_id) {
             if runtime_state::is_pid_alive(existing.pid) {
-                return Err(format!("Script is already running (PID {})", existing.pid));
+                return Err(format!(
+                    "Script is already running (PID {})",
+                    existing.pid
+                ));
             }
         }
 
@@ -747,7 +742,9 @@ impl ProcessManager {
             cmd,
             default_size(),
             Some(log_path),
-            Box::new(move |line| line_emitter.emit_script_log(&line_id, LogStream::Stdout, line)),
+            Box::new(move |line| {
+                line_emitter.emit_script_log(&line_id, LogStream::Stdout, line)
+            }),
             Some(PtyObserver {
                 emitter: emitter.clone(),
                 project_id: meta.project_id.clone(),
@@ -769,11 +766,7 @@ impl ProcessManager {
             arg_preset: None,
         };
         if let Err(e) = self.runtime_store.register(&entry) {
-            log::warn!(
-                "Failed to register project script {} in runtime store: {}",
-                script_id,
-                e
-            );
+            log::warn!("Failed to register project script {} in runtime store: {}", script_id, e);
         }
 
         self.scripts.lock().insert(
@@ -803,11 +796,7 @@ impl ProcessManager {
                 let success = exit_code.map(|c| c == 0).unwrap_or(false);
                 exit_emitter.emit_script_status(
                     &exit_id,
-                    if success {
-                        ScriptStatus::Completed
-                    } else {
-                        ScriptStatus::Failed
-                    },
+                    if success { ScriptStatus::Completed } else { ScriptStatus::Failed },
                     None,
                 );
                 exit_emitter.emit_script_exit(&exit_id, exit_code, success);
@@ -882,12 +871,7 @@ impl ProcessManager {
         let mut cmd = CommandBuilder::new(&program);
         cmd.args(&args);
         cmd.cwd(&working_dir);
-        apply_pty_env(
-            &mut cmd,
-            &tid,
-            Some(working_dir.as_str()),
-            env_vars.as_ref(),
-        );
+        apply_pty_env(&mut cmd, &tid, Some(working_dir.as_str()), env_vars.as_ref());
         let log_path = self.runtime_store.log_path(&script_id);
         let line_emitter = emitter.clone();
         let line_id = script_id.clone();
@@ -923,11 +907,7 @@ impl ProcessManager {
             arg_preset: None,
         };
         if let Err(e) = self.runtime_store.register(&entry) {
-            log::warn!(
-                "Failed to register global script {} in runtime store: {}",
-                script_id,
-                e
-            );
+            log::warn!("Failed to register global script {} in runtime store: {}", script_id, e);
         }
 
         self.global_scripts.lock().insert(
@@ -957,11 +937,7 @@ impl ProcessManager {
                 let success = exit_code.map(|c| c == 0).unwrap_or(false);
                 exit_emitter.emit_global_script_status(
                     &exit_id,
-                    if success {
-                        ScriptStatus::Completed
-                    } else {
-                        ScriptStatus::Failed
-                    },
+                    if success { ScriptStatus::Completed } else { ScriptStatus::Failed },
                     None,
                 );
                 exit_emitter.emit_global_script_exit(&exit_id, exit_code, success);
@@ -1036,10 +1012,7 @@ impl ProcessManager {
         let restore_key = request.restore_from.clone();
         let mut restored = restore_key.as_ref().map(|_| self.restored_shells.lock());
         if let (Some(map), Some(old_id)) = (restored.as_ref(), restore_key.as_ref()) {
-            if let Some(existing) = map
-                .get(old_id)
-                .and_then(|id| self.shells.lock().get(id).map(|e| e.info.clone()))
-            {
+            if let Some(existing) = map.get(old_id).and_then(|id| self.shells.lock().get(id).map(|e| e.info.clone())) {
                 return Ok(existing);
             }
         }
@@ -1057,8 +1030,7 @@ impl ProcessManager {
                 self.terminal_hub.push(&tid, b"\x1b[0m");
                 self.terminal_hub.push(&tid, &bytes);
                 self.terminal_hub.push(&tid, b"\x1b[0m");
-                self.terminal_hub
-                    .push(&tid, crate::terminal::snapshot::RESTORE_SEPARATOR);
+                self.terminal_hub.push(&tid, crate::terminal::snapshot::RESTORE_SEPARATOR);
                 // Move the replay off the screen and into the scrollback, then
                 // put the cursor home.
                 //
@@ -1071,11 +1043,7 @@ impl ProcessManager {
                 // one screenful of newlines scrolls each restored line into the
                 // scrollback (still there, just scroll up) and leaves a blank
                 // screen that matches ConPTY's.
-                let rows = if request.rows == 0 {
-                    DEFAULT_PTY_ROWS
-                } else {
-                    request.rows
-                };
+                let rows = if request.rows == 0 { DEFAULT_PTY_ROWS } else { request.rows };
                 let mut align = format!("\x1b[{};1H", rows).into_bytes();
                 align.extend(std::iter::repeat(b'\n').take(rows as usize));
                 align.extend_from_slice(b"\x1b[H");
@@ -1089,9 +1057,7 @@ impl ProcessManager {
         // start-up code (after its own profile), so cwd, command status and
         // suggestions work without the deployed CLI being in the profile.
         let extra_env = match request.integration {
-            Some(opts) => {
-                inject_shell_integration(&program, &mut args, opts, self.runtime_store.dir())
-            }
+            Some(opts) => inject_shell_integration(&program, &mut args, opts, self.runtime_store.dir()),
             None => Vec::new(),
         };
         let mut cmd = CommandBuilder::new(&program);
@@ -1102,16 +1068,8 @@ impl ProcessManager {
             cmd.env(key, value);
         }
         let size = PtySize {
-            rows: if request.rows == 0 {
-                DEFAULT_PTY_ROWS
-            } else {
-                request.rows
-            },
-            cols: if request.cols == 0 {
-                DEFAULT_PTY_COLS
-            } else {
-                request.cols
-            },
+            rows: if request.rows == 0 { DEFAULT_PTY_ROWS } else { request.rows },
+            cols: if request.cols == 0 { DEFAULT_PTY_COLS } else { request.cols },
             pixel_width: 0,
             pixel_height: 0,
         };
@@ -1173,11 +1131,7 @@ impl ProcessManager {
     /// wind down (a dev server releases its port, `claude` saves its session),
     /// then the whole process tree goes — killing the shell alone would leave
     /// its grandchildren (`node`, `cargo`, …) orphaned and running on Windows.
-    pub fn kill_shell(
-        &self,
-        emitter: &dyn ProcessEventEmitter,
-        shell_id: &str,
-    ) -> Result<(), String> {
+    pub fn kill_shell(&self, emitter: &dyn ProcessEventEmitter, shell_id: &str) -> Result<(), String> {
         let Some(mut entry) = self.shells.lock().remove(shell_id) else {
             return Ok(());
         };
@@ -1239,15 +1193,13 @@ impl ProcessManager {
             .map(|t| t.terminal_id)
             .collect();
         if !busy.is_empty() {
-            log::info!(
-                "Interrupting {} running terminal(s) before shutdown",
-                busy.len()
-            );
+            log::info!("Interrupting {} running terminal(s) before shutdown", busy.len());
             for tid in &busy {
                 let _ = self.write_terminal(tid, b"\x03");
             }
             let deadline = Instant::now() + GRACEFUL_STOP_TIMEOUT;
-            while Instant::now() < deadline && busy.iter().any(|tid| self.is_terminal_running(tid))
+            while Instant::now() < deadline
+                && busy.iter().any(|tid| self.is_terminal_running(tid))
             {
                 thread::sleep(Duration::from_millis(50));
             }
@@ -1402,7 +1354,10 @@ fn terminal_is_running(
 /// This is the shell counterpart of what `stop_service` does through
 /// `ProcessManager::terminate`: a shell never exits on Ctrl+C, so we watch the
 /// *command* instead of the child process.
-fn wait_until_idle(states: &Mutex<HashMap<String, TerminalShellState>>, terminal_id: &str) -> bool {
+fn wait_until_idle(
+    states: &Mutex<HashMap<String, TerminalShellState>>,
+    terminal_id: &str,
+) -> bool {
     let deadline = Instant::now() + GRACEFUL_STOP_TIMEOUT;
     while Instant::now() < deadline {
         thread::sleep(Duration::from_millis(25));
@@ -1495,8 +1450,9 @@ fn spawn_pty_reader(
     tracking: ShellTracking,
 ) {
     thread::spawn(move || {
-        let mut log =
-            log_path.and_then(|p| OpenOptions::new().create(true).append(true).open(p).ok());
+        let mut log = log_path.and_then(|p| {
+            OpenOptions::new().create(true).append(true).open(p).ok()
+        });
         let mut splitter = AnsiLineSplitter::new();
         let mut scanner = OscScanner::new();
         let mut tracker = TerminalStateTracker::new(&terminal_id);
@@ -1706,10 +1662,7 @@ fn inject_shell_integration(
         Shell::Fish => {
             if let Some(path) = write("cortx.fish", &block) {
                 args.push("-C".into());
-                args.push(format!(
-                    "source '{}'",
-                    path.to_string_lossy().replace('\'', "\\'")
-                ));
+                args.push(format!("source '{}'", path.to_string_lossy().replace('\'', "\\'")));
             }
             Vec::new()
         }
@@ -1720,10 +1673,9 @@ fn inject_shell_integration(
             // and then drops into the REPL, and `source` takes a literal path
             // — which is all it needs, because the file is written before the
             // shell starts.
-            if args
-                .iter()
-                .any(|a| a == "-c" || a == "--commands" || a == "-e" || a == "--execute")
-            {
+            if args.iter().any(|a| {
+                a == "-c" || a == "--commands" || a == "-e" || a == "--execute"
+            }) {
                 return Vec::new();
             }
             if let Some(path) = write("cortx.nu", &block) {
@@ -1763,12 +1715,7 @@ fn apply_pty_env(
     // Whoever launched CortX (a Claude Code session in dev, a script…) must
     // not leak its own session markers into every terminal: a nested
     // `claude` would otherwise believe it is a child session.
-    for var in [
-        "CLAUDECODE",
-        "CLAUDE_CODE_CHILD_SESSION",
-        "CLAUDE_CODE_ENTRYPOINT",
-        "CLAUDE_CODE_SSE_PORT",
-    ] {
+    for var in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"] {
         cmd.env_remove(var);
     }
     // Force UTF-8 output on Windows to avoid cp1252 encoding errors
@@ -1973,7 +1920,9 @@ fn kill_process_tree_robust(pid: u32) -> Result<(), String> {
     thread::sleep(Duration::from_millis(100));
 
     // Check if still running
-    let check = Command::new("kill").args(["-0", &pid.to_string()]).output();
+    let check = Command::new("kill")
+        .args(["-0", &pid.to_string()])
+        .output();
 
     if check.map(|o| o.status.success()).unwrap_or(false) {
         // Still running, force kill
@@ -2047,23 +1996,16 @@ mod tests {
             "local .bin must come first, got {path}"
         );
         // Nothing was taken away: whatever the PTY layer had stays behind it.
-        assert!(
-            path.split(crate::command_builder::PATH_SEP).count() > 1,
-            "{path}"
-        );
+        assert!(path.split(crate::command_builder::PATH_SEP).count() > 1, "{path}");
     }
 
     /// An interactive shell runs the user's profile: it must be left alone.
     #[test]
     fn an_interactive_shell_keeps_its_own_path() {
         let mut cmd = CommandBuilder::new("pwsh");
-        let before = cmd
-            .get_env("PATH")
-            .map(|v| v.to_string_lossy().into_owned());
+        let before = cmd.get_env("PATH").map(|v| v.to_string_lossy().into_owned());
         apply_pty_env(&mut cmd, "shell:x", None, None);
-        let after = cmd
-            .get_env("PATH")
-            .map(|v| v.to_string_lossy().into_owned());
+        let after = cmd.get_env("PATH").map(|v| v.to_string_lossy().into_owned());
         assert_eq!(before, after);
     }
 
@@ -2093,15 +2035,7 @@ mod pty_integration_tests {
 
     impl ProcessEventEmitter for RecordingEmitter {
         fn emit_service_log(&self, _: &str, _: LogStream, _: String) {}
-        fn emit_service_status(
-            &self,
-            _: &str,
-            _: ServiceStatus,
-            _: Option<u32>,
-            _: Option<String>,
-            _: Option<String>,
-        ) {
-        }
+        fn emit_service_status(&self, _: &str, _: ServiceStatus, _: Option<u32>, _: Option<String>, _: Option<String>) {}
         fn emit_service_exit(&self, _: &str, _: Option<i32>) {}
         fn emit_script_log(&self, _: &str, _: LogStream, content: String) {
             self.script_lines.lock().unwrap().push(content);
@@ -2148,11 +2082,7 @@ mod pty_integration_tests {
         assert!(pid > 0);
 
         assert!(
-            wait_until(Duration::from_secs(15), || !emitter
-                .script_exits
-                .lock()
-                .unwrap()
-                .is_empty()),
+            wait_until(Duration::from_secs(15), || !emitter.script_exits.lock().unwrap().is_empty()),
             "script never reported exit"
         );
         let (code, success) = emitter.script_exits.lock().unwrap()[0];
@@ -2162,21 +2092,13 @@ mod pty_integration_tests {
         // Raw bytes reached the hub under the canonical terminal id...
         let tid = terminal_id(TerminalKind::Script, "script-1");
         assert!(
-            wait_until(Duration::from_secs(5), || String::from_utf8_lossy(
-                &pm.terminal_hub().scrollback(&tid)
-            )
-            .contains("hello-from-pty")),
+            wait_until(Duration::from_secs(5), || String::from_utf8_lossy(&pm.terminal_hub().scrollback(&tid)).contains("hello-from-pty")),
             "hub scrollback: {:?}",
             String::from_utf8_lossy(&pm.terminal_hub().scrollback(&tid))
         );
         // ...the line splitter produced a clean line for the TUI / MCP...
         assert!(
-            wait_until(Duration::from_secs(5), || emitter
-                .script_lines
-                .lock()
-                .unwrap()
-                .iter()
-                .any(|l| l.trim() == "hello-from-pty")),
+            wait_until(Duration::from_secs(5), || emitter.script_lines.lock().unwrap().iter().any(|l| l.trim() == "hello-from-pty")),
             "lines: {:?}",
             emitter.script_lines.lock().unwrap()
         );
@@ -2239,14 +2161,7 @@ mod pty_integration_tests {
         let view = pm.terminal_blocks().view(&tid, 0).unwrap();
         let blocks: Vec<_> = view.frozen.iter().filter(|b| b.command.is_some()).collect();
         for b in &blocks {
-            eprintln!(
-                "--- #{} {:?} exit={:?}\n[prompt]\n{}\n[output]\n{}",
-                b.id,
-                b.command,
-                b.exit_code,
-                b.prompt_text(),
-                b.output_text()
-            );
+            eprintln!("--- #{} {:?} exit={:?}\n[prompt]\n{}\n[output]\n{}", b.id, b.command, b.exit_code, b.prompt_text(), b.output_text());
         }
         assert_eq!(blocks[0].output_text(), "one\ntwo");
         assert_eq!(blocks[0].exit_code, Some(0));
@@ -2260,13 +2175,11 @@ mod pty_integration_tests {
             let before = commands(&pm).len();
             let mut n = 0;
             for cmd in extra.lines().filter(|l| !l.trim().is_empty()) {
-                pm.write_terminal(&tid, format!("{cmd}\r").as_bytes())
-                    .unwrap();
+                pm.write_terminal(&tid, format!("{cmd}\r").as_bytes()).unwrap();
                 n += 1;
                 std::thread::sleep(Duration::from_millis(300));
             }
-            assert!(wait_until(Duration::from_secs(20), || commands(&pm).len()
-                >= before + n));
+            assert!(wait_until(Duration::from_secs(20), || commands(&pm).len() >= before + n));
             std::thread::sleep(Duration::from_millis(300));
             std::fs::write(path, pm.terminal_hub().scrollback(&tid)).unwrap();
         }
@@ -2320,9 +2233,7 @@ mod pty_integration_tests {
             wait_until(Duration::from_secs(15), || {
                 // The echoed command line also contains the marker; require the
                 // output line itself (a whole line, once titles/colours are gone).
-                let out = crate::terminal::strip_ansi(&String::from_utf8_lossy(
-                    &pm.terminal_hub().scrollback(&tid),
-                ));
+                let out = crate::terminal::strip_ansi(&String::from_utf8_lossy(&pm.terminal_hub().scrollback(&tid)));
                 out.lines().any(|l| l.trim() == "marker-42")
             }),
             "scrollback: {:?}",
@@ -2356,15 +2267,7 @@ mod conpty_passthrough_probe {
         struct Nop;
         impl ProcessEventEmitter for Nop {
             fn emit_service_log(&self, _: &str, _: LogStream, _: String) {}
-            fn emit_service_status(
-                &self,
-                _: &str,
-                _: ServiceStatus,
-                _: Option<u32>,
-                _: Option<String>,
-                _: Option<String>,
-            ) {
-            }
+            fn emit_service_status(&self, _: &str, _: ServiceStatus, _: Option<u32>, _: Option<String>, _: Option<String>) {}
             fn emit_service_exit(&self, _: &str, _: Option<i32>) {}
             fn emit_script_log(&self, _: &str, _: LogStream, _: String) {}
             fn emit_script_status(&self, _: &str, _: ScriptStatus, _: Option<u32>) {}
@@ -2390,13 +2293,7 @@ mod conpty_passthrough_probe {
             "probe".into(),
             dir.path().to_string_lossy().into_owned(),
             "powershell".into(),
-            vec![
-                "-NoProfile".into(),
-                "-ExecutionPolicy".into(),
-                "Bypass".into(),
-                "-File".into(),
-                script.to_string_lossy().into_owned(),
-            ],
+            vec!["-NoProfile".into(), "-ExecutionPolicy".into(), "Bypass".into(), "-File".into(), script.to_string_lossy().into_owned()],
             None,
             RuntimeMeta::new("p"),
         )
@@ -2408,10 +2305,7 @@ mod conpty_passthrough_probe {
         }
         let out = String::from_utf8_lossy(&pm.terminal_hub().scrollback(&tid)).into_owned();
         eprintln!("PROBE OUTPUT: {:?}", out);
-        eprintln!(
-            "OSC1337 passed: {}",
-            out.contains("1337;File=inline=1:AAAA")
-        );
+        eprintln!("OSC1337 passed: {}", out.contains("1337;File=inline=1:AAAA"));
         eprintln!("SIXEL passed: {}", out.contains("\x1bPq"));
         assert!(out.contains("done"));
     }

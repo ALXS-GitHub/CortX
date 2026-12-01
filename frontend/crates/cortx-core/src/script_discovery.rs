@@ -64,10 +64,7 @@ pub fn scan_folder(
         // On Windows, canonicalize() returns UNC paths like \\?\C:\...
         // Strip the prefix for cleaner, comparable paths
         #[cfg(target_os = "windows")]
-        let abs_path = abs_path
-            .strip_prefix(r"\\?\")
-            .unwrap_or(&abs_path)
-            .to_string();
+        let abs_path = abs_path.strip_prefix(r"\\?\").unwrap_or(&abs_path).to_string();
 
         // Try to extract a description from the first comment line
         let description = extract_description(path);

@@ -100,9 +100,7 @@ impl Gradient {
     }
 
     fn colors(&self) -> impl Iterator<Item = &String> {
-        [&self.top, &self.bottom, &self.left, &self.right]
-            .into_iter()
-            .flatten()
+        [&self.top, &self.bottom, &self.left, &self.right].into_iter().flatten()
     }
 }
 
@@ -154,11 +152,7 @@ fn parse_rgb(s: &str) -> Option<[u8; 3]> {
     let expand = |c: char| -> Option<u8> { c.to_digit(16).map(|d| (d * 17) as u8) };
     let mut cs = hex.chars();
     match hex.len() {
-        3 | 4 => Some([
-            expand(cs.next()?)?,
-            expand(cs.next()?)?,
-            expand(cs.next()?)?,
-        ]),
+        3 | 4 => Some([expand(cs.next()?)?, expand(cs.next()?)?, expand(cs.next()?)?]),
         6 | 8 => {
             let byte = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
             Some([byte(0)?, byte(2)?, byte(4)?])
@@ -225,10 +219,7 @@ pub struct CortxThemeExt {
 
 impl CortxThemeExt {
     fn is_empty(&self) -> bool {
-        self.cursor.is_none()
-            && self.selection.is_none()
-            && self.blur.is_none()
-            && self.image_fit.is_none()
+        self.cursor.is_none() && self.selection.is_none() && self.blur.is_none() && self.image_fit.is_none()
     }
 }
 
@@ -390,10 +381,7 @@ impl TerminalTheme {
         ] {
             for c in colors.all() {
                 if !is_hex_color(c) {
-                    return Err(format!(
-                        "terminal_colors.{}: '{}' is not a hex colour",
-                        set, c
-                    ));
+                    return Err(format!("terminal_colors.{}: '{}' is not a hex colour", set, c));
                 }
             }
         }
@@ -455,17 +443,9 @@ impl TerminalTheme {
             foreground: self.foreground.clone(),
             details: self.details,
             has_image,
-            image_opacity: has_image
-                .then(|| self.background_image.as_ref().and_then(|i| i.opacity))
-                .flatten(),
+            image_opacity: has_image.then(|| self.background_image.as_ref().and_then(|i| i.opacity)).flatten(),
             source,
-            swatches: self
-                .terminal_colors
-                .normal
-                .all()
-                .iter()
-                .map(|s| s.to_string())
-                .collect(),
+            swatches: self.terminal_colors.normal.all().iter().map(|s| s.to_string()).collect(),
         }
     }
 }
@@ -538,35 +518,14 @@ impl WireTheme {
 // ---------------------------------------------------------------------------
 
 const BUNDLED: &[(&str, &str)] = &[
-    (
-        "dark-modern",
-        include_str!("../../resources/themes/dark-modern.yaml"),
-    ),
-    (
-        "light-modern",
-        include_str!("../../resources/themes/light-modern.yaml"),
-    ),
-    (
-        "halcyon-dark",
-        include_str!("../../resources/themes/halcyon-dark.yaml"),
-    ),
-    (
-        "halcyon-light",
-        include_str!("../../resources/themes/halcyon-light.yaml"),
-    ),
-    (
-        "dracula",
-        include_str!("../../resources/themes/dracula.yaml"),
-    ),
+    ("dark-modern", include_str!("../../resources/themes/dark-modern.yaml")),
+    ("light-modern", include_str!("../../resources/themes/light-modern.yaml")),
+    ("halcyon-dark", include_str!("../../resources/themes/halcyon-dark.yaml")),
+    ("halcyon-light", include_str!("../../resources/themes/halcyon-light.yaml")),
+    ("dracula", include_str!("../../resources/themes/dracula.yaml")),
     ("nord", include_str!("../../resources/themes/nord.yaml")),
-    (
-        "solarized-dark",
-        include_str!("../../resources/themes/solarized-dark.yaml"),
-    ),
-    (
-        "gruvbox-dark",
-        include_str!("../../resources/themes/gruvbox-dark.yaml"),
-    ),
+    ("solarized-dark", include_str!("../../resources/themes/solarized-dark.yaml")),
+    ("gruvbox-dark", include_str!("../../resources/themes/gruvbox-dark.yaml")),
 ];
 
 /// Keys of the compiled-in themes (never deletable, flagged `bundled`).
@@ -663,10 +622,7 @@ impl ThemeStore {
     }
 
     fn read_file(&self, path: &Path) -> Result<TerminalTheme, String> {
-        let stem = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or_default();
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
         let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
         let mut theme = TerminalTheme::from_yaml(&text, stem)?;
         // The file name is the key, whatever the yaml says.
@@ -699,12 +655,7 @@ impl ThemeStore {
         let mut out: Vec<ThemeSummary> = entries
             .flatten()
             .map(|e| e.path())
-            .filter(|p| {
-                matches!(
-                    p.extension().and_then(|x| x.to_str()),
-                    Some("yaml") | Some("yml")
-                )
-            })
+            .filter(|p| matches!(p.extension().and_then(|x| x.to_str()), Some("yaml") | Some("yml")))
             .filter_map(|p| match self.read_file(&p) {
                 Ok(theme) => {
                     let source = if is_bundled(&theme.key) {
@@ -763,10 +714,7 @@ impl ThemeStore {
         };
         let size = fs::metadata(&path).map_err(|e| e.to_string())?.len();
         if size > MAX_IMAGE_BYTES {
-            return Err(format!(
-                "wallpaper is too large ({} MB, max 24)",
-                size / (1024 * 1024)
-            ));
+            return Err(format!("wallpaper is too large ({} MB, max 24)", size / (1024 * 1024)));
         }
         let bytes = fs::read(&path).map_err(|e| e.to_string())?;
         let b64 = base64::engine::general_purpose::STANDARD.encode(bytes);
@@ -795,11 +743,7 @@ impl ThemeStore {
 
     /// Copy `theme`'s wallpaper (if any, and if it lives outside the store)
     /// next to the yaml as `<key>.<ext>` and rewrite the path to that name.
-    fn adopt_image(
-        &self,
-        theme: &mut TerminalTheme,
-        source: Option<PathBuf>,
-    ) -> Result<(), String> {
+    fn adopt_image(&self, theme: &mut TerminalTheme, source: Option<PathBuf>) -> Result<(), String> {
         let Some(src) = source else {
             theme.background_image = None;
             return Ok(());
@@ -836,10 +780,7 @@ impl ThemeStore {
     /// Import one Warp theme file (and its wallpaper). A key colliding with a
     /// bundled theme gets an `-imported` suffix so the bundled one stays put.
     pub fn import_file(&self, path: &Path) -> Result<TerminalTheme, String> {
-        let stem = path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or_default();
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {}", path.display(), e))?;
         let mut theme = TerminalTheme::from_yaml(&text, stem)?;
         theme.key = slugify(stem);
@@ -877,10 +818,7 @@ impl ThemeStore {
             .into_iter()
             .filter_entry(|e| {
                 // Skip VCS folders and the like.
-                !e.file_name()
-                    .to_str()
-                    .map(|n| n.starts_with('.'))
-                    .unwrap_or(false)
+                !e.file_name().to_str().map(|n| n.starts_with('.')).unwrap_or(false)
             })
             .flatten()
         {
@@ -888,10 +826,7 @@ impl ThemeStore {
             if !entry.file_type().is_file() {
                 continue;
             }
-            if !matches!(
-                path.extension().and_then(|x| x.to_str()),
-                Some("yaml") | Some("yml")
-            ) {
+            if !matches!(path.extension().and_then(|x| x.to_str()), Some("yaml") | Some("yml")) {
                 continue;
             }
             match self.import_file(path) {
@@ -942,17 +877,12 @@ impl ThemeStore {
     /// Remove a user theme and its wallpaper. Bundled keys are refused.
     pub fn delete(&self, key: &str) -> Result<(), String> {
         if is_bundled(key) {
-            return Err(format!(
-                "'{}' is a bundled theme and cannot be deleted",
-                key
-            ));
+            return Err(format!("'{}' is a bundled theme and cannot be deleted", key));
         }
         // Same reason as in `get`: a hand-copied file may not be named after
         // its own key, and a delete that silently removed nothing would leave
         // the theme in the list.
-        let path = self
-            .resolve_path(key)
-            .map_or_else(|| self.path_for(key), Ok)?;
+        let path = self.resolve_path(key).map_or_else(|| self.path_for(key), Ok)?;
         let stem = path
             .file_stem()
             .and_then(|s| s.to_str())
@@ -1004,9 +934,7 @@ where
     }
     let (tx, rx) = mpsc::channel::<DebounceEventResult>();
     let mut debouncer = new_debouncer(Duration::from_millis(300), tx)?;
-    debouncer
-        .watcher()
-        .watch(&dir, notify::RecursiveMode::NonRecursive)?;
+    debouncer.watcher().watch(&dir, notify::RecursiveMode::NonRecursive)?;
 
     let thread = std::thread::Builder::new()
         .name("cortx-theme-watcher".into())
@@ -1027,8 +955,7 @@ where
                         .and_then(|e| e.to_str())
                         .map(|e| e.to_ascii_lowercase())
                         .unwrap_or_default();
-                    let interesting = matches!(ext.as_str(), "yaml" | "yml")
-                        || IMAGE_EXTENSIONS.contains(&ext.as_str());
+                    let interesting = matches!(ext.as_str(), "yaml" | "yml") || IMAGE_EXTENSIONS.contains(&ext.as_str());
                     if !interesting {
                         continue; // .yaml.tmp of our own atomic writes, and the rest
                     }
@@ -1116,11 +1043,10 @@ terminal_colors:
 
     // 1×1 PNG.
     const PNG: &[u8] = &[
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
-        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
-        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
-        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00,
+        0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00,
+        0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01,
+        0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
     ];
 
     #[test]
@@ -1157,10 +1083,7 @@ terminal_colors:
             image_fit: Some(ImageFit::Tile),
         });
         let yaml = t.to_yaml().unwrap();
-        assert!(
-            !yaml.contains("key:"),
-            "the key is carried by the file name:\n{yaml}"
-        );
+        assert!(!yaml.contains("key:"), "the key is carried by the file name:\n{yaml}");
         assert!(yaml.contains("imageFit: tile"));
         let back = TerminalTheme::from_yaml(&yaml, "aespa_wda").unwrap();
         assert_eq!(back, t);
@@ -1196,17 +1119,11 @@ terminal_colors:
 
         // A `{left, right}` accent (synthwave_84).
         let t = TerminalTheme::from_yaml(
-            &SNOWY.replace(
-                "accent: \"#647e90\"",
-                "accent:\n  left: \"#f92aad\"\n  right: \"#848bbd\"",
-            ),
+            &SNOWY.replace("accent: \"#647e90\"", "accent:\n  left: \"#f92aad\"\n  right: \"#848bbd\""),
             "synthwave",
         )
         .unwrap();
-        assert_eq!(
-            t.accent_gradient.as_ref().unwrap().stops(),
-            Some(("#f92aad", "#848bbd", false))
-        );
+        assert_eq!(t.accent_gradient.as_ref().unwrap().stops(), Some(("#f92aad", "#848bbd", false)));
         assert_eq!(t.accent, "#be5ab5");
 
         // blue_monday: both pairs on the background — vertical wins, all four kept.
@@ -1228,10 +1145,7 @@ terminal_colors:
     fn gradients_round_trip_and_solid_backgrounds_are_untouched() {
         let t = TerminalTheme::from_yaml(SNOWY, "snowy").unwrap();
         let yaml = t.to_yaml().unwrap();
-        assert!(
-            yaml.contains("top: '#ffffff'") || yaml.contains("top: \"#ffffff\""),
-            "{yaml}"
-        );
+        assert!(yaml.contains("top: '#ffffff'") || yaml.contains("top: \"#ffffff\""), "{yaml}");
         assert_eq!(TerminalTheme::from_yaml(&yaml, "snowy").unwrap(), t);
 
         // A plain string background still writes back as a plain string.
@@ -1242,8 +1156,7 @@ terminal_colors:
         assert_eq!(TerminalTheme::from_yaml(&yaml, "dracula").unwrap(), solid);
 
         // A one-stop map degrades to that colour rather than failing.
-        let one =
-            TerminalTheme::from_yaml(&SNOWY.replace("  bottom: \"#dee6eb\"\n", ""), "one").unwrap();
+        let one = TerminalTheme::from_yaml(&SNOWY.replace("  bottom: \"#dee6eb\"\n", ""), "one").unwrap();
         assert_eq!(one.background, "#ffffff");
         assert!(one.background_gradient.is_none());
     }
@@ -1251,11 +1164,7 @@ terminal_colors:
     #[test]
     fn gradient_stops_are_validated_like_plain_colours() {
         assert!(TerminalTheme::from_yaml(&SNOWY.replace("#dee6eb", "steel"), "snowy").is_err());
-        assert!(TerminalTheme::from_yaml(
-            &SNOWY.replace("  top: \"#ffffff\"\n  bottom: \"#dee6eb\"", "  hue: 4"),
-            "x"
-        )
-        .is_err());
+        assert!(TerminalTheme::from_yaml(&SNOWY.replace("  top: \"#ffffff\"\n  bottom: \"#dee6eb\"", "  hue: 4"), "x").is_err());
         assert_eq!(mix_hex("#000000", "#ffffff"), "#7f7f7f");
         assert_eq!(mix_hex("#fff", "#000"), "#7f7f7f");
         assert_eq!(mix_hex("#ffffffcc", "#000000"), "#7f7f7f");
@@ -1284,9 +1193,7 @@ terminal_colors:
     #[test]
     fn rejects_bad_colours_and_non_themes() {
         assert!(TerminalTheme::from_yaml(&AESPA.replace("#713d39", "brown"), "x").is_err());
-        assert!(
-            TerminalTheme::from_yaml("id: zorg\nname: Zorg dev\ntabs: []\n", "launch").is_err()
-        );
+        assert!(TerminalTheme::from_yaml("id: zorg\nname: Zorg dev\ntabs: []\n", "launch").is_err());
         assert!(is_hex_color("#abc"));
         assert!(is_hex_color("#AABBCC80"));
         assert!(!is_hex_color("abc"));
@@ -1360,8 +1267,7 @@ terminal_colors:
     #[test]
     fn all_bundled_themes_parse() {
         for (key, _) in BUNDLED {
-            let t = bundled_theme(key)
-                .unwrap_or_else(|| panic!("bundled theme {} does not parse", key));
+            let t = bundled_theme(key).unwrap_or_else(|| panic!("bundled theme {} does not parse", key));
             assert_eq!(&t.key, key);
             assert!(!t.name.is_empty());
         }
@@ -1377,10 +1283,7 @@ terminal_colors:
         assert!(list.iter().all(|s| s.source == ThemeSource::Bundled));
         assert!(list.iter().all(|s| s.swatches.len() == 8));
         assert!(store.dir().join("dracula.yaml").is_file());
-        assert!(
-            store.delete("dracula").is_err(),
-            "bundled themes cannot be deleted"
-        );
+        assert!(store.delete("dracula").is_err(), "bundled themes cannot be deleted");
         let t = store.get("halcyon-dark").unwrap();
         assert_eq!(t.accent, "#2dd4bf");
     }
@@ -1396,10 +1299,7 @@ terminal_colors:
 
         let theme = store.import_file(&src.join("aespa_wda.yaml")).unwrap();
         assert_eq!(theme.key, "aespa-wda");
-        assert_eq!(
-            theme.background_image.as_ref().unwrap().path,
-            "aespa-wda.jpeg"
-        );
+        assert_eq!(theme.background_image.as_ref().unwrap().path, "aespa-wda.jpeg");
         assert!(store.dir().join("aespa-wda.yaml").is_file());
         assert!(store.dir().join("aespa-wda.jpeg").is_file());
 
@@ -1431,22 +1331,11 @@ terminal_colors:
         // Warp's special editions reference the image from the themes root.
         fs::write(
             root.join("special_edition/asteroid_city.yaml"),
-            AESPA.replace(
-                "path: \"aespa_wda.jpeg\"",
-                "path: special_edition/asteroid_city_wallpaper.png",
-            ),
+            AESPA.replace("path: \"aespa_wda.jpeg\"", "path: special_edition/asteroid_city_wallpaper.png"),
         )
         .unwrap();
-        fs::write(
-            root.join("special_edition/asteroid_city_wallpaper.png"),
-            PNG,
-        )
-        .unwrap();
-        fs::write(
-            root.join("launch.yaml"),
-            "id: zorg\nname: Zorg dev\ntabs: []\n",
-        )
-        .unwrap();
+        fs::write(root.join("special_edition/asteroid_city_wallpaper.png"), PNG).unwrap();
+        fs::write(root.join("launch.yaml"), "id: zorg\nname: Zorg dev\ntabs: []\n").unwrap();
         fs::write(root.join("README.md"), "# not yaml").unwrap();
         fs::write(root.join(".git/config.yaml"), AESPA).unwrap();
 
@@ -1460,10 +1349,7 @@ terminal_colors:
         assert!(store.dir().join("asteroid-city.png").is_file());
         let t = store.get("asteroid-city").unwrap();
         assert!(t.background_image.is_some());
-        assert_eq!(
-            store.get("dracula").unwrap().terminal_colors.normal.black,
-            "#21222c"
-        );
+        assert_eq!(store.get("dracula").unwrap().terminal_colors.normal.black, "#21222c");
     }
 
     #[test]
@@ -1481,18 +1367,11 @@ terminal_colors:
         fs::write(store.dir().join("my-dracula.png"), PNG).unwrap();
         let mut with_img = saved.clone();
         with_img.background_image = Some(BackgroundImage {
-            path: store
-                .dir()
-                .join("my-dracula.png")
-                .to_string_lossy()
-                .into_owned(),
+            path: store.dir().join("my-dracula.png").to_string_lossy().into_owned(),
             opacity: Some(40.0),
         });
         let saved = store.save(with_img).unwrap();
-        assert_eq!(
-            saved.background_image.as_ref().unwrap().path,
-            "my-dracula.png"
-        );
+        assert_eq!(saved.background_image.as_ref().unwrap().path, "my-dracula.png");
 
         let mut bad = saved.clone();
         bad.accent = "purple".into();

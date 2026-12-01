@@ -331,9 +331,7 @@ mod tests {
         let dir = TempDir::new().unwrap();
         let store = RuntimeStore::new(dir.path()).unwrap();
         store.register(&sample_entry("a", 1)).unwrap();
-        store
-            .register(&sample_entry("b", std::process::id()))
-            .unwrap();
+        store.register(&sample_entry("b", std::process::id())).unwrap();
         // Stray non-json file is ignored
         fs::write(store.dir().join("notes.txt"), "ignore me").unwrap();
 
@@ -351,9 +349,7 @@ mod tests {
         let store = RuntimeStore::new(dir.path()).unwrap();
         // Pick a PID we're confident is dead. u32::MAX is never assigned.
         store.register(&sample_entry("dead", u32::MAX - 1)).unwrap();
-        store
-            .register(&sample_entry("alive", std::process::id()))
-            .unwrap();
+        store.register(&sample_entry("alive", std::process::id())).unwrap();
         let pruned = store.prune_stale();
         assert_eq!(pruned, 1);
         assert!(store.get("dead").is_none());

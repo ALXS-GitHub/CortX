@@ -127,9 +127,7 @@ impl IndexCache {
         std::fs::write(&tmp, json)?;
         std::fs::rename(&tmp, path).or_else(|_| {
             // Windows: rename over an existing file can fail if it is open.
-            std::fs::copy(&tmp, path)
-                .map(|_| ())
-                .and_then(|_| std::fs::remove_file(&tmp))
+            std::fs::copy(&tmp, path).map(|_| ()).and_then(|_| std::fs::remove_file(&tmp))
         })
     }
 
@@ -164,7 +162,8 @@ impl IndexCache {
 
     /// Drop every entry of `provider` for which `keep(path)` is false.
     pub fn retain<F: Fn(&str) -> bool>(&mut self, provider: AgentProvider, keep: F) {
-        self.files.retain(|k, v| v.provider != provider || keep(k));
+        self.files
+            .retain(|k, v| v.provider != provider || keep(k));
     }
 
     pub fn iter(&self, provider: AgentProvider) -> impl Iterator<Item = (&str, &CacheEntry)> {
@@ -198,9 +197,7 @@ pub fn scan_file(provider: AgentProvider, path: &Path, previous: Option<CacheEnt
     let size = meta.len();
 
     let (mut entry, start) = match previous {
-        Some(prev)
-            if prev.provider == provider && prev.mtime_ms == mtime_ms && prev.size == size =>
-        {
+        Some(prev) if prev.provider == provider && prev.mtime_ms == mtime_ms && prev.size == size => {
             // Unchanged: only refresh the subagent count (cheap directory walk).
             let mut e = prev;
             if provider == AgentProvider::ClaudeCode {

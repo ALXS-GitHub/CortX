@@ -79,10 +79,7 @@ impl OscScanner {
 
     /// Scan `chunk` and return the shell events it completes, in order.
     pub fn feed(&mut self, chunk: &[u8]) -> Vec<ShellEvent> {
-        self.feed_indexed(chunk)
-            .into_iter()
-            .map(|(_, ev)| ev)
-            .collect()
+        self.feed_indexed(chunk).into_iter().map(|(_, ev)| ev).collect()
     }
 
     /// Same as [`feed`](Self::feed), with each event paired with the offset
@@ -242,11 +239,7 @@ fn normalise_local_path(path: &str) -> String {
     #[cfg(target_os = "windows")]
     {
         let bytes = path.as_bytes();
-        if bytes.len() >= 3
-            && bytes[0] == b'/'
-            && bytes[1].is_ascii_alphabetic()
-            && bytes[2] == b':'
-        {
+        if bytes.len() >= 3 && bytes[0] == b'/' && bytes[1].is_ascii_alphabetic() && bytes[2] == b':' {
             return path[1..].replace('/', "\\");
         }
         path.to_string()
@@ -471,9 +464,7 @@ mod tests {
         assert_eq!(
             ev,
             vec![
-                ShellEvent::CommandEnd {
-                    exit_code: Some(127)
-                },
+                ShellEvent::CommandEnd { exit_code: Some(127) },
                 ShellEvent::CommandEnd { exit_code: None }
             ]
         );
@@ -501,10 +492,7 @@ mod tests {
             parse_osc7_path("file://myhost/home/alexis/p"),
             Some(normalise_local_path("/home/alexis/p"))
         );
-        assert_eq!(
-            parse_osc7_path("file:///home/a%20b"),
-            Some(normalise_local_path("/home/a b"))
-        );
+        assert_eq!(parse_osc7_path("file:///home/a%20b"), Some(normalise_local_path("/home/a b")));
         assert_eq!(parse_osc7_path("http://x"), None);
     }
 

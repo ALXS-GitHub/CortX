@@ -451,11 +451,7 @@ impl LiveEntry {
     /// A user-chosen name (`--name`, `/rename`); derived names such as
     /// `cortx-80` are not titles.
     pub fn custom_name(&self) -> Option<&str> {
-        let name = self
-            .name
-            .as_deref()
-            .map(str::trim)
-            .filter(|n| !n.is_empty())?;
+        let name = self.name.as_deref().map(str::trim).filter(|n| !n.is_empty())?;
         match self.name_source.as_deref() {
             Some("derived") | Some("auto") => None,
             _ => Some(name),
@@ -748,13 +744,8 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
                                     .as_ref()
                                     .and_then(super::image_of_block);
                                 parts.push(match image {
-                                    Some(img) => AgentPart::Image {
-                                        media_type: img.media_type,
-                                        data: img.data,
-                                    },
-                                    None => AgentPart::Attachment {
-                                        description: "image".to_string(),
-                                    },
+                                    Some(img) => AgentPart::Image { media_type: img.media_type, data: img.data },
+                                    None => AgentPart::Attachment { description: "image".to_string() },
                                 });
                             }
                             _ => {}
@@ -867,11 +858,7 @@ mod tests {
         // No transcript at all.
         assert!(!session_has_conversation(&root, id));
         // Only metadata lines.
-        std::fs::write(
-            project.join(format!("{}.jsonl", id)),
-            "{\"type\":\"mode\",\"mode\":\"normal\"}\n",
-        )
-        .unwrap();
+        std::fs::write(project.join(format!("{}.jsonl", id)), "{\"type\":\"mode\",\"mode\":\"normal\"}\n").unwrap();
         assert!(!session_has_conversation(&root, id));
         // A real exchange.
         std::fs::write(project.join(format!("{}.jsonl", id)), FIXTURE).unwrap();
@@ -890,10 +877,7 @@ mod tests {
     #[test]
     fn summary_from_fixture() {
         let s = scan(FIXTURE);
-        assert_eq!(
-            s.session_id.as_deref(),
-            Some("aaaa1111-0000-4000-8000-000000000001")
-        );
+        assert_eq!(s.session_id.as_deref(), Some("aaaa1111-0000-4000-8000-000000000001"));
         assert_eq!(s.cwd.as_deref(), Some(r"C:\Users\Me\Proj\CortX"));
         assert_eq!(s.git_branch.as_deref(), Some("feat/dev-11"));
         assert_eq!(s.version.as_deref(), Some("2.1.258"));
@@ -941,9 +925,7 @@ mod tests {
     #[test]
     fn transcript_from_fixture() {
         let dir = tempfile::tempdir().unwrap();
-        let p = dir
-            .path()
-            .join("aaaa1111-0000-4000-8000-000000000001.jsonl");
+        let p = dir.path().join("aaaa1111-0000-4000-8000-000000000001.jsonl");
         std::fs::write(&p, FIXTURE).unwrap();
         let msgs = parse_transcript(&p).unwrap();
         // user, assistant(msg_1 merged), user(tool result), assistant(msg_2)
@@ -974,11 +956,7 @@ mod tests {
         assert_eq!(msgs[3].id, "a4");
         assert_eq!(count_subagents(&p), 0);
         std::fs::create_dir_all(p.with_extension("").join("subagents")).unwrap();
-        std::fs::write(
-            p.with_extension("").join("subagents").join("agent-1.jsonl"),
-            "{}\n",
-        )
-        .unwrap();
+        std::fs::write(p.with_extension("").join("subagents").join("agent-1.jsonl"), "{}\n").unwrap();
         assert_eq!(count_subagents(&p), 1);
     }
 
