@@ -113,6 +113,27 @@ function ensureListening() {
   });
 }
 
+/**
+ * Why the process stopped, for the view. One that never spoke stream-json
+ * was not Claude Code at all: the GUI command ran something else (`cc` is
+ * the system's C compiler outside a shell that has the alias, and Claude's
+ * flags made clang complain about missing files).
+ */
+function exitError(p: PaneAgent, exitCode: number | null): string | null {
+  const tail = p.state.logs.slice(-3).join('\n');
+  const spoke = p.state.initialized || p.state.sessionId !== null || p.state.messages.length > 0;
+  if (!spoke && exitCode !== 0) {
+    const command = guiCommand();
+    return (
+      `\`${command}\` did not start Claude Code${exitCode !== null ? ` (exit ${exitCode})` : ''}. ` +
+      'Check Settings > Agents > GUI mode runs: `claude`, a CortX alias, or a full path.' +
+      (tail ? `\n\n${tail}` : '')
+    );
+  }
+  if (exitCode && exitCode !== 0) return tail || `Claude Code stopped (exit ${exitCode})`;
+  return p.error;
+}
+
 function onEvent(payload: AgentGuiEventPayload) {
   const store = useAgentGuiStore.getState();
   const pane = store.panes[payload.key];
@@ -125,10 +146,7 @@ function onEvent(payload: AgentGuiEventPayload) {
       exitCode: payload.exitCode ?? null,
       turnStartedAt: null,
       state: { ...p.state, busy: false, streaming: null, permissions: [] },
-      error:
-        payload.exitCode && payload.exitCode !== 0
-          ? p.state.logs.slice(-3).join('\n') || `Claude Code stopped (exit ${payload.exitCode})`
-          : p.error,
+      error: exitError(p, payload.exitCode ?? null),
     }));
     return;
   }
@@ -139,6 +157,10 @@ function onEvent(payload: AgentGuiEventPayload) {
   if (!payload.message) return;
   const before = pane.state;
   const next = reduce(before, payload.message);
+  // A control request the agent refused (a permission mode it cannot take…).
+  if (next.controlError && next.controlError !== before.controlError) {
+    toast.error('Claude Code refused the change', { description: next.controlError.message });
+  }
   store.patch(payload.key, (p) => ({
     ...p,
     status: 'running',
@@ -204,8 +226,16 @@ export async function startPaneAgent(key: string): Promise<boolean> {
   const store = useAgentGuiStore.getState();
   store.patch(key, (p) => ({ ...p, status: 'starting', error: null, exitCode: null }));
   try {
-    const generation = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode());
-    store.patch(key, (p) => ({ ...p, generation, status: 'running', startedAt: Date.now() }));
+    const started = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode());
+    const generation = started.generation;
+    // The mode it starts in: the agent itself only says at the first prompt.
+    store.patch(key, (p) => ({
+      ...p,
+      generation,
+      status: 'running',
+      startedAt: Date.now(),
+      state: { ...p.state, permissionMode: started.permissionMode ?? 'default' },
+    }));
     // The SDK's handshake: the agent answers with its commands, models…
     const id = newRequestId();
     store.patch(key, (p) => ({ ...p, state: withPendingControl(p.state, id, 'initialize') }));
@@ -317,10 +347,8 @@ export async function interruptPaneAgent(key: string) {
 /** Change the permission mode (default, acceptEdits, plan, bypassPermissions). */
 export async function setPanePermissionMode(key: string, mode: string) {
   const id = newRequestId();
-  useAgentGuiStore.getState().patch(key, (p) => ({
-    ...p,
-    state: { ...withPendingControl(p.state, id, 'set_permission_mode'), permissionMode: mode },
-  }));
+  // The menu shows the mode once the agent took it (its answer, or a status).
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, state: withPendingControl(p.state, id, 'set_permission_mode') }));
   await agentGuiSend(key, controlRequest(id, { subtype: 'set_permission_mode', mode })).catch(() => {});
 }
 

@@ -160,6 +160,18 @@ test('the response to our initialize gives the commands', () => {
   assert.equal([s.slashCommands, s.pendingControl, s.initialized], [['review'], {}, true]);
 });
 
+test('the permission mode follows the agent: taken, or refused', () => {
+  let s = withPendingControl({ ...initialState(), permissionMode: 'default' }, 'm1', 'set_permission_mode');
+  s = fold(s, { type: 'control_response', response: { subtype: 'success', request_id: 'm1', response: { mode: 'bypassPermissions' } } });
+  assert.equal([s.permissionMode, s.controlError], ['bypassPermissions', null]);
+  s = withPendingControl({ ...s, permissionMode: 'default' }, 'm2', 'set_permission_mode');
+  s = fold(s, {
+    type: 'control_response',
+    response: { subtype: 'error', request_id: 'm2', error: 'Cannot set permission mode to bypassPermissions', error_code: 'bypass_not_launched' },
+  });
+  assert.equal([s.permissionMode, s.controlError], ['default', { subtype: 'set_permission_mode', message: 'Cannot set permission mode to bypassPermissions' }]);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

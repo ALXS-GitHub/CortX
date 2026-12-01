@@ -35,8 +35,13 @@ use tauri::{AppHandle, Emitter};
 /// The flags of the Agent SDK's own transport: stream-json both ways, the
 /// answer as it is written (`--include-partial-messages`), permission
 /// prompts sent to us as control requests (`--permission-prompt-tool stdio`).
+///
+/// `--allow-dangerously-skip-permissions` only makes Bypass *available*: the
+/// session starts in the mode asked for, and the view's permission menu can
+/// switch it to Bypass later — which Claude Code refuses otherwise
+/// ("the session was not launched with --dangerously-skip-permissions").
 const STREAM_JSON_FLAGS: &str =
-    "--output-format stream-json --verbose --input-format stream-json --include-partial-messages --permission-prompt-tool stdio";
+    "--output-format stream-json --verbose --input-format stream-json --include-partial-messages --permission-prompt-tool stdio --allow-dangerously-skip-permissions";
 
 struct GuiProcess {
     generation: u64,
@@ -295,6 +300,53 @@ pub fn command_line(command: &str, resume: Option<&str>, permission_mode: Option
     Ok(line)
 }
 
+/// The permission mode a command line starts Claude Code in, when it says
+/// one (`--dangerously-skip-permissions`, `--permission-mode X`) — what the
+/// view shows before the agent reports its own mode at the first prompt.
+pub fn launch_mode(line: &str) -> Option<String> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    let mut mode = None;
+    for (i, w) in words.iter().enumerate() {
+        if *w == "--dangerously-skip-permissions" {
+            mode = Some("bypassPermissions".to_string());
+        } else if *w == "--permission-mode" {
+            if let Some(next) = words.get(i + 1) {
+                mode = Some(next.to_string());
+            }
+        } else if let Some(m) = w.strip_prefix("--permission-mode=") {
+            mode = Some(m.to_string());
+        }
+    }
+    mode
+}
+
+/// The command with the CortX alias at its head replaced by what it runs
+/// (`cc --foo` → `claude --dangerously-skip-permissions --foo`), as the
+/// `cortx init` function `cc() { claude --dangerously-skip-permissions "$@"; }`
+/// would. Aliases of aliases are followed, a loop is not (`claude` aliased to
+/// `claude --verbose` expands once).
+pub fn expand_alias(command: &str, lookup: impl Fn(&str) -> Option<String>) -> String {
+    let mut line = command.trim().to_string();
+    let mut seen: Vec<String> = Vec::new();
+    for _ in 0..8 {
+        let (head, rest) = match line.split_once(char::is_whitespace) {
+            Some((h, r)) => (h.to_string(), r.trim_start().to_string()),
+            None => (line.clone(), String::new()),
+        };
+        if seen.contains(&head) {
+            break;
+        }
+        match lookup(&head).map(|c| c.trim().to_string()).filter(|c| !c.is_empty()) {
+            Some(expansion) => {
+                seen.push(head);
+                line = if rest.is_empty() { expansion } else { format!("{} {}", expansion, rest) };
+            }
+            None => break,
+        }
+    }
+    line
+}
+
 fn shell_command(line: &str) -> Command {
     #[cfg(target_os = "windows")]
     {
@@ -317,6 +369,16 @@ fn emit(app: &AppHandle, event: AgentGuiEvent) {
     let _ = app.emit("agent-gui", event);
 }
 
+/// What `agent_gui_start` gives back: the generation the process's events
+/// carry, and the permission mode its command line starts it in.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentGuiStarted {
+    pub generation: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub permission_mode: Option<String>,
+}
+
 /// Start the agent of a pane (stopping the one it had). Returns the
 /// generation its events will carry.
 #[tauri::command]
@@ -328,7 +390,7 @@ pub fn agent_gui_start(
     command: String,
     resume: Option<String>,
     permission_mode: Option<String>,
-) -> Result<u64, String> {
+) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
     // stops on "No conversation found". A new one is started instead.
@@ -339,6 +401,16 @@ pub fn agent_gui_start(
             log::info!("Agent GUI {}: session {} has no conversation yet, starting a new one", key, id);
         }
         ok
+    });
+    // `cc`, `ccd`…: CortX's own aliases are shell functions, which the
+    // non-interactive shell below does not have — `cc` would be the system's
+    // C compiler there (clang on macOS), handed Claude Code's flags.
+    let aliases = state.storage.get_all_aliases();
+    let command = expand_alias(&command, |name| {
+        aliases
+            .iter()
+            .find(|a| a.name == name && a.alias_type == "function" && !a.command.contains('\n'))
+            .map(|a| a.command.clone())
     });
     let line = command_line(&command, resume.as_deref(), permission_mode.as_deref())?;
     let mut cmd = shell_command(&line);
@@ -437,7 +509,7 @@ pub fn agent_gui_start(
     }
 
     log::info!("Agent GUI {} started (pid {}, generation {})", key, pid, generation);
-    Ok(generation)
+    Ok(AgentGuiStarted { generation, permission_mode: launch_mode(&line) })
 }
 
 /// Write one message (a JSON line) to the agent of a pane.
@@ -545,6 +617,28 @@ pub fn agent_gui_git_branch(cwd: String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_mode_reads_the_command_line() {
+        assert_eq!(launch_mode("claude --dangerously-skip-permissions --output-format stream-json").as_deref(), Some("bypassPermissions"));
+        assert_eq!(launch_mode("claude --permission-mode plan").as_deref(), Some("plan"));
+        assert_eq!(launch_mode("claude --permission-mode=acceptEdits").as_deref(), Some("acceptEdits"));
+        assert_eq!(launch_mode(&command_line("claude", None, None).unwrap()), None);
+    }
+
+    #[test]
+    fn expand_alias_follows_cortx_aliases() {
+        let lookup = |name: &str| match name {
+            "cc" => Some("claude --dangerously-skip-permissions".to_string()),
+            "ccd" => Some("cc --debug".to_string()),
+            "claude" => Some("claude --verbose".to_string()),
+            _ => None,
+        };
+        assert_eq!(expand_alias("cc", lookup), "claude --verbose --dangerously-skip-permissions");
+        assert_eq!(expand_alias("ccd --x", lookup), "claude --verbose --dangerously-skip-permissions --debug --x");
+        assert_eq!(expand_alias("  /usr/local/bin/claude ", lookup), "/usr/local/bin/claude");
+        assert_eq!(expand_alias("codex", lookup), "codex");
+    }
 
     #[test]
     fn git_branch_from_head() {

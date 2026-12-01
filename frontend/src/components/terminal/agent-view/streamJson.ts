@@ -81,6 +81,8 @@ export interface GuiAgentState {
   logs: string[];
   /** Ids of our own control requests waiting for their response. */
   pendingControl: Record<string, string>;
+  /** The last control request of ours the agent refused (a new object each time). */
+  controlError: { subtype: string; message: string } | null;
   /** The `initialize` handshake was answered: prompts can go. */
   initialized: boolean;
   /** What the agent is busy with besides answering (`compacting`, `retrying`…). */
@@ -132,6 +134,7 @@ export function initialState(): GuiAgentState {
     subagents: {},
     logs: [],
     pendingControl: {},
+    controlError: null,
     initialized: false,
     activity: null,
     models: [],
@@ -439,7 +442,15 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       delete pendingControl[requestId];
       let next: GuiAgentState = { ...state, pendingControl };
       const body = obj(response?.response);
-      if (response?.subtype === 'error') next = withLog(next, `Control request ${subtype} failed: ${str(response.error) ?? ''}`);
+      if (response?.subtype === 'error') {
+        const message = str(response.error) ?? 'Unknown error';
+        next = { ...withLog(next, `Control request ${subtype} failed: ${message}`), controlError: { subtype, message } };
+        return next;
+      }
+      if (subtype === 'set_permission_mode') {
+        const mode = str(body?.mode);
+        if (mode) next = { ...next, permissionMode: mode };
+      }
       if (subtype === 'initialize') {
         next = { ...next, initialized: true };
         if (body && Array.isArray(body.commands)) {
