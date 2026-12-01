@@ -292,8 +292,9 @@ fn probe_login_shell_path() -> Option<String> {
 /// read too — not only `~/.zprofile`. A Claude Code started by CortX outside
 /// a terminal (the agent view) gets this, so its tools find what the user's
 /// rc files put on the PATH (`~/.bun/bin`…) in the same order as in a
-/// terminal. Asked once (up to ten seconds), then kept; `None` on Windows,
-/// without an absolute `$SHELL`, or when the shell fails or takes too long.
+/// terminal. Asked once (up to ten seconds), then kept; `None` without an
+/// absolute `$SHELL`, or when the shell fails or takes too long. On Windows,
+/// the registry's user environment instead (see `probe_windows_env`).
 pub fn user_shell_env() -> Option<&'static std::collections::HashMap<String, String>> {
     static CACHE: std::sync::OnceLock<Option<std::collections::HashMap<String, String>>> =
         std::sync::OnceLock::new();
@@ -304,7 +305,7 @@ const ENV_MARKER: &str = "__CORTX_SHELL_ENV_5c1e__";
 
 fn probe_user_shell_env() -> Option<std::collections::HashMap<String, String>> {
     if cfg!(windows) {
-        return None;
+        return probe_windows_env();
     }
     let shell = std::env::var("SHELL").ok()?;
     let shell = shell.trim().to_string();
@@ -373,6 +374,52 @@ fn probe_user_shell_env() -> Option<std::collections::HashMap<String, String>> {
     env
 }
 
+/// Windows: a program started from the Start menu or a shortcut inherits
+/// Explorer's environment, frozen when the user logged in — what an
+/// installer added since (bun's `~/.bun/bin` in the user PATH…) is missing,
+/// while a new terminal, which reads the registry, has it. Read it the same
+/// way: the machine PATH then the user's (as Windows builds it), and the
+/// user's own variables. The machine's other variables are left alone (they
+/// hold `USERNAME=SYSTEM` and the like).
+#[cfg(windows)]
+fn probe_windows_env() -> Option<std::collections::HashMap<String, String>> {
+    use std::os::windows::process::CommandExt;
+    let script = format!(
+        "$m='{m}'; [Console]::Out.Write($m); \
+         $u=[Environment]::GetEnvironmentVariables('User'); \
+         foreach($k in $u.Keys){{ if($k -ine 'Path'){{ [Console]::Out.Write(\"`n$k=$($u[$k])\") }} }}; \
+         $p=@([Environment]::GetEnvironmentVariable('Path','Machine'),[Environment]::GetEnvironmentVariable('Path','User')) | Where-Object {{ $_ }}; \
+         [Console]::Out.Write(\"`nPATH=$($p -join ';')`n\"); [Console]::Out.Write($m)",
+        m = ENV_MARKER
+    );
+    let mut command = std::process::Command::new("powershell.exe");
+    command
+        .args(["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", &script])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(0x08000000); // CREATE_NO_WINDOW
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("cortx-shell-env".into())
+        .spawn(move || {
+            let _ = tx.send(command.output().ok());
+        })
+        .ok()?;
+    let output = rx.recv_timeout(std::time::Duration::from_secs(10)).ok().flatten()?;
+    let env = parse_env_block(&String::from_utf8_lossy(&output.stdout), ENV_MARKER);
+    match &env {
+        Some(env) => log::info!("Shell environment: {} variables from the registry", env.len()),
+        None => log::warn!("Shell environment: could not read the registry's; using CortX's own"),
+    }
+    env
+}
+
+#[cfg(not(windows))]
+fn probe_windows_env() -> Option<std::collections::HashMap<String, String>> {
+    None
+}
+
 /// The variables `env` printed between two markers. A line that does not
 /// start a `NAME=` continues the value before it (a value with newlines).
 /// What only describes the shell that printed them (`PWD`, `SHLVL`, `_`…)
@@ -383,9 +430,11 @@ pub fn parse_env_block(
 ) -> Option<std::collections::HashMap<String, String>> {
     let start = output.find(marker)? + marker.len();
     let end = start + output[start..].find(marker)?;
-    let block = &output[start..end];
+    // The newline `env` ends with is no part of its last value.
+    let block = output[start..end].trim_matches(|c| c == '\r' || c == '\n');
     let mut env: Vec<(String, String)> = Vec::new();
     for line in block.split('\n') {
+        let line = line.strip_suffix('\r').unwrap_or(line);
         let name_end = line.find('=').filter(|&i| {
             i > 0
                 && line[..i].chars().enumerate().all(|(n, c)| {
@@ -468,7 +517,7 @@ mod tests {
 
     #[test]
     fn env_block_between_markers() {
-        let out = "Welcome!\nMKA=1\nPATH=/Users/a/.bun/bin:/usr/bin\nMULTI=one\ntwo\nPWD=/x\n_=/usr/bin/env\nMKbye";
+        let out = "Welcome!\nMKA=1\nPATH=/Users/a/.bun/bin:/usr/bin\nMULTI=one\ntwo\nPWD=/x\n_=/usr/bin/env\nLAST=end\nMKbye";
         let env = parse_env_block(out, "MK").unwrap();
         assert_eq!(env.get("A").map(String::as_str), Some("1"));
         assert_eq!(
@@ -477,6 +526,14 @@ mod tests {
         );
         assert_eq!(env.get("MULTI").map(String::as_str), Some("one\ntwo"));
         assert!(!env.contains_key("PWD") && !env.contains_key("_"));
+        assert_eq!(env.get("LAST").map(String::as_str), Some("end"));
+    }
+
+    #[test]
+    fn env_block_with_windows_line_ends() {
+        let env = parse_env_block("MK\r\nBUN_INSTALL=C:\\Users\\a\\.bun\r\nPATH=C:\\x;C:\\y\r\nMK", "MK").unwrap();
+        assert_eq!(env.get("PATH").map(String::as_str), Some("C:\\x;C:\\y"));
+        assert_eq!(env.get("BUN_INSTALL").map(String::as_str), Some("C:\\Users\\a\\.bun"));
     }
 
     #[test]
