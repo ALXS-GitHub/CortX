@@ -2,6 +2,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Paperclip, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { growField } from '@/lib/growField';
 import { cn } from '@/lib/utils';
 import { AGENT_PROMPT_EVENTS, attachmentOf, draftOf, saveClipboardImage, saveDraft, type AgentAttachment, type AgentDraft } from '../agentPrompt';
 import { imageMarker, visibleAttachments } from '../agentPromptParts';
@@ -127,8 +128,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
-    field.style.height = 'auto';
-    field.style.height = `${Math.min(field.scrollHeight, Math.round(window.innerHeight / 3))}px`;
+    growField(field, field.closest('.agent-view'));
   }, [draft.text]);
 
   const stop = useCallback(() => void interruptPaneAgent(terminalId), [terminalId]);
@@ -514,7 +514,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         onPaste={(e) => void onPaste(e)}
         spellCheck={!shellMode}
         className={cn(
-          'block max-h-[33vh] w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed',
+          'block w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed',
           shellMode ? 'pt-1 font-mono' : 'pt-3'
         )}
       />

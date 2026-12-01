@@ -6,6 +6,7 @@ import { useAppStore } from '@/stores/appStore';
 import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import { comboFromEvent, comboLabelFor, effectiveCombos } from '@/lib/keybindings';
 import { focusTerminal, onTerminalInput } from '@/lib/terminalSessions';
+import { growField } from '@/lib/growField';
 import { cn } from '@/lib/utils';
 import type { TerminalAgentInfo } from '@/types';
 import { useTerminalAgent, useTerminalAgentsStore } from './agentsStore';
@@ -290,12 +291,13 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
     wasBlocked.current = blocked;
   }, [blocked, open, terminalId]);
 
-  // The field grows with its text, up to a third of the window.
+  // The field grows with its text, then scrolls: twelve lines at most, and
+  // no more than a share of the pane (the bubble sits over the terminal).
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
-    field.style.height = 'auto';
-    field.style.height = `${Math.min(field.scrollHeight, Math.round(window.innerHeight / 3))}px`;
+    growField(field, barRef.current?.parentElement ?? null);
+    if (backdropRef.current) backdropRef.current.scrollTop = field.scrollTop;
   }, [draft.text, open, blocked]);
 
   const send = async () => {
@@ -548,7 +550,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
               <div
                 ref={backdropRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 overflow-hidden px-3 pt-2 pb-1 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap text-foreground"
+                className="pointer-events-none absolute inset-0 overflow-hidden [scrollbar-gutter:stable] [scrollbar-width:thin] px-3 pt-2 pb-1 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap text-foreground"
               >
                 {renderWithBubbles(draft.text, spans)}
               </div>
@@ -574,7 +576,9 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 onScroll={(e) => {
                   if (backdropRef.current) backdropRef.current.scrollTop = e.currentTarget.scrollTop;
                 }}
-                className="relative block max-h-[33vh] w-full resize-none bg-transparent px-3 pt-2 pb-1 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap text-transparent caret-foreground outline-none [scrollbar-width:none] placeholder:text-faint select-text"
+                // The same gutter as the text under it (so both wrap alike), and a
+                // thin scrollbar in it: a long prompt shows that it scrolls.
+                className="relative block w-full resize-none bg-transparent [scrollbar-gutter:stable] px-3 pt-2 pb-1 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap text-transparent caret-foreground outline-none [scrollbar-width:thin] placeholder:text-faint select-text"
               />
             </div>
             <div className="flex items-center gap-2 px-2 pb-1.5 text-xs text-faint">
