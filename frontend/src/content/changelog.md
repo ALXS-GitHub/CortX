@@ -5,6 +5,7 @@
 ### New
 
 - Agent view: Ctrl+C twice returns to the terminal, as in Claude Code's: the first one stops the turn (or clears the composer), the second, within a second, stops the GUI agent and shows the pane's shell again. With text selected, Ctrl+C still copies.
+- Agent view: a pasted image goes into the text as `[Image #1]` where the cursor is, as in Claude Code's terminal, and is sent at that place in the message (deleting the marker drops the image). Its chip shows the picture larger on hover and opens it in the viewer on a click.
 - Agent view: an answer whose table or code block scrolls in its box gets a **Show in full** button, which shows them whole (and **Collapse** to go back).
 
 ### Fixed

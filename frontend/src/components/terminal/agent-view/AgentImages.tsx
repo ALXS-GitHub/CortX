@@ -98,6 +98,55 @@ export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string 
 }
 
 /**
+ * An image attached to the composer, as a chip: a small thumbnail and its
+ * name; the picture larger while the pointer is on it, the viewer on a
+ * click — as the conversation's images.
+ */
+export function ImageChip({ path, label, onRemove }: { path: string; label: string; onRemove: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    localUrl(path)
+      .then((u) => alive && setUrl(u))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [path]);
+  const openViewer = useLightbox((s) => s.open);
+  return (
+    <span className="group/chip relative inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-muted/60 py-0.5 pr-0.5 pl-0.5 text-xs text-muted-foreground">
+      <button
+        type="button"
+        onClick={() => url && openViewer([{ src: url, alt: label }], 0)}
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-[3px] pr-1 hover:text-foreground"
+        title={`${label} — click to open`}
+      >
+        {url ? (
+          <img src={url} alt="" className="size-5 shrink-0 rounded-[3px] object-cover" />
+        ) : (
+          <span className="size-5 shrink-0 animate-pulse rounded-[3px] bg-surface-muted" />
+        )}
+        <span className="truncate">{label}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Remove ${label}`}
+        onClick={onRemove}
+        className="grid size-4 place-items-center rounded-[3px] hover:bg-accent hover:text-foreground"
+      >
+        <X className="size-3" />
+      </button>
+      {url && (
+        <span className="pointer-events-none absolute bottom-full left-0 z-30 mb-1.5 hidden rounded-md border border-border bg-popover p-1 shadow-pop group-hover/chip:block">
+          <img src={url} alt={label} className="block max-h-56 max-w-72 rounded-[3px] object-contain" />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * The images a message names by their path (CORT-66), as thumbnails under
  * it. A path that is not there, or not readable, shows nothing: the text
  * already says it.

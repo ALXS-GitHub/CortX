@@ -5,9 +5,18 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
-import { AGENT_PROMPT_EVENTS, attachmentOf, draftOf, saveClipboardImage, saveDraft, type AgentAttachment, type AgentDraft } from '../agentPrompt';
-import { imageMarker, visibleAttachments } from '../agentPromptParts';
+import {
+  AGENT_PROMPT_EVENTS,
+  attachmentOf,
+  draftOf,
+  saveClipboardImage,
+  saveDraft,
+  type AgentAttachment,
+  type AgentDraft,
+} from '../agentPrompt';
+import { imageMarker, nextImageNumber, placedImages, visibleAttachments } from '../agentPromptParts';
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
+import { ImageChip } from './AgentImages';
 import { matchCommands, panelOf, type NativePanel, type SlashItem } from './slashCommands';
 import { applyMention, mentionAt, mentionItems, type MentionItem } from './mentions';
 import { fileSuggestions, interruptPaneAgent, runPaneShell, sendPanePrompt } from './agentGuiStore';
@@ -61,7 +70,7 @@ function isShellLine(text: string): boolean {
 
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
   { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat },
-  ref
+  ref,
 ) {
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
   const [sending, setSending] = useState(false);
@@ -76,7 +85,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         return value;
       });
     },
-    [terminalId]
+    [terminalId],
   );
 
   const draftRef = useRef(draft);
@@ -89,7 +98,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       focus: () => fieldRef.current?.focus(),
       isEmpty: () => !draftRef.current.text.trim() && draftRef.current.attachments.length === 0,
     }),
-    []
+    [],
   );
 
   const addPaths = useCallback(
@@ -101,7 +110,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       }));
       fieldRef.current?.focus();
     },
-    [setDraft]
+    [setDraft],
   );
 
   // A rewound prompt comes back here, to be edited and sent again.
@@ -175,20 +184,27 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
     setSending(true);
     try {
-      const text = value.text.replace(/\[Image #\d+\]/g, '').trim();
+      // Pasted images stay where their marker is (`[Image #1]`), as in
+      // Claude Code's terminal; dropped or picked ones go after the text.
+      const text = value.text.trim();
+      const placed: Record<number, string> = {};
+      for (const a of placedImages(value.text, value.attachments)) if (a.n !== undefined) placed[a.n] = a.path;
       const ok = await sendPanePrompt(
         terminalId,
         {
           text,
-          images: value.attachments.filter((a) => a.image).map((a) => a.path),
+          images: value.attachments.filter((a) => a.image && a.n === undefined).map((a) => a.path),
           files: value.attachments.filter((a) => !a.image).map((a) => a.path),
+          placed,
         },
-        { now }
+        { now },
       );
       if (!ok) return;
-      if (text) {
+      // Recalled with ↑ later, a marker would come back without its image.
+      const recalled = text.replace(/\[Image #\d+\]\s?/g, '').trim();
+      if (recalled) {
         const list = sentHistory.get(terminalId) ?? [];
-        if (list[list.length - 1] !== text) list.push(text);
+        if (list[list.length - 1] !== recalled) list.push(recalled);
         sentHistory.set(terminalId, list.slice(-50));
       }
       recall.current = -1;
@@ -348,17 +364,42 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
   };
 
+  // The caret after a pasted image's marker, set once the text is in.
+  const pendingCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const caret = pendingCaret.current;
+    const field = fieldRef.current;
+    if (caret === null || !field) return;
+    pendingCaret.current = null;
+    field.setSelectionRange(caret, caret);
+  }, [draft.text]);
+
   const onPaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const images = [...e.clipboardData.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/'));
     if (images.length === 0) return;
     e.preventDefault();
     try {
+      const field = e.currentTarget;
+      const from = field.selectionStart;
+      const to = field.selectionEnd;
       const saved: AgentAttachment[] = [];
       for (const item of images) {
         const blob = item.getAsFile();
         if (blob) saved.push(await saveClipboardImage(blob));
       }
-      setDraft((d) => ({ ...d, attachments: [...d.attachments, ...saved] }));
+      if (saved.length === 0) return;
+      // `[Image #N]` where the caret is, as Claude Code's terminal does: the
+      // image goes there in the message.
+      setDraft((d) => {
+        let n = nextImageNumber(d.attachments);
+        const added = saved.map((a) => ({ ...a, image: true, n: n++ }));
+        const markers = added.map((a) => imageMarker(a.n)).join(' ');
+        const before = d.text.slice(0, Math.min(from, d.text.length));
+        const after = d.text.slice(Math.min(to, d.text.length));
+        const head = `${before}${before && !/\s$/.test(before) ? ' ' : ''}${markers}${!/^\s/.test(after) ? ' ' : ''}`;
+        pendingCaret.current = head.length;
+        return { text: head + after, attachments: [...d.attachments, ...added] };
+      });
     } catch (error) {
       toast.error('The image could not be attached', { description: String(error) });
     }
@@ -378,7 +419,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     setDraft((d) => ({
       text:
         target.n !== undefined
-          ? d.text.split(` ${imageMarker(target.n)}`).join('').split(imageMarker(target.n)).join('')
+          ? d.text
+              .split(` ${imageMarker(target.n)}`)
+              .join('')
+              .split(imageMarker(target.n))
+              .join('')
           : d.text,
       attachments: d.attachments.filter((a) => a !== target && a.path !== target.path),
     }));
@@ -397,7 +442,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           ? 'border-border/60 opacity-70'
           : shellMode
             ? 'border-primary/70 focus-within:border-primary'
-            : 'border-border-strong focus-within:border-accent-text/50'
+            : 'border-border-strong focus-within:border-accent-text/50',
       )}
       onMouseDown={(e) => {
         // A click on the frame (not the field or a button) puts the caret in the field.
@@ -410,24 +455,33 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     >
       {chips.length > 0 && (
         <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">
-          {chips.map((a) => (
-            <span
-              key={a.path}
-              title={a.path}
-              className="inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-muted/60 py-0.5 pr-0.5 pl-1.5 text-xs text-muted-foreground"
-            >
-              {a.image ? <ImageIcon className="size-3 shrink-0" /> : <FileText className="size-3 shrink-0" />}
-              <span className="truncate">{a.name}</span>
-              <button
-                type="button"
-                aria-label={`Remove ${a.name}`}
-                onClick={() => removeAttachment(a)}
-                className="grid size-4 place-items-center rounded-[3px] hover:bg-accent hover:text-foreground"
+          {chips.map((a) =>
+            a.image ? (
+              <ImageChip
+                key={a.path}
+                path={a.path}
+                label={a.n !== undefined ? imageMarker(a.n).slice(1, -1) : a.name}
+                onRemove={() => removeAttachment(a)}
+              />
+            ) : (
+              <span
+                key={a.path}
+                title={a.path}
+                className="inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-muted/60 py-0.5 pr-0.5 pl-1.5 text-xs text-muted-foreground"
               >
-                <X className="size-3" />
-              </button>
-            </span>
-          ))}
+                {a.image ? <ImageIcon className="size-3 shrink-0" /> : <FileText className="size-3 shrink-0" />}
+                <span className="truncate">{a.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${a.name}`}
+                  onClick={() => removeAttachment(a)}
+                  className="grid size-4 place-items-center rounded-[3px] hover:bg-accent hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              </span>
+            ),
+          )}
         </div>
       )}
       {mentionOpen && (
@@ -449,7 +503,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               onClick={() => chooseMention(it)}
               className={cn(
                 'flex w-full items-center gap-2 rounded-sm px-3 py-1.5 text-left text-xs',
-                i === mpick ? 'bg-accent text-foreground' : 'text-muted-foreground'
+                i === mpick ? 'bg-accent text-foreground' : 'text-muted-foreground',
               )}
             >
               {it.kind === 'folder' ? (
@@ -486,7 +540,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               onClick={() => choose(c)}
               className={cn(
                 'flex w-full items-baseline gap-3 rounded-sm px-3 py-1.5 text-left text-xs',
-                i === pick ? 'bg-accent text-foreground' : 'text-muted-foreground'
+                i === pick ? 'bg-accent text-foreground' : 'text-muted-foreground',
               )}
             >
               <span className="shrink-0 font-mono text-foreground">/{c.name}</span>
@@ -503,8 +557,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         <div className="flex items-center gap-1.5 px-4 pt-2 text-[11px] text-muted-foreground">
           <span className="rounded-sm bg-primary/15 px-1.5 font-mono font-semibold text-primary">!</span>
           <span className="truncate">
-            Shell command in <span className="font-mono">{(cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? 'the project'}</span> — its output goes into the
-            conversation, without starting a turn
+            Shell command in <span className="font-mono">{(cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? 'the project'}</span> — its
+            output goes into the conversation, without starting a turn
           </span>
         </div>
       )}
@@ -513,7 +567,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         value={draft.text}
         rows={1}
         disabled={locked}
-        placeholder={locked ? `Answer ${agentName} above first…` : working ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…` : `Reply to ${agentName}…`}
+        placeholder={
+          locked
+            ? `Answer ${agentName} above first…`
+            : working
+              ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…`
+              : `Reply to ${agentName}…`
+        }
         onChange={(e) => {
           recall.current = -1;
           setDraft((d) => ({ ...d, text: e.target.value }));
@@ -528,7 +588,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         autoCorrect={autocorrect ? 'on' : 'off'}
         className={cn(
           'block w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed',
-          shellMode ? 'pt-1 font-mono' : 'pt-3'
+          shellMode ? 'pt-1 font-mono' : 'pt-3',
         )}
       />
       <div className="flex items-center gap-2 px-2.5 pb-2.5">
@@ -563,7 +623,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             onClick={() => void send()}
             className={cn(
               'grid size-7 place-items-center rounded-sm transition-colors',
-              canSend ? 'bg-primary text-primary-foreground hover:bg-accent-hover' : 'bg-muted text-faint'
+              canSend ? 'bg-primary text-primary-foreground hover:bg-accent-hover' : 'bg-muted text-faint',
             )}
             title={shellMode ? 'Run the command (Enter)' : working ? 'Send (queued until the agent is free)' : 'Send (Enter)'}
             aria-label="Send"

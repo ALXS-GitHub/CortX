@@ -375,8 +375,30 @@ function toBase64(bytes: Uint8Array): string {
 
 export interface PromptInput {
   text: string;
+  /** Images sent after the text (dropped or picked files). */
   images: string[];
   files: string[];
+  /**
+   * Images pasted into the text, by the number of their marker
+   * (`[Image #1]` → its path): sent where the marker stands, as Claude
+   * Code's terminal places them.
+   */
+  placed?: Record<number, string>;
+}
+
+const MARKER_RE = /\[Image #(\d+)\]/g;
+
+/** An image file as a content block (and its data, to show it), or null when it cannot be read. */
+async function imageBlock(path: string): Promise<{ block: OutgoingContent; shown: AgentImage } | null> {
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  const mediaType = IMAGE_TYPES[ext];
+  if (!mediaType) return null;
+  try {
+    const data = toBase64(await readFile(path));
+    return { block: { type: 'image', source: { type: 'base64', media_type: mediaType, data } }, shown: { mediaType, data } };
+  } catch {
+    return null;
+  }
 }
 
 /** Send a prompt (starting the agent first when it is not running). */
@@ -385,26 +407,40 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
   if (!pane) return false;
   if (pane.status !== 'running' && !(await startPaneAgent(key))) return false;
 
-  const content: OutgoingContent[] = [];
+  const after: OutgoingContent[] = [];
   const unreadable: string[] = [];
   const shown: AgentImage[] = [];
   for (const path of input.images) {
-    const ext = path.split('.').pop()?.toLowerCase() ?? '';
-    const mediaType = IMAGE_TYPES[ext];
-    try {
-      if (!mediaType) throw new Error('not an image');
-      const bytes = await readFile(path);
-      const data = toBase64(bytes);
-      content.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data } });
-      shown.push({ mediaType, data });
-    } catch {
-      unreadable.push(path);
-    }
+    const image = await imageBlock(path);
+    if (image) {
+      after.push(image.block);
+      shown.push(image.shown);
+    } else unreadable.push(path);
   }
   // Files (and images that could not be read here) as paths: the agent reads them.
   const paths = [...input.files, ...unreadable].map((p) => (/\s/.test(p) ? `"${p}"` : p));
-  const text = [input.text.trim(), paths.join(' ')].filter(Boolean).join('\n\n');
-  if (text) content.unshift({ type: 'text', text });
+  const body = [input.text.trim(), paths.join(' ')].filter(Boolean).join('\n\n');
+
+  // The text, cut at each pasted image's marker: text up to it (marker
+  // included, for Claude to refer to), the image, and on.
+  const content: OutgoingContent[] = [];
+  let last = 0;
+  for (const m of body.matchAll(MARKER_RE)) {
+    const path = input.placed?.[Number(m[1])];
+    if (!path) continue; // typed by hand: plain text
+    const end = m.index + m[0].length;
+    const image = await imageBlock(path);
+    const text = body.slice(last, end) + (image ? '' : ` (${/\s/.test(path) ? `"${path}"` : path})`);
+    if (text.trim()) content.push({ type: 'text', text });
+    if (image) {
+      content.push(image.block);
+      shown.push(image.shown);
+    }
+    last = end;
+  }
+  const rest = body.slice(last);
+  if (rest.trim()) content.push({ type: 'text', text: rest });
+  content.push(...after);
   if (content.length === 0) return false;
 
   const store = useAgentGuiStore.getState();

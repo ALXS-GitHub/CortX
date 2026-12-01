@@ -565,6 +565,10 @@ Hover one of your prompts for its time and buttons:
 
 Rewinding during a turn asks first, since it stops it. Each answer of Claude also has a **Copy** button.
 
+### Pasted images
+
+Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). Delete the marker to drop the image. Its chip above the field shows the picture larger when you hover it, and opens it in the viewer on a click. Images you drop or pick with the paperclip go after your text.
+
 ### Long tables and code
 
 A table taller than about 300 px, or a code block taller than 400 px, scrolls inside its box. When an answer has one, a **Show in full** button under it shows them whole; **Collapse** puts the boxes back. The full-screen button of a table (or a diagram) still opens it over the whole window.
