@@ -565,6 +565,10 @@ Hover one of your prompts for its time and buttons:
 
 Rewinding during a turn asks first, since it stops it. Each answer of Claude also has a **Copy** button.
 
+### Ctrl+C twice: back to the terminal
+
+As in Claude Code's terminal, **`Ctrl+C`** stops the turn under way (or clears the composer when Claude is idle), and a second **`Ctrl+C`** within a second quits: the GUI agent stops and the pane shows its shell again (the session stays in the history, to resume later). With text selected, `Ctrl+C` copies it instead.
+
 ### The status bar
 
 The line under the composer (on by default) shows, each as a control:

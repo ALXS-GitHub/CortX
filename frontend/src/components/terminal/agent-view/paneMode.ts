@@ -157,6 +157,17 @@ export async function switchToTui(terminalId: string): Promise<boolean> {
   return true;
 }
 
+/**
+ * GUI → the pane's shell, as Ctrl+C twice quits Claude Code in a terminal:
+ * the GUI agent stops (its session stays in the history, to resume later)
+ * and the terminal shows again — without starting Claude Code there.
+ */
+export async function closeGuiToShell(terminalId: string): Promise<void> {
+  await stopPaneAgent(terminalId);
+  useTerminalLayoutStore.getState().setLeafView(terminalId, null);
+  focusTerminal(terminalId);
+}
+
 /** The pane's mode switch (button, Ctrl+Shift+M). */
 export function toggleAgentView(terminalId: string): boolean {
   if (isGuiPane(terminalId)) void switchToTui(terminalId);

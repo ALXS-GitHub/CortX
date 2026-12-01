@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Agent view: Ctrl+C twice returns to the terminal, as in Claude Code's: the first one stops the turn (or clears the composer), the second, within a second, stops the GUI agent and shows the pane's shell again. With text selected, Ctrl+C still copies.
+
 ## 1.0.0 — 2026-12-01
 
 ### New

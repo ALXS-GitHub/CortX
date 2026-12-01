@@ -24,7 +24,7 @@ import type { AgentViewLineHeight, AgentViewWidth } from '@/types';
 import { useAppStore } from '@/stores/appStore';
 import { comboLabelFor } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
-import { AGENT_VIEW_FOCUS_EVENT } from './paneMode';
+import { AGENT_VIEW_FOCUS_EVENT, closeGuiToShell } from './paneMode';
 import { AgentViewComposer, type AgentViewComposerHandle } from './AgentViewComposer';
 import { PermissionCard } from './AgentViewPrompt';
 import { ConversationTurns } from './ConversationTurns';
@@ -37,6 +37,7 @@ import {
   setPanePermissionMode,
   startPaneAgent,
   useAgentGuiStore,
+  interruptPaneAgent,
 } from './agentGuiStore';
 import {
   RunningTasksContext,
@@ -94,6 +95,8 @@ interface AgentViewProps {
 
 const NO_AGENTS: { name: string; description: string }[] = [];
 const NO_TASKS: Record<string, BackgroundTask> = {};
+/** How long a first Ctrl+C waits for the second (Claude Code's terminal: about a second). */
+const CTRL_C_WINDOW_MS = 1200;
 
 const WIDTH_CLASS: Record<string, string> = {
   narrow: 'max-w-3xl',
@@ -287,6 +290,32 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const showPanel = narrowPane ? side.overlay : panelOpen;
 
   const viewCombo = comboLabelFor('agent.view', keybindings);
+  // Ctrl+C, as in Claude Code's terminal: the first one stops the turn (or
+  // clears the composer), a second one within a second quits — the GUI agent
+  // stops and the pane's shell shows again. With text selected it copies.
+  const [exitArmedAt, setExitArmedAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (exitArmedAt === null) return;
+    const timer = window.setTimeout(() => setExitArmedAt(null), CTRL_C_WINDOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [exitArmedAt]);
+  const onCtrlC = (e: React.KeyboardEvent) => {
+    if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return;
+    const field = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement ? e.target : null;
+    const selected = field ? field.selectionStart !== field.selectionEnd : !!window.getSelection()?.toString();
+    if (selected) return; // copy
+    e.preventDefault();
+    e.stopPropagation();
+    if (exitArmedAt !== null && Date.now() - exitArmedAt < CTRL_C_WINDOW_MS) {
+      setExitArmedAt(null);
+      void closeGuiToShell(terminalId);
+      return;
+    }
+    if (busy) void interruptPaneAgent(terminalId);
+    else if (field && field.value) setComposerText(terminalId, '');
+    setExitArmedAt(Date.now());
+  };
+
   const mode = MODES.find((m) => m.value === (state?.permissionMode ?? 'default')) ?? MODES[0];
   const empty = messages.length === 0 && pane?.historyState !== 'loading';
 
@@ -296,6 +325,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
         <div
           ref={rootRef}
           data-agent-view={terminalId}
+          onKeyDownCapture={onCtrlC}
           // Drops attach to the composer (`pasteDroppedPaths`).
           data-agent-bar={terminalId}
           data-av-surfaces={surfaces.on || undefined}
@@ -502,7 +532,12 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                     }}
                   />
                 )}
-                <TaskListCard items={taskItems} working={busy} />
+                {exitArmedAt !== null && (
+                <p className="text-center text-xs text-muted-foreground" role="status">
+                  Press <kbd className="kbd">Ctrl</kbd>+<kbd className="kbd">C</kbd> again to return to the terminal
+                </p>
+              )}
+              <TaskListCard items={taskItems} working={busy} />
                 <TasksStrip paneKey={terminalId} tasks={tasks} />
                 <AgentViewComposer
                   ref={composerRef}
