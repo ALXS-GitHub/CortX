@@ -732,6 +732,31 @@ export async function paneTaskOutput(key: string, taskId: string): Promise<{ out
   return { output: response.output, truncated: response.truncated === true };
 }
 
+/**
+ * Ask the pane's Claude Code something over the control channel (starting it
+ * if needed): its answer, or the error it gave.
+ */
+export async function askPane(key: string, subtype: string, request: Record<string, unknown> = {}): Promise<{ response: Record<string, unknown> | null; error: string | null }> {
+  if (!(await ensureRunning(key))) return { response: null, error: 'Claude Code is not running.' };
+  const answer = await sendControl(key, subtype, request);
+  if (answer.subtype === 'error') return { response: null, error: String(answer.error ?? 'Claude Code refused.') };
+  return { response: (answer.response as Record<string, unknown> | undefined) ?? {}, error: null };
+}
+
+/**
+ * Fast mode on or off for this session. For a program driving Claude Code
+ * (the Agent SDK), turning it on in the session's flag settings is also the
+ * opt-in it asks for; whether it actually serves shows in the next answers.
+ */
+export async function setPaneFastMode(key: string, on: boolean): Promise<void> {
+  const { error } = await askPane(key, 'apply_flag_settings', { settings: { fastMode: on } });
+  if (error) {
+    toast.error('Fast mode could not be changed', { description: error });
+    return;
+  }
+  patchState(key, (s) => ({ ...s, fast: { ...s.fast, requested: on, state: on ? (s.fast.state === 'off' ? null : s.fast.state) : 'off' } }));
+}
+
 export function forgetPaneAgent(key: string) {
   useAgentGuiStore.setState((s) => {
     if (!s.panes[key]) return s;

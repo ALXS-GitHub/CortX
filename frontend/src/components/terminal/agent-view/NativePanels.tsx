@@ -1,5 +1,24 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bot, Check, CircleDot, Gauge, Loader2, Plug, Power, RefreshCw, RotateCw, Sparkles, Wallet, X, Zap } from 'lucide-react';
+import {
+  Bot,
+  Brain,
+  Check,
+  CircleDot,
+  Gauge,
+  Loader2,
+  Plug,
+  Power,
+  RefreshCw,
+  RotateCw,
+  Settings2,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+  Webhook,
+  X,
+  Zap,
+} from 'lucide-react';
+import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } from './SettingsPanels';
 import { cn } from '@/lib/utils';
 import {
   loadPaneMcp,
@@ -25,6 +44,11 @@ const TITLES: Record<NativePanel, { title: string; icon: typeof Plug }> = {
   plugins: { title: 'Plugins', icon: Plug },
   agents: { title: 'Sub-agents', icon: Bot },
   usage: { title: 'Usage', icon: Wallet },
+  memory: { title: 'Memory (CLAUDE.md)', icon: Brain },
+  permissions: { title: 'Permissions', icon: ShieldCheck },
+  hooks: { title: 'Hooks', icon: Webhook },
+  config: { title: 'Settings', icon: Settings2 },
+  fast: { title: 'Fast mode', icon: Zap },
 };
 
 /**
@@ -47,6 +71,7 @@ export function NativePanelView({
   /** Put a command in the composer (a skill, an agent). */
   onInsert: (text: string) => void;
 }) {
+  const cwd = state.info.cwd ?? '';
   const { title, icon: Icon } = TITLES[panel];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -84,6 +109,11 @@ export function NativePanelView({
         {panel === 'plugins' && <PluginsPanel paneKey={paneKey} state={state} />}
         {panel === 'agents' && <AgentsPanel state={state} onInsert={onInsert} />}
         {panel === 'usage' && <UsagePanel paneKey={paneKey} />}
+        {panel === 'memory' && <MemoryPanel paneKey={paneKey} cwd={cwd} onInsert={onInsert} />}
+        {panel === 'permissions' && <PermissionsPanel paneKey={paneKey} cwd={cwd} />}
+        {panel === 'hooks' && <HooksPanel paneKey={paneKey} cwd={cwd} />}
+        {panel === 'config' && <ConfigPanel paneKey={paneKey} state={state} cwd={cwd} />}
+        {panel === 'fast' && <FastModeRow paneKey={paneKey} state={state} />}
       </div>
     </div>
   );
@@ -94,7 +124,7 @@ function Row({ children, active, onClick, disabled }: { children: ReactNode; act
     'flex w-full items-start gap-3 rounded-md px-3 py-2 text-left text-sm',
     onClick && !disabled && 'hover:bg-accent',
     active && 'bg-accent-text/10',
-    disabled && 'opacity-50'
+    disabled && 'opacity-50',
   );
   return onClick ? (
     <button type="button" className={cls} onClick={onClick} disabled={disabled}>
@@ -147,7 +177,8 @@ function McpPanel({ paneKey }: { paneKey: string }) {
             <span className="block truncate text-foreground">{m.name}</span>
             <span className="block text-xs text-muted-foreground">
               {m.status}
-              {[m.transport, m.scope, m.source].filter(Boolean).length > 0 && ` · ${[m.transport, m.scope, m.source].filter(Boolean).join(' · ')}`}
+              {[m.transport, m.scope, m.source].filter(Boolean).length > 0 &&
+                ` · ${[m.transport, m.scope, m.source].filter(Boolean).join(' · ')}`}
             </span>
             {m.error && <span className="mt-0.5 block break-words text-xs text-st-blocked">{m.error}</span>}
           </span>
@@ -182,7 +213,11 @@ function McpPanel({ paneKey }: { paneKey: string }) {
         </Row>
       ))}
       <div className="flex justify-end px-1 pt-1">
-        <button type="button" onClick={load} className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground">
+        <button
+          type="button"
+          onClick={load}
+          className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+        >
           <RefreshCw className="size-3" /> Refresh
         </button>
       </div>
@@ -264,7 +299,9 @@ function ContextPanel({ paneKey, state }: { paneKey: string; state: GuiAgentStat
           <p className="text-sm text-foreground">
             {formatTokens(ctx.total)} of {formatTokens(ctx.max)} tokens
           </p>
-          <p className="text-xs text-muted-foreground">{ctx.percentage}% used{state.model ? ` · ${state.model}` : ''}</p>
+          <p className="text-xs text-muted-foreground">
+            {ctx.percentage}% used{state.model ? ` · ${state.model}` : ''}
+          </p>
         </div>
       </div>
       <ul className="space-y-1.5">
@@ -376,7 +413,9 @@ function UsagePanel({ paneKey }: { paneKey: string }) {
         </p>
       )}
       {data.cost ? (
-        <pre className="av-code overflow-auto rounded-md bg-surface-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap text-foreground">{data.cost}</pre>
+        <pre className="av-code overflow-auto rounded-md bg-surface-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap text-foreground">
+          {data.cost}
+        </pre>
       ) : (
         <Empty>Nothing to show yet.</Empty>
       )}

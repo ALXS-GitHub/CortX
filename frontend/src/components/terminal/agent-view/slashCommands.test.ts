@@ -34,7 +34,7 @@ const agent = [
 
 test('every command is listed, none cut off; the view panels first, no duplicates', () => {
   const items = allCommands(agent);
-  assert.equal(items.length, 9 + 1 + 1 + 40);
+  assert.equal(items.length, 14 + 1 + 1 + 40);
   assert.equal(items[0].name, 'mcp');
   assert.equal(items.filter((i) => i.name === 'mcp').length, 1);
   assert.equal(matchCommands('', items).length, items.length);
@@ -43,7 +43,7 @@ test('every command is listed, none cut off; the view panels first, no duplicate
 
 test('names starting with the query, then containing it, then descriptions', () => {
   const items = allCommands(agent);
-  assert.equal(matchCommands('co', items).map((i) => i.name).slice(0, 3), ['context', 'cost', 'compact']);
+  assert.equal(matchCommands('co', items).map((i) => i.name).slice(0, 3), ['context', 'cost', 'config']);
   assert.equal(matchCommands('ux', items).map((i) => i.name), ['design:ux-copy']);
   assert.equal(matchCommands('summary', items).map((i) => i.name), ['compact']);
 });

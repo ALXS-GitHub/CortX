@@ -11,7 +11,20 @@
  * Pure, tested in `slashCommands.test.ts`.
  */
 
-export type NativePanel = 'mcp' | 'model' | 'effort' | 'context' | 'skills' | 'plugins' | 'agents' | 'usage';
+export type NativePanel =
+  | 'mcp'
+  | 'model'
+  | 'effort'
+  | 'context'
+  | 'skills'
+  | 'plugins'
+  | 'agents'
+  | 'usage'
+  | 'memory'
+  | 'permissions'
+  | 'hooks'
+  | 'config'
+  | 'fast';
 
 export interface SlashItem {
   name: string;
@@ -32,6 +45,11 @@ export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; descr
   { name: 'agents', panel: 'agents', description: 'The sub-agents Claude can start' },
   { name: 'usage', panel: 'usage', description: 'What this session cost, and your plan usage' },
   { name: 'cost', panel: 'usage', description: 'What this session cost' },
+  { name: 'memory', panel: 'memory', description: 'The CLAUDE.md files Claude reads: open, edit' },
+  { name: 'permissions', panel: 'permissions', description: 'Permission rules (allow, ask, deny) and where they come from' },
+  { name: 'hooks', panel: 'hooks', description: 'The hooks that run, by event' },
+  { name: 'config', panel: 'config', description: 'The settings this session runs with' },
+  { name: 'fast', panel: 'fast', description: 'Fast mode: faster answers from the same model' },
 ];
 
 /** The panel a typed line opens (`/mcp`, `/model ` …), or null when it is sent. */

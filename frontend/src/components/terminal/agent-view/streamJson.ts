@@ -121,6 +121,8 @@ export interface GuiAgentState {
   tasks: Record<string, BackgroundTask>;
   /** You asked to stop the turn: its end is no error. */
   interrupting: boolean;
+  /** Fast mode: what Claude Code reports (`on`, `off`, `cooldown`) and why it cannot serve, if it cannot. */
+  fast: { state: string | null; reason: string | null; requested: boolean | null };
 }
 
 export type BackgroundTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'stopped' | 'paused';
@@ -435,6 +437,7 @@ export function initialState(): GuiAgentState {
     subagents: {},
     tasks: {},
     interrupting: false,
+    fast: { state: null, reason: null, requested: null },
     logs: [],
     pendingControl: {},
     controlError: null,
@@ -585,6 +588,13 @@ export function consumeQueued(state: GuiAgentState, uuids: readonly string[], no
 }
 
 /** Fold one stdout message into the state. */
+/** Fast mode as a frame reports it (`fast_mode_state`, `fast_mode_disabled_reason`). */
+function fastOf(message: Json, known: GuiAgentState['fast']): GuiAgentState['fast'] {
+  const state = str(message.fast_mode_state);
+  if (!state) return known;
+  return { ...known, state, reason: str(message.fast_mode_disabled_reason) };
+}
+
 export function reduce(state: GuiAgentState, message: Json, now: number = Date.now()): GuiAgentState {
   // A frame of the turn that answers a queued prompt: the agent read it.
   const answering = str(message.user_message_uuid);
@@ -598,6 +608,7 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       if (subtype === 'init') {
         return {
           ...state,
+          fast: fastOf(message, state.fast),
           sessionId: str(message.session_id) ?? state.sessionId,
           model: str(message.model) ?? state.model,
           permissionMode: str(message.permissionMode) ?? state.permissionMode,
@@ -777,6 +788,7 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         activity: null,
         lastResult: result,
         interrupting: false,
+        fast: fastOf(message, state.fast),
         costUsd: typeof message.total_cost_usd === 'number' ? message.total_cost_usd : state.costUsd,
         turns: typeof message.num_turns === 'number' ? message.num_turns : state.turns,
         contextWindow: contextWindowOf(message.modelUsage) ?? state.contextWindow,
