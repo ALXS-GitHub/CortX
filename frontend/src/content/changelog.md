@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 — 2026-12-01
+
+### Improved
+
+- The Terminal windows have an interface size of their own (Settings → Terminal → Appearance), apart from the main window's (Settings → Appearance); each kind of window also remembers its own interface zoom.
+
 ## 1.0.2 — 2026-12-01
 
 ### New

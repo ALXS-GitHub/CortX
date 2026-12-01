@@ -26,6 +26,7 @@ import { ThemePicker, ThemeSwatches } from '@/components/terminal/theme/ThemePic
 import { ThemeStudio } from '@/components/terminal/theme/ThemeStudio';
 import { Group, SelectField, SettingField, SliderField, SwitchField, NumberField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
+import { INTERFACE_SIZES } from '@/lib/interfaceScale';
 import { useTerminalThemeStore, useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { useAppStore } from '@/stores/appStore';
 import {
@@ -387,6 +388,16 @@ export function TerminalThemePage() {
       </Group>
 
       <Group group="window">
+        <SelectField<string>
+          k="interfaceSize"
+          id="terminal-interface-size"
+          label="Interface size"
+          hint="The Terminal windows' rail, tabs, bars and panels — apart from the main window's (Settings > Appearance). The terminals' text keeps its own size, and so does the agent view."
+          value={String(terminal?.interfaceSize ?? 100)}
+          options={INTERFACE_SIZES.map((n) => ({ value: String(n), label: `${n} %${n === 100 ? ' (default)' : ''}` }))}
+          onChange={(v) => patch({ interfaceSize: Number(v) })}
+          disabled={off}
+        />
         <SliderField
           k="windowOpacity"
           id="terminal-window-opacity"

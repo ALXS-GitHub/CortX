@@ -1,6 +1,7 @@
 /**
- * How big CortX's interface is: a **size** (Settings > Appearance, kept in the
- * settings, the same in every window) and a **zoom** on top of it (Ctrl+= /
+ * How big CortX's interface is: a **size** (the main window's in Settings >
+ * Appearance, the Terminal windows' in their Appearance settings — apart)
+ * and a **zoom** on top of it (Ctrl+= /
  * Ctrl+− / Ctrl+0 in the main window, the palette in a Terminal window; back
  * to 100 % of the size with Ctrl+0). The two never move each other.
  *
@@ -19,7 +20,17 @@ export const INTERFACE_SIZES = [80, 90, 100, 110, 125, 150] as const;
 
 /** The zoom's steps, as a browser has them. */
 const ZOOM_STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
-const ZOOM_KEY = 'cortx.interfaceZoom';
+/** A Terminal window (`terminal`, `terminal-2`…), whose interface has a size of its own. */
+const IN_TERMINAL_WINDOW = (() => {
+  try {
+    const label = getCurrentWebview().label;
+    return label === 'terminal' || label.startsWith('terminal-');
+  } catch {
+    return false;
+  }
+})();
+// Remembered apart: the main window's zoom is not the Terminal windows'.
+const ZOOM_KEY = IN_TERMINAL_WINDOW ? 'cortx.interfaceZoom.terminal' : 'cortx.interfaceZoom';
 
 function readZoom(): number {
   try {
@@ -33,8 +44,13 @@ function readZoom(): number {
 /** The zoom of this window (remembered in this browser, a convenience). */
 export const useInterfaceZoom = create<{ zoom: number }>(() => ({ zoom: readZoom() }));
 
+/** This window's size setting: the Terminal windows' own, or the main window's. */
+function sizeSetting(settings: ReturnType<typeof useAppStore.getState>['settings']): unknown {
+  return IN_TERMINAL_WINDOW ? settings?.terminal?.interfaceSize : settings?.appearance?.interfaceSize;
+}
+
 /** The size from the settings, as a factor (1 = 100 %). */
-export function interfaceSize(percent: unknown = useAppStore.getState().settings?.appearance?.interfaceSize): number {
+export function interfaceSize(percent: unknown = sizeSetting(useAppStore.getState().settings)): number {
   const n = typeof percent === 'number' && Number.isFinite(percent) ? percent : 100;
   return Math.max(50, Math.min(200, n)) / 100;
 }
@@ -46,7 +62,7 @@ export function interfaceScale(): number {
 
 /** The same, in a component (re-renders when either changes). */
 export function useInterfaceScale(): number {
-  const size = useAppStore((s) => interfaceSize(s.settings?.appearance?.interfaceSize));
+  const size = useAppStore((s) => interfaceSize(sizeSetting(s.settings)));
   const zoom = useInterfaceZoom((s) => s.zoom);
   return size * zoom;
 }

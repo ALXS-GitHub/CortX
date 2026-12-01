@@ -712,6 +712,11 @@ pub struct TerminalConfig {
     /// Terminal window opacity, 50–100 (%).
     #[serde(default = "default_window_opacity")]
     pub window_opacity: u8,
+    /// The size of the Terminal windows' interface (rail, tabs, bars,
+    /// settings), in % (None = 100) — apart from the main window's
+    /// (`appearance.interface_size`). Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface_size: Option<u16>,
     /// Terminal window backdrop effect (Windows: acrylic / mica; macOS: vibrancy).
     #[serde(default)]
     #[serde(deserialize_with = "lenient_enum")]
@@ -1524,6 +1529,7 @@ impl Default for TerminalConfig {
             cursor_inactive_style: CursorInactiveStyle::default(),
             padding: default_terminal_padding(),
             window_opacity: default_window_opacity(),
+            interface_size: None,
             window_effect: WindowEffect::default(),
             inline_suggestions: true,
             wallpaper_opacity: None,

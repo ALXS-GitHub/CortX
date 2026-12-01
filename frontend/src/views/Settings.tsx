@@ -1016,7 +1016,7 @@ function InterfaceSizeRow() {
   return (
     <SettingRow
       label="Interface size"
-      hint="Everything of CortX — menus, lists, settings, the Terminal window's bars. The terminals and the agent view keep their own sizes. Ctrl+= / Ctrl+− / Ctrl+0 zoom on top of it (main window)."
+      hint="The main window: menus, lists, settings, the dock's bars. The Terminal windows have their own (Settings > Terminal > Appearance); the terminals' text keeps its size. Ctrl+= / Ctrl+− / Ctrl+0 zoom on top of it."
     >
       <Segmented
         size="sm"

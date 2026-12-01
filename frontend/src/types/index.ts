@@ -290,6 +290,8 @@ export interface TerminalConfig {
   padding?: number;
   /** Terminal window opacity 50–100. Default 100. */
   windowOpacity?: number;
+  /** The Terminal windows' interface size, in % (default 100), apart from the main window's. */
+  interfaceSize?: number;
   windowEffect?: 'none' | 'acrylic' | 'mica' | 'vibrancy';
   /** Ghost-text completions from the command history (→ accepts). Default true. */
   inlineSuggestions?: boolean;
@@ -706,7 +708,7 @@ export type SuggestionConfidence = 'strict' | 'balanced' | 'loose';
 
 export interface AppearanceConfig {
   theme: 'light' | 'dark' | 'system';
-  /** The size of CortX's interface, in % (default 100). The terminals and the agent view keep their own sizes. */
+  /** The size of the main window's interface, in % (default 100). The Terminal windows have theirs (`terminal.interfaceSize`); terminals and agent views keep their own sizes. */
   interfaceSize?: number;
 }
 

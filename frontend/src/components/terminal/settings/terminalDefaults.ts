@@ -469,6 +469,7 @@ export const TERMINAL_SETTINGS = {
   selectionColor: { label: 'Selection colour', group: 'cursor', fallback: undefined },
 
   windowOpacity: { label: 'Window opacity', group: 'window', fallback: FROM_RUST },
+  interfaceSize: { label: 'Interface size', group: 'window', fallback: 100 },
   windowEffect: { label: 'Backdrop effect', group: 'window', fallback: FROM_RUST },
   chromeOpacity: { label: 'Title bar and rail opacity', group: 'window', fallback: FROM_RUST },
   chromeBlur: { label: 'Title bar and rail blur', group: 'window', fallback: FROM_RUST },
