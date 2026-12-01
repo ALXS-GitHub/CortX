@@ -1,3 +1,772 @@
 # Changelog
 
-Being written.
+## Unreleased
+
+### New
+
+- Agent view: a side area beside the conversation, with four tabs as in the Claude desktop app. Changes shows what the folder changed since the last commit, file by file; you can comment on any line and send the comments to Claude as one review, then commit (or let Claude write the message), push, or have Claude open the pull request. Plan shows the plan Claude proposed last, File reads a document in place (Markdown, code, images), and Preview shows a web page, with the local addresses mentioned in the conversation (such as the dev server Claude started). The session details move to a Session tab.
+- Agent view: a Documents list in the side panel shows the documents Claude created or edited (Markdown, text, PDF, Office files, CSV, HTML, images, notebooks), newest first; a click opens one in the side area's File tab (PDF and Office files in their own app), another button shows it in its folder.
+- Agent view: side chats. Ask a question about the work from the header button, `/btw` or `/btw <question>`; it is answered from a copy of the conversation so far and stays out of the main one.
+- Agent view: open a sub-agent's own conversation from its step, its background task chip or the side panel; it updates while the sub-agent works, including in resumed sessions.
+- Agent view: background tasks (sub-agents, background commands, workflows) show as chips over the composer with their running time and a Stop button; a click shows a task's prompt and progress, or a command's latest output. The side panel lists them in a Background tasks tree, and Esc no longer stops background agents.
+- Agent view: a task the turn is waiting on can be moved to the background.
+- Agent view: Claude's task list is pinned over the composer while Claude works through it, and shown in the side panel. A new setting (on by default) gives Claude its task-list tools in GUI mode.
+- Agent view: queued messages, as in Claude Code. A prompt sent while Claude works waits in a queue shown under the conversation until Claude reads it; each one can be sent now (Ctrl/Cmd+Enter) or taken back to the composer (✕, or Up on an empty field).
+- Agent view: copy, edit and rewind your prompts. Rewinding goes back to before a prompt in the conversation, in the code, or both.
+- Agent view: a line starting with `!` runs as a shell command in the session's folder and its output goes into the conversation for Claude to read with your next prompt, like Claude Code's bash mode.
+- Agent view: `@` mentions for files, folders and agents in the composer.
+- Agent view: the `/` list shows every command Claude Code offers, with what it does. `/mcp`, `/model`, `/effort`, `/context`, `/skills`, `/plugins`, `/agents`, `/usage`, `/memory`, `/permissions`, `/hooks`, `/config` and `/fast` open panels of their own in the view.
+- Agent view: a status bar under the composer with the context used, model, effort, permission mode, cost and git branch, each one clickable. Choose its items in Settings or from its gear, and show or hide it from the header.
+- Agent view: an approval card for workflows, with the workflow's name, description and phases, a word on the usage it may take, and Once / Always / Deny.
+- Agent view colours (Settings → Agents): a colour, an opacity and a background blur for your message bubbles, code, tables, cards, the composer and the side panel.
+- Any terminal pane can start Claude in GUI mode from its floating actions or from the command palette.
+- Toasts have an opacity setting (Settings → Notifications).
+
+### Improved
+
+- The dock and the Terminal app are now separate, each with its own terminals; a terminal can no longer be sent from one to the other.
+- The Terminal app opens from the main window's sidebar (under Workspace) instead of a small button in the dock, and is no longer marked as beta.
+- GUI agents start with your own shell environment: on macOS and Linux the one your interactive shell profile sets up (with its PATH order), on Windows the current user and machine environment, including PATH changes made by installers since you logged in.
+- In GUI mode, the pane's actions join the view's header in a single bar, and the Panel and Terminal switches are labelled.
+- The composer and the Ctrl+G prompt bubble grow up to twelve lines or 40% of the pane, then scroll; the bubble now shows a scrollbar.
+- Stopping a turn shows "Interrupted" instead of an error, and a prompt stopped before Claude answered goes back to the composer.
+- Bypass permissions can now be chosen from the permission menu; the menu shows the mode the agent actually runs in, a refusal shows as an error, and the starting mode is shown before the first prompt.
+- Toasts are opaque by default, so text behind them no longer shows through.
+- The system's autocorrect is off by default in the agent composer and prompt (it can be turned back on in Settings → Agents); typing suggestions stay, accepted with Tab.
+- Code shown as text across the app (code blocks, inline code) is displayed as typed, without ligatures.
+
+### Fixed
+
+- An agent whose turn has ended now shows as waiting for you, with its "done" notification, even while a background sub-agent, workflow or shell keeps running.
+- Permission prompts and questions are detected right away from Claude Code's own status, including a question asked together with a sub-agent call and a request made by a background sub-agent; answering one of two parallel requests no longer hides the other.
+- A CortX alias such as `cc` now works as the GUI agent command (on macOS it used to start the system's C compiler), and a command that does not start Claude Code says so.
+- The composer's Stop button no longer disappears over a wallpaper or a see-through window.
+
+## 0.17.1 — 2026-11-29
+
+### Improved
+
+- The Terminal window follows the new design: title bar, find bar, menus, banners, rail, tab strip, scope switcher, pane actions, grid tiles, the agent bar and the agent view take the new shapes and sizes, while keeping the terminal theme's colours.
+- Accent-coloured checks, links and focus rings stay readable on terminal themes with a very dark accent.
+- Text in the terminal settings, theme studio, history and launch dialogs is never smaller than 12 px.
+
+### Fixed
+
+- The title bar and rail blur setting works again in a themed Terminal window.
+
+## 0.17.0 — 2026-11-27
+
+### New
+
+- CortX is redesigned: a top bar with a Ctrl+K search pill and the window controls, a new sidebar with a "Running" section, and the screen and terminal dock in one panel. The look is flatter (no glass, blur or card shadows) with larger minimum text. The accent colour (teal by default, or any colour) and the neutral tone are set per machine; the Halcyon and Classic skins are retired.
+- Settings are rebuilt as list and detail pages with word search, shared by the main Settings screen and the Terminal window's panel: General, Appearance, Library, Shell & aliases, Agents, Notifications, Terminal (Shell & sessions, Text, Theme & window, Blocks, Input & completion, Keyboard & mouse, Tabs, History, Shortcuts, External terminal, Launch configurations) and Data.
+
+### Improved
+
+- Related settings are merged: block mode is one choice, the two "only when out of sight" switches are one, agent notifications live under Notifications, keyboard settings sit on one page and history settings on their own.
+- Settings that no longer did anything are removed (default launch method, scan scripts on startup); older notification and dock theme settings are carried over automatically.
+
+## 0.16.4 — 2026-11-26
+
+### Improved
+
+- GUI agents: closing a pane, tab or window whose GUI agent is running asks first, and so does quitting CortX, as for Claude Code running in a terminal.
+- A GUI agent is named after its session (`/rename` or the automatic title) and shows its git branch in tabs, the grid and notifications.
+
+## 0.16.3 — 2026-11-26
+
+### Improved
+
+- A pane in GUI mode counts as an agent everywhere: tab icon, status colours, grid, inbox and notifications.
+- The agent view shows Markdown as the Claude desktop app does: italics, syntax-highlighted code, conversation-sized headings and lists, and links that open in your browser.
+- Image paths named in a message show as thumbnails under it.
+- Each GUI pane has its own zoom (Ctrl+= / Ctrl+- / Ctrl+0, or Ctrl+wheel).
+- A view options button in the pane header holds zoom, width, line spacing and the session's permission mode (moved out of the composer). New settings for line spacing and the permission mode GUI agents start in; the conversation column is wider by default.
+
+### Fixed
+
+- Switching between terminal and GUI mode on a session with no message yet no longer fails with "No conversation found".
+- Block layout: coming back to a pane no longer scrolls a long conversation to its very top.
+
+## 0.16.2 — 2026-11-26
+
+*Includes 0.16.0 and 0.16.1, which were not published complete.*
+
+### New
+
+- Agent panes can now run Claude Code in two modes: in the terminal as before, or in a new GUI mode where CortX drives Claude Code directly and shows the conversation. Answers stream in, tool calls fold into steps with diffs, to-dos and plans, and permissions, questions and plans are answered from cards. Switch a pane with its button or Ctrl+Shift+M; the session closes in one mode and resumes in the other.
+- GUI mode composer: send prompts with images, interrupt Claude, choose the permission mode.
+- GUI mode side panel, as in the Claude desktop app: model, mode, folder, git branch, version and session; a context meter; cost and turns; to-dos; sub-agents and what they are doing; background commands; changed files with their +/− counts (open in the editor); images; web sources; MCP connectors. It sits beside the conversation, or over it in a narrow pane.
+- Images in prompts and tool results are shown as thumbnails, as are local images in Claude's Markdown; a click opens a viewer with zoom, drag and arrows between images.
+- New settings: the GUI mode command, the mode new agents open in, and the view's background, font, text size and width.
+
+### Improved
+
+- The Agents section of the main window is now a simple history by project, one line per session.
+
+### Fixed
+
+- Build fixes for the command-line tool, macOS and Windows.
+
+## 0.15.21 — 2026-11-26
+
+### New
+
+- Agent prompt: a thin status bar under a terminal running an agent shows its state, what it is doing and any draft waiting to be sent; a click opens the prompt bubble (like Ctrl+G) and the paperclip attaches files. It can be turned off in Settings → Agents.
+
+### Improved
+
+- Agent prompt: right after sending a prompt, Esc in the bubble goes to Claude Code; if Claude Code hands the queued prompt back, it returns to the bubble with its attachments instead of Claude Code's own input.
+
+### Fixed
+
+- Stray `^[[I` / `^[[O` characters no longer appear in the shell when focus moves.
+- Block layout: finished blocks can be selected again, and a selection dragged into the running block copies up to where the pointer is.
+
+## 0.15.20 — 2026-11-25
+
+*Includes 0.15.19, which was not published.*
+
+### Improved
+
+- Agent prompt: a pasted or dropped image goes into the text at the caret as an `[Image #N]` bubble and is sent in place, as in Claude Code; the bubble is edited as a single character.
+- Agent prompt: no more bar under a terminal running an agent (the terminal is no longer resized when an agent starts); Ctrl+G opens the prompt bubble over the terminal's last rows. The bubble's colour and opacity are settings.
+- Block layout: box-drawing and Powerline characters in finished blocks are drawn to the cell, so two-line prompts and separators join up.
+- Block layout: selections reach the pointer's column and cover whole rows, as in a terminal.
+
+### Fixed
+
+- The first Ctrl+G now puts the caret in the prompt bubble.
+- Block layout: clicking in an agent's conversation no longer throws the list back to the bottom.
+
+## 0.15.18 — 2026-11-25
+
+### Improved
+
+- Agent prompt: the editor grows out of its bar instead of opening a second field, and opening it never resizes the terminal.
+
+### Fixed
+
+- Block layout: typing works again when the prompt comes back after a command.
+- Block layout: an agent that redraws its screen (Claude Code on a resize) is no longer cut in two blocks.
+
+## 0.15.17 — 2026-11-25
+
+### New
+
+- Agent prompt: a Warp-style editor for a terminal running Claude Code or Codex (Ctrl+G or a click). Write multi-line prompts (Enter sends, Shift+Enter adds a line), walk your earlier prompts with Up/Down, keep a draft per terminal, and attach images (paste) and files (drop or pick). It steps aside on a permission prompt; a setting turns it off.
+
+### Improved
+
+- Block layout: smooth scrolling with no snap-back at the bottom, an overlay scrollbar so blocks reach the pane's right edge, hover and selection over the whole block, and no line under a pinned command.
+
+### Fixed
+
+- Block layout: a program switching to full screen no longer gets resized, and a running agent no longer makes the list jump.
+
+## 0.15.16 — 2026-11-24
+
+### Improved
+
+- Block layout: the block list runs edge to edge of the pane.
+
+## 0.15.15 — 2026-11-24
+
+### New
+
+- Terminal: a new block layout (Settings → Terminal → Command blocks → Block layout: Classic or Blocks, switchable live). Each command and its output becomes a native, scrollable block as in Warp, while full-screen programs such as vim or htop get the whole pane. Blocks can be folded and filtered, keep their command pinned while you scroll, have a hover toolbar and menu, and support Ctrl+Up/Down selection, native copy, links, find highlights and inline images, even with very long output.
+
+### Improved
+
+- The Terminal window's scope switcher shows at most four project pills (the current one always included); the others are in the "…" menu, which shows how many are hidden and lists the most active first.
+- Block toolbars take the square shape of the pane's actions.
+
+## 0.15.14 — 2026-11-16
+
+### New
+
+- macOS: programs run in the terminal can use the microphone, so Claude Code's voice mode works.
+- Grid tiles show their session at a readable text size, cropped around the cursor (Settings → Agents → Tile text size; "Whole page" keeps the old shrink).
+- Agent toasts can appear in any corner or edge of the window (top right by default).
+- Settings → General → Updates: the current version, a check on demand, and the install with its progress.
+
+### Improved
+
+- The scope switcher no longer covers the title bar's buttons in a narrow window; project pills that do not fit go to the "…" menu.
+- A failed update download now says why.
+- Release downloads are provided for Windows and macOS; Linux remains supported when built from source.
+
+### Fixed
+
+- An agent's "done" notification shows its last reply, not the one before.
+- The in-app update downloads again.
+
+## 0.15.13 — 2026-11-11
+
+### New
+
+- A setting to hide the rail entirely in agent mode (off by default).
+
+### Improved
+
+- Grid tiles keep each session at its full size and show it scaled down, so entering the grid no longer squeezes Claude Code's output into a narrow column (setting: Tiles keep the session's size).
+- Terminals are resized once the window stops moving, not at every width on the way.
+- The session list beside an opened tile is gone: the rail shows what each agent is doing instead (Settings → What a tab shows → Agent activity).
+- The grid's View menu moved to the title bar.
+- The idle agent dot is easier to see.
+
+### Fixed
+
+- No more burst of agent notifications when CortX starts, no repeats for an agent flickering between two states, and an interrupted turn is no longer reported as needing you.
+- Each version now has a single release with all its downloads.
+
+## 0.15.12 — 2026-11-11
+
+### New
+
+- Agent mode, per Terminal window (the robot button or Ctrl+Shift+G): a grid of every terminal as live tiles, a title-bar counter and inbox of the agents that need you, a View menu to sort, filter, group by project and choose what a tile shows. Off, the Terminal stays the plain one.
+- Agent states: working, needs you (a question, a plan or a permission prompt), done but not seen yet, and idle, each with its own colour (customisable in Settings → Agents). They are read from the agents' own files and output only.
+- Notifications when an agent needs you or is done, each with its own switch.
+- New agent (Ctrl+Shift+A): a terminal that starts `claude`, or a command of your choice such as an alias.
+- Jump to the next agent that needs you with Ctrl+Shift+J.
+- Ctrl+V with an image pastes it into Claude Code, and a file dropped on an agent goes into its prompt.
+- Grid tiles take the keyboard and the mouse (a setting, on by default).
+- The CLI can now set everything the app and the MCP server can: tool links, notes and replacements, app details, project scripts (`cortx project script`), service arguments, script parameters and presets (`cortx script detect-params`), alias options, and any setting (`cortx settings set`). An empty value clears a field.
+
+### Fixed
+
+- A click that brings the focus back to a terminal no longer copies the old selection again.
+- Closing a detached Terminal window now closes it and its tabs (asking first if something is running).
+- A `cd` into another project moves the tab, and the window's scope, with it, including Git Bash, Cygwin and WSL style paths.
+
+## 0.15.11 — 2026-10-26
+
+### Improved
+
+- Windows: an alias shim is now a small `.exe` launcher instead of a `.cmd` script, so arguments reach the tool exactly as typed (multi-line text, `%`, `&`, `^` and `!` included). Existing shims are converted the first time the app starts.
+
+## 0.15.10 — 2026-10-02
+
+### New
+
+- The project sections of the Terminal rail can be reordered by dragging their header; the order is kept, shared by every Terminal window, and followed by Ctrl+1…9 and Ctrl+Tab.
+
+### Fixed
+
+- File paths containing a space, and paths a program wrapped over two rows, are underlined and open as one link.
+
+## 0.15.9 — 2026-09-24
+
+### Improved
+
+- An agent at work shows a pulsing violet dot and an idle shell a still grey one, instead of the same green; the state reads "Working", every dot has a tooltip, and the dock no longer shows an endless spinner for an agent.
+
+### Fixed
+
+- The Terminal window no longer opens blank when a zoom level saved by an older version is still stored.
+- macOS: ⌥ types its character in the universal prompt (for example `\` on French layouts) and dead keys work there; ⌥←/⌥→ move by word in the plain terminal instead of printing `;3D` / `;3C`.
+
+## 0.15.8 — 2026-09-15
+
+### Fixed
+
+- A Terminal window opened with `cortx terminal` restores its saved sessions instead of showing "Terminal not found" in every tab, and two windows restoring at once no longer give a tab two shells.
+
+## 0.15.7 — 2026-09-14
+
+### Improved
+
+- Opening the Terminal brings up every Terminal window that holds a tab; the first window's title bar shows how many others hold sessions, with a menu to bring one forward.
+
+### Fixed
+
+- The dock's counters only count the dock's own sessions.
+
+## 0.15.6 — 2026-09-14
+
+### New
+
+- The size, position and maximized state of the main window and every Terminal window are remembered between launches.
+
+### Improved
+
+- The terminal zoom is kept in the settings ("Window zoom" in Settings → Text), so it is the same in every build.
+- A path clicked in the terminal is shown with consistent separators, "Open" uses the default program for anything that is not text, and an executable is shown in its folder rather than run.
+
+### Fixed
+
+- "Open folder" on a clicked path works again and selects the file.
+
+## 0.15.5 — 2026-09-12
+
+### Fixed
+
+- A tab's context menu no longer stretches to fit a long folder path.
+
+## 0.15.4 — 2026-09-12
+
+### New
+
+- Theme studio: create and edit terminal themes in the app, without touching the YAML. Start from an image (five themes are proposed from it) or from a colour, see a live preview, and get a warning for every colour that is hard to read. Open it from the theme picker (New theme, or the pencil on a theme; bundled themes can be duplicated).
+- A full colour picker (saturation square, hue and alpha sliders, eyedropper), also used for the app accent and the terminal selection colour.
+
+### Improved
+
+- The universal prompt wraps a long command onto the next rows instead of scrolling sideways, and a click anywhere in it places the caret there.
+- Themes generated from an image always have readable text and accent colours.
+
+## 0.15.3 — 2026-09-12
+
+### New
+
+- A terminal tab follows the project you `cd` into (on by default), and moves to "No project" outside every project. The tab menu has a Project submenu to pin a tab to a project or give it back to automatic.
+
+### Fixed
+
+- The Terminal window's shortcuts (such as Ctrl+Shift+T and Ctrl+Shift+D) work again while typing at the prompt.
+- A block's card no longer stops one row short of the block.
+
+## 0.15.2 — 2026-09-11
+
+### New
+
+- Secrets are masked before commands are saved to the history (tokens, passwords, API keys, authorization headers, credentials in URLs, private keys), and a button cleans the history already saved, after a clear warning that it cannot be undone.
+- Terminal settings show which values you changed (a dot per setting, a count per group and section), and each setting, group or section can be reset to its defaults, with a confirmation and an undo.
+- Command blocks: a card behind each block in the Terminal window, a sticky header showing the command of a long output, a jump-to-bottom button, and selection of several blocks with Shift.
+- Terminal completions know your CortX aliases: they are offered with their expansion, and the flags of the aliased program are completed.
+- Shell integration for Nushell.
+- A banner explains when a shell is not supported by the shell integration and what that terminal lacks.
+- New settings: history size limit, minimum contrast ratio, screen reader mode and inactive cursor style.
+- An overview ruler next to the scrollbar marks failed blocks and search results.
+
+### Improved
+
+- New defaults: the input line is pinned to the bottom, the font size is 13 and the scrollback keeps 25,000 lines.
+- Links now open with Ctrl+click (Cmd+click on macOS), so a plain click selects text as in any terminal; Ctrl+Alt+click shows the file in its folder.
+- Font suggestions only list fonts that can work on your system, missing fonts are detected more reliably, and the warning explains how to fix it.
+- The terminal follows the system's reduced-motion preference (smooth scrolling, bell, toolbar animation).
+- Glyphs wider than their cell, common in Nerd Fonts, are scaled to fit.
+- The command history is no longer emptied when it reaches its size limit: the oldest half is trimmed instead, and older archives are read again. Suggestions stay fast on a large history.
+- The scrollback restored when a window reopens now matches the scrollback setting.
+- The sidebar's bulk close buttons only close terminals of this window's dock and say what they leave elsewhere.
+
+### Fixed
+
+- Hyperlinks declared by programs (OSC 8) open in the system browser instead of showing a warning dialog.
+- The completion menu had no background.
+- A launch configuration written on Windows keeps its shell integration when opened on macOS or Linux.
+
+## 0.15.1 — 2026-09-11
+
+### New
+
+- Command history view (Ctrl+Shift+H or the palette): search your past commands and filter by project, folder, failures or duration; rerun, put back at the prompt or copy. The git branch is now recorded with each command.
+- With the input editor on, Ctrl+R opens the history view and ghost suggestions and the completion menu keep working.
+- Terminal bell: visual (default), audible or off.
+- Font ligatures setting (off by default).
+- Scrollback size setting.
+- Find bar: regular expression and whole word options.
+- Clipboard access by programs (OSC 52) is now a setting, denied by default, with a notice when a program is refused.
+- Ctrl+Tab can follow the order of recently used tabs.
+- Rail project sections fold with a click on their header, remembered per window.
+- A tab's colour now tints the whole tab (the side bar is an option).
+- A hover panel on links shows the target with Open and Open folder buttons.
+- macOS: a setting for the Option key (by default it types your layout's characters, such as `[ ] { } | @ # \ ~`, while Option+B/D/F/V/Backspace keep moving by word).
+- Failed blocks are tinted red (a setting), and the selected block is clearly framed.
+- The dock can follow the terminal theme fully (three dock theme modes).
+
+### Improved
+
+- Terminal settings open over the whole Terminal window, and Ctrl+, toggles them.
+- The panes of a split show as rows inside their tab, each with its own close button and menu.
+- New tabs open next to the current one, and closing a tab returns to the tab you used before.
+- Block spacing defaults to Comfortable, and changing it applies to terminals already open.
+- Terminal settings are reorganised, and the default external terminal is CortX's own Terminal window on every platform.
+- The font field warns when the font is not installed and suggests fonts for your platform.
+- Find no longer freezes the window on a large output.
+- Services and scripts find the project's own tools (such as `vite` or `nodemon` in `node_modules`), and on macOS and Linux the tools on your login shell's PATH.
+- Bulk closes in the Terminal windows ("Close others", "Close all in project") cover every Terminal window and say so before closing.
+- Zooming with a trackpad is smooth instead of jumping.
+
+### Fixed
+
+- macOS: Ctrl+V reaches the terminal, so pasting images into Claude Code works; AltGr+V works on Windows and Linux.
+- The block toolbar is no longer hidden by right-hand prompts or by the pane's buttons, and block dividers are placed correctly after commands ending with blank lines.
+- Clicking a link now always works, and a missing editor is reported instead of failing silently.
+- The link panel no longer disappears when the pointer moves onto it.
+- A new tab no longer inherits the agent status of a terminal that was closed.
+- Tab number badges no longer stay visible after Ctrl is released, and the 9 badge is on the last tab.
+- The "Shell integration here" submenu opens again.
+- The dock's "Close all terminals" no longer closes terminals in other windows, "Move to window" no longer lists empty windows, and empty windows no longer reopen at startup.
+- Dragging a tab no longer stretches it.
+- Ctrl+R works in the dock.
+- A tab closed from another window no longer leaves a dead pane behind.
+- The shell integration installed by an older CortX no longer overrides the current one.
+
+## 0.15.0 — 2026-09-05
+
+### New
+
+- Command blocks: each command and its output form a block with a divider, a status bar showing the exit code, and a hover toolbar and menu to copy the command or output, run it again, fold it or scroll to its ends. Ctrl+Up/Down jumps from block to block.
+- Smarter completions: suggestions ranked by frequency, folder, project and success; completion of flags and subcommands learned from `--help`, git branches, `package.json` scripts and file paths; a completion menu on Ctrl+Space; and suggestions taken from what the last command printed (such as git's set-upstream hint or a session resume id). Risky commands are never suggested.
+- Universal input editor (beta, off by default): type your command in an editor over the prompt, and optionally pin the input line to the bottom of the pane.
+- Detach a tab into its own Terminal window, from its menu or by dragging it out of the window.
+- Agent-aware tabs: a tab running Claude Code is named after its session, shows its icon and whether it is working or waiting for you; an Agents filter in the scope switcher shows only those tabs.
+- Choose what a tab shows (folder, running command, status, agent); tab numbers appear while Ctrl is held.
+- Shell integration inside sub-shells (ssh, Docker, WSL…): a banner offers to set it up when one starts.
+- Inline images: iTerm2 images now display, and Kitty graphics are supported.
+- File paths in the output are clickable and open in your editor at the right line.
+- Closing a tab, a pane or CortX while a command is running asks first and names the commands; busy terminals are interrupted and given time to stop cleanly.
+- "Close all", "Close others" and "Close all in project" in the rail and the tab menu.
+- Copy on select, Shift+Enter (and Ctrl+Enter) for a new line in Claude Code, and smooth scrolling.
+- Terminal themes can use gradient backgrounds, themes dropped in the themes folder appear without a restart, and the theme picker is a visual gallery with Dark and Light tabs.
+- Terminal settings open inside the Terminal window (Ctrl+, , title-bar button or palette).
+
+### Improved
+
+- Notifications: by default only failed commands in a terminal you cannot see are notified, editors, agents and other long-running programs are muted (editable list), and each command is notified once.
+- Command blocks get more space between them (Comfortable spacing) and clearer dividers.
+- A tab holding a split shows its panes as a group in the rail and the tab strip.
+- A dragged tab stays visible over other Terminal windows, and split dividers are thinner.
+- The theme picker has a "Themes folder" button instead of delete.
+- Starting CortX no longer opens the Terminal or starts its shells; sessions come back when you open the Terminal.
+- Alt+←/→ move by word inside a split instead of switching panes.
+- The tab group without a project is named "No project".
+
+### Fixed
+
+- Windows installer: installing or uninstalling CortX no longer wipes a long user PATH.
+- Ctrl+V no longer pastes twice.
+- Output of programs like fastfetch no longer drifts upwards.
+- The input caret is visible, and can be placed by clicking on the prompt.
+- Inline suggestions use the terminal's font and line up with the text.
+- A theme file copied into the themes folder by hand now loads.
+- Saving Settings no longer drops terminal settings the form does not show.
+
+## 0.14.3 — 2026-09-03
+
+### Fixed
+
+- What you type now appears on the prompt line, not a few lines above it, when your shell profile prints a lot at startup or a session is restored.
+
+## 0.14.2 — 2026-09-03
+
+### Fixed
+
+- Windows PowerShell 5.1 no longer shows an error at every prompt with the shell integration.
+
+## 0.14.1 — 2026-09-03
+
+### Fixed
+
+- A setting value written by a newer CortX no longer prevents the app or the `cortx` command from starting.
+
+## 0.14.0 — 2026-09-03
+
+### New
+
+- Agents (beta): a new section that finds your Claude Code and Codex sessions, attaches each one to its CortX project, and shows its state, title, branch, last exchange and age. Open a session to read its transcript, resume or fork it in your terminal, annotate it (name, tags, status, pin, hide, notes), or create a project from its folder. Sessions are grouped globally or by project, with Active, Recent and All views, and an Agents tab appears in each project. The CLI gains `cortx agents list` and `cortx agents show`.
+- A real terminal behind every tab: colours, progress bars, prompts, full-screen programs and keyboard input work as in a standalone terminal, with inline images. A "New terminal" tab opens an interactive shell in the project folder, and the shell is configurable.
+- New look: a redesigned interface with a new title bar, a sidebar grouped into Workspace and Library with a live Activity tree (collapsible with Ctrl+B and resizable), and the terminal dock inside the main column. A Classic skin keeps the previous look, and Settings → Appearance sets the style, accent colour, corner radius and font.
+- Terminal window (beta): a dedicated window for terminals with a sessions rail grouped by project (or a tab strip), a global or per-project scope, tabs with splits, its own command palette (Ctrl+K) and Warp-like rebindable shortcuts (Settings → Shortcuts). Open it from the app or with `cortx terminal [--project]`.
+- Shell integration: tabs follow the current folder, show when a command runs and how it ended, and a long command finishing out of sight sends a notification. Commands are recorded in a history that feeds inline suggestions (→ to accept).
+- Session restore: terminal tabs come back in their last folder with their scrollback.
+- Launch configurations: save a set of tabs and commands and run it from the project page ("Open a dev session"), the Terminal window, the palette or `cortx terminal --layout <name>`; edit them in Settings as a form or YAML.
+- Terminal themes (Warp format): 8 bundled, import a file or a whole folder, live preview, separate light and dark themes, wallpapers with opacity, blur, fit and dimming, window transparency with acrylic, mica or vibrancy effects, and cursor and padding settings.
+- Terminal: find bar, maximize pane, reopen closed tab, duplicate tab, rename, pin and colour tabs, reorder tabs by dragging, copy path and open in Explorer, paste a file's path by dropping it, Ctrl+wheel and Ctrl+=/−/0 zoom (remembered), and a thin scrollbar.
+- "CortX Terminal" is available as the external terminal.
+- New terminal text settings: renderer, font, size, weight, letter spacing, line height and selection colour.
+
+### Improved
+
+- Settings are organised in tabs with a search box, and every change is saved automatically.
+- The "stopping services" dialog only shows when processes are actually being stopped.
+- The sidebar no longer repeats the logo and name already in the title bar.
+
+### Fixed
+
+- The last line of a terminal pane is no longer cut off.
+- Terminal wallpapers no longer disappear, and inline suggestions appear at the cursor.
+- Terminals started from CortX no longer show a nested-session warning in Claude Code.
+
+## 0.13.0 — 2026-08-10
+
+### New
+
+- Favorites: star any project, script, tool, app or alias. Favorites come first in every list and in the command palette, and each view has a Favorites filter.
+- Utilities: a new section of everyday tools, also reachable from the command palette:
+  - ID & secret generator (UUID, ULID, nano IDs, passwords, custom formats);
+  - case converter and slugify, regex tester, text diff, colour converter and palette generator;
+  - image resize and convert, compression, icon set, metadata removal, crop, and a QR code generator;
+  - ZIP archives (built in) and 7z, tar and gzip archives with passwords through 7-Zip;
+  - PDF compression (qpdf and Ghostscript) and video tools (ffmpeg).
+- Files can be dragged and dropped onto each utility.
+
+### Improved
+
+- A script's working folder is now optional when running it, with a button to use the script's own folder.
+
+### Fixed
+
+- Clearing a status field now actually removes the status.
+
+## 0.12.1 — 2026-08-09
+
+### Fixed
+
+- PowerShell: an alias whose command starts with a quoted path no longer breaks every alias.
+
+## 0.12.0 — 2026-08-08
+
+### Fixed
+
+- Scripts whose path contains spaces now run correctly, including for parameter detection and extra arguments.
+
+## 0.11.4 — 2026-06-13
+
+### Fixed
+
+- Windows: opening Settings no longer flashes a console window or freezes the app.
+
+## 0.11.3 — 2026-06-13
+
+### Improved
+
+- `cortx alias get` and `cortx alias list` show whether an alias has a shim, and `cortx docs` explains when to enable one.
+
+## 0.11.2 — 2026-06-13
+
+### New
+
+- Alias shims: an alias can be turned into a real launcher file so it can be called from any program (AI agents, scheduled tasks, non-interactive shells), not only from your shell. Enable it per alias in the app, the CLI (`--shim`, `cortx shim`) or the MCP server; Settings → Alias Shims adds the shim folder to your PATH in one click.
+
+## 0.11.1 — 2026-05-28
+
+### Improved
+
+- CLI: `cortx script create/update` can set a script's file path and colour, and `cortx service update` can change modes, argument presets, port, colour and environment variables.
+
+## 0.11.0 — 2026-05-23
+
+### New
+
+- CLI: start, stop and follow processes: `cortx service start/stop/status/logs`, `cortx project run/stop/status/logs`, `cortx run --detach`, `cortx stop`, `cortx logs` and `cortx ps`.
+- The app, the CLI, the TUI and the MCP server now see the same running processes: a service started in one can be listed, followed and stopped from another, and starting it twice is refused.
+- `cortx mcp serve` starts the MCP server.
+- CLI: `--name` and `--path` filters on list commands.
+- CLI: errors include "Did you mean…?" suggestions, and are structured JSON with stable codes when `--json` is used.
+
+### Improved
+
+- `cortx project list --json` returns a compact list by default; add `--include` to get services, scripts and env files.
+- `cortx --help` points AI agents to `cortx docs`, and `cortx` without a terminal prints that hint instead of hanging.
+- Environment variable values from `.env` files are hidden in CLI output, MCP results and exports.
+
+### Fixed
+
+- CLI output no longer contains colour codes when piped or captured (`NO_COLOR` and `--no-color` are respected).
+
+## 0.10.0 — 2026-05-17
+
+### New
+
+- Command palette (Ctrl+K / Cmd+K): find and act on apps, tools, projects, services, scripts and shell config. Each entry has a main action and secondary shortcuts (open in CortX, open folder, open in VS Code, open config, open homepage) listed in an actions panel, and `@tools`, `@apps`… restrict the search to one category.
+- A global shortcut (Ctrl+Shift+Space by default, changeable in Settings) opens CortX and its palette from anywhere.
+- Tray icon: closing the window hides CortX to the tray so services keep running; the tray and the title bar menu offer "Quit CortX".
+- TUI: open a tool's install location, homepage or config, launch apps, and open a project to start and stop its services and follow their output.
+- Services show every port they listen on, detected from the system instead of guessed from their logs.
+
+### Improved
+
+- Long names, paths and descriptions no longer push buttons off screen; they are shortened with a tooltip.
+- The TUI is readable on light terminal themes.
+- The "Recent Projects" sidebar section and the unused script groups are removed.
+
+### Fixed
+
+- A service's port can be cleared.
+- Duplicate buttons in terminal panes are removed.
+- Linux build fix.
+
+## 0.9.0 — 2026-05-04
+
+### New
+
+- CortX is available on macOS (Apple Silicon and Intel) and Linux, in addition to Windows.
+- On macOS, the tool scan also finds Homebrew formulae and casks.
+
+## 0.8.5 — 2026-04-18
+
+### New
+
+- `cortx docs` prints the complete CLI documentation, written for AI agents.
+
+## 0.8.4 — 2026-03-22
+
+### New
+
+- A complete CLI: create, read, update and delete everything (scripts, projects, services, tools, aliases, apps, tags, statuses, settings), plus export, import and backup, with a global `--json` flag, lookup by name or id, and delete confirmation (`--yes` to skip).
+
+## 0.8.3 — 2026-03-20
+
+### New
+
+- Shell config entries have an execution order, to control where they appear in `cortx init` (for example so a prompt hook is not overwritten).
+
+## 0.8.2 — 2026-03-16
+
+### New
+
+- Full export and import of projects, scripts, tools, apps, shell config, tags, statuses and settings, with a preview to choose what to import.
+- Git backup: set a repository in Settings and back up and push all your data in one click.
+
+### Improved
+
+- Settings has a sticky save bar.
+
+## 0.8.1 — 2026-03-15
+
+### Improved
+
+- "Aliases" is renamed "Shell Config", with an icon per type.
+- Scripts, Tools, Apps and Shell Config can be sorted by name or creation date, and Projects filtered by status.
+- Long commands are shortened in alias cards.
+- The MCP server can set the config paths of tools and apps.
+
+### Fixed
+
+- The MCP server uses correctly capitalised status names.
+
+## 0.8.0 — 2026-03-14
+
+### New
+
+- Three alias types (function, script and init), setup and script code per shell, and aliases linked to a tool, shown on the tool's page.
+
+### Fixed
+
+- Long alias commands no longer overflow.
+
+## 0.7.0 — 2026-03-12
+
+### New
+
+- Apps: register desktop applications with their executable, launch arguments and config paths, and launch them from CortX.
+- Custom statuses with colours for projects, scripts, aliases and tools, with sorting of projects by status.
+- Projects can have a documentation link.
+- TUI: Projects and Apps tabs.
+- The MCP server and export/import cover apps and statuses.
+
+### Fixed
+
+- Choosing a category or status in a form no longer closes the dialog.
+
+## 0.6.0 — 2026-03-11
+
+### New
+
+- Shell aliases: define aliases once and use them in every shell, from the app, the CLI (`cortx alias`, `cortx init`), the TUI and the MCP server, with setup instructions in Settings.
+
+## 0.5.2 — 2026-03-11
+
+### New
+
+- The app, the TUI and the MCP server stay in sync: a change made in one appears in the others right away.
+- The MCP server is installed with the app.
+
+## 0.5.1 — 2026-03-10
+
+### New
+
+- An MCP server gives AI assistants access to all of CortX: scripts, projects, services, tools, tags, processes, discovery and settings.
+- Tags with names, colours and order replace folders and categories, for projects as well as scripts and tools; manage them in Settings.
+- Scan installed tools from Scoop and Chocolatey and choose which to import.
+- CLI: `cortx scripts`, `cortx tools` and `cortx tools --scan`; the TUI has Scripts and Tools tabs, coloured tags and a tag filter.
+
+### Improved
+
+- "Dashboard" is renamed "Projects".
+
+## 0.5.0 — 2026-02-27
+
+### New
+
+- Tools: keep track of your CLI tools, configs and environment components, with config paths (open in VS Code or the file explorer), install location, homepage and documentation link.
+- Card, list and compact views for projects, scripts and tools, remembered between sessions.
+
+## 0.4.4 — 2026-02-15
+
+### Fixed
+
+- TUI: Space and Enter toggle parameters correctly in the run form.
+
+## 0.4.3 — 2026-02-15
+
+### New
+
+- Script parameters can take several values, detected from the script's help.
+
+### Fixed
+
+- Parameter values with special characters (JSON, spaces) are passed to scripts exactly as typed, in the app, the TUI and the CLI.
+- Default parameter values are read correctly from a script's help.
+
+## 0.4.2 — 2026-02-15
+
+### Fixed
+
+- Detecting a script's parameters from its `--help` is instant instead of taking several seconds.
+
+## 0.4.1 — 2026-02-15
+
+### New
+
+- The command used to run each script type can be set per file extension in Settings (for example `uv run` for `.py`).
+
+### Fixed
+
+- Scripts with inline dependency metadata get their real description.
+
+## 0.4.0 — 2026-02-14
+
+### New
+
+- Global scripts: register scripts with parameters (detected from their help), presets and an execution history, organised in collapsible, coloured folders.
+- A terminal app (TUI) and a `cortx` command-line tool, installed with the app and added to your PATH.
+
+### Fixed
+
+- Build fixes for the Windows installers.
+
+## 0.3.0 — 2025-12-17
+
+### New
+
+- Split the terminal panel into several panes.
+- Services can have several modes and argument presets.
+- The sidebar can be resized.
+
+### Fixed
+
+- The terminal no longer breaks on very long output or errors.
+
+## 0.2.0 — 2025-12-16
+
+### New
+
+- Project scripts: add scripts to a project and run them in the terminal panel.
+- Environment files: find a project's `.env` files, view their variables and compare them.
+
+### Fixed
+
+- Closing the app after stopping services works reliably.
+
+## 0.1.0 — 2025-12-15
+
+### New
+
+- First release of CortX: group your services into projects and start them one by one or all at once.
+- An integrated terminal panel with a tab per service, clickable links, auto-scroll and port detection.
+- Service controls in the sidebar with status indicators.
+- Open a project in VS Code or the file explorer, and copy a service's command.
+- Automatic updates.
