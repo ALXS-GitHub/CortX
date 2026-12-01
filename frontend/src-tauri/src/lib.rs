@@ -1,4 +1,5 @@
 mod agent_gui;
+mod agent_git;
 mod commands;
 mod models;
 mod process_manager;
@@ -905,6 +906,10 @@ pub fn run() {
             agent_gui::agent_gui_stop,
             agent_gui::agent_gui_git_branch,
             agent_gui::agent_gui_shell,
+            agent_git::agent_git_changes,
+            agent_git::agent_git_diff,
+            agent_git::agent_git_commit,
+            agent_git::agent_git_push,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,
             commands::resume_agent_session,

@@ -394,7 +394,7 @@ fn shell_command(line: &str) -> Command {
 /// that one lacks what the rc files add, and the agent's tools would not find
 /// `bun`, Homebrew's `python3`… Its PATH comes first, in its own order, then
 /// CortX's; the project's local bins before both.
-fn apply_user_env(cmd: &mut Command, cwd: &str) {
+pub(crate) fn apply_user_env(cmd: &mut Command, cwd: &str) {
     let shell_env = cortx_core::command_builder::user_shell_env();
     if let Some(env) = shell_env {
         for (name, value) in env {

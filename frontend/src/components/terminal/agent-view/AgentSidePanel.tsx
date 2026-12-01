@@ -46,6 +46,7 @@ const DOCUMENT_ICON: Record<DocumentKind, LucideIcon> = {
   notebook: BookOpen,
 };
 import type { GuiAgentState } from './streamJson';
+import { openSide } from './sideArea';
 import { BackgroundTaskList } from './BackgroundTasks';
 
 interface AgentSidePanelProps {
@@ -54,8 +55,6 @@ interface AgentSidePanelProps {
   messages: AgentMessage[];
   busy: boolean;
   cwd: string;
-  /** Over the conversation (a narrow pane) rather than beside it. */
-  overlay?: boolean;
 }
 
 function formatTokens(n: number): string {
@@ -156,7 +155,7 @@ const MODE_LABEL: Record<string, string> = {
  * through — the to-do list, the sub-agents, the background commands, the
  * files it changed, the images, the web pages it read.
  */
-export function AgentSidePanel({ paneKey, state, messages, busy, cwd, overlay = false }: AgentSidePanelProps) {
+export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSidePanelProps) {
   const [folded, toggle] = useFolded();
   const panel = useMemo(() => sessionPanel(messages, busy), [messages, busy]);
   const openImages = useLightbox((s) => s.open);
@@ -189,13 +188,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd, overlay = 
   const connected = state.info.mcpServers.filter((m) => m.status === 'connected').length;
 
   return (
-    <aside
-      className={cn(
-        'flex h-full w-72 shrink-0 flex-col border-l border-border/60',
-        overlay ? 'absolute top-0 right-0 bottom-0 z-20 bg-popover shadow-pop' : 'av-panel bg-card/40 backdrop-blur-sm',
-      )}
-    >
-      <div className="min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto">
         <Section id="session" title="Environment" icon={SquareTerminal} folded={folded.has('session')} onToggle={toggle}>
           {state.model && <Fact label="Model">{<span className="font-mono text-xs">{state.model}</span>}</Fact>}
           <Fact label="Mode">{MODE_LABEL[state.permissionMode ?? 'default'] ?? state.permissionMode}</Fact>
@@ -382,7 +375,10 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd, overlay = 
                   <li key={d.path} className="group/doc flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => void openTerminalPath(d.path)}
+                      // Read in the side area's File tab; PDF and Office files in their own app.
+                      onClick={() =>
+                        d.kind === 'pdf' || d.kind === 'office' ? void openTerminalPath(d.path) : openSide(paneKey, 'file', { file: d.path })
+                      }
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-xs hover:bg-accent"
                       title={`${d.path} — open`}
                     >
@@ -532,7 +528,6 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd, overlay = 
             </p>
           )}
         </Section>
-      </div>
-    </aside>
+    </div>
   );
 }

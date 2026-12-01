@@ -60,31 +60,10 @@ import { TasksStrip } from './BackgroundTasks';
 import { surfaceStyle } from './surfaces';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
-import { AgentSidePanel } from './AgentSidePanel';
+import { AgentSideArea } from './AgentSideArea';
+import { toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
 
-const PANEL_KEY = 'cortx.agentPanel.open';
-
-/** Is the side panel open? Remembered in this browser (a convenience). */
-function usePanelOpen(): [boolean, () => void] {
-  const [open, setOpen] = useState(() => {
-    try {
-      return localStorage.getItem(PANEL_KEY) !== 'false';
-    } catch {
-      return true;
-    }
-  });
-  const toggle = () =>
-    setOpen((o) => {
-      try {
-        localStorage.setItem(PANEL_KEY, String(!o));
-      } catch {
-        /* not remembered */
-      }
-      return !o;
-    });
-  return [open, toggle];
-}
 
 /** The width of an element, followed. */
 function useWidth(ref: React.RefObject<HTMLElement | null>): number {
@@ -295,12 +274,12 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
 
   const rootRef = useRef<HTMLDivElement>(null);
   const paneWidth = useWidth(rootRef);
-  const [panelOpen, togglePanel] = usePanelOpen();
+  const panelOpen = useSideAreaStore((st) => st.open);
+  const side = usePaneSide(terminalId);
   // A narrow pane: the panel goes over the conversation, closed by default.
   // Zoomed in, the conversation has less room: the threshold follows.
   const narrowPane = paneWidth > 0 && paneWidth / zoom < 780;
-  const [overlayOpen, setOverlayOpen] = useState(false);
-  const showPanel = narrowPane ? overlayOpen : panelOpen;
+  const showPanel = narrowPane ? side.overlay : panelOpen;
 
   const viewCombo = comboLabelFor('agent.view', keybindings);
   const mode = MODES.find((m) => m.value === (state?.permissionMode ?? 'default')) ?? MODES[0];
@@ -374,7 +353,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
             </button>
             <button
               type="button"
-              onClick={() => (narrowPane ? setOverlayOpen((o) => !o) : togglePanel())}
+              onClick={() => toggleSide(terminalId, narrowPane)}
               className={cn(
                 'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-muted hover:text-foreground',
                 showPanel ? 'text-primary' : 'text-muted-foreground',
@@ -541,7 +520,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               </div>
             </div>
             {showPanel && state && (
-              <AgentSidePanel paneKey={terminalId} state={state} messages={messages} busy={busy} cwd={workDir} overlay={narrowPane} />
+              <AgentSideArea paneKey={terminalId} state={state} messages={messages} busy={busy} cwd={workDir} overlay={narrowPane} />
             )}
           </div>
           <ImageLightbox />

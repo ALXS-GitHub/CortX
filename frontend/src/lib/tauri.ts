@@ -1224,3 +1224,24 @@ export const agentGuiShell = (cwd: string, command: string) => invoke<ShellOutpu
 export async function getSubagentTranscript(sessionId: string, agentId: string): Promise<AgentMessage[]> {
   return invoke('get_subagent_transcript', { sessionId, agentId });
 }
+
+/** A file changed in a session's folder since the last commit (the Changes pane). */
+export interface GitChangedFile {
+  path: string;
+  status: 'modified' | 'added' | 'deleted' | 'renamed' | 'untracked' | 'conflicted';
+  added: number | null;
+  removed: number | null;
+}
+
+export interface GitChanges {
+  root: string;
+  branch: string | null;
+  upstream: string | null;
+  ahead: number | null;
+  files: GitChangedFile[];
+}
+
+export const agentGitChanges = (cwd: string) => invoke<GitChanges>('agent_git_changes', { cwd });
+export const agentGitDiff = (root: string, path: string, untracked: boolean) => invoke<string>('agent_git_diff', { root, path, untracked });
+export const agentGitCommit = (root: string, message: string) => invoke<string>('agent_git_commit', { root, message });
+export const agentGitPush = (root: string) => invoke<string>('agent_git_push', { root });
