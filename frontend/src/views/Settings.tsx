@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/stores/appStore';
+import { INTERFACE_SIZES } from '@/lib/interfaceScale';
 import { Screen } from '@/components/layout/Screen';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -127,7 +128,7 @@ const APPEARANCE_PAGE: SettingsPageDef = {
   title: 'Appearance',
   description: 'The colours of CortX, built from a mode, an accent and a neutral.',
   icon: Palette,
-  sections: [{ id: 'appearance', title: 'Colours', keywords: 'theme mode light dark system accent colour color neutral grey' }],
+  sections: [{ id: 'appearance', title: 'Colours', keywords: 'theme mode light dark system accent colour color neutral grey interface size zoom scale bigger smaller text' }],
 };
 
 const LIBRARY_PAGE: SettingsPageDef = {
@@ -453,6 +454,8 @@ export function Settings() {
       // hand the terminal block back untouched.
       terminal: { ...settings.terminal },
       appearance: {
+        // The interface size is saved as soon as it is chosen (below).
+        ...settings.appearance,
         theme,
       },
       scriptsConfig: {
@@ -1001,6 +1004,32 @@ const NEUTRAL_NAMES: Record<string, string> = {
   teinte: 'Tinted',
 };
 
+/**
+ * The size of CortX's interface, saved at once (as a zoom you choose once).
+ * Ctrl+= / Ctrl+− / Ctrl+0 zoom on top of it in the main window. The
+ * terminals and the agent view keep their own sizes.
+ */
+function InterfaceSizeRow() {
+  const settings = useAppStore((s) => s.settings);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const value = String(settings?.appearance.interfaceSize ?? 100);
+  return (
+    <SettingRow
+      label="Interface size"
+      hint="Everything of CortX — menus, lists, settings, the Terminal window's bars. The terminals and the agent view keep their own sizes. Ctrl+= / Ctrl+− / Ctrl+0 zoom on top of it (main window)."
+    >
+      <Segmented
+        size="sm"
+        value={value}
+        onChange={(v) => {
+          if (settings) void updateSettings({ ...settings, appearance: { ...settings.appearance, interfaceSize: Number(v) } });
+        }}
+        options={INTERFACE_SIZES.map((n) => ({ value: String(n), label: `${n}%` }))}
+      />
+    </SettingRow>
+  );
+}
+
 function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onThemeChange: (value: ThemeMode) => void }) {
   const { accent, neutral, setColors, reset } = useThemeStore();
   const dark = document.documentElement.classList.contains('dark');
@@ -1023,6 +1052,8 @@ function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onTheme
       <SettingRow label="Mode" hint="“System” follows the OS.">
         <Segmented size="sm" value={theme} onChange={onThemeChange} options={THEME_MODE_OPTIONS} />
       </SettingRow>
+
+      <InterfaceSizeRow />
 
       <SettingRow label="Accent" hint="The colour of the main actions and of what is active. Any colour works." wide>
         <div className="flex flex-wrap items-center gap-2">

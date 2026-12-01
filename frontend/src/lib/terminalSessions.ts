@@ -69,6 +69,7 @@ import {
 } from '@/lib/terminalBlocks';
 import { openTerminalSettingsPanel } from '@/components/terminal/settings/meta';
 import { patchTerminalSettings } from '@/components/terminal/settings/useTerminalSettings';
+import { interfaceScale, onInterfaceScaleChange } from '@/lib/interfaceScale';
 import { decideCommandNotification } from '@/components/terminal/settings/notificationPolicy';
 
 /** One queued piece of output, plus the callback owed to whoever wrote it. */
@@ -682,7 +683,9 @@ export function snapFontSize(fontFamily: string, fontSize: number, renderer: str
 /** Push family, size (with the window zoom), line height and letter spacing to one terminal. */
 function applyFontMetrics(term: Terminal, font: ReturnType<typeof terminalFontOptions>) {
   const renderer = useAppStore.getState().settings?.terminal.renderer ?? 'canvas';
-  const size = snapFontSize(font.fontFamily, Math.max(6, font.fontSize + zoomDelta()), renderer);
+  // Divided by the interface's scale (Settings > Appearance): the page is
+  // zoomed by it, the terminals keep the size their own settings give them.
+  const size = snapFontSize(font.fontFamily, Math.max(6, font.fontSize + zoomDelta()) / interfaceScale(), renderer);
   term.options.fontFamily = font.fontFamily;
   term.options.fontSize = size;
   term.options.lineHeight = font.lineHeight;
@@ -803,7 +806,7 @@ function ensureSettingsSubscription() {
   applyTerminalPadding();
   // The zoom is part of the key: it is a setting too, and a level changed in
   // another Terminal window reaches this one through the settings reload.
-  let lastFont = JSON.stringify([terminalFontOptions(), zoomDelta()]);
+  let lastFont = JSON.stringify([terminalFontOptions(), zoomDelta(), interfaceScale()]);
   let lastCursor = JSON.stringify(terminalCursorOptions());
   let lastPadding = terminalPadding();
   let lastSmoothScroll = smoothScrollDuration();
@@ -818,9 +821,9 @@ function ensureSettingsSubscription() {
   let lastScreenReader = screenReaderModeEnabled();
   let lastLayout = blockLayoutActive();
   let lastBlockView = blockViewSettingsKey();
-  useAppStore.subscribe(() => {
+  const checkFont = () => {
     const font = terminalFontOptions();
-    const fontKey = JSON.stringify([font, zoomDelta()]);
+    const fontKey = JSON.stringify([font, zoomDelta(), interfaceScale()]);
     if (fontKey !== lastFont) {
       lastFont = fontKey;
       for (const s of sessions.values()) {
@@ -830,6 +833,11 @@ function ensureSettingsSubscription() {
       // The cell height moved: the bottom-pinned offset is measured in cells.
       refreshInputPositions();
     }
+  };
+  // The interface's zoom is no setting: it says so itself.
+  onInterfaceScaleChange(checkFont);
+  useAppStore.subscribe(() => {
+    checkFont();
     applyRendererToAll();
     const cursor = terminalCursorOptions();
     const cursorKey = JSON.stringify(cursor);
@@ -1252,7 +1260,7 @@ function createSession(id: string): TerminalSession {
     fontFamily: font.fontFamily,
     fontSize: snapFontSize(
       font.fontFamily,
-      Math.max(6, font.fontSize + zoomDelta()),
+      Math.max(6, font.fontSize + zoomDelta()) / interfaceScale(),
       useAppStore.getState().settings?.terminal.renderer ?? 'canvas'
     ),
     lineHeight: font.lineHeight,

@@ -179,8 +179,8 @@ export interface TerminalConfig {
   agentViewBackground?: AgentViewBackground;
   /** Agent view: the interface font or the terminal's. Default `interface`. */
   agentViewFont?: AgentViewFont;
-  /** Agent view: text size in px, 12–18. Default 14. */
-  agentViewTextSize?: number;
+  /** Agent view: the size of the whole view, in % (default 100), whatever the interface's size. */
+  agentViewScale?: number;
   /** Agent view: width of the conversation column. Default `wide`. */
   agentViewWidth?: AgentViewWidth;
   /** Agent view: spacing of the lines. Default `normal`. */
@@ -706,6 +706,8 @@ export type SuggestionConfidence = 'strict' | 'balanced' | 'loose';
 
 export interface AppearanceConfig {
   theme: 'light' | 'dark' | 'system';
+  /** The size of CortX's interface, in % (default 100). The terminals and the agent view keep their own sizes. */
+  interfaceSize?: number;
 }
 
 export interface AppSettings {

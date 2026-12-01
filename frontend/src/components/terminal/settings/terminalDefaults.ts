@@ -577,7 +577,7 @@ export const TERMINAL_SETTINGS = {
 
   agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
   agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },
-  agentViewTextSize: { label: 'Agent view text size', group: 'agentView', fallback: 14 },
+  agentViewScale: { label: 'Agent view size', group: 'agentView', fallback: 100 },
   agentViewWidth: { label: 'Agent view width', group: 'agentView', fallback: 'wide' },
   agentViewLineHeight: { label: 'Agent view line spacing', group: 'agentView', fallback: 'normal' },
   agentViewBubbleColor: { label: 'Agent view messages colour', group: 'agentViewColors', fallback: undefined },

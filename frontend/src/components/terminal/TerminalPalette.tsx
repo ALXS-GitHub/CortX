@@ -15,6 +15,7 @@ import { showMainWindow } from '@/lib/tauri';
 import { collectLeaves, projectIdOfWorkspace } from '@/lib/terminalLayout';
 import { comboLabelFor, tabShortcutNumber, type KeybindingActionId } from '@/lib/keybindings';
 import { openThemePicker, runAction, terminalCwd } from './actions';
+import { zoomInterface } from '@/lib/interfaceScale';
 import { openTerminalSettingsPanel } from './settings/meta';
 import { activeLeafOf, tabTitle, useItemMap, visibleTabOrder } from './model';
 import { SaveLaunchConfigDialog } from './launch/SaveLaunchConfigDialog';
@@ -208,6 +209,18 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
               <LayoutGrid />
               Agent mode (grid)
               <Hint>{combo('window.grid')}</Hint>
+            </CommandItem>
+            <CommandItem value="interface size zoom in bigger" onSelect={() => run(() => zoomInterface(1))}>
+              <ZoomIn />
+              Interface: zoom in
+            </CommandItem>
+            <CommandItem value="interface size zoom out smaller" onSelect={() => run(() => zoomInterface(-1))}>
+              <ZoomOut />
+              Interface: zoom out
+            </CommandItem>
+            <CommandItem value="interface size zoom reset actual" onSelect={() => run(() => zoomInterface(0))}>
+              <Search />
+              Interface: reset zoom
             </CommandItem>
             <CommandItem value="new agent claude codex launch" onSelect={() => run(() => void runAction('tab.newAgent'))}>
               <Bot />

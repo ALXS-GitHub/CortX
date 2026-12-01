@@ -1,3 +1,4 @@
+import { useInterfaceScaleSync, zoomInterface } from '@/lib/interfaceScale';
 import { InfoView } from '@/views/InfoView';
 import { useEffect, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
@@ -45,6 +46,20 @@ function RunScriptDialogGlobal() {
 }
 
 function App() {
+  // The interface's size and zoom (Settings > Appearance; Ctrl+= / Ctrl+− /
+  // Ctrl+0 here). The terminals of the dock keep their own size.
+  useInterfaceScaleSync();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const direction = e.key === '=' || e.key === '+' ? 1 : e.key === '-' ? -1 : e.key === '0' ? 0 : null;
+      if (direction === null) return;
+      e.preventDefault();
+      zoomInterface(direction);
+    };
+    window.addEventListener('keydown', onKey, { capture: true });
+    return () => window.removeEventListener('keydown', onKey, { capture: true });
+  }, []);
   const currentView = useAppStore((state) => state.currentView);
   const [paletteOpen, setPaletteOpen] = useState(false);
   useCommandPaletteShortcut(paletteOpen, setPaletteOpen);

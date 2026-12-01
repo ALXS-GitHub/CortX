@@ -58,6 +58,14 @@ Every shell CortX opens (PowerShell, bash, zsh, fish and nushell) gets the CortX
 
 To load your **CortX aliases** in your own shells too (outside CortX), add one line to your shell profile: see *Shell Config (aliases)*.
 
+### Sizes and zooms
+
+Each part of CortX has a **size** (a setting, kept) and a **zoom** (a quick adjustment on top, back to 100 % of the size with `Ctrl+0`); the two never move each other, and no part's size changes another's:
+
+- **The interface** (menus, lists, settings, the Terminal window's bars): **Settings > Appearance > Interface size** (80–150 %). In the main window, `Ctrl+=` / `Ctrl+-` / `Ctrl+0` zoom it; in a Terminal window, the command palette's **Interface: zoom in / zoom out / reset zoom**.
+- **The terminals**: their font size (**Settings > Terminal > Appearance**), and the Terminal window's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0`, `Ctrl+mouse wheel`).
+- **The agent view (GUI mode)**: **Settings > Agents > Agent view > Size**, and each pane's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0` in the conversation).
+
 ## Projects
 
 A **project** is a folder on disk with what you run in it: **services** (long-running commands), **scripts** (one-shot commands), **environment files**, and the **agent sessions** that ran there.
@@ -624,6 +632,7 @@ When Claude needs you, a card appears above the composer (and the composer waits
 - Images in the conversation (yours, and those in Claude's answers) show small; click one to open it full size: zoom with the wheel or the buttons, drag to move, `←`/`→` between the images of the same message, **Fit** (`0`).
 - Links in Claude's answers open in your browser.
 - `Ctrl+=` / `Ctrl+-` / `Ctrl+0` and `Ctrl+mouse wheel` zoom this conversation only (also in **View options**). The zoom is remembered per pane.
+- Its base size is **Settings > Agents > Agent view > Size**, for every pane; the zoom is a quick adjustment on top, and `Ctrl+0` brings it back to that size.
 
 ### Errors
 
@@ -634,7 +643,7 @@ If Claude Code stops, the view says **Claude Code stopped** with its error outpu
 **Settings > Agents** holds everything about agents in the terminal:
 
 - **New agent**: **Opens in** (Terminal (TUI) or GUI), **TUI mode runs** (the command typed in a new terminal), **GUI mode runs** (the command CortX starts with the stream-json flags, `claude` by default), **GUI agents start in** (the permission mode: **As the command says**, **Ask**, **Accept edits**, **Plan**, **Bypass permissions**; one session can change it from its view options), **Task list in GUI mode**.
-- **Agent view**: **Background** (the terminal's theme, wallpaper and opacity, or the app's), **Font** (interface or terminal), **Text size**, **Width**, **Line spacing**, **Autocorrect when writing to an agent**, **Status bar under the composer** and what it shows.
+- **Agent view**: **Background** (the terminal's theme, wallpaper and opacity, or the app's), **Font** (interface or terminal), **Size** (the whole view, 80–150 %, whatever the interface's size; the pane's zoom comes on top), **Width**, **Line spacing**, **Autocorrect when writing to an agent**, **Status bar under the composer** and what it shows.
 - **Agent view colours**: the colour and opacity of each surface (your messages, code, tables, cards, the composer, the side panel) and a **Blur behind** them. Empty uses the theme.
 - **Agent prompt**, **Grid** and **Dot colours**: see above.
 
@@ -653,6 +662,7 @@ The Terminal window has its own settings panel (`Ctrl+,`, or the sliders button)
 ### Appearance
 
 - **Mode**: Light, Dark or System.
+- **Interface size**: 80 to 150 % for all of CortX; the terminals and the agent view keep their own sizes (see *Sizes and zooms*).
 - **Accent**: Yellow, Teal, Blue, Violet, Green, Pink, Graphite, or any custom colour.
 - **Neutral**: the temperature of the greys (Pure, Slate, Warm, Tinted).
 

@@ -520,6 +520,10 @@ pub struct TerminalConfig {
     /// reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_text_size: Option<u8>,
+    /// Agent view: the size of the whole view, in % (None = 100), whatever
+    /// the interface's size. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_scale: Option<u16>,
     /// Agent view: width of the conversation column, `narrow`, `wide` or
     /// `full`. None = `wide`. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1474,6 +1478,7 @@ impl Default for TerminalConfig {
             agent_view_background: None,
             agent_view_font: None,
             agent_view_text_size: None,
+            agent_view_scale: None,
             agent_view_width: None,
             agent_view_line_height: None,
             agent_view_bubble_color: None,
@@ -1606,12 +1611,17 @@ impl<'de> Deserialize<'de> for TerminalConfig {
 pub struct AppearanceConfig {
     #[serde(deserialize_with = "lenient_enum")]
     pub theme: Theme,
+    /// The size of CortX's interface, in % (None = 100). Only the frontend
+    /// reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interface_size: Option<u16>,
 }
 
 impl Default for AppearanceConfig {
     fn default() -> Self {
         Self {
             theme: Theme::System,
+            interface_size: None,
         }
     }
 }

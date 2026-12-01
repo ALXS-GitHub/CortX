@@ -188,13 +188,13 @@ export function AgentSettingsSection() {
           </Dimmed>
         </SettingField>
         <SelectField<string>
-          k="agentViewTextSize"
-          id="agent-view-text-size"
-          label="Text size"
-          hint="Size of the messages."
-          value={String(terminal?.agentViewTextSize ?? 14)}
-          options={[12, 13, 14, 15, 16, 18].map((n) => ({ value: String(n), label: `${n} px${n === 14 ? ' (default)' : ''}` }))}
-          onChange={(v) => patch({ agentViewTextSize: Number(v) })}
+          k="agentViewScale"
+          id="agent-view-scale"
+          label="Size"
+          hint="The whole view — messages, composer, bars, panels — whatever the interface's size. The pane's zoom (Ctrl + = / −) comes on top."
+          value={String(terminal?.agentViewScale ?? 100)}
+          options={[80, 90, 100, 110, 125, 150].map((n) => ({ value: String(n), label: `${n} %${n === 100 ? ' (default)' : ''}` }))}
+          onChange={(v) => patch({ agentViewScale: Number(v) })}
           disabled={off}
         />
         <SettingField k="agentViewWidth" label="Width" hint="How wide the conversation runs in the pane.">

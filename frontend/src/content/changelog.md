@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — 2026-12-01
+
+### New
+
+- An interface size for all of CortX (Settings → Appearance, 80–150 %), with a zoom on top: `Ctrl+=` / `Ctrl+-` / `Ctrl+0` in the main window, the command palette in a Terminal window. The terminals and the agent view keep their own sizes.
+- Agent view: a **Size** for the whole view (messages, composer, bars, panels — not only the text), whatever the interface's size; each pane's zoom still comes on top. It replaces the former text size setting.
+
 ## 1.0.1 — 2026-12-01
 
 ### New

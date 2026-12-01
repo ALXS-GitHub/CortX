@@ -1,3 +1,4 @@
+import { useInterfaceScaleSync } from '@/lib/interfaceScale';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AppWindow, Bot, LayoutGrid, Loader2, Plus, Search, SlidersHorizontal, SquareTerminal } from 'lucide-react';
@@ -116,6 +117,9 @@ async function closeThisWindow(): Promise<void> {
 export function TerminalWindow() {
   useAppBootstrap();
   useTerminalWindowShortcuts();
+  // The interface's size and zoom (Settings > Appearance; the palette here,
+  // Ctrl+= being the terminals' zoom). Terminals and agent views keep theirs.
+  useInterfaceScaleSync();
   useTerminalWheelZoom();
   useTerminalFileDrop();
   const loaded = useTerminalLayoutStore((s) => s.loaded);

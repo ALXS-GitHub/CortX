@@ -66,6 +66,7 @@ import { AgentCwdContext } from './agentImageStore';
 import { AgentSideArea } from './AgentSideArea';
 import { toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
+import { useInterfaceScale } from '@/lib/interfaceScale';
 
 
 /** The width of an element, followed. */
@@ -159,7 +160,12 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const background = useAppStore((s) => s.settings?.terminal?.agentViewBackground ?? 'terminal');
   const font = useAppStore((s) => s.settings?.terminal?.agentViewFont ?? 'interface');
-  const textSize = useAppStore((s) => s.settings?.terminal?.agentViewTextSize ?? 14);
+  // Its size (Settings > Agents > Agent view > Size), whatever the
+  // interface's: the page is zoomed by the interface's scale, the view
+  // divides it out. The pane's own zoom (Ctrl + = / −) comes on top.
+  const viewSize = useAppStore((s) => s.settings?.terminal?.agentViewScale ?? 100);
+  const pageScale = useInterfaceScale();
+  const rootZoom = Math.max(0.5, Math.min(2, viewSize / 100)) / pageScale;
   const width = useAppStore((s) => s.settings?.terminal?.agentViewWidth ?? 'wide');
   const lineHeight = useAppStore((s) => s.settings?.terminal?.agentViewLineHeight ?? 'normal');
   const terminalFont = useAppStore((s) => s.settings?.terminal?.fontFamily);
@@ -336,7 +342,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           )}
           style={
             {
-              '--agent-view-text': `${Math.min(18, Math.max(12, textSize))}px`,
+              '--agent-view-text': '14px',
+              ...(Math.abs(rootZoom - 1) > 1e-3 ? { zoom: rootZoom } : {}),
               '--agent-view-leading': LEADING[lineHeight] ?? LEADING.normal,
               ...surfaces.vars,
               ...(font === 'terminal' && terminalFont ? { fontFamily: terminalFont } : {}),
