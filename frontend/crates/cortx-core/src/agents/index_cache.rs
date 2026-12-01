@@ -45,6 +45,12 @@ pub struct TranscriptSummary {
     pub last_timestamp: Option<DateTime<Utc>>,
     /// Claude: `message.id` of the last assistant entry (to merge split entries).
     pub last_assistant_msg_id: Option<String>,
+    /// Claude: is the main conversation's turn over — its last response
+    /// ended without calling a tool (`end_turn`), or was interrupted?
+    /// `Some(false)` while a turn is under way, `None` before any exchange.
+    /// The live registry alone cannot say: it stays `busy` while a background
+    /// sub-agent runs, long after the turn ended (see `LiveEntry::state_with`).
+    pub turn_ended: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

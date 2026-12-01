@@ -1090,15 +1090,19 @@ impl AgentIndex {
                         .custom_name()
                         .map(|n| single_line(n, TITLE_MAX_CHARS))
                         .or_else(|| titles.get(id).cloned());
+                    let (mut details, turn_ended) = details.remove(id).unwrap_or_default();
+                    details.waiting_on_user = entry.waiting_on_user().map(str::to_owned);
                     candidates.push(terminal_link::AgentCandidate {
                         provider: AgentProvider::ClaudeCode,
                         pid: entry.pid,
-                        state: entry.state(),
+                        // Not the registry's word alone: it stays `busy`
+                        // while a background sub-agent runs, after the turn.
+                        state: entry.state_with(turn_ended),
                         session_id: Some(id.clone()),
                         name,
                         cwd: Some(display_path(&entry.cwd)).filter(|c| !c.is_empty()),
                         kind: entry.kind.clone(),
-                        details: details.remove(id).unwrap_or_default(),
+                        details,
                     });
                 }
             }
@@ -1166,7 +1170,7 @@ impl AgentIndex {
                 .and_then(|e| e.custom_name())
                 .map(|n| single_line(n, TITLE_MAX_CHARS))
                 .or_else(|| titles.get(id).cloned());
-            let branch = details.get(id).and_then(|d| d.git_branch.clone());
+            let branch = details.get(id).and_then(|(d, _)| d.git_branch.clone());
             if name.is_some() || branch.is_some() {
                 out.insert(id.clone(), (name, branch));
             }
@@ -1212,11 +1216,12 @@ impl AgentIndex {
 
     /// What each live Claude session is at, from its transcript summary (the
     /// same scan the Agents section reads): pending tool, last exchange,
-    /// branch, model, last activity.
+    /// branch, model, last activity — and whether its main turn is over
+    /// (`TranscriptSummary::turn_ended`).
     fn claude_live_details(
         &self,
         wanted: impl Fn(&str) -> bool,
-    ) -> HashMap<String, terminal_link::AgentDetails> {
+    ) -> HashMap<String, (terminal_link::AgentDetails, Option<bool>)> {
         const LINE: usize = 160;
         let cache = self.cache.read();
         let mut out = HashMap::new();
@@ -1240,14 +1245,18 @@ impl AgentIndex {
             };
             out.insert(
                 id,
-                terminal_link::AgentDetails {
-                    pending_tool: s.current_tool.clone(),
-                    last_prompt: line(&s.last_prompt),
-                    last_reply: line(&s.last_assistant_text),
-                    git_branch: s.git_branch.clone().filter(|b| !b.is_empty()),
-                    model: s.model.clone().filter(|m| !m.is_empty()),
-                    last_activity: s.last_timestamp.map(|t| t.timestamp_millis()),
-                },
+                (
+                    terminal_link::AgentDetails {
+                        pending_tool: s.current_tool.clone(),
+                        last_prompt: line(&s.last_prompt),
+                        last_reply: line(&s.last_assistant_text),
+                        git_branch: s.git_branch.clone().filter(|b| !b.is_empty()),
+                        model: s.model.clone().filter(|m| !m.is_empty()),
+                        last_activity: s.last_timestamp.map(|t| t.timestamp_millis()),
+                        waiting_on_user: None,
+                    },
+                    s.turn_ended,
+                ),
             );
         }
         out
@@ -1638,6 +1647,94 @@ mod tests {
 
         // No terminal, no process-table walk.
         assert!(index.terminal_agents(&[]).is_empty());
+    }
+
+    /// A Claude Code in a terminal, its registry status and its transcript
+    /// as given, seen through `terminal_agents_with` + `mark_needs_input`
+    /// with a terminal that never goes quiet.
+    fn terminal_claude(status: &str, transcript: &[&str]) -> terminal_link::TerminalAgent {
+        let dir = tempfile::tempdir().unwrap();
+        let claude = dir.path().join("claude");
+        let runtime = dir.path().join("runtime");
+        let proj = claude.join("projects").join("C--Proj");
+        std::fs::create_dir_all(&proj).unwrap();
+        std::fs::create_dir_all(claude.join("sessions")).unwrap();
+        let sid = "eeee5555-0000-4000-8000-000000000005";
+        let agent_pid = std::process::id();
+        std::fs::write(
+            claude.join("sessions").join(format!("{}.json", agent_pid)),
+            format!(r#"{{"pid":{},"sessionId":"{}","cwd":"C:\\Proj",{}}}"#, agent_pid, sid, status),
+        )
+        .unwrap();
+        let lines: String = transcript
+            .iter()
+            .map(|l| format!("{}\n", l.replace("SID", sid)))
+            .collect();
+        std::fs::write(proj.join(format!("{}.jsonl", sid)), lines).unwrap();
+        let settings = AgentsSettings {
+            claude_config_dir: Some(claude.to_string_lossy().to_string()),
+            codex_enabled: false,
+            ..Default::default()
+        };
+        let index = AgentIndex::new(settings, &runtime);
+        index.refresh_all();
+        let shell_pid = agent_pid + 100_000;
+        let snapshot = terminal_link::ProcessSnapshot::from_entries(vec![
+            (shell_pid, None, "pwsh.exe"),
+            (agent_pid, Some(shell_pid), "claude.exe"),
+        ]);
+        let terminals = vec![terminal_link::TerminalProcess { terminal_id: "shell:one".into(), pid: shell_pid, cwd: None }];
+        let mut agents = index.terminal_agents_with(&terminals, &snapshot);
+        // A sub-agent or a background shell redrawing its progress: the
+        // terminal is never silent.
+        terminal_link::mark_needs_input(&mut agents, |_| Some(std::time::Duration::from_millis(100)));
+        assert_eq!(agents.len(), 1, "{:#?}", agents);
+        agents.remove(0)
+    }
+
+    const PROMPT: &str = r#"{"type":"user","isSidechain":false,"sessionId":"SID","message":{"role":"user","content":"review the code"},"timestamp":"2026-09-02T20:24:10.000Z"}"#;
+    const LAUNCH_AGENT: &str = r#"{"type":"assistant","isSidechain":false,"sessionId":"SID","message":{"id":"m1","role":"assistant","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Agent","input":{"run_in_background":true}}]},"timestamp":"2026-09-02T20:24:11.000Z"}"#;
+    const LAUNCHED: &str = r#"{"type":"user","isSidechain":false,"sessionId":"SID","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"Async agent launched successfully."}]},"timestamp":"2026-09-02T20:24:12.000Z"}"#;
+    const ASKS_BACK: &str = r#"{"type":"assistant","isSidechain":false,"sessionId":"SID","message":{"id":"m2","role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":"Launched. Which module first?"}]},"timestamp":"2026-09-02T20:24:13.000Z"}"#;
+
+    #[test]
+    fn a_turn_over_with_a_background_agent_still_running_waits_for_you() {
+        // Claude Code keeps its registry `busy` while a background sub-agent
+        // runs; the turn itself ended on a question to the user.
+        let agent = terminal_claude(r#""status":"busy""#, &[PROMPT, LAUNCH_AGENT, LAUNCHED, ASKS_BACK]);
+        assert_eq!(agent.state, AgentState::Waiting);
+        assert_eq!(agent.needs_input, None);
+        // Mid-turn (the background agent just launched), it is working.
+        let agent = terminal_claude(r#""status":"busy""#, &[PROMPT, LAUNCH_AGENT, LAUNCHED]);
+        assert_eq!(agent.state, AgentState::Running);
+        // The background agent's notification starts a new turn.
+        let notified = r#"{"type":"user","isSidechain":false,"sessionId":"SID","message":{"role":"user","content":"<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n</task-notification>"},"timestamp":"2026-09-02T20:30:00.000Z"}"#;
+        let agent = terminal_claude(r#""status":"busy""#, &[PROMPT, LAUNCH_AGENT, LAUNCHED, ASKS_BACK, notified]);
+        assert_eq!(agent.state, AgentState::Running);
+    }
+
+    #[test]
+    fn a_prompt_the_registry_reports_needs_you_whatever_the_terminal_does() {
+        // A permission prompt (here, a sub-agent's) while the sub-agent's
+        // call is pending and the terminal keeps redrawing.
+        let foreground_agent = r#"{"type":"assistant","isSidechain":false,"sessionId":"SID","message":{"id":"m1","role":"assistant","stop_reason":"tool_use","content":[{"type":"tool_use","id":"t1","name":"Agent","input":{}}]},"timestamp":"2026-09-02T20:24:11.000Z"}"#;
+        let agent = terminal_claude(
+            r#""status":"waiting","waitingFor":"permission prompt""#,
+            &[PROMPT, foreground_agent],
+        );
+        assert_eq!(agent.state, AgentState::Running);
+        assert_eq!(agent.needs_input, Some(terminal_link::NeedsInput::Permission));
+        // A question asked next to a sub-agent call is not hidden by it.
+        let both = r#"{"type":"assistant","isSidechain":false,"sessionId":"SID","message":{"id":"m1","role":"assistant","stop_reason":"tool_use","content":[{"type":"tool_use","id":"q1","name":"AskUserQuestion","input":{}},{"type":"tool_use","id":"t1","name":"Agent","input":{}}]},"timestamp":"2026-09-02T20:24:11.000Z"}"#;
+        let agent = terminal_claude(r#""status":"busy""#, &[PROMPT, both]);
+        assert_eq!(agent.details.pending_tool.as_deref(), Some("AskUserQuestion"));
+        assert_eq!(agent.needs_input, Some(terminal_link::NeedsInput::Question));
+        let agent = terminal_claude(r#""status":"waiting","waitingFor":"permission prompt""#, &[PROMPT, both]);
+        assert_eq!(agent.needs_input, Some(terminal_link::NeedsInput::Question));
+        // A panel the user opened between two turns is not the agent asking.
+        let agent = terminal_claude(r#""status":"waiting","waitingFor":"dialog open""#, &[PROMPT, LAUNCH_AGENT, LAUNCHED, ASKS_BACK]);
+        assert_eq!(agent.state, AgentState::Waiting);
+        assert_eq!(agent.needs_input, None);
     }
 
     #[test]

@@ -181,6 +181,11 @@ pub struct AgentDetails {
     /// Epoch millis of the last transcript entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_activity: Option<i64>,
+    /// What the agent itself says it waits on you for (the live registry's
+    /// `waitingFor` while its status is `waiting`). Read by
+    /// [`mark_needs_input`], which turns it into `needs_input`.
+    #[serde(skip)]
+    pub waiting_on_user: Option<String>,
 }
 
 /// Why an agent is waiting on you.
@@ -195,7 +200,11 @@ pub enum NeedsInput {
 }
 
 /// Tools that, when pending, are by nature a question to you.
-const QUESTION_TOOLS: &[&str] = &["AskUserQuestion", "ExitPlanMode"];
+pub(crate) const QUESTION_TOOLS: &[&str] = &["AskUserQuestion", "ExitPlanMode"];
+
+/// The registry's `waitingFor` values that are a question rather than a
+/// permission: an MCP elicitation or a dialog to answer, a goal to accept.
+const QUESTION_WAITS: &[&str] = &["input needed", "goal proposal"];
 
 /// How long an agent with a pending tool call has to stay silent before it
 /// counts as stopped on a permission prompt. A tool that is running keeps the
@@ -206,9 +215,14 @@ pub const PERMISSION_SILENCE: std::time::Duration = std::time::Duration::from_mi
 /// Decide, for each agent, whether it is stopped on you. `output_idle` gives
 /// how long a terminal has printed nothing (`None` = unknown).
 ///
+/// - the agent says it waits on you (registry `status: "waiting"`, recent
+///   Claude Code): that, straight away — a question when a question tool is
+///   pending or it waits for an answer, a permission otherwise;
 /// - turn running and a question tool pending: a question, straight away;
 /// - turn running, a tool call pending, and the terminal silent for
-///   [`PERMISSION_SILENCE`]: a permission prompt.
+///   [`PERMISSION_SILENCE`]: a permission prompt. The fallback for a Claude
+///   Code that does not say: a sub-agent, a background shell or a monitor
+///   redrawing their progress keep the terminal from ever going quiet.
 ///
 /// Only a turn in progress can be stopped on you. A turn reported idle with a
 /// tool call still pending in its transcript is one that was interrupted (the
@@ -219,12 +233,18 @@ pub const PERMISSION_SILENCE: std::time::Duration = std::time::Duration::from_mi
 pub fn mark_needs_input(agents: &mut [TerminalAgent], output_idle: impl Fn(&str) -> Option<std::time::Duration>) {
     for agent in agents.iter_mut() {
         agent.needs_input = None;
-        let Some(tool) = agent.details.pending_tool.as_deref() else {
-            continue;
-        };
         if agent.state != AgentState::Running {
             continue;
         }
+        let question = agent.details.pending_tool.as_deref().is_some_and(|t| QUESTION_TOOLS.contains(&t));
+        if let Some(what) = agent.details.waiting_on_user.as_deref() {
+            agent.needs_input =
+                Some(if question || QUESTION_WAITS.contains(&what) { NeedsInput::Question } else { NeedsInput::Permission });
+            continue;
+        }
+        let Some(tool) = agent.details.pending_tool.as_deref() else {
+            continue;
+        };
         if QUESTION_TOOLS.contains(&tool) {
             agent.needs_input = Some(NeedsInput::Question);
         } else if output_idle(&agent.terminal_id).is_some_and(|d| d >= PERMISSION_SILENCE) {

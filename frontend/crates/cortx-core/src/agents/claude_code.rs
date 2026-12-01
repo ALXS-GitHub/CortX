@@ -178,6 +178,8 @@ struct Message<B> {
     id: Option<String>,
     #[serde(default)]
     model: Option<String>,
+    #[serde(default)]
+    stop_reason: Option<String>,
     content: Option<Content<B>>,
 }
 
@@ -202,6 +204,8 @@ struct Line<B> {
     is_sidechain: bool,
     #[serde(default)]
     is_meta: bool,
+    #[serde(default)]
+    is_compact_summary: bool,
     message: Option<Message<B>>,
     #[serde(default)]
     ai_title: Option<String>,
@@ -332,6 +336,8 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
             };
             if entry.ty == "user" {
                 let mut text = String::new();
+                // Blocks other than text: tool results, images.
+                let mut other_blocks = false;
                 match message.content {
                     Some(Content::Text(s)) => text = s,
                     Some(Content::Blocks(blocks)) => {
@@ -346,17 +352,22 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
                                     }
                                 }
                                 "tool_result" => {
+                                    other_blocks = true;
                                     if let Some(id) = b.tool_use_id {
                                         summary.pending_tools.retain(|(pid, _)| *pid != id);
                                     }
                                 }
-                                _ => {}
+                                // An image or a document: a prompt, even without words.
+                                _ => other_blocks = true,
                             }
                         }
                     }
                     None => {}
                 }
-                summary.current_tool = summary.pending_tools.last().map(|(_, n)| n.clone());
+                summary.current_tool = current_tool_of(&summary.pending_tools);
+                if let Some(open) = user_entry_opens_turn(&text, other_blocks, entry.is_compact_summary) {
+                    summary.turn_ended = Some(!open);
+                }
                 if entry.is_meta || text.trim().is_empty() || is_synthetic_user_text(&text) {
                     return;
                 }
@@ -376,6 +387,10 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
                 } else if message.id.is_none() {
                     summary.message_count += 1;
                 }
+                // The response ended without calling a tool: the turn is over,
+                // whatever else (a background agent, a shell) keeps running.
+                let ends_turn = matches!(message.stop_reason.as_deref(), Some("end_turn" | "stop_sequence" | "refusal"));
+                let mut calls_tool = false;
                 if let Some(Content::Blocks(blocks)) = message.content {
                     for b in blocks {
                         match b.ty.as_str() {
@@ -385,6 +400,7 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
                                 }
                             }
                             "tool_use" => {
+                                calls_tool = true;
                                 let id = b.id.unwrap_or_default();
                                 let name = b.name.unwrap_or_else(|| "tool".to_string());
                                 summary.pending_tools.push((id, name));
@@ -396,11 +412,48 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
                         }
                     }
                 }
-                summary.current_tool = summary.pending_tools.last().map(|(_, n)| n.clone());
+                summary.current_tool = current_tool_of(&summary.pending_tools);
+                summary.turn_ended = Some(ends_turn && !calls_tool);
             }
         }
         _ => {}
     }
+}
+
+/// The pending tool call to show: a question to the user (`AskUserQuestion`,
+/// `ExitPlanMode`) when there is one, else the latest — a question asked in
+/// the same message as a sub-agent call must not hide behind it.
+fn current_tool_of(pending: &[(String, String)]) -> Option<String> {
+    pending
+        .iter()
+        .rev()
+        .find(|(_, name)| super::terminal_link::QUESTION_TOOLS.contains(&name.as_str()))
+        .or_else(|| pending.last())
+        .map(|(_, name)| name.clone())
+}
+
+/// What a main-thread `user` entry does to the turn: `Some(true)` it starts
+/// or continues one (a prompt, a tool result, a background task's
+/// `<task-notification>`, a hook's feedback), `Some(false)` it ends it (an
+/// interruption), `None` it says nothing (a slash command's echo or output,
+/// a compaction summary, an empty entry).
+fn user_entry_opens_turn(text: &str, other_blocks: bool, compact_summary: bool) -> Option<bool> {
+    let t = text.trim_start();
+    if t.starts_with("[Request interrupted") {
+        return Some(false);
+    }
+    if other_blocks {
+        return Some(true);
+    }
+    if compact_summary
+        || t.is_empty()
+        || t.starts_with("<command-")
+        || t.starts_with("<local-command")
+        || t.starts_with("<system-reminder>")
+    {
+        return None;
+    }
+    Some(true)
 }
 
 // ============================================================================
@@ -431,16 +484,53 @@ pub struct LiveEntry {
     pub name_source: Option<String>,
     #[serde(default)]
     pub status: String,
+    /// With `status: "waiting"` (recent Claude Code): what it waits on —
+    /// `permission prompt`, `input needed`, `dialog open`…
+    #[serde(default)]
+    pub waiting_for: Option<String>,
     #[serde(default)]
     pub updated_at: Option<i64>,
 }
 
+/// The registry's `waitingFor` when the user opened a dialog themselves (a
+/// slash command's panel) — not something the agent asks.
+pub const WAITING_FOR_DIALOG: &str = "dialog open";
+
 impl LiveEntry {
+    /// The state from the registry alone. Prefer [`Self::state_with`].
     pub fn state(&self) -> AgentState {
+        self.state_with(None)
+    }
+
+    /// The state, the registry's `status` corrected by what the transcript
+    /// says of the main turn (`turn_ended`, see `TranscriptSummary`).
+    ///
+    /// Claude Code writes `busy` while the turn runs *or* while a sub-agent,
+    /// workflow or teammate runs — a background one included, which keeps
+    /// going after the turn ended and Claude is waiting for you. Only the
+    /// transcript tells the two apart: its last main-thread response ended
+    /// without a tool call. `waiting` (a permission prompt, a question, a
+    /// dialog) is a turn stopped on you: still running.
+    pub fn state_with(&self, turn_ended: Option<bool>) -> AgentState {
         match self.status.as_str() {
             "idle" => AgentState::Waiting,
+            "busy" if turn_ended == Some(true) => AgentState::Waiting,
+            // A panel the user opened between two turns.
+            "waiting" if self.waiting_for.as_deref() == Some(WAITING_FOR_DIALOG) && turn_ended != Some(false) => {
+                AgentState::Waiting
+            }
             _ => AgentState::Running,
         }
+    }
+
+    /// What the agent says it waits on you for, when it does
+    /// (`status: "waiting"`), a dialog the user opened aside.
+    pub fn waiting_on_user(&self) -> Option<&str> {
+        if self.status != "waiting" {
+            return None;
+        }
+        let what = self.waiting_for.as_deref().map(str::trim).filter(|w| !w.is_empty()).unwrap_or("permission prompt");
+        (what != WAITING_FOR_DIALOG).then_some(what)
     }
 
     /// `procStart` in epoch seconds, when the entry carries one we can read.
@@ -569,7 +659,7 @@ pub fn build_session(
         .clone()
         .or_else(|| live.map(|l| l.cwd.clone()))
         .unwrap_or_default();
-    let state = live.map(|l| l.state()).unwrap_or(AgentState::Stopped);
+    let state = live.map(|l| l.state_with(summary.turn_ended)).unwrap_or(AgentState::Stopped);
     let file_mtime = if entry.mtime_ms > 0 {
         Some(entry.mtime())
     } else {
@@ -1026,6 +1116,81 @@ mod tests {
         };
         assert_eq!(e2.state(), AgentState::Waiting);
         assert_eq!(e2.custom_name(), Some("my agent"));
+    }
+
+    #[test]
+    fn the_transcript_tells_when_the_main_turn_is_over() {
+        let user = |content: &str| {
+            format!(r#"{{"type":"user","isSidechain":false,"message":{{"role":"user","content":{}}}}}"#, content)
+        };
+        let assistant = |stop: &str, content: &str| {
+            format!(
+                r#"{{"type":"assistant","isSidechain":false,"message":{{"id":"m","role":"assistant","stop_reason":{},"content":{}}}}}"#,
+                stop, content
+            )
+        };
+        let mut s = TranscriptSummary::default();
+        assert_eq!(s.turn_ended, None);
+        update_summary(&mut s, &user(r#""go""#));
+        assert_eq!(s.turn_ended, Some(false));
+        // A background shell launched: its result comes back at once, the
+        // turn goes on.
+        update_summary(&mut s, &assistant(r#""tool_use""#, r#"[{"type":"tool_use","id":"t1","name":"Bash","input":{"run_in_background":true}}]"#));
+        update_summary(&mut s, &user(r#"[{"type":"tool_result","tool_use_id":"t1","content":"Command running in background"}]"#));
+        assert_eq!(s.turn_ended, Some(false));
+        // Streamed before its stop reason is known: still under way.
+        update_summary(&mut s, &assistant("null", r#"[{"type":"thinking","thinking":"x"}]"#));
+        assert_eq!(s.turn_ended, Some(false));
+        update_summary(&mut s, &assistant(r#""end_turn""#, r#"[{"type":"text","text":"Shall I go on?"}]"#));
+        assert_eq!(s.turn_ended, Some(true));
+        // A sub-agent's lines and a slash command's output change nothing.
+        update_summary(&mut s, r#"{"type":"assistant","isSidechain":true,"message":{"role":"assistant","stop_reason":"tool_use","content":[{"type":"tool_use","id":"s1","name":"Read","input":{}}]}}"#);
+        update_summary(&mut s, &user(r#""<local-command-stdout>Total cost: $1</local-command-stdout>""#));
+        assert_eq!(s.turn_ended, Some(true));
+        // The background task reports: a new turn.
+        update_summary(&mut s, &user(r#""<task-notification>\n<task-id>b1</task-id>\n</task-notification>""#));
+        assert_eq!(s.turn_ended, Some(false));
+        // Interrupted: over, even with a call left without its result.
+        update_summary(&mut s, &assistant(r#""tool_use""#, r#"[{"type":"tool_use","id":"t2","name":"Edit","input":{}}]"#));
+        update_summary(&mut s, &user(r#"[{"type":"text","text":"[Request interrupted by user for tool use]"}]"#));
+        assert_eq!(s.turn_ended, Some(true));
+        // A prompt of a screenshot alone is a prompt.
+        update_summary(&mut s, &user(r#"[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA"}}]"#));
+        assert_eq!(s.turn_ended, Some(false));
+    }
+
+    #[test]
+    fn a_busy_registry_is_corrected_by_the_transcript() {
+        let entry = |status: &str, waiting_for: Option<&str>| LiveEntry {
+            pid: 1,
+            session_id: "s".into(),
+            cwd: String::new(),
+            started_at: None,
+            version: None,
+            kind: None,
+            proc_start: None,
+            name: None,
+            name_source: None,
+            status: status.into(),
+            waiting_for: waiting_for.map(Into::into),
+            updated_at: None,
+        };
+        // `busy` because a background sub-agent runs, the turn over.
+        assert_eq!(entry("busy", None).state_with(Some(true)), AgentState::Waiting);
+        assert_eq!(entry("busy", None).state_with(Some(false)), AgentState::Running);
+        assert_eq!(entry("busy", None).state_with(None), AgentState::Running);
+        assert_eq!(entry("idle", None).state_with(Some(false)), AgentState::Waiting);
+        // Stopped on a prompt: in the turn, waiting on you.
+        let prompt = entry("waiting", Some("permission prompt"));
+        assert_eq!(prompt.state_with(Some(false)), AgentState::Running);
+        assert_eq!(prompt.waiting_on_user(), Some("permission prompt"));
+        assert_eq!(entry("waiting", None).waiting_on_user(), Some("permission prompt"));
+        // A panel the user opened is not the agent asking.
+        let panel = entry("waiting", Some("dialog open"));
+        assert_eq!(panel.waiting_on_user(), None);
+        assert_eq!(panel.state_with(Some(true)), AgentState::Waiting);
+        assert_eq!(panel.state_with(Some(false)), AgentState::Running);
+        assert_eq!(entry("busy", None).waiting_on_user(), None);
     }
 
     #[test]
