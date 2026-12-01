@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   Check,
@@ -107,6 +107,8 @@ interface AgentViewProps {
   /** The pane is the one in front (active leaf of the active tab). */
   active: boolean;
   onShowTerminal: () => void;
+  /** The pane's own actions (split, dock, close…), at the end of the header: one bar, not two. */
+  paneActions?: ReactNode;
 }
 
 const NO_AGENTS: { name: string; description: string }[] = [];
@@ -169,7 +171,7 @@ function formatElapsed(s: number): string {
  * written, tool calls show as they run, permission requests come as cards —
  * and a composer. See `agentView.ts` for the two modes of a pane.
  */
-export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }: AgentViewProps) {
+export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, paneActions }: AgentViewProps) {
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const background = useAppStore((s) => s.settings?.terminal?.agentViewBackground ?? 'terminal');
   const font = useAppStore((s) => s.settings?.terminal?.agentViewFont ?? 'interface');
@@ -327,8 +329,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
             } as React.CSSProperties
           }
         >
-          {/* Header. The pane's floating actions sit over its right end. */}
-          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/50 pr-44 pl-3 text-xs">
+          {/* Header: the view's controls, then the pane's (split, dock, close). */}
+          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/50 pr-1.5 pl-3 text-xs">
             <AgentProviderIcon provider="claude-code" plain />
             <span className="font-medium text-foreground">Claude</span>
             {state?.model && <span className="truncate font-mono text-xs text-faint">{state.model}</span>}
@@ -362,7 +364,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
               type="button"
               onClick={() => patchTerminalSettings({ agentViewStatusBar: !statusBarOn })}
               className={cn(
-                'grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent hover:text-foreground',
+                'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-muted hover:text-foreground',
                 statusBarOn ? 'text-primary' : 'text-muted-foreground',
               )}
               title={statusBarOn ? 'Hide the status bar (context, model, effort…)' : 'Show the status bar (context, model, effort…)'}
@@ -374,7 +376,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
               type="button"
               onClick={() => (narrowPane ? setOverlayOpen((o) => !o) : togglePanel())}
               className={cn(
-                'grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent hover:text-foreground',
+                'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-muted hover:text-foreground',
                 showPanel ? 'text-primary' : 'text-muted-foreground',
               )}
               title={showPanel ? 'Hide the session panel' : 'Show the session panel'}
@@ -385,12 +387,15 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
             <button
               type="button"
               onClick={onShowTerminal}
-              className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
               title={`Continue this session in the terminal${viewCombo ? ` (${viewCombo})` : ''}`}
             >
               <SquareTerminal className="size-3.5" />
               Terminal
             </button>
+            {paneActions && (
+              <div className="flex shrink-0 items-center gap-0.5 border-l border-border/60 pl-1.5">{paneActions}</div>
+            )}
           </div>
 
           <div className="relative flex min-h-0 flex-1" style={zoom !== 1 ? { zoom } : undefined}>
@@ -575,7 +580,7 @@ function ViewOptions({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="ml-auto grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:text-primary"
+          className="ml-auto grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground data-[state=open]:text-primary"
           title="View options"
           aria-label="View options"
         >

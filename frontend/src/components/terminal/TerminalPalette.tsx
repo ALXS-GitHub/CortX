@@ -1,33 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import {
-  AppWindow,
-  Columns2,
-  Copy,
-  CopyPlus,
-  Eraser,
-  FolderOpen,
-  Globe,
-  Hash,
-  History,
-  Maximize2,
-  Minimize2,
-  Bot,
-  Inbox,
-  LayoutGrid,
-  PanelLeft,
-  Pencil,
-  Plus,
-  Rocket,
-  Rows2,
-  Save,
-  Search,
-  Settings2,
-  SquareArrowOutDownLeft,
-  SwatchBook,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { AppWindow, Bot, Columns2, Copy, CopyPlus, Eraser, FolderOpen, Globe, Hash, History, Inbox, LayoutGrid, Maximize2, MessagesSquare, Minimize2, PanelLeft, Pencil, Plus, Rocket, Rows2, Save, Search, Settings2, SquareArrowOutDownLeft, SwatchBook, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   CommandDialog,
   CommandEmpty,
@@ -245,6 +217,14 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
               <Bot />
               New agent
               <Hint>{combo('tab.newAgent')}</Hint>
+            </CommandItem>
+            <CommandItem
+              value="claude gui mode here this pane conversation view agent terminal switch"
+              onSelect={() => run(() => void runAction('agent.view'))}
+            >
+              <MessagesSquare />
+              Claude here, in GUI mode (or back to the terminal)
+              <Hint>{combo('agent.view')}</Hint>
             </CommandItem>
             <CommandItem value="next agent needs you waiting inbox attention" onSelect={() => run(() => void runAction('agents.next'))}>
               <Inbox />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Columns2, Maximize2, MessagesSquare, Minimize2, PanelBottom, RotateCcw, Rows2, SquareTerminal, X } from 'lucide-react';
+import { Columns2, Maximize2, MessagesSquare, Minimize2, PanelBottom, RotateCcw, Rows2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -148,6 +148,42 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
 
   const combo = (id: KeybindingActionId) => comboLabelFor(id, keybindings);
 
+  const paneActions = (
+    <>
+      {maximized && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            toggleMaximizeLeaf(tab.id, null);
+          }}
+          className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
+          title={withCombo('Restore layout', combo('pane.maximize'))}
+        >
+          <Minimize2 className="size-3.5" />
+          Restore layout
+        </button>
+      )}
+      <PaneAction label={withCombo('Split right', combo('pane.splitRight'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'horizontal')}>
+        <Columns2 className="size-3.5" />
+      </PaneAction>
+      <PaneAction label={withCombo('Split down', combo('pane.splitDown'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'vertical')}>
+        <Rows2 className="size-3.5" />
+      </PaneAction>
+      {multi && !maximized && (
+        <PaneAction label={withCombo('Maximize pane', combo('pane.maximize'))} onClick={() => toggleMaximizeLeaf(tab.id, leaf.id)}>
+          <Maximize2 className="size-3.5" />
+        </PaneAction>
+      )}
+      <PaneAction label="Send to dock" onClick={() => sendLeafToDock(leaf.terminalId)}>
+        <PanelBottom className="size-3.5" />
+      </PaneAction>
+      <PaneAction label={withCombo('Close', combo('tab.close'))} danger onClick={() => closeLeaf(leaf.terminalId)}>
+        <X className="size-3.5" />
+      </PaneAction>
+    </>
+  );
+
   return (
     <div
       data-terminal-id={leaf.terminalId}
@@ -195,56 +231,32 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
           sessionId={leaf.agentSession ?? null}
           active={focused}
           onShowTerminal={() => toggleAgentView(leaf.terminalId)}
+          paneActions={paneActions}
         />
       )}
 
-      {/* Floating actions */}
-      <div
-        className={cn(
-          'glass absolute right-3 top-2 z-20 flex items-center gap-0.5 rounded-md border border-border p-0.5 shadow-sm transition-opacity',
-          (multi && isActiveLeaf) || maximized ? 'opacity-100' : 'opacity-0 focus-within:opacity-100 group-hover/leaf:opacity-100'
-        )}
-      >
-        {maximized && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleMaximizeLeaf(tab.id, null);
-            }}
-            className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-            title={withCombo('Restore layout', combo('pane.maximize'))}
-          >
-            <Minimize2 className="size-3.5" />
-            Restore layout
-          </button>
-        )}
-        {canSwitch && (
-          <PaneAction
-            label={withCombo(agentView ? 'Continue in the terminal (TUI)' : 'Continue in the GUI mode', combo('agent.view'))}
-            onClick={() => toggleAgentView(leaf.terminalId)}
-          >
-            {agentView ? <SquareTerminal className="size-3.5" /> : <MessagesSquare className="size-3.5" />}
-          </PaneAction>
-        )}
-        <PaneAction label={withCombo('Split right', combo('pane.splitRight'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'horizontal')}>
-          <Columns2 className="size-3.5" />
-        </PaneAction>
-        <PaneAction label={withCombo('Split down', combo('pane.splitDown'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'vertical')}>
-          <Rows2 className="size-3.5" />
-        </PaneAction>
-        {multi && !maximized && (
-          <PaneAction label={withCombo('Maximize pane', combo('pane.maximize'))} onClick={() => toggleMaximizeLeaf(tab.id, leaf.id)}>
-            <Maximize2 className="size-3.5" />
-          </PaneAction>
-        )}
-        <PaneAction label="Send to dock" onClick={() => sendLeafToDock(leaf.terminalId)}>
-          <PanelBottom className="size-3.5" />
-        </PaneAction>
-        <PaneAction label={withCombo('Close', combo('tab.close'))} danger onClick={() => closeLeaf(leaf.terminalId)}>
-          <X className="size-3.5" />
-        </PaneAction>
-      </div>
+      {/* Floating actions — in GUI mode, at the end of the view's own
+          header instead (one bar, not two side by side). */}
+      {!agentView && (
+        <div
+          className={cn(
+            'glass absolute right-3 top-2 z-20 flex items-center gap-0.5 rounded-md border border-border p-0.5 shadow-sm transition-opacity',
+            (multi && isActiveLeaf) || maximized ? 'opacity-100' : 'opacity-0 focus-within:opacity-100 group-hover/leaf:opacity-100'
+          )}
+        >
+          {/* Claude in this pane, as a conversation: the agent running in
+              the terminal resumed in GUI mode, or a new one when there is none. */}
+          {(canSwitch || !agent) && (
+            <PaneAction
+              label={withCombo(canSwitch ? 'Continue in the GUI mode' : 'Claude here, in GUI mode', combo('agent.view'))}
+              onClick={() => toggleAgentView(leaf.terminalId)}
+            >
+              <MessagesSquare className="size-3.5" />
+            </PaneAction>
+          )}
+          {paneActions}
+        </div>
+      )}
     </div>
   );
 }
