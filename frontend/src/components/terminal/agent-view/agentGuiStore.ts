@@ -406,6 +406,17 @@ export async function sendQueuedNow(key: string, uuid: string) {
   );
 }
 
+/** Files matching what follows an `@` (Claude Code's own fuzzy search, as its TUI shows). */
+export async function fileSuggestions(key: string, query: string): Promise<string[]> {
+  if (!(await ensureRunning(key))) return [];
+  const answer = await sendControl(key, 'file_suggestions', { query });
+  const list = (answer.response as { suggestions?: unknown } | undefined)?.suggestions;
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((x) => (x && typeof x === 'object' ? (x as { path?: unknown }).path : null))
+    .filter((p): p is string => typeof p === 'string');
+}
+
 /** Stop the current turn (the SDK's interrupt). */
 export async function interruptPaneAgent(key: string) {
   const pane = useAgentGuiStore.getState().panes[key];

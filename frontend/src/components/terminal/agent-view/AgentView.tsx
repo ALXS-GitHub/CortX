@@ -84,6 +84,8 @@ interface AgentViewProps {
   onShowTerminal: () => void;
 }
 
+const NO_AGENTS: { name: string; description: string }[] = [];
+
 const WIDTH_CLASS: Record<string, string> = {
   narrow: 'max-w-3xl',
   wide: 'max-w-5xl',
@@ -467,6 +469,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                 commands={slashItems}
                 onPanel={setNativePanel}
                 queued={state?.queue.length ?? 0}
+                agents={state?.agents ?? NO_AGENTS}
                 onTakeBackQueue={async () => {
                   const texts: string[] = [];
                   for (const q of useAgentGuiStore.getState().panes[terminalId]?.state.queue ?? []) {

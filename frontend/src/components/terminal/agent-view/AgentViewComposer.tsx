@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, FileText, Image as ImageIcon, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Paperclip, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { cn } from '@/lib/utils';
@@ -7,7 +7,8 @@ import { AGENT_PROMPT_EVENTS, attachmentOf, draftOf, saveClipboardImage, saveDra
 import { imageMarker, visibleAttachments } from '../agentPromptParts';
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
 import { matchCommands, panelOf, type NativePanel, type SlashItem } from './slashCommands';
-import { interruptPaneAgent, sendPanePrompt } from './agentGuiStore';
+import { applyMention, mentionAt, mentionItems, type MentionItem } from './mentions';
+import { fileSuggestions, interruptPaneAgent, sendPanePrompt } from './agentGuiStore';
 
 export interface AgentViewComposerHandle {
   focus: () => void;
@@ -29,6 +30,8 @@ interface AgentViewComposerProps {
   onPanel: (panel: NativePanel) => void;
   /** Prompts waiting in the agent's queue (↑ on an empty field takes them back). */
   queued: number;
+  /** The agent's sub-agents, for `@agent-…`. */
+  agents: { name: string; description: string }[];
   /** Take the queued prompts back: their text, one per line (null: none could be). */
   onTakeBackQueue: () => Promise<string | null>;
   /** Under the field: the model, the permission mode… */
@@ -47,7 +50,7 @@ const sentHistory = new Map<string, string[]>();
  * `/` opens the agent's own slash commands.
  */
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, status },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status },
   ref
 ) {
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
@@ -184,7 +187,68 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
 
   const pending = draft.text.trim() !== '' || draft.attachments.length > 0;
 
+  // `@`: files and folders (Claude Code's own search), and sub-agents.
+  const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
+  const [mentionList, setMentionList] = useState<MentionItem[]>([]);
+  const [mpick, setMpick] = useState(0);
+  const mentionListRef = useRef<HTMLDivElement>(null);
+  const trackMention = (field: HTMLTextAreaElement) => {
+    const next = field.selectionStart === field.selectionEnd ? mentionAt(field.value, field.selectionStart) : null;
+    setMention((prev) => (prev?.start === next?.start && prev?.query === next?.query ? prev : next));
+  };
+  useEffect(() => {
+    if (!mention) {
+      setMentionList([]);
+      return;
+    }
+    let alive = true;
+    const query = mention.query;
+    const timer = window.setTimeout(() => {
+      void fileSuggestions(terminalId, query).then((files) => {
+        if (!alive) return;
+        setMentionList(mentionItems(query, files.slice(0, 60), agents));
+        setMpick(0);
+      });
+    }, 120);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [mention, terminalId, agents]);
+  useEffect(() => {
+    mentionListRef.current?.querySelector<HTMLElement>(`[data-index="${mpick}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [mpick]);
+  const chooseMention = (item: MentionItem) => {
+    const field = fieldRef.current;
+    if (!field || !mention) return;
+    const { text, caret } = applyMention(field.value, field.selectionStart, mention.start, item);
+    setDraft((d) => ({ ...d, text }));
+    requestAnimationFrame(() => {
+      field.focus();
+      field.setSelectionRange(caret, caret);
+      trackMention(field);
+    });
+  };
+  const mentionOpen = mention !== null && mentionList.length > 0;
+
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMpick((i) => (i + (e.key === 'ArrowDown' ? 1 : mentionList.length - 1)) % mentionList.length);
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey)) {
+        e.preventDefault();
+        chooseMention(mentionList[mpick]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setMention(null);
+        return;
+      }
+    }
     if (e.nativeEvent.isComposing) return;
     if (matches.length > 0) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -325,6 +389,43 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           ))}
         </div>
       )}
+      {mentionOpen && (
+        <div
+          ref={mentionListRef}
+          role="listbox"
+          aria-label="Files and agents"
+          className="mx-2 mt-2 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-pop [scrollbar-width:thin]"
+        >
+          {mentionList.map((it, i) => (
+            <button
+              key={`${it.kind}:${it.value}`}
+              type="button"
+              role="option"
+              aria-selected={i === mpick}
+              data-index={i}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseEnter={() => setMpick(i)}
+              onClick={() => chooseMention(it)}
+              className={cn(
+                'flex w-full items-center gap-2 rounded-sm px-3 py-1.5 text-left text-xs',
+                i === mpick ? 'bg-accent text-foreground' : 'text-muted-foreground'
+              )}
+            >
+              {it.kind === 'folder' ? (
+                <Folder className="size-3.5 shrink-0 text-accent-text" />
+              ) : it.kind === 'agent' ? (
+                <Bot className="size-3.5 shrink-0 text-accent-text" />
+              ) : (
+                <FileText className="size-3.5 shrink-0" />
+              )}
+              <span className="min-w-0 truncate font-mono text-foreground" title={it.label}>
+                {it.label}
+              </span>
+              {it.detail && <span className="min-w-0 flex-1 truncate">{it.detail}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       {matches.length > 0 && (
         <div
           ref={listRef}
@@ -366,7 +467,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         onChange={(e) => {
           recall.current = -1;
           setDraft((d) => ({ ...d, text: e.target.value }));
+          trackMention(e.target);
         }}
+        onSelect={(e) => trackMention(e.currentTarget)}
+        onBlur={() => setMention(null)}
         onKeyDown={onKeyDown}
         onPaste={(e) => void onPaste(e)}
         className="block max-h-[33vh] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed"
