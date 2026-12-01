@@ -1,0 +1,28 @@
+/*
+ * Streamdown's overlays — a table or a diagram shown full screen, and the
+ * confirmation before a link opens — paint with `--background`, which is
+ * see-through in a Terminal window over a wallpaper: the conversation showed
+ * through them and they spread over the sidebar unmasked. An opaque surface,
+ * above every pane and the window's chrome.
+ */
+[data-streamdown='table-fullscreen'],
+[data-streamdown='mermaid-fullscreen'] {
+  z-index: 200 !important;
+  background: var(--popover) !important;
+  color: var(--popover-foreground);
+}
+
+[data-streamdown='table-fullscreen'] {
+  padding: 1.5rem;
+}
+
+[data-streamdown='link-safety-modal'] {
+  z-index: 200 !important;
+  background: color-mix(in oklab, var(--popover) 65%, transparent) !important;
+  backdrop-filter: blur(8px);
+}
+
+[data-streamdown='link-safety-modal'] > div {
+  background: var(--popover) !important;
+  color: var(--popover-foreground);
+}

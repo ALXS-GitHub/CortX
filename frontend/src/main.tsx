@@ -13,6 +13,7 @@ import './styles/terminal-input.css'
 import './styles/code-text.css'
 // The agent view's surface colours (Settings > Agents > Agent view colours).
 import './styles/agent-view-surfaces.css'
+import './styles/streamdown-overlays.css'
 import App from './App.tsx'
 import { TerminalWindow } from './windows/TerminalWindow.tsx'
 
