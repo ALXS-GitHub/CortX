@@ -7,6 +7,7 @@ import {
   FileCode,
   FolderKanban,
   FolderOpen,
+  Info,
   Play,
   ScrollText,
   Settings as SettingsIcon,
@@ -57,6 +58,7 @@ export function buildEntities(store: Store): CommandEntity[] {
     { view: 'aliases', label: 'Go to Shell Config', icon: SquareTerminal },
     { view: 'apps', label: 'Go to Apps', icon: AppWindow },
     { view: 'settings', label: 'Go to Settings', icon: SettingsIcon },
+    { view: 'info', label: 'Go to Info (guide, changelog)', icon: Info },
   ];
   for (const { view, label, icon } of navItems) {
     entities.push({

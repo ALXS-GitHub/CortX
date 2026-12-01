@@ -38,6 +38,7 @@ import {
   Terminal,
   Trash2,
   Upload,
+  Info,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/stores/appStore';
@@ -854,6 +855,13 @@ export function Settings() {
         onQueryChange={setQuery}
         renderPage={renderPage}
         renderPageAction={(id) => <TerminalPageAction page={id} title={titleOf(id)} />}
+        footer={
+          // Info stays discreet: the guide and the changelog open from here (and the palette).
+          <button type="button" className="zn-nav text-muted-foreground" onClick={() => useAppStore.getState().setCurrentView('info')}>
+            <Info className="size-4 shrink-0" />
+            <span className="truncate">Guide &amp; changelog</span>
+          </button>
+        }
       />
 
       <TagDefinitionManager open={showTagManager} onOpenChange={setShowTagManager} />

@@ -1,3 +1,4 @@
+import { InfoView } from '@/views/InfoView';
 import { useEffect, useState } from 'react';
 import { listen } from '@tauri-apps/api/event';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -133,6 +134,8 @@ function App() {
         return <UtilitiesView />;
       case 'agents':
         return <AgentsView />;
+      case 'info':
+        return <InfoView />;
       case 'dashboard':
       default:
         return <Dashboard />;

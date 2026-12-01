@@ -1,0 +1,3 @@
+# CortX guide
+
+Being written.

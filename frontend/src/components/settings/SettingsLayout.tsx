@@ -32,6 +32,8 @@ export interface SettingsLayoutProps {
   searchRef?: Ref<HTMLInputElement>;
   searchPlaceholder?: string;
   className?: string;
+  /** Under the pages list (a discreet link, such as Info). */
+  footer?: ReactNode;
 }
 
 export function SettingsLayout({
@@ -45,6 +47,7 @@ export function SettingsLayout({
   searchRef,
   searchPlaceholder = 'Search settings…',
   className,
+  footer,
 }: SettingsLayoutProps) {
   const searching = query.trim() !== '';
   const hits = useMemo(() => searchSettings(pages, query), [pages, query]);
@@ -117,6 +120,7 @@ export function SettingsLayout({
             })}
           </ul>
         </nav>
+        {footer && <div className="shrink-0 border-t border-border px-3 py-2">{footer}</div>}
       </aside>
 
       <div ref={scrollRef} className="settings-sections min-h-0 min-w-0 flex-1 overflow-y-auto">
