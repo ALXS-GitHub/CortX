@@ -40,8 +40,11 @@ use tauri::{AppHandle, Emitter};
 /// session starts in the mode asked for, and the view's permission menu can
 /// switch it to Bypass later — which Claude Code refuses otherwise
 /// ("the session was not launched with --dangerously-skip-permissions").
+///
+/// `--replay-user-messages`: each prompt comes back with the uuid Claude Code
+/// gave it — the id of its file checkpoint, and where a rewind stops.
 const STREAM_JSON_FLAGS: &str =
-    "--output-format stream-json --verbose --input-format stream-json --include-partial-messages --permission-prompt-tool stdio --allow-dangerously-skip-permissions";
+    "--output-format stream-json --verbose --input-format stream-json --include-partial-messages --permission-prompt-tool stdio --allow-dangerously-skip-permissions --replay-user-messages";
 
 struct GuiProcess {
     generation: u64,
@@ -274,6 +277,19 @@ fn valid_session_id(id: &str) -> bool {
 /// The command line for a pane: the user's command, the stream-json flags,
 /// and the session to resume.
 pub fn command_line(command: &str, resume: Option<&str>, permission_mode: Option<&str>) -> Result<String, String> {
+    command_line_at(command, resume, None, permission_mode)
+}
+
+/// [`command_line`], resumed up to a message of the session (`resume_at`,
+/// an assistant message's uuid) in a new session that branches off there
+/// (`--fork-session`): what rewinding the conversation, or editing a prompt,
+/// starts (CORT-62). The session it branches from stays as it was.
+pub fn command_line_at(
+    command: &str,
+    resume: Option<&str>,
+    resume_at: Option<&str>,
+    permission_mode: Option<&str>,
+) -> Result<String, String> {
     let base = command.trim();
     if base.is_empty() {
         return Err("No command to start the agent with".into());
@@ -296,6 +312,14 @@ pub fn command_line(command: &str, resume: Option<&str>, permission_mode: Option
         }
         line.push_str(" --resume ");
         line.push_str(id);
+        if let Some(at) = resume_at.map(str::trim).filter(|s| !s.is_empty()) {
+            if !valid_session_id(at) {
+                return Err(format!("Not a message id: {}", at));
+            }
+            line.push_str(" --resume-session-at ");
+            line.push_str(at);
+            line.push_str(" --fork-session");
+        }
     }
     Ok(line)
 }
@@ -390,6 +414,7 @@ pub fn agent_gui_start(
     command: String,
     resume: Option<String>,
     permission_mode: Option<String>,
+    resume_at: Option<String>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
@@ -412,7 +437,9 @@ pub fn agent_gui_start(
             .find(|a| a.name == name && a.alias_type == "function" && !a.command.contains('\n'))
             .map(|a| a.command.clone())
     });
-    let line = command_line(&command, resume.as_deref(), permission_mode.as_deref())?;
+    // Resuming up to a message only makes sense with the session it is in.
+    let resume_at = resume_at.filter(|_| resume.is_some());
+    let line = command_line_at(&command, resume.as_deref(), resume_at.as_deref(), permission_mode.as_deref())?;
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
         cmd.current_dir(&cwd);
@@ -428,6 +455,9 @@ pub fn agent_gui_start(
     let base_path = std::env::var("PATH").unwrap_or_default();
     cmd.env("PATH", cortx_core::command_builder::run_path(&cwd, &base_path));
     cmd.env("CORTX_AGENT_GUI", "1");
+    // File checkpoints, as Claude Code's TUI keeps them: what lets the view
+    // restore the code to before a prompt (`rewind_files`).
+    cmd.env("CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING", "true");
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = cmd
@@ -617,6 +647,19 @@ pub fn agent_gui_git_branch(cwd: String) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn command_line_resumes_up_to_a_message_in_a_branch() {
+        let id = "aaaa1111-0000-4000-8000-000000000001";
+        let at = "bbbb2222-0000-4000-8000-000000000002";
+        assert_eq!(
+            command_line_at("claude", Some(id), Some(at), None).unwrap(),
+            format!("claude {} --resume {} --resume-session-at {} --fork-session", STREAM_JSON_FLAGS, id, at)
+        );
+        // Without a session to resume, there is nothing to stop in.
+        assert_eq!(command_line_at("claude", None, Some(at), None).unwrap(), format!("claude {}", STREAM_JSON_FLAGS));
+        assert!(command_line_at("claude", Some(id), Some("x; y"), None).is_err());
+    }
 
     #[test]
     fn launch_mode_reads_the_command_line() {

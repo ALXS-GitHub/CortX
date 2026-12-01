@@ -49,6 +49,8 @@ export type Turn =
       /** Images known only as "an image" (too big, another provider). */
       images: number;
       command: { name: string; args: string } | null;
+      /** Its transcript uuid: its file checkpoint, for a rewind of the code. */
+      uuid?: string;
     }
   | { kind: 'notice'; id: string; timestamp: string; text: string }
   | { kind: 'assistant'; id: string; timestamp: string; blocks: Block[] };
@@ -125,7 +127,7 @@ function userTurn(m: AgentMessage): Turn | null {
   }
   const text = kept.join('\n').replace(IMAGE_MARKER_RE, '').trim();
   if (!text && images === 0 && pictures.length === 0) return null;
-  return { kind: 'user', id: m.id, timestamp: m.timestamp, text, pictures, images, command: null };
+  return { kind: 'user', id: m.id, timestamp: m.timestamp, text, pictures, images, command: null, uuid: m.uuid };
 }
 
 /** Build the turns of a conversation from its messages (chronological). */

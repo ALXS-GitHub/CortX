@@ -38,6 +38,7 @@ import type { AgentPhase } from '../agentPhase';
 import { Group, SelectField, SettingField, SliderField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { BLUR_KEY, SURFACES, surfaceSetting } from '../agent-view/surfaces';
+import { STATUS_ITEMS, statusItemsOf } from '../agent-view/statusItems';
 import type { TerminalSettingKey } from './terminalDefaults';
 
 type ColorSetting = 'agentColorWorking' | 'agentColorNeedsYou' | 'agentColorDone' | 'agentColorIdle';
@@ -66,6 +67,7 @@ function Dimmed({ off, children }: { off: boolean; children: ReactNode }) {
 
 export function AgentSettingsSection() {
   const { terminal, patch } = useTerminalSettings();
+  const statusItems = statusItemsOf(terminal?.agentViewStatusItems);
   const off = !terminal;
   const tileInfo = resolveGridTileInfo(terminal);
   const keepSize = terminal?.gridTilesKeepSize ?? true;
@@ -213,6 +215,34 @@ export function AgentSettingsSection() {
               ]}
             />
           </Dimmed>
+        </SettingField>
+        <SwitchField
+          k="agentViewStatusBar"
+          id="agent-view-status-bar"
+          label="Status bar under the composer"
+          hint="Context used, model, effort, permission mode… each one a control. Also from the gauge button in the view's header."
+          checked={terminal?.agentViewStatusBar ?? true}
+          onChange={(v) => patch({ agentViewStatusBar: v })}
+          disabled={off}
+        />
+        <SettingField k="agentViewStatusItems" label="It shows" indent disabled={off || terminal?.agentViewStatusBar === false}>
+          <div className="flex max-w-md flex-wrap gap-x-4 gap-y-1.5">
+            {STATUS_ITEMS.map((it) => {
+              const on = statusItems.includes(it.id);
+              return (
+                <label key={it.id} className="inline-flex items-center gap-1.5 text-xs">
+                  <Checkbox
+                    checked={on}
+                    disabled={off || terminal?.agentViewStatusBar === false}
+                    onCheckedChange={(v) =>
+                      patch({ agentViewStatusItems: STATUS_ITEMS.map((x) => x.id).filter((id) => (id === it.id ? v === true : statusItems.includes(id))) })
+                    }
+                  />
+                  {it.label}
+                </label>
+              );
+            })}
+          </div>
         </SettingField>
         <SectionNote>
           Switch a pane between the TUI and the GUI with its button or Ctrl+Shift+M. Zoom one conversation with Ctrl + =

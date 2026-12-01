@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, Check, Loader2, Minus, PanelRight, Plus, RotateCcw, SlidersHorizontal, Sparkles, SquareTerminal, TriangleAlert } from 'lucide-react';
+import { ArrowDown, Check, Gauge, Loader2, Minus, PanelRight, Plus, RotateCcw, SlidersHorizontal, Sparkles, SquareTerminal, TriangleAlert } from 'lucide-react';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -13,7 +13,22 @@ import { AGENT_VIEW_FOCUS_EVENT } from './paneMode';
 import { AgentViewComposer, type AgentViewComposerHandle } from './AgentViewComposer';
 import { PermissionCard } from './AgentViewPrompt';
 import { ConversationTurns } from './ConversationTurns';
-import { ensurePaneAgent, setPanePermissionMode, startPaneAgent, useAgentGuiStore } from './agentGuiStore';
+import {
+  editPrompt,
+  ensurePaneAgent,
+  rewindPrompt,
+  setPanePermissionMode,
+  startPaneAgent,
+  useAgentGuiStore,
+} from './agentGuiStore';
+import { setComposerText, TurnActionsContext, type TurnActions } from './turnActions';
+import { allCommands, type NativePanel } from './slashCommands';
+import { NativePanelView } from './NativePanels';
+import { StatusBar } from './StatusBar';
+import { statusItemsOf } from './statusItems';
+import type { RewindMode } from './rewind';
+import { ask } from '@tauri-apps/plugin-dialog';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { visibleMessages } from './streamJson';
 import { surfaceStyle } from './surfaces';
 import { ImageLightbox } from './AgentImages';
@@ -163,6 +178,45 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
           : 'Working');
 
   const composerRef = useRef<AgentViewComposerHandle>(null);
+
+  // `/mcp`, `/model`, `/context`…: the view's own panels (`NativePanels.tsx`).
+  const [nativePanel, setNativePanel] = useState<NativePanel | null>(null);
+  const agentCommands = state?.commands;
+  const agentCommandNames = state?.slashCommands;
+  const slashItems = useMemo(
+    () => allCommands(agentCommands && agentCommands.length > 0 ? agentCommands : (agentCommandNames ?? []).map((name) => ({ name }))),
+    [agentCommands, agentCommandNames],
+  );
+  // The line under the composer (Settings > Agents > Agent view, or the header's button).
+  const statusBarOn = useAppStore((s) => s.settings?.terminal?.agentViewStatusBar ?? true);
+  const statusItemsSetting = useAppStore((s) => s.settings?.terminal?.agentViewStatusItems);
+  const statusItems = useMemo(() => statusItemsOf(statusItemsSetting), [statusItemsSetting]);
+
+  // Copy / edit / rewind a prompt of yours (`rewind.ts`). Rewinding stops a
+  // turn under way: asked first.
+  const busyRef = useRef(busy);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+  const turnActions = useMemo<TurnActions>(() => {
+    const okToStop = async () =>
+      !busyRef.current ||
+      (await ask('Claude is in the middle of a turn. Stop it and rewind?', { title: 'Rewind', kind: 'warning' }));
+    return {
+      copy: (text) => void writeText(text),
+      edit: async (messageId, text) => {
+        if (!(await okToStop())) return false;
+        return editPrompt(terminalId, messageId, text);
+      },
+      rewind: (messageId, mode: RewindMode) => {
+        void (async () => {
+          if (!(await okToStop())) return;
+          const text = await rewindPrompt(terminalId, messageId, mode);
+          if (text !== null) setComposerText(terminalId, text);
+        })();
+      },
+    };
+  }, [terminalId]);
   useEffect(() => {
     const onFocus = (e: Event) => {
       if ((e as CustomEvent).detail?.terminalId === terminalId) composerRef.current?.focus();
@@ -264,6 +318,18 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
           />
           <button
             type="button"
+            onClick={() => patchTerminalSettings({ agentViewStatusBar: !statusBarOn })}
+            className={cn(
+              'grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent hover:text-foreground',
+              statusBarOn ? 'text-primary' : 'text-muted-foreground',
+            )}
+            title={statusBarOn ? 'Hide the status bar (context, model, effort…)' : 'Show the status bar (context, model, effort…)'}
+            aria-label="Status bar"
+          >
+            <Gauge className="size-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => (narrowPane ? setOverlayOpen((o) => !o) : togglePanel())}
             className={cn(
               'grid size-6 shrink-0 place-items-center rounded-md hover:bg-accent hover:text-foreground',
@@ -305,7 +371,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                     </p>
                   </div>
                 )}
-                <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                <TurnActionsContext.Provider value={turnActions}>
+                  <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                </TurnActionsContext.Provider>
                 {busy && permissions.length === 0 && (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <span className="relative flex size-2.5">
@@ -359,6 +427,21 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
               {permissions.map((request) => (
                 <PermissionCard key={request.requestId} paneKey={terminalId} request={request} />
               ))}
+              {nativePanel && state && (
+                <NativePanelView
+                  paneKey={terminalId}
+                  panel={nativePanel}
+                  state={state}
+                  onClose={() => {
+                    setNativePanel(null);
+                    composerRef.current?.focus();
+                  }}
+                  onInsert={(text) => {
+                    setNativePanel(null);
+                    setComposerText(terminalId, text);
+                  }}
+                />
+              )}
               <AgentViewComposer
                 ref={composerRef}
                 terminalId={terminalId}
@@ -366,7 +449,20 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal }
                 cwd={workDir}
                 working={busy}
                 locked={permissions.length > 0}
-                commands={state?.slashCommands ?? []}
+                commands={slashItems}
+                onPanel={setNativePanel}
+                status={
+                  statusBarOn && state ? (
+                    <StatusBar
+                      paneKey={terminalId}
+                      state={state}
+                      cwd={workDir}
+                      items={statusItems}
+                      onItems={(next) => patchTerminalSettings({ agentViewStatusItems: next })}
+                      onPanel={setNativePanel}
+                    />
+                  ) : undefined
+                }
               />
             </div>
           </div>

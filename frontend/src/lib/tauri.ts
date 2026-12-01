@@ -687,9 +687,10 @@ export async function agentGuiStart(
   cwd: string,
   command: string,
   resume: string | null,
-  permissionMode: string | null = null
+  permissionMode: string | null = null,
+  resumeAt: string | null = null
 ): Promise<AgentGuiStarted> {
-  return invoke('agent_gui_start', { key, cwd, command, resume, permissionMode });
+  return invoke('agent_gui_start', { key, cwd, command, resume, permissionMode, resumeAt });
 }
 
 /** What starting a GUI agent gives back: its generation, the mode its command line starts it in. */

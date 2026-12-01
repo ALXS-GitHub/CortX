@@ -25,11 +25,17 @@ import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves } from '@/lib/terminalLayout';
 import type { AgentImage, AgentMessage } from '@/types';
+import { rewindPlan, type RewindMode } from './rewind';
 import {
+  parseCommands,
+  parseContextUsage,
+  parseMcpStatus,
+  type McpServerInfo,
   allowResponse,
   controlRequest,
   denyResponse,
   initialState,
+  visibleMessages,
   newRequestId,
   reduce,
   reduceText,
@@ -61,6 +67,11 @@ export interface PaneAgent {
   turnStartedAt: number | null;
   /** When this window started the process (epoch ms), for the close prompt; null when unknown. */
   startedAt: number | null;
+  /**
+   * At the next start only: resume the session up to this message, in a new
+   * session branching off there (a rewind, an edited prompt — `rewind.ts`).
+   */
+  resumeAt: string | null;
 }
 
 interface AgentGuiStore {
@@ -134,10 +145,21 @@ function exitError(p: PaneAgent, exitCode: number | null): string | null {
   return p.error;
 }
 
+/** Our control requests waiting for their answer, by request id (`sendControl`). */
+const controlWaiters = new Map<string, (response: Record<string, unknown>) => void>();
+
 function onEvent(payload: AgentGuiEventPayload) {
   const store = useAgentGuiStore.getState();
   const pane = store.panes[payload.key];
   if (!pane || pane.generation !== payload.generation) return;
+  const msg = payload.message as { type?: unknown; response?: { request_id?: unknown } } | undefined;
+  if (msg?.type === 'control_response' && typeof msg.response?.request_id === 'string') {
+    const waiter = controlWaiters.get(msg.response.request_id);
+    if (waiter) {
+      controlWaiters.delete(msg.response.request_id);
+      waiter(msg.response as Record<string, unknown>);
+    }
+  }
   if (payload.exited) {
     store.patch(payload.key, (p) => ({
       ...p,
@@ -157,6 +179,8 @@ function onEvent(payload: AgentGuiEventPayload) {
   if (!payload.message) return;
   const before = pane.state;
   const next = reduce(before, payload.message);
+  // A turn ended: the context grew, the model may have changed (/model).
+  if ((payload.message as { type?: unknown }).type === 'result') window.setTimeout(() => void refreshPaneStatus(payload.key), 0);
   // A control request the agent refused (a permission mode it cannot take…).
   if (next.controlError && next.controlError !== before.controlError) {
     toast.error('Claude Code refused the change', { description: next.controlError.message });
@@ -199,6 +223,7 @@ export function ensurePaneAgent(key: string, cwd: string, sessionId: string | nu
           error: null,
           turnStartedAt: null,
           startedAt: null,
+          resumeAt: null,
         },
       },
     }));
@@ -226,8 +251,9 @@ export async function startPaneAgent(key: string): Promise<boolean> {
   const store = useAgentGuiStore.getState();
   store.patch(key, (p) => ({ ...p, status: 'starting', error: null, exitCode: null }));
   try {
-    const started = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode());
+    const started = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode(), pane.resumeAt);
     const generation = started.generation;
+    store.patch(key, (p) => ({ ...p, resumeAt: null }));
     // The mode it starts in: the agent itself only says at the first prompt.
     store.patch(key, (p) => ({
       ...p,
@@ -242,7 +268,9 @@ export async function startPaneAgent(key: string): Promise<boolean> {
     await agentGuiSend(key, controlRequest(id, { subtype: 'initialize', hooks: null }));
     // As the SDK does: the first prompt waits for the handshake's answer.
     await waitFor(key, (p) => p.state.initialized || p.status === 'exited', INIT_TIMEOUT_MS);
-    return useAgentGuiStore.getState().panes[key]?.status === 'running';
+    const running = useAgentGuiStore.getState().panes[key]?.status === 'running';
+    if (running) void refreshPaneStatus(key);
+    return running;
   } catch (error) {
     store.patch(key, (p) => ({ ...p, status: 'exited', generation: null, error: String(error) }));
     return false;
@@ -387,6 +415,182 @@ export async function stopPaneAgent(key: string) {
     state: { ...p.state, busy: false, streaming: null, permissions: [] },
   }));
   await agentGuiStop(key).catch(() => {});
+}
+
+// ---------------------------------------------------------------------------
+// Rewind and edit (`rewind.ts`)
+// ---------------------------------------------------------------------------
+
+const CONTROL_TIMEOUT_MS = 20_000;
+
+/** Send a control request and wait for its answer (`{subtype, response | error}`). */
+async function sendControl(key: string, subtype: string, request: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const id = newRequestId();
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, state: withPendingControl(p.state, id, subtype) }));
+  const answer = new Promise<Record<string, unknown>>((resolve) => {
+    controlWaiters.set(id, resolve);
+    window.setTimeout(() => {
+      if (controlWaiters.delete(id)) resolve({ subtype: 'error', error: 'Claude Code did not answer.' });
+    }, CONTROL_TIMEOUT_MS);
+  });
+  await agentGuiSend(key, controlRequest(id, { subtype, ...request }));
+  return answer;
+}
+
+/** Every message of the pane, as the view shows them. */
+function paneMessages(p: PaneAgent): AgentMessage[] {
+  return [...p.history, ...visibleMessages(p.state)];
+}
+
+/**
+ * Rewind to before a prompt of yours: the code (its file checkpoint), the
+ * conversation (resumed up to the agent's message before it, in a new
+ * branch of the session), or both. Resolves to the prompt's text when the
+ * conversation was rewound — for the composer — and null when nothing was.
+ */
+export async function rewindPrompt(key: string, messageId: string, mode: RewindMode): Promise<string | null> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return null;
+  const plan = rewindPlan(paneMessages(pane), messageId);
+  if (!plan) return null;
+
+  if (mode !== 'conversation') {
+    if (!plan.checkpoint) {
+      toast.error('No checkpoint for this prompt', { description: 'Its files cannot be restored.' });
+      return null;
+    }
+    if (pane.status !== 'running' && !(await startPaneAgent(key))) return null;
+    const answer = await sendControl(key, 'rewind_files', { user_message_id: plan.checkpoint });
+    const body = (answer.response ?? {}) as { canRewind?: unknown; error?: unknown; filesChanged?: unknown };
+    const error = answer.subtype === 'error' ? String(answer.error ?? '') : body.canRewind === false ? String(body.error ?? '') : '';
+    if (error) {
+      toast.error('The code could not be restored', { description: error });
+      return null;
+    }
+    const files = Array.isArray(body.filesChanged) ? body.filesChanged.length : null;
+    toast.success(files !== null ? `Restored ${files} file${files === 1 ? '' : 's'}` : 'Code restored to before this prompt');
+    if (mode === 'code') return null;
+  }
+
+  // The conversation: a new branch of the session, up to the agent's message
+  // before the prompt (none: a new session).
+  const session = useAgentGuiStore.getState().panes[key]?.state.sessionId ?? pane.resumeId;
+  await stopPaneAgent(key);
+  useAgentGuiStore.getState().patch(key, (p) => ({
+    ...p,
+    history: paneMessages(p).slice(0, plan.index),
+    historyState: 'loaded',
+    state: { ...initialState(), permissionMode: p.state.permissionMode },
+    resumeId: plan.resumeAt ? session : null,
+    resumeAt: plan.resumeAt,
+    error: null,
+    exitCode: null,
+  }));
+  if (!plan.resumeAt) useTerminalLayoutStore.getState().setLeafView(key, 'agent', null);
+  return plan.text;
+}
+
+/** Edit a prompt of yours: the conversation is rewound to before it, and the new text is sent. */
+export async function editPrompt(key: string, messageId: string, text: string): Promise<boolean> {
+  if (!text.trim()) return false;
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return false;
+  if (!rewindPlan(paneMessages(pane), messageId)) return false;
+  await rewindPrompt(key, messageId, 'conversation');
+  return sendPanePrompt(key, { text, images: [], files: [] });
+}
+
+// ---------------------------------------------------------------------------
+// Session settings and native panels (/model, /effort, /context, /mcp…)
+// ---------------------------------------------------------------------------
+
+/** The agent of the pane, started if it is not running. */
+async function ensureRunning(key: string): Promise<boolean> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return false;
+  return pane.status === 'running' || (await startPaneAgent(key));
+}
+
+function patchState(key: string, fn: (s: GuiAgentState) => GuiAgentState) {
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, state: fn(p.state) }));
+}
+
+function answerError(answer: Record<string, unknown>): string | null {
+  return answer.subtype === 'error' ? String(answer.error ?? 'Claude Code refused it.') : null;
+}
+
+/** Ask the agent its model, effort and context (after a start, after each turn). */
+export async function refreshPaneStatus(key: string) {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane || pane.status !== 'running') return;
+  const [settings, context] = await Promise.all([sendControl(key, 'get_settings', {}), sendControl(key, 'get_context_usage', {})]);
+  const applied = (settings.response as { applied?: { model?: unknown; effort?: unknown } } | undefined)?.applied;
+  const usage = parseContextUsage(context.response);
+  patchState(key, (s) => ({
+    ...s,
+    model: typeof applied?.model === 'string' ? applied.model : s.model,
+    effort: typeof applied?.effort === 'string' ? applied.effort : s.effort,
+    context: usage ?? s.context,
+  }));
+}
+
+/** Change the model of the session (`/model`). */
+export async function setPaneModel(key: string, model: string) {
+  if (!(await ensureRunning(key))) return;
+  const answer = await sendControl(key, 'set_model', { model });
+  const error = answerError(answer);
+  if (error) return void toast.error('The model could not be changed', { description: error });
+  const resolved = (answer.response as { model?: unknown } | undefined)?.model;
+  patchState(key, (s) => ({ ...s, model: typeof resolved === 'string' ? resolved : s.model }));
+  void refreshPaneStatus(key);
+}
+
+/** Change the effort level of the session (`/effort`). */
+export async function setPaneEffort(key: string, effort: string) {
+  if (!(await ensureRunning(key))) return;
+  const answer = await sendControl(key, 'apply_flag_settings', { settings: { effortLevel: effort } });
+  const error = answerError(answer);
+  if (error) return void toast.error('The effort could not be changed', { description: error });
+  patchState(key, (s) => ({ ...s, effort }));
+  void refreshPaneStatus(key);
+}
+
+/** The MCP servers and their state (`/mcp`). */
+export async function loadPaneMcp(key: string): Promise<McpServerInfo[]> {
+  if (!(await ensureRunning(key))) return [];
+  const answer = await sendControl(key, 'mcp_status', {});
+  const servers = parseMcpStatus(answer.response);
+  patchState(key, (s) => ({ ...s, info: { ...s.info, mcpServers: servers.map((m) => ({ name: m.name, status: m.status })) } }));
+  return servers;
+}
+
+export async function reconnectPaneMcp(key: string, serverName: string) {
+  const error = answerError(await sendControl(key, 'mcp_reconnect', { serverName }));
+  if (error) toast.error(`${serverName} could not reconnect`, { description: error });
+}
+
+export async function togglePaneMcp(key: string, serverName: string, enabled: boolean) {
+  const error = answerError(await sendControl(key, 'mcp_toggle', { serverName, enabled }));
+  if (error) toast.error(`${serverName} could not be ${enabled ? 'enabled' : 'disabled'}`, { description: error });
+}
+
+/** Reload the plugins and skills; the commands follow (`/reload-plugins`). */
+export async function reloadPanePlugins(key: string) {
+  if (!(await ensureRunning(key))) return;
+  const answer = await sendControl(key, 'reload_plugins', {});
+  const error = answerError(answer);
+  if (error) return void toast.error('The plugins could not be reloaded', { description: error });
+  const commands = parseCommands((answer.response as { commands?: unknown } | undefined)?.commands);
+  if (commands.length > 0) patchState(key, (s) => ({ ...s, commands, slashCommands: commands.map((c) => c.name) }));
+  toast.success('Plugins and skills reloaded');
+}
+
+/** What the session cost, and the plan's usage (`/usage`, `/cost`). */
+export async function loadPaneUsage(key: string): Promise<{ cost: string | null; usage: Record<string, unknown> | null }> {
+  if (!(await ensureRunning(key))) return { cost: null, usage: null };
+  const [cost, usage] = await Promise.all([sendControl(key, 'get_session_cost', {}), sendControl(key, 'get_usage', {})]);
+  const text = (cost.response as { text?: unknown } | undefined)?.text;
+  return { cost: typeof text === 'string' ? text : null, usage: (usage.response as Record<string, unknown> | undefined) ?? null };
 }
 
 export function forgetPaneAgent(key: string) {

@@ -209,6 +209,10 @@ export interface TerminalConfig {
   agentViewPanelOpacity?: number;
   /** Agent view colours: blur behind the surfaces, px (0–40). Default 0. */
   agentViewSurfaceBlur?: number;
+  /** Agent view: the line of controls under the composer. Default true. */
+  agentViewStatusBar?: boolean;
+  /** Agent view: what that line shows. Default context, model, effort, mode. */
+  agentViewStatusItems?: string[];
   /** GUI mode: the permission mode an agent starts in. Unset = whatever
    *  the GUI command says (an alias shim may carry its own flags). */
   agentGuiPermissionMode?: AgentPermissionMode;
@@ -1334,6 +1338,8 @@ export interface AgentMessage {
   timestamp: string;
   parts: AgentPart[];
   isSidechain: boolean;
+  /** Transcript uuid of the message's last line: where a rewind stops, a prompt's checkpoint id. */
+  uuid?: string;
 }
 
 export interface AgentTranscriptPage {

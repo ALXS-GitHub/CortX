@@ -88,7 +88,15 @@ export interface GuiAgentState {
   /** What the agent is busy with besides answering (`compacting`, `retrying`…). */
   activity: string | null;
   /** The models the agent offers (from `initialize`). */
-  models: { value: string; displayName: string }[];
+  models: ModelOption[];
+  /** Its slash commands with what they do (from `initialize`, `reload_plugins`). */
+  commands: SlashCommandInfo[];
+  /** Its sub-agents (from `initialize`). */
+  agents: { name: string; description: string }[];
+  /** The effort level (`get_settings`), null until asked. */
+  effort: string | null;
+  /** How full the context is (`get_context_usage`), null until asked. */
+  context: ContextUsage | null;
   /** From `init`: where it runs, its version, its connectors (MCP servers)… */
   info: SessionInfo;
   /** Token usage of the last answer (main thread), for the context meter. */
@@ -99,6 +107,99 @@ export interface GuiAgentState {
   costUsd: number | null;
   /** Turns of this process (`num_turns` of the last result). */
   turns: number;
+}
+
+export interface ModelOption {
+  value: string;
+  displayName: string;
+  description: string;
+  /** Effort levels it supports (empty: none). */
+  efforts: string[];
+  /** The model id behind an alias (`opus` → `claude-opus-5-5`). */
+  resolved?: string;
+}
+
+export interface SlashCommandInfo {
+  name: string;
+  description: string;
+  argumentHint: string;
+  builtin: boolean;
+}
+
+export interface ContextUsage {
+  total: number;
+  max: number;
+  percentage: number;
+  categories: { name: string; tokens: number; kind: string }[];
+}
+
+/** `initialize` / `reload_plugins`'s `commands`. */
+export function parseCommands(v: unknown): SlashCommandInfo[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((c) => obj(c))
+    .filter((c): c is Json => !!c && typeof c.name === 'string')
+    .map((c) => ({
+      name: c.name as string,
+      description: str(c.description) ?? '',
+      argumentHint: str(c.argumentHint) ?? '',
+      builtin: c.builtin === true,
+    }));
+}
+
+/** `initialize` / `list_models`'s `models`. */
+export function parseModels(v: unknown): ModelOption[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .map((m) => obj(m))
+    .filter((m): m is Json => !!m && typeof m.value === 'string')
+    .map((m) => ({
+      value: m.value as string,
+      displayName: str(m.displayName) ?? (m.value as string),
+      description: str(m.description) ?? '',
+      efforts: Array.isArray(m.supportedEffortLevels) ? m.supportedEffortLevels.filter((e): e is string => typeof e === 'string') : [],
+      resolved: str(m.resolvedModel) ?? undefined,
+    }));
+}
+
+/** `get_context_usage`'s answer. */
+export function parseContextUsage(v: unknown): ContextUsage | null {
+  const b = obj(v);
+  if (!b || typeof b.totalTokens !== 'number' || typeof b.maxTokens !== 'number') return null;
+  const categories = Array.isArray(b.categories)
+    ? b.categories
+        .map((c) => obj(c))
+        .filter((c): c is Json => !!c && typeof c.name === 'string' && typeof c.tokens === 'number')
+        .map((c) => ({ name: c.name as string, tokens: c.tokens as number, kind: str(c.kind) ?? 'used' }))
+    : [];
+  const percentage = typeof b.percentage === 'number' ? b.percentage : Math.round((b.totalTokens / Math.max(1, b.maxTokens)) * 100);
+  return { total: b.totalTokens, max: b.maxTokens, percentage, categories };
+}
+
+export interface McpServerInfo {
+  name: string;
+  status: string;
+  error: string | null;
+  transport: string | null;
+  scope: string | null;
+  source: string | null;
+}
+
+/** `mcp_status`'s answer. */
+export function parseMcpStatus(v: unknown): McpServerInfo[] {
+  const list = obj(v)?.mcpServers;
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((m) => obj(m))
+    .filter((m): m is Json => !!m && typeof m.name === 'string')
+    .map((m) => ({
+      name: m.name as string,
+      status: str(m.status) ?? 'unknown',
+      error: str(m.error),
+      transport: str(m.transport),
+      scope: str(m.scope),
+      source: str(m.source),
+    }));
 }
 
 export interface Usage {
@@ -138,6 +239,10 @@ export function initialState(): GuiAgentState {
     initialized: false,
     activity: null,
     models: [],
+    commands: [],
+    agents: [],
+    effort: null,
+    context: null,
     info: { cwd: null, version: null, outputStyle: null, mcpServers: [], tools: 0, skills: [], plugins: [], account: null },
     usage: null,
     contextWindow: null,
@@ -345,10 +450,17 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       const finalCount = (state.finalBlocks[id] ?? 0) + (Array.isArray(msg.content) ? msg.content.length : 1);
       const messages = [...state.messages];
       const last = messages[messages.length - 1];
+      // The uuid of the latest line of the message: where a rewind stops.
+      const lineUuid = str(message.uuid) ?? undefined;
       if (last && last.role === 'assistant' && last.id === id) {
-        messages[messages.length - 1] = { ...last, parts: [...last.parts, ...parts], timestamp: new Date(now).toISOString() };
+        messages[messages.length - 1] = {
+          ...last,
+          parts: [...last.parts, ...parts],
+          timestamp: new Date(now).toISOString(),
+          uuid: lineUuid ?? last.uuid,
+        };
       } else {
-        messages.push({ id, role: 'assistant', timestamp: new Date(now).toISOString(), parts, isSidechain: false });
+        messages.push({ id, role: 'assistant', timestamp: new Date(now).toISOString(), parts, isSidechain: false, uuid: lineUuid });
       }
       const usage = obj(msg.usage) as Usage | null;
       return {
@@ -376,11 +488,23 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
           delete subagents[p.toolId];
         }
       }
-      const id = str(message.uuid) ?? `user-${now}-${state.messages.length}`;
+      const uuid = str(message.uuid) ?? undefined;
+      // One of our prompts, echoed back (`--replay-user-messages`) with the
+      // uuid Claude Code gave it: the prompt is already shown — it only gets
+      // its uuid (its checkpoint id, for a rewind).
+      const isPrompt = !parts.some((p) => p.type === 'tool-result');
+      if (isPrompt) {
+        const pending = [...state.messages].reverse().find((m) => m.role === 'user' && m.id.startsWith(LOCAL_PROMPT) && !m.uuid);
+        if (pending) {
+          return { ...state, messages: state.messages.map((m) => (m === pending ? { ...m, uuid } : m)) };
+        }
+        if (message.isReplay === true) return state;
+      }
+      const id = uuid ?? `user-${now}-${state.messages.length}`;
       return {
         ...state,
         subagents,
-        messages: [...state.messages, { id, role: 'user', timestamp: new Date(now).toISOString(), parts, isSidechain: false }],
+        messages: [...state.messages, { id, role: 'user', timestamp: new Date(now).toISOString(), parts, isSidechain: false, uuid }],
       };
     }
 
@@ -453,19 +577,21 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       }
       if (subtype === 'initialize') {
         next = { ...next, initialized: true };
-        if (body && Array.isArray(body.commands)) {
-          const names = body.commands.map((c) => str(obj(c)?.name)).filter((n): n is string => !!n);
-          if (names.length > 0) next = { ...next, slashCommands: names };
+        const commands = parseCommands(body?.commands);
+        if (commands.length > 0) next = { ...next, commands, slashCommands: commands.map((c) => c.name) };
+        if (body && Array.isArray(body.agents)) {
+          const agents = body.agents
+            .map((a) => obj(a))
+            .filter((a): a is Json => !!a && typeof a.name === 'string')
+            .map((a) => ({ name: a.name as string, description: str(a.description) ?? '' }));
+          next = { ...next, agents };
         }
+        const mode = str(body?.current_permission_mode);
+        if (mode) next = { ...next, permissionMode: mode };
         const account = obj(body?.account);
         if (account) next = { ...next, info: { ...next.info, account: str(account.email) ?? str(account.subscriptionType) } };
-        if (body && Array.isArray(body.models)) {
-          const models = body.models
-            .map((m) => obj(m))
-            .filter((m): m is Json => !!m && typeof m.value === 'string')
-            .map((m) => ({ value: m.value as string, displayName: str(m.displayName) ?? (m.value as string) }));
-          next = { ...next, models };
-        }
+        const models = parseModels(body?.models);
+        if (models.length > 0) next = { ...next, models };
       }
       return next;
     }
@@ -617,11 +743,20 @@ export function setModeUpdate(mode: string): Json {
 }
 
 /** Our own prompt, shown at once (the agent does not echo it back). */
+/** Id prefix of a prompt of ours, shown before the agent echoes it back. */
+export const LOCAL_PROMPT = 'local:';
+
 export function withUserPrompt(state: GuiAgentState, text: string, images: AgentImage[], now: number = Date.now()): GuiAgentState {
   const parts: AgentPart[] = [];
   if (text.trim()) parts.push({ type: 'text', text });
   for (const image of images) parts.push({ type: 'image', ...image });
-  const message: AgentMessage = { id: `prompt-${now}-${state.messages.length}`, role: 'user', timestamp: new Date(now).toISOString(), parts, isSidechain: false };
+  const message: AgentMessage = {
+    id: `${LOCAL_PROMPT}${now}-${state.messages.length}`,
+    role: 'user',
+    timestamp: new Date(now).toISOString(),
+    parts,
+    isSidechain: false,
+  };
   return { ...state, busy: true, lastResult: null, messages: [...state.messages, message] };
 }
 

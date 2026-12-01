@@ -256,6 +256,12 @@ pub struct AgentMessage {
     pub timestamp: DateTime<Utc>,
     pub parts: Vec<AgentPart>,
     pub is_sidechain: bool,
+    /// The transcript uuid of the message's last line (an assistant message
+    /// is written as several lines, one per content block): where the agent
+    /// view resumes a session to rewind or edit a prompt (CORT-62,
+    /// `--resume-session-at`), and the id of a prompt's file checkpoint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uuid: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

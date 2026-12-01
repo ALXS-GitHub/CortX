@@ -1,0 +1,74 @@
+/**
+ * The `/` list of the agent view's composer (ticket CORT-62).
+ *
+ * Every command Claude Code announces (`initialize`: built-ins, skills,
+ * plugins, your own commands) is listed, with what it does. Typed and sent,
+ * a command runs as in the terminal — `/compact`, `/init`, `/review`… The
+ * ones that are an interactive screen in the TUI (`/mcp`, `/model`,
+ * `/effort`, `/context`…) open the view's own panel instead: in stream-json
+ * mode Claude Code can only print them as text.
+ *
+ * Pure, tested in `slashCommands.test.ts`.
+ */
+
+export type NativePanel = 'mcp' | 'model' | 'effort' | 'context' | 'skills' | 'plugins' | 'agents' | 'usage';
+
+export interface SlashItem {
+  name: string;
+  description: string;
+  argumentHint: string;
+  /** Opens a panel of the view instead of being sent. */
+  panel: NativePanel | null;
+}
+
+/** The commands the view answers with a panel, and what they show. */
+export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; description: string }[] = [
+  { name: 'mcp', panel: 'mcp', description: 'Connectors (MCP servers): their state, reconnect, turn on or off' },
+  { name: 'model', panel: 'model', description: 'Choose the model of this session' },
+  { name: 'effort', panel: 'effort', description: 'How hard Claude thinks: low to max' },
+  { name: 'context', panel: 'context', description: 'What fills the context window' },
+  { name: 'skills', panel: 'skills', description: 'The skills Claude can use' },
+  { name: 'plugins', panel: 'plugins', description: 'Plugins: what is loaded, reload them' },
+  { name: 'agents', panel: 'agents', description: 'The sub-agents Claude can start' },
+  { name: 'usage', panel: 'usage', description: 'What this session cost, and your plan usage' },
+  { name: 'cost', panel: 'usage', description: 'What this session cost' },
+];
+
+/** The panel a typed line opens (`/mcp`, `/model ` …), or null when it is sent. */
+export function panelOf(text: string): NativePanel | null {
+  const m = /^\/([\w:-]+)\s*$/.exec(text.trim());
+  if (!m) return null;
+  return NATIVE_COMMANDS.find((c) => c.name === m[1].toLowerCase())?.panel ?? null;
+}
+
+/** Every command, the view's panels first, then the agent's (deduplicated). */
+export function allCommands(agent: readonly { name: string; description?: string; argumentHint?: string }[]): SlashItem[] {
+  const items: SlashItem[] = NATIVE_COMMANDS.map((c) => ({ name: c.name, description: c.description, argumentHint: '', panel: c.panel }));
+  const seen = new Set(items.map((i) => i.name));
+  for (const c of agent) {
+    if (seen.has(c.name)) continue;
+    seen.add(c.name);
+    items.push({ name: c.name, description: c.description ?? '', argumentHint: c.argumentHint ?? '', panel: null });
+  }
+  return items;
+}
+
+/**
+ * The commands matching what follows the `/`: names starting with it first,
+ * then names containing it, then descriptions containing it. All of them —
+ * the list scrolls.
+ */
+export function matchCommands(query: string, items: readonly SlashItem[]): SlashItem[] {
+  const q = query.toLowerCase();
+  if (!q) return [...items];
+  const starts: SlashItem[] = [];
+  const contains: SlashItem[] = [];
+  const described: SlashItem[] = [];
+  for (const it of items) {
+    const name = it.name.toLowerCase();
+    if (name.startsWith(q)) starts.push(it);
+    else if (name.includes(q)) contains.push(it);
+    else if (it.description.toLowerCase().includes(q)) described.push(it);
+  }
+  return [...starts, ...contains, ...described];
+}

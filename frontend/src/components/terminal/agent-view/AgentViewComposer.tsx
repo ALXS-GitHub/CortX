@@ -1,10 +1,12 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUp, FileText, Image as ImageIcon, Paperclip, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { cn } from '@/lib/utils';
 import { AGENT_PROMPT_EVENTS, attachmentOf, draftOf, saveClipboardImage, saveDraft, type AgentAttachment, type AgentDraft } from '../agentPrompt';
 import { imageMarker, visibleAttachments } from '../agentPromptParts';
+import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
+import { matchCommands, panelOf, type NativePanel, type SlashItem } from './slashCommands';
 import { interruptPaneAgent, sendPanePrompt } from './agentGuiStore';
 
 export interface AgentViewComposerHandle {
@@ -21,8 +23,10 @@ interface AgentViewComposerProps {
   working: boolean;
   /** The agent waits on a card above (a permission, a question): it gets the answer first. */
   locked: boolean;
-  /** The agent's slash commands, for the completion list. */
-  commands: string[];
+  /** Every slash command (the view's panels, then the agent's): the `/` list. */
+  commands: SlashItem[];
+  /** Open one of the view's panels (`/mcp`, `/model`…). */
+  onPanel: (panel: NativePanel) => void;
   /** Under the field: the model, the permission mode… */
   status?: React.ReactNode;
 }
@@ -39,7 +43,7 @@ const sentHistory = new Map<string, string[]>();
  * `/` opens the agent's own slash commands.
  */
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, status },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, status },
   ref
 ) {
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
@@ -83,6 +87,18 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     [setDraft]
   );
 
+  // A rewound prompt comes back here, to be edited and sent again.
+  useEffect(() => {
+    const onDraft = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.terminalId !== terminalId || typeof detail.text !== 'string') return;
+      setDraft({ text: detail.text, attachments: [] });
+      fieldRef.current?.focus();
+    };
+    window.addEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
+    return () => window.removeEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
+  }, [terminalId, setDraft]);
+
   // Files dropped on the view (`pasteDroppedPaths` sends them to the prompt
   // of the terminal; in the agent view, that is this field).
   useEffect(() => {
@@ -108,6 +124,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     if (sending || locked) return;
     const value = override !== undefined ? { ...draft, text: override } : draft;
     if (!value.text.trim() && value.attachments.length === 0) return;
+    // `/mcp`, `/model`…: the view's own panel, not sent.
+    const panel = value.attachments.length === 0 ? panelOf(value.text) : null;
+    if (panel) {
+      setDraft({ text: '', attachments: [] });
+      onPanel(panel);
+      return;
+    }
     setSending(true);
     try {
       const text = value.text.replace(/\[Image #\d+\]/g, '').trim();
@@ -133,8 +156,23 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   // Slash commands: `/` at the start, no space yet.
   const [pick, setPick] = useState(0);
   const slash = /^\/[^\s]*$/.test(draft.text) ? draft.text.slice(1).toLowerCase() : null;
-  const matches = slash === null ? [] : commands.filter((c) => c.toLowerCase().startsWith(slash)).slice(0, 8);
+  const matches = useMemo(() => (slash === null ? [] : matchCommands(slash, commands)), [slash, commands]);
   useEffect(() => setPick(0), [slash]);
+  // The picked command stays in sight as ↑ / ↓ walk the list.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>(`[data-index="${pick}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [pick]);
+  /** A command taken from the list: a panel of the view opens, any other goes in the field. */
+  const choose = (item: SlashItem) => {
+    if (item.panel) {
+      setDraft((d) => ({ ...d, text: '' }));
+      onPanel(item.panel);
+      return;
+    }
+    setDraft((d) => ({ ...d, text: `/${item.name} ` }));
+    fieldRef.current?.focus();
+  };
 
   const pending = draft.text.trim() !== '' || draft.attachments.length > 0;
 
@@ -146,9 +184,14 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         setPick((i) => (i + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length);
         return;
       }
-      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && `/${matches[pick]}` !== draft.text)) {
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && (`/${matches[pick].name}` !== draft.text || matches[pick].panel))) {
         e.preventDefault();
-        setDraft((d) => ({ ...d, text: `/${matches[pick]} ` }));
+        choose(matches[pick]);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDraft((d) => ({ ...d, text: '' }));
         return;
       }
     }
@@ -259,22 +302,33 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         </div>
       )}
       {matches.length > 0 && (
-        <div className="mx-2 mt-2 overflow-hidden rounded-md border border-border bg-popover p-1 shadow-pop">
+        <div
+          ref={listRef}
+          role="listbox"
+          aria-label="Slash commands"
+          className="mx-2 mt-2 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-pop [scrollbar-width:thin]"
+        >
           {matches.map((c, i) => (
             <button
-              key={c}
+              key={c.name}
               type="button"
+              role="option"
+              aria-selected={i === pick}
+              data-index={i}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                setDraft((d) => ({ ...d, text: `/${c} ` }));
-                fieldRef.current?.focus();
-              }}
+              onMouseEnter={() => setPick(i)}
+              onClick={() => choose(c)}
               className={cn(
-                'flex w-full items-center px-3 py-1.5 text-left font-mono text-xs',
-                i === pick ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60'
+                'flex w-full items-baseline gap-3 rounded-sm px-3 py-1.5 text-left text-xs',
+                i === pick ? 'bg-accent text-foreground' : 'text-muted-foreground'
               )}
             >
-              /{c}
+              <span className="shrink-0 font-mono text-foreground">/{c.name}</span>
+              {c.argumentHint && <span className="shrink-0 font-mono text-faint">{c.argumentHint}</span>}
+              <span className="min-w-0 flex-1 truncate" title={c.description}>
+                {c.description}
+              </span>
+              {c.panel && <span className="shrink-0 rounded-sm bg-accent-text/10 px-1.5 text-[10px] text-accent-text">panel</span>}
             </button>
           ))}
         </div>

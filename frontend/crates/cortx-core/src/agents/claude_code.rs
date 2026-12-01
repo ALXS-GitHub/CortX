@@ -704,6 +704,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
             return;
         };
         let timestamp = parse_ts(&entry.timestamp).unwrap_or_else(Utc::now);
+        let line_uuid = entry.uuid.clone();
         let id = entry.uuid.unwrap_or_else(|| format!("line-{}", n));
 
         if entry.ty == "user" {
@@ -763,6 +764,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
                 timestamp,
                 parts,
                 is_sidechain: false,
+                uuid: line_uuid,
             });
         } else {
             let mut parts = Vec::new();
@@ -800,6 +802,9 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
             if let Some(idx) = merge_into {
                 messages[idx].parts.extend(parts);
                 messages[idx].timestamp = timestamp;
+                if line_uuid.is_some() {
+                    messages[idx].uuid = line_uuid;
+                }
             } else {
                 messages.push(AgentMessage {
                     id,
@@ -807,6 +812,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
                     timestamp,
                     parts,
                     is_sidechain: false,
+                    uuid: line_uuid,
                 });
                 if let Some(mid) = message.id {
                     last_assistant = Some((mid, messages.len() - 1));
@@ -927,6 +933,9 @@ mod tests {
         assert_eq!(msgs[0].role, AgentRole::User);
         assert_eq!(msgs[1].role, AgentRole::Assistant);
         assert_eq!(msgs[1].parts.len(), 3);
+        // The merged message points at its last line, where a resume stops.
+        assert_eq!(msgs[1].uuid.as_deref(), Some("a3"));
+        assert_eq!(msgs[0].uuid.as_deref(), Some(msgs[0].id.as_str()));
         assert!(matches!(msgs[1].parts[0], AgentPart::Reasoning { .. }));
         assert!(matches!(msgs[1].parts[2], AgentPart::ToolCall { ref name, .. } if name == "Read"));
         match &msgs[2].parts[0] {

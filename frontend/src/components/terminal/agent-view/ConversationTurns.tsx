@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ComponentProps, type ComponentType } from 'react';
+import { memo, useContext, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react';
 import { motion } from 'motion/react';
 import {
   Bot,
@@ -10,6 +10,7 @@ import {
   Copy,
   FileText,
   Globe,
+  History,
   ImageIcon,
   ListChecks,
   Loader2,
@@ -41,6 +42,13 @@ import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { codeHighlighter } from './codeHighlighter';
 import { dataUrl } from './agentImageStore';
+import { TurnActionsContext } from './turnActions';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const CATEGORY_ICON: Record<StepCategory, ComponentType<{ className?: string }>> = {
   read: FileText,
@@ -157,15 +165,27 @@ function formatTime(iso: string): string {
 }
 
 function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
+  const actions = useContext(TurnActionsContext);
+  const [editing, setEditing] = useState(false);
   if (turn.command) {
     return (
-      <div className="flex justify-end">
+      <div className="group/user flex flex-col items-end gap-1">
         <span className="inline-flex max-w-[85%] items-center gap-1.5 rounded-full border border-border bg-card/70 px-3 py-1 font-mono text-xs text-muted-foreground">
           <span className="text-primary">{turn.command.name}</span>
           {turn.command.args && <span className="truncate text-foreground">{turn.command.args}</span>}
         </span>
+        {actions && (
+          <PromptActions
+            turn={turn}
+            text={`${turn.command.name}${turn.command.args ? ` ${turn.command.args}` : ''}`}
+            onEdit={null}
+          />
+        )}
       </div>
     );
+  }
+  if (editing && actions) {
+    return <PromptEditor initial={turn.text} onCancel={() => setEditing(false)} onSend={(text) => actions.edit(turn.id, text)} />;
   }
   return (
     <div className="group/user flex flex-col items-end gap-1.5">
@@ -182,9 +202,140 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
         </div>
       )}
       {turn.text && <PathImages text={turn.text} className="max-w-[85%] justify-end" />}
-      <time className="pr-1 text-[11px] text-faint opacity-0 transition-opacity group-hover/user:opacity-100" dateTime={turn.timestamp}>
+      {actions ? (
+        <PromptActions turn={turn} text={turn.text} onEdit={turn.text ? () => setEditing(true) : null} />
+      ) : (
+        <time className="pr-1 text-[11px] text-faint opacity-0 transition-opacity group-hover/user:opacity-100" dateTime={turn.timestamp}>
+          {formatTime(turn.timestamp)}
+        </time>
+      )}
+    </div>
+  );
+}
+
+/** Under a prompt, on hover: when, copy, edit, rewind — as in the Claude apps. */
+function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'user' }>; text: string; onEdit: (() => void) | null }) {
+  const actions = useContext(TurnActionsContext)!;
+  const [copied, setCopied] = useState(false);
+  const button =
+    'grid size-6 place-items-center rounded-sm text-faint transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground';
+  return (
+    <div className="flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-hover/user:opacity-100 has-[[data-state=open]]:opacity-100">
+      <time className="mr-1 text-[11px] text-faint" dateTime={turn.timestamp}>
         {formatTime(turn.timestamp)}
       </time>
+      {text && (
+        <button
+          type="button"
+          className={button}
+          title="Copy"
+          aria-label="Copy the prompt"
+          onClick={() => {
+            actions.copy(text);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1200);
+          }}
+        >
+          {copied ? <Check className="size-3.5 text-st-done" /> : <Copy className="size-3.5" />}
+        </button>
+      )}
+      {onEdit && (
+        <button type="button" className={button} title="Edit" aria-label="Edit the prompt" onClick={onEdit}>
+          <Pencil className="size-3.5" />
+        </button>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className={button} title="Rewind to before this prompt" aria-label="Rewind">
+            <History className="size-3.5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-72">
+          <DropdownMenuItem onSelect={() => actions.rewind(turn.id, 'conversation')}>
+            <div className="flex flex-col">
+              <span>Rewind the conversation</span>
+              <span className="text-xs text-muted-foreground">Back to before this prompt. It returns to the composer.</span>
+            </div>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!turn.uuid} onSelect={() => actions.rewind(turn.id, 'code')}>
+            <div className="flex flex-col">
+              <span>Restore the code</span>
+              <span className="text-xs text-muted-foreground">
+                {turn.uuid ? "Files back to before this prompt. The conversation stays." : 'No checkpoint known for this prompt.'}
+              </span>
+            </div>
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!turn.uuid} onSelect={() => actions.rewind(turn.id, 'both')}>
+            <div className="flex flex-col">
+              <span>Rewind both</span>
+              <span className="text-xs text-muted-foreground">The conversation and the code.</span>
+            </div>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
+/** A prompt being edited, in place of its bubble. Enter sends, Shift+Enter is a new line, Esc cancels. */
+function PromptEditor({ initial, onCancel, onSend }: { initial: string; onCancel: () => void; onSend: (text: string) => Promise<boolean> }) {
+  const [text, setText] = useState(initial);
+  const [sending, setSending] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 320)}px`;
+  }, [text]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+  const send = async () => {
+    if (!text.trim() || sending) return;
+    setSending(true);
+    const ok = await onSend(text);
+    setSending(false);
+    if (ok) onCancel();
+  };
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="av-bubble w-full max-w-[85%] rounded-2xl rounded-br-md border border-accent-text/40 bg-secondary px-4 py-2.5">
+        <textarea
+          ref={ref}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              onCancel();
+            } else if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+          className="agent-leading block w-full resize-none bg-transparent text-sm text-foreground outline-none"
+        />
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        <span className="text-faint">The conversation goes back to before this prompt.</span>
+        <button type="button" onClick={onCancel} className="rounded-sm px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground">
+          Cancel
+        </button>
+        <button
+          type="button"
+          disabled={!text.trim() || sending}
+          onClick={() => void send()}
+          className="rounded-sm bg-primary px-2.5 py-1 font-medium text-primary-foreground hover:bg-accent-hover disabled:bg-muted disabled:text-faint"
+        >
+          {sending ? 'Sending…' : 'Send'}
+        </button>
+      </div>
     </div>
   );
 }

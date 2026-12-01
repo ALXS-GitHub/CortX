@@ -576,6 +576,15 @@ pub struct TerminalConfig {
     /// none. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_surface_blur: Option<u8>,
+    /// Agent view: the line of controls under the composer (context, model,
+    /// effort, mode…). None = shown. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_status_bar: Option<bool>,
+    /// Agent view: what that line shows (`context`, `model`, `effort`,
+    /// `mode`, `cost`, `branch`). None = context, model, effort, mode. Only
+    /// the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_status_items: Option<Vec<String>>,
     /// GUI mode: the permission mode an agent starts in (`default`,
     /// `acceptEdits`, `plan`, `bypassPermissions`). None = whatever the GUI
     /// command says. Only the frontend reads this.
@@ -1464,6 +1473,8 @@ impl Default for TerminalConfig {
             agent_view_panel_color: None,
             agent_view_panel_opacity: None,
             agent_view_surface_blur: None,
+            agent_view_status_bar: None,
+            agent_view_status_items: None,
             agent_gui_permission_mode: None,
             font_family: None,
             font_size: None,

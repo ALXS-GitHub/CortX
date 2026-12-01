@@ -7,6 +7,8 @@ import {
   allowResponse,
   denyResponse,
   initialState,
+  parseContextUsage,
+  parseMcpStatus,
   reduce,
   visibleMessages,
   withPendingControl,
@@ -170,6 +172,55 @@ test('the permission mode follows the agent: taken, or refused', () => {
     response: { subtype: 'error', request_id: 'm2', error: 'Cannot set permission mode to bypassPermissions', error_code: 'bypass_not_launched' },
   });
   assert.equal([s.permissionMode, s.controlError], ['default', { subtype: 'set_permission_mode', message: 'Cannot set permission mode to bypassPermissions' }]);
+});
+
+test('a prompt echoed back gets its uuid, and is not shown twice; assistant messages keep their last uuid', () => {
+  let s = withUserPrompt(initialState(), 'fix it', [], 0);
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'u-1', message: { role: 'user', content: [{ type: 'text', text: 'fix it' }] } });
+  assert.equal([s.messages.length, s.messages[0].uuid, s.messages[0].id.startsWith('local:')], [1, 'u-1', true]);
+  // A second echo of the same prompt (nothing pending any more): ignored.
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'u-1', message: { role: 'user', content: [{ type: 'text', text: 'fix it' }] } });
+  assert.equal(s.messages.length, 1);
+  s = fold(
+    s,
+    { type: 'assistant', uuid: 'a-1', message: { id: 'm', content: [{ type: 'text', text: 'Looking' }] } },
+    { type: 'assistant', uuid: 'a-2', message: { id: 'm', content: [{ type: 'tool_use', id: 't', name: 'Read', input: {} }] } },
+    { type: 'user', uuid: 'r-1', message: { content: [{ type: 'tool_result', tool_use_id: 't', content: 'ok' }] } }
+  );
+  assert.equal(s.messages.map((m) => [m.role, m.uuid]), [['user', 'u-1'], ['assistant', 'a-2'], ['user', 'r-1']]);
+});
+
+test('initialize: commands with what they do, models with their efforts, agents, the mode', () => {
+  let s = withPendingControl(initialState(), 'c1', 'initialize');
+  s = fold(s, {
+    type: 'control_response',
+    response: {
+      subtype: 'success',
+      request_id: 'c1',
+      response: {
+        commands: [{ name: 'compact', description: 'Compact the conversation', argumentHint: '<focus>', builtin: true }],
+        models: [{ value: 'sonnet', displayName: 'Sonnet 5.5', description: 'Fast', supportedEffortLevels: ['low', 'high'] }],
+        agents: [{ name: 'Explore', description: 'Read-only search' }],
+        current_permission_mode: 'bypassPermissions',
+      },
+    },
+  });
+  assert.equal(s.commands, [{ name: 'compact', description: 'Compact the conversation', argumentHint: '<focus>', builtin: true }]);
+  assert.equal(s.models, [{ value: 'sonnet', displayName: 'Sonnet 5.5', description: 'Fast', efforts: ['low', 'high'] }]);
+  assert.equal([s.agents.length, s.permissionMode, s.slashCommands], [1, 'bypassPermissions', ['compact']]);
+});
+
+test('context usage and MCP status answers', () => {
+  assert.equal(parseContextUsage({ totalTokens: 50, maxTokens: 200, percentage: 25, categories: [{ name: 'Messages', tokens: 50, kind: 'used' }] }), {
+    total: 50,
+    max: 200,
+    percentage: 25,
+    categories: [{ name: 'Messages', tokens: 50, kind: 'used' }],
+  });
+  assert.equal(parseContextUsage({}), null);
+  assert.equal(parseMcpStatus({ mcpServers: [{ name: 'zorg', status: 'connected', transport: 'http' }] }), [
+    { name: 'zorg', status: 'connected', error: null, transport: 'http', scope: null, source: null },
+  ]);
 });
 
 if (failures.length > 0) {
