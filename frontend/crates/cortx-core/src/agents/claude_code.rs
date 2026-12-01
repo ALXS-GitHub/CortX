@@ -681,6 +681,22 @@ pub(crate) fn value_to_text(v: &serde_json::Value) -> String {
 /// message; user entries carrying tool results become `user` messages with
 /// `tool-result` parts.
 pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
+    parse_transcript_lines(path, false)
+}
+
+/// A sub-agent's own transcript (`<session>/subagents/agent-<id>.jsonl`):
+/// every line of it is a sidechain one, which [`parse_transcript`] skips.
+pub fn parse_subagent_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
+    parse_transcript_lines(path, true)
+}
+
+/// Where a sub-agent's transcript lies, next to its session's
+/// (`<session>.jsonl` → `<session>/subagents/agent-<id>.jsonl`).
+pub fn subagent_transcript_path(main_transcript: &Path, agent_id: &str) -> PathBuf {
+    main_transcript.with_extension("").join("subagents").join(format!("agent-{}.jsonl", agent_id))
+}
+
+fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<AgentMessage>> {
     let mut messages: Vec<AgentMessage> = Vec::new();
     let mut tool_names: std::collections::HashMap<String, String> = Default::default();
     let mut last_assistant: Option<(String, usize)> = None; // (message.id, index)
@@ -697,7 +713,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
         if entry.ty != "user" && entry.ty != "assistant" {
             return;
         }
-        if entry.is_sidechain || entry.is_meta {
+        if (entry.is_sidechain && !sidechain) || entry.is_meta {
             return;
         }
         let Some(message) = entry.message else {
@@ -833,6 +849,30 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subagent_transcript_keeps_its_sidechain_lines() {
+        let dir = std::env::temp_dir().join(format!("cortx-sub-{}", std::process::id()));
+        let main = dir.join("sess.jsonl");
+        let path = subagent_transcript_path(&main, "a1b2");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &path,
+            concat!(
+                r#"{"isSidechain":true,"type":"user","message":{"role":"user","content":"Find the bug"},"uuid":"u1","timestamp":"2026-12-01T10:00:00Z"}"#,
+                "\n",
+                r#"{"isSidechain":true,"type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"Found it"}]},"uuid":"a1","timestamp":"2026-12-01T10:00:01Z"}"#,
+                "\n"
+            ),
+        )
+        .unwrap();
+        assert!(path.ends_with("sess/subagents/agent-a1b2.jsonl"));
+        let messages = parse_subagent_transcript(&path).unwrap();
+        assert_eq!(messages.len(), 2);
+        assert!(messages.iter().all(|m| !m.is_sidechain));
+        assert!(parse_transcript(&path).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// Anonymized excerpt of a real Claude Code 2.1.x transcript.
     const FIXTURE: &str = r##"{"type":"mode","mode":"normal","sessionId":"aaaa1111-0000-4000-8000-000000000001"}

@@ -42,7 +42,7 @@ import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { codeHighlighter } from './codeHighlighter';
 import { dataUrl } from './agentImageStore';
-import { RunningTasksContext, TurnActionsContext } from './turnActions';
+import { agentIdOf, RunningTasksContext, SubagentOpenerContext, TurnActionsContext } from './turnActions';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -634,11 +634,29 @@ function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step;
 
 function StepDetail({ step }: { step: Step }) {
   const [all, setAll] = useState(false);
+  const openSubagent = useContext(SubagentOpenerContext);
   const preview = toolPreview(step.call);
   const output = step.result?.output ?? '';
   const shown = all || output.length <= OUTPUT_LIMIT ? output : output.slice(0, OUTPUT_LIMIT);
+  const isAgent = step.call.name === 'Agent' || step.call.name === 'Task';
   return (
     <div className="av-card mt-1.5 mb-2 space-y-2 overflow-hidden rounded-md border border-border bg-card/70 p-2.5">
+      {isAgent && openSubagent && (
+        <button
+          type="button"
+          onClick={() =>
+            openSubagent({
+              agentId: agentIdOf(step.result?.output),
+              toolUseId: step.call.toolId,
+              title: stepLabel(step.call, true).target || 'Sub-agent',
+            })
+          }
+          className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <Bot className="size-3.5" />
+          Open its conversation
+        </button>
+      )}
       {preview.kind === 'command' && (
         <pre className="av-code overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs text-foreground">
           <span className="select-none text-faint">$ </span>

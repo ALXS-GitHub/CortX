@@ -898,6 +898,7 @@ pub fn run() {
             commands::list_agent_sessions,
             commands::refresh_agent_sessions,
             commands::get_agent_transcript,
+            commands::get_subagent_transcript,
             agent_gui::agent_gui_start,
             agent_gui::agent_gui_send,
             agent_gui::agent_gui_running,

@@ -980,6 +980,25 @@ impl AgentIndex {
     }
 
     /// Provider + transcript path for a session id.
+    /// A Claude Code sub-agent's conversation (its own transcript, next to
+    /// its session's), chronological. Empty when it wrote nothing yet.
+    pub fn subagent_transcript(&self, session_id: &str, agent_id: &str) -> Result<Vec<AgentMessage>, String> {
+        if agent_id.is_empty() || !agent_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+            return Err(format!("Not a sub-agent id: {}", agent_id));
+        }
+        let (provider, main) = self
+            .locate(session_id)
+            .ok_or_else(|| format!("Agent session not found: {}", session_id))?;
+        if provider != AgentProvider::ClaudeCode {
+            return Err("Only Claude Code sessions have sub-agent transcripts".into());
+        }
+        let path = claude_code::subagent_transcript_path(&main, agent_id);
+        if !path.is_file() {
+            return Ok(Vec::new());
+        }
+        claude_code::parse_subagent_transcript(&path).map_err(|e| format!("Cannot read {}: {}", path.display(), e))
+    }
+
     pub fn locate(&self, session_id: &str) -> Option<(AgentProvider, PathBuf)> {
         {
             let cache = self.cache.read();

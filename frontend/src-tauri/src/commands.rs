@@ -2731,6 +2731,19 @@ pub async fn get_agent_transcript(
         .map_err(|e| e.to_string())?
 }
 
+/// A sub-agent's own conversation (its transcript next to its session's).
+#[tauri::command]
+pub async fn get_subagent_transcript(
+    state: State<'_, AppState>,
+    session_id: String,
+    agent_id: String,
+) -> Result<Vec<cortx_core::agents::AgentMessage>, String> {
+    let index = state.agents.clone();
+    tokio::task::spawn_blocking(move || index.subagent_transcript(&session_id, &agent_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn update_agent_annotations(
     state: State<AppState>,

@@ -8,12 +8,13 @@
  *
  * Fed by Claude Code's `task_*` events (`streamJson.ts`).
  */
-import { useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useContext, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Bot, Check, ChevronRight, Circle, Cloud, Cog, Loader2, Plug, Square, SquareTerminal, Workflow, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { backgroundPaneTasks, paneTaskOutput, stopPaneTask } from './agentGuiStore';
 import { taskActive, type BackgroundTask } from './streamJson';
+import { SubagentOpenerContext } from './turnActions';
 
 /** How long an ended task stays over the composer, as Claude Code keeps its row. */
 const LINGER_MS = 30_000;
@@ -83,6 +84,7 @@ function taskFacts(task: BackgroundTask, now: number): string {
 /** What a task is doing (or how it ended), its prompt, and a command's latest output. */
 function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundTask; now: number }) {
   const active = taskActive(task);
+  const openSubagent = useContext(SubagentOpenerContext);
   const isCommand = task.type === 'local_bash';
   const [output, setOutput] = useState<{ output: string; truncated: boolean } | null>(null);
   useEffect(() => {
@@ -125,6 +127,16 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
             {task.prompt}
           </p>
         </details>
+      )}
+      {task.type === 'local_agent' && openSubagent && (
+        <button
+          type="button"
+          onClick={() => openSubagent({ agentId: task.id, toolUseId: task.toolUseId, title: taskTitle(task) })}
+          className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <Bot className="size-3.5" />
+          Open its conversation
+        </button>
       )}
       {isCommand && (
         <pre className="av-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2 py-1.5 font-mono text-[11px]">

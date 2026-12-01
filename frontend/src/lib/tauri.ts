@@ -2,6 +2,7 @@ import { invoke, Channel } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type {
+  AgentMessage,
   Project,
   Service,
   Script,
@@ -1218,3 +1219,8 @@ export interface ShellOutput {
 
 /** Run a `!` command (Claude Code's bash mode) in a session's folder. */
 export const agentGuiShell = (cwd: string, command: string) => invoke<ShellOutput>('agent_gui_shell', { cwd, command });
+
+/** A Claude Code sub-agent's own conversation (empty until it wrote something). */
+export async function getSubagentTranscript(sessionId: string, agentId: string): Promise<AgentMessage[]> {
+  return invoke('get_subagent_transcript', { sessionId, agentId });
+}

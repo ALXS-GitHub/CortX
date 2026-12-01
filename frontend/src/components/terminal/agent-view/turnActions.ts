@@ -29,3 +29,18 @@ export function setComposerText(terminalId: string, text: string) {
  * step keeps showing it.
  */
 export const RunningTasksContext = createContext<ReadonlyMap<string, BackgroundTask>>(new Map());
+
+/** Which sub-agent to open: its id (its task's), or the tool call that started it. */
+export interface SubagentRef {
+  agentId: string | null;
+  toolUseId: string | null;
+  title: string;
+}
+
+/** Opens a sub-agent's conversation (a sheet over the agent view). */
+export const SubagentOpenerContext = createContext<((ref: SubagentRef) => void) | null>(null);
+
+/** The sub-agent id an Agent call's result names ("agentId: a1b2…"). */
+export function agentIdOf(output: string | undefined): string | null {
+  return output ? (/agentId:\s*([\w-]+)/.exec(output)?.[1] ?? null) : null;
+}
