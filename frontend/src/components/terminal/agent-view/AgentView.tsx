@@ -4,6 +4,7 @@ import {
   Check,
   Gauge,
   Loader2,
+  MessageCircleDashed,
   Minus,
   PanelRight,
   Plus,
@@ -46,6 +47,7 @@ import {
   type TurnActions,
 } from './turnActions';
 import { SubagentSheet } from './SubagentSheet';
+import { SideChatSheet } from './SideChatSheet';
 import { allCommands, type NativePanel } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
@@ -173,6 +175,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const messages = useMemo(() => [...(history ?? []), ...live], [history, live]);
   const taskItems = useMemo(() => taskListOf(messages), [messages]);
   const [subagent, setSubagent] = useState<SubagentRef | null>(null);
+  // A side chat (`/btw`): open, and the question it opened with.
+  const [sideChat, setSideChat] = useState<{ question: string | null } | null>(null);
+  const openPanel = (panel: NativePanel) => (panel === 'btw' ? setSideChat({ question: null }) : setNativePanel(panel));
   const tasks = state?.tasks ?? NO_TASKS;
   // Background tasks by the tool call that started them (a sub-agent whose call returned at once).
   const runningByTool = useMemo(() => {
@@ -351,6 +356,15 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
             >
               <Gauge className="size-3.5" />
             </button>
+            <button
+              type="button"
+              onClick={() => setSideChat({ question: null })}
+              className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
+              title="Side chat (/btw): ask something without sending Claude off course"
+              aria-label="Side chat"
+            >
+              <MessageCircleDashed className="size-3.5" />
+            </button>
             {/* The view's two switches, named: what shows beside the
                 conversation, and the terminal — apart from the pane's own
                 icons (split, dock, close) that follow. */}
@@ -498,9 +512,10 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   working={busy}
                   locked={permissions.length > 0}
                   commands={slashItems}
-                  onPanel={setNativePanel}
+                  onPanel={openPanel}
                   queued={state?.queue.length ?? 0}
                   agents={state?.agents ?? NO_AGENTS}
+                  onSideChat={(question) => setSideChat({ question })}
                   onTakeBackQueue={async () => {
                     const texts: string[] = [];
                     for (const q of useAgentGuiStore.getState().panes[terminalId]?.state.queue ?? []) {
@@ -517,7 +532,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                         cwd={workDir}
                         items={statusItems}
                         onItems={(next) => patchTerminalSettings({ agentViewStatusItems: next })}
-                        onPanel={setNativePanel}
+                        onPanel={openPanel}
                       />
                     ) : undefined
                   }
@@ -530,7 +545,13 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           </div>
           <ImageLightbox />
         </div>
-        <SubagentSheet sessionId={state?.sessionId ?? null} subagent={subagent} tasks={tasks} onClose={() => setSubagent(null)} />
+        <SideChatSheet
+        paneKey={terminalId}
+        open={!!sideChat}
+        firstQuestion={sideChat?.question ?? null}
+        onClose={() => setSideChat(null)}
+      />
+      <SubagentSheet sessionId={state?.sessionId ?? null} subagent={subagent} tasks={tasks} onClose={() => setSubagent(null)} />
       </SubagentOpenerContext.Provider>
     </AgentCwdContext.Provider>
   );

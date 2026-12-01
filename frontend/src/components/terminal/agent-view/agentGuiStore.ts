@@ -80,6 +80,8 @@ export interface PaneAgent {
    * session branching off there (a rewind, an edited prompt — `rewind.ts`).
    */
   resumeAt: string | null;
+  /** Start as a copy of the session (a side chat): its own conversation from there. */
+  fork?: boolean;
 }
 
 interface AgentGuiStore {
@@ -125,7 +127,8 @@ function ensureListening() {
     const gui = new Set<string>();
     for (const tab of s.doc.window.tabs) for (const leaf of collectLeaves(tab.layout)) if (leaf.view === 'agent') gui.add(leaf.terminalId);
     for (const key of keys) {
-      if (gui.has(key)) continue;
+      // A side chat lives as long as its pane.
+      if (gui.has(key.split(SIDE_SUFFIX)[0])) continue;
       if (panes[key].status === 'running' || panes[key].status === 'starting') void agentGuiStop(key).catch(() => {});
       forgetPaneAgent(key);
     }
@@ -202,13 +205,42 @@ function onEvent(payload: AgentGuiEventPayload) {
   }));
   // The session is known: the pane remembers it (restore, switch to TUI).
   if (next.sessionId && next.sessionId !== before.sessionId) {
-    useTerminalLayoutStore.getState().setLeafView(payload.key, 'agent', next.sessionId);
+    if (!payload.key.includes(SIDE_SUFFIX)) useTerminalLayoutStore.getState().setLeafView(payload.key, 'agent', next.sessionId);
   }
 }
 
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
+
+/** The key of a pane's side chat. */
+export const SIDE_SUFFIX = '::side';
+
+export function sideChatKey(paneKey: string): string {
+  return `${paneKey}${SIDE_SUFFIX}`;
+}
+
+/**
+ * A side chat of a pane, as the Claude desktop app has them: a copy of the
+ * conversation so far (`--fork-session`), where a question asked stays out
+ * of the main one. `fresh` starts it again from the conversation as it is.
+ */
+export async function openSideChat(paneKey: string, fresh = false): Promise<string> {
+  const key = sideChatKey(paneKey);
+  const main = useAgentGuiStore.getState().panes[paneKey];
+  const session = main?.state.sessionId ?? main?.resumeId ?? null;
+  const existing = useAgentGuiStore.getState().panes[key];
+  if (existing && fresh) {
+    await stopPaneAgent(key);
+    forgetPaneAgent(key);
+  }
+  if (!useAgentGuiStore.getState().panes[key]) {
+    ensurePaneAgent(key, main?.cwd ?? '', null);
+    // Its past is the main conversation's, shown there: here, only what is asked here.
+    useAgentGuiStore.getState().patch(key, (p) => ({ ...p, resumeId: session, fork: !!session, historyState: 'loaded' }));
+  }
+  return key;
+}
 
 /** The pane's entry, created when first seen. Loads a resumed session's past once. */
 export function ensurePaneAgent(key: string, cwd: string, sessionId: string | null) {
@@ -259,9 +291,19 @@ export async function startPaneAgent(key: string): Promise<boolean> {
   const store = useAgentGuiStore.getState();
   store.patch(key, (p) => ({ ...p, status: 'starting', error: null, exitCode: null }));
   try {
-    const started = await agentGuiStart(key, pane.cwd, guiCommand(), pane.resumeId, guiPermissionMode(), pane.resumeAt, useAppStore.getState().settings?.terminal?.agentGuiTaskList ?? true);
+    const started = await agentGuiStart(
+      key,
+      pane.cwd,
+      guiCommand(),
+      pane.resumeId,
+      guiPermissionMode(),
+      pane.resumeAt,
+      useAppStore.getState().settings?.terminal?.agentGuiTaskList ?? true,
+      !!pane.fork
+    );
     const generation = started.generation;
-    store.patch(key, (p) => ({ ...p, resumeAt: null }));
+    // Forked once: a restart resumes the copy itself (its id comes with `init`).
+    store.patch(key, (p) => ({ ...p, resumeAt: null, fork: false }));
     // The mode it starts in: the agent itself only says at the first prompt.
     store.patch(key, (p) => ({
       ...p,

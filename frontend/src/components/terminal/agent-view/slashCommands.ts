@@ -24,7 +24,8 @@ export type NativePanel =
   | 'permissions'
   | 'hooks'
   | 'config'
-  | 'fast';
+  | 'fast'
+  | 'btw';
 
 export interface SlashItem {
   name: string;
@@ -50,6 +51,7 @@ export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; descr
   { name: 'hooks', panel: 'hooks', description: 'The hooks that run, by event' },
   { name: 'config', panel: 'config', description: 'The settings this session runs with' },
   { name: 'fast', panel: 'fast', description: 'Fast mode: faster answers from the same model' },
+  { name: 'btw', panel: 'btw', description: 'A side chat: ask something without sending Claude off course' },
 ];
 
 /** The panel a typed line opens (`/mcp`, `/model ` …), or null when it is sent. */

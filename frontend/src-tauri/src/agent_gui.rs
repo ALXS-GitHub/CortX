@@ -283,7 +283,10 @@ pub fn terminal_agents() -> Vec<TerminalAgent> {
     let Ok(procs) = processes().lock() else {
         return Vec::new();
     };
-    let mut out: Vec<TerminalAgent> = procs.iter().map(|(key, p)| p.live.agent(key, p.pid)).collect();
+    // A pane's side chat (`<pane>::side`) is no agent of a terminal: no dot,
+    // no notification of its own.
+    let mut out: Vec<TerminalAgent> =
+        procs.iter().filter(|(key, _)| !key.contains("::")).map(|(key, p)| p.live.agent(key, p.pid)).collect();
     out.sort_by(|a, b| a.terminal_id.cmp(&b.terminal_id));
     out
 }
@@ -297,6 +300,8 @@ pub fn running_terminals() -> Vec<RunningTerminal> {
     };
     let mut out: Vec<RunningTerminal> = procs
         .iter()
+        // A side chat goes with its pane: the pane's own entry says enough.
+        .filter(|(key, _)| !key.contains("::"))
         .map(|(key, p)| RunningTerminal {
             terminal_id: key.clone(),
             command: Some(RUNNING_LABEL.to_owned()),
@@ -344,7 +349,7 @@ fn valid_session_id(id: &str) -> bool {
 /// The command line for a pane: the user's command, the stream-json flags,
 /// and the session to resume.
 pub fn command_line(command: &str, resume: Option<&str>, permission_mode: Option<&str>) -> Result<String, String> {
-    command_line_at(command, resume, None, permission_mode)
+    command_line_at(command, resume, None, permission_mode, false)
 }
 
 /// [`command_line`], resumed up to a message of the session (`resume_at`,
@@ -356,6 +361,7 @@ pub fn command_line_at(
     resume: Option<&str>,
     resume_at: Option<&str>,
     permission_mode: Option<&str>,
+    fork: bool,
 ) -> Result<String, String> {
     let base = command.trim();
     if base.is_empty() {
@@ -385,6 +391,9 @@ pub fn command_line_at(
             }
             line.push_str(" --resume-session-at ");
             line.push_str(at);
+            line.push_str(" --fork-session");
+        } else if fork {
+            // A side chat: the conversation so far, in a copy of its own.
             line.push_str(" --fork-session");
         }
     }
@@ -611,6 +620,7 @@ pub fn agent_gui_start(
     permission_mode: Option<String>,
     resume_at: Option<String>,
     task_list: Option<bool>,
+    fork: Option<bool>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
@@ -635,7 +645,7 @@ pub fn agent_gui_start(
     });
     // Resuming up to a message only makes sense with the session it is in.
     let resume_at = resume_at.filter(|_| resume.is_some());
-    let line = command_line_at(&command, resume.as_deref(), resume_at.as_deref(), permission_mode.as_deref())?;
+    let line = command_line_at(&command, resume.as_deref(), resume_at.as_deref(), permission_mode.as_deref(), fork.unwrap_or(false))?;
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
         cmd.current_dir(&cwd);
@@ -873,12 +883,13 @@ mod tests {
         let id = "aaaa1111-0000-4000-8000-000000000001";
         let at = "bbbb2222-0000-4000-8000-000000000002";
         assert_eq!(
-            command_line_at("claude", Some(id), Some(at), None).unwrap(),
+            command_line_at("claude", Some(id), Some(at), None, false).unwrap(),
             format!("claude {} --resume {} --resume-session-at {} --fork-session", STREAM_JSON_FLAGS, id, at)
         );
         // Without a session to resume, there is nothing to stop in.
-        assert_eq!(command_line_at("claude", None, Some(at), None).unwrap(), format!("claude {}", STREAM_JSON_FLAGS));
-        assert!(command_line_at("claude", Some(id), Some("x; y"), None).is_err());
+        assert_eq!(command_line_at("claude", None, Some(at), None, false).unwrap(), format!("claude {}", STREAM_JSON_FLAGS));
+        assert!(command_line_at("claude", Some(id), None, None, true).unwrap().ends_with(&format!("--resume {} --fork-session", id)));
+        assert!(command_line_at("claude", Some(id), Some("x; y"), None, false).is_err());
     }
 
     #[test]

@@ -49,6 +49,7 @@ const TITLES: Record<NativePanel, { title: string; icon: typeof Plug }> = {
   hooks: { title: 'Hooks', icon: Webhook },
   config: { title: 'Settings', icon: Settings2 },
   fast: { title: 'Fast mode', icon: Zap },
+  btw: { title: 'Side chat', icon: Bot },
 };
 
 /**

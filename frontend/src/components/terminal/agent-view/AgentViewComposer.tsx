@@ -38,6 +38,8 @@ interface AgentViewComposerProps {
   onTakeBackQueue: () => Promise<string | null>;
   /** Under the field: the model, the permission mode… */
   status?: React.ReactNode;
+  /** `/btw <question>`: asked in a side chat instead. */
+  onSideChat?: (question: string) => void;
 }
 
 /** Prompts sent from this composer, per pane, most recent last (↑ walks them). */
@@ -58,7 +60,7 @@ function isShellLine(text: string): boolean {
 }
 
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat },
   ref
 ) {
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
@@ -138,6 +140,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     if (sending || locked) return;
     const value = override !== undefined ? { ...draft, text: override } : draft;
     if (!value.text.trim() && value.attachments.length === 0) return;
+    // `/btw <question>`: a side chat, apart from this conversation.
+    const btw = value.attachments.length === 0 ? /^\/btw\s+([\s\S]+)$/.exec(value.text.trim()) : null;
+    if (btw && onSideChat) {
+      setDraft({ text: '', attachments: [] });
+      onSideChat(btw[1].trim());
+      return;
+    }
     // `/mcp`, `/model`…: the view's own panel, not sent.
     const panel = value.attachments.length === 0 ? panelOf(value.text) : null;
     if (panel) {

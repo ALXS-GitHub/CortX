@@ -34,7 +34,7 @@ const agent = [
 
 test('every command is listed, none cut off; the view panels first, no duplicates', () => {
   const items = allCommands(agent);
-  assert.equal(items.length, 14 + 1 + 1 + 40);
+  assert.equal(items.length, 15 + 1 + 1 + 40);
   assert.equal(items[0].name, 'mcp');
   assert.equal(items.filter((i) => i.name === 'mcp').length, 1);
   assert.equal(matchCommands('', items).length, items.length);
