@@ -213,6 +213,8 @@ export interface TerminalConfig {
   agentViewSurfaceBlur?: number;
   /** Agent view: the line of controls under the composer. Default true. */
   agentViewStatusBar?: boolean;
+  /** The system's autocorrect in the agent composer and prompt (default off). */
+  agentAutocorrect?: boolean;
   /** Agent view: what that line shows. Default context, model, effort, mode. */
   agentViewStatusItems?: string[];
   /** GUI mode: the permission mode an agent starts in. Unset = whatever

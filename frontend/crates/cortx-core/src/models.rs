@@ -584,6 +584,10 @@ pub struct TerminalConfig {
     /// effort, mode…). None = shown. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_status_bar: Option<bool>,
+    /// Agent view and agent prompt: the system's autocorrect (macOS replaces
+    /// a word as you type a space). None = off. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_autocorrect: Option<bool>,
     /// Agent view: what that line shows (`context`, `model`, `effort`,
     /// `mode`, `cost`, `branch`). None = context, model, effort, mode. Only
     /// the frontend reads this.
@@ -1486,6 +1490,7 @@ impl Default for TerminalConfig {
             agent_view_panel_opacity: None,
             agent_view_surface_blur: None,
             agent_view_status_bar: None,
+            agent_autocorrect: None,
             agent_view_status_items: None,
             agent_gui_permission_mode: None,
             agent_gui_task_list: None,

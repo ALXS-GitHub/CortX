@@ -594,6 +594,7 @@ export const TERMINAL_SETTINGS = {
   agentViewPanelOpacity: { label: 'Agent view side panel opacity', group: 'agentViewColors', fallback: 40 },
   agentViewSurfaceBlur: { label: 'Agent view blur', group: 'agentViewColors', fallback: 0 },
   agentViewStatusBar: { label: 'Agent view status bar', group: 'agentView', fallback: true },
+  agentAutocorrect: { label: 'Autocorrect when writing to an agent', group: 'agentView', fallback: false },
   agentViewStatusItems: { label: 'Agent view status items', group: 'agentView', fallback: ['context', 'model', 'effort', 'mode'] },
 
   agentPromptBar: { label: 'Agent prompt (Ctrl+G)', group: 'agentPrompt', fallback: FROM_RUST },

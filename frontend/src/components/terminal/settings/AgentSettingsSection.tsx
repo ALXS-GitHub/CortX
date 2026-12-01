@@ -226,6 +226,15 @@ export function AgentSettingsSection() {
           </Dimmed>
         </SettingField>
         <SwitchField
+          k="agentAutocorrect"
+          id="agent-autocorrect"
+          label="Autocorrect when writing to an agent"
+          hint="The system's autocorrect (on macOS, a word replaced as you type a space), in the composer and the Ctrl+G prompt. Typing suggestions stay, accepted with Tab."
+          checked={terminal?.agentAutocorrect ?? false}
+          onChange={(v) => patch({ agentAutocorrect: v })}
+          disabled={off}
+        />
+        <SwitchField
           k="agentViewStatusBar"
           id="agent-view-status-bar"
           label="Status bar under the composer"

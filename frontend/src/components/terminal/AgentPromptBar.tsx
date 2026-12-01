@@ -97,6 +97,7 @@ export function AgentPromptBar({ terminalId }: { terminalId: string }) {
 function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent: TerminalAgentInfo }) {
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const bubbleColor = useAppStore((s) => s.settings?.terminal?.agentPromptColor);
+  const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
   const bubbleOpacity = useAppStore((s) => s.settings?.terminal?.agentPromptOpacity ?? 95);
   const statusBar = useAppStore((s) => s.settings?.terminal?.agentStatusBar !== false);
   const unseen = useTerminalAgentsStore((s) => s.unseen.has(terminalId));
@@ -559,6 +560,8 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 value={draft.text}
                 rows={1}
                 spellCheck={false}
+                // Off unless asked: macOS's autocorrect replaced words on a space.
+                autoCorrect={autocorrect ? 'on' : 'off'}
                 placeholder={`Message ${name}…`}
                 onChange={(e) => {
                   recall.current = -1;

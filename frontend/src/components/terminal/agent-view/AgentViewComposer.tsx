@@ -3,6 +3,7 @@ import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Paperclip, Square, 
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
+import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
 import { AGENT_PROMPT_EVENTS, attachmentOf, draftOf, saveClipboardImage, saveDraft, type AgentAttachment, type AgentDraft } from '../agentPrompt';
 import { imageMarker, visibleAttachments } from '../agentPromptParts';
@@ -374,6 +375,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }));
   const chips = visibleAttachments(draft.text, draft.attachments);
 
+  const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
   const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;
@@ -513,6 +515,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         onKeyDown={onKeyDown}
         onPaste={(e) => void onPaste(e)}
         spellCheck={!shellMode}
+        // Off unless asked: macOS's autocorrect replaced words on a space.
+        autoCorrect={autocorrect ? 'on' : 'off'}
         className={cn(
           'block w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed',
           shellMode ? 'pt-1 font-mono' : 'pt-3'
