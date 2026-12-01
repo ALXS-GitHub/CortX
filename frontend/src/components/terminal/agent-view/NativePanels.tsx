@@ -18,6 +18,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { PlanLimitsBars } from './PlanLimits';
 import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } from './SettingsPanels';
 import { cn } from '@/lib/utils';
 import {
@@ -109,7 +110,7 @@ export function NativePanelView({
         {panel === 'skills' && <SkillsPanel state={state} onInsert={onInsert} />}
         {panel === 'plugins' && <PluginsPanel paneKey={paneKey} state={state} />}
         {panel === 'agents' && <AgentsPanel state={state} onInsert={onInsert} />}
-        {panel === 'usage' && <UsagePanel paneKey={paneKey} />}
+        {panel === 'usage' && <UsagePanel paneKey={paneKey} state={state} />}
         {panel === 'memory' && <MemoryPanel paneKey={paneKey} cwd={cwd} onInsert={onInsert} />}
         {panel === 'permissions' && <PermissionsPanel paneKey={paneKey} cwd={cwd} />}
         {panel === 'hooks' && <HooksPanel paneKey={paneKey} cwd={cwd} />}
@@ -401,7 +402,7 @@ function AgentsPanel({ state, onInsert }: { state: GuiAgentState; onInsert: (tex
   );
 }
 
-function UsagePanel({ paneKey }: { paneKey: string }) {
+function UsagePanel({ paneKey, state }: { paneKey: string; state: GuiAgentState }) {
   const [data, setData] = useState<{ cost: string | null; usage: Record<string, unknown> | null } | null>(null);
   useEffect(() => void loadPaneUsage(paneKey).then(setData), [paneKey]);
   if (!data) return <Loading />;
@@ -412,6 +413,11 @@ function UsagePanel({ paneKey }: { paneKey: string }) {
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <CircleDot className="size-3.5 text-accent-text" /> Plan: <span className="text-foreground">{plan}</span>
         </p>
+      )}
+      {state.limits && (state.limits.sevenDay || state.limits.fiveHour) && (
+        <div className="rounded-md bg-surface-muted px-3 py-2.5">
+          <PlanLimitsBars limits={state.limits} />
+        </div>
       )}
       {data.cost ? (
         <pre className="av-code overflow-auto rounded-md bg-surface-muted px-3 py-2 font-mono text-xs whitespace-pre-wrap text-foreground">

@@ -123,6 +123,8 @@ export interface GuiAgentState {
   tasks: Record<string, BackgroundTask>;
   /** You asked to stop the turn: its end is no error. */
   interrupting: boolean;
+  /** Your plan's usage limits (`get_usage`): the 5-hour and weekly windows. Null until asked, or without a plan. */
+  limits: PlanLimits | null;
   /** Fast mode: what Claude Code reports (`on`, `off`, `cooldown`) and why it cannot serve, if it cannot. */
   fast: { state: string | null; reason: string | null; requested: boolean | null };
 }
@@ -305,6 +307,56 @@ function reduceTaskEvent(state: GuiAgentState, subtype: string, message: Json, n
   return null;
 }
 
+/** One window of a plan's usage limit: how much of it is used, when it starts again. */
+export interface LimitWindow {
+  /** Percentage used, 0–100. */
+  utilization: number | null;
+  /** ISO date when the window resets. */
+  resetsAt: string | null;
+}
+
+export interface PlanLimits {
+  /** `pro`, `max`, `team`… */
+  plan: string | null;
+  fiveHour: LimitWindow | null;
+  sevenDay: LimitWindow | null;
+  /** Weekly windows of their own (Opus, Sonnet, a model family). */
+  models: (LimitWindow & { name: string })[];
+}
+
+function limitWindow(value: unknown): LimitWindow | null {
+  const w = obj(value);
+  if (!w) return null;
+  const utilization = typeof w.utilization === 'number' ? Math.max(0, Math.min(100, w.utilization)) : null;
+  const resetsAt = str(w.resets_at);
+  return utilization === null && !resetsAt ? null : { utilization, resetsAt };
+}
+
+/** The plan limits out of a `get_usage` answer; null when none apply (an API key, a cloud provider). */
+export function parsePlanLimits(response: unknown): PlanLimits | null {
+  const r = obj(response);
+  if (!r || r.rate_limits_available === false) return null;
+  const limits = obj(r.rate_limits);
+  if (!limits) return null;
+  const models: (LimitWindow & { name: string })[] = [];
+  for (const [key, name] of [
+    ['seven_day_opus', 'Opus'],
+    ['seven_day_sonnet', 'Sonnet'],
+  ] as const) {
+    const w = limitWindow(limits[key]);
+    if (w) models.push({ ...w, name });
+  }
+  if (Array.isArray(limits.model_scoped)) {
+    for (const m of limits.model_scoped) {
+      const o = obj(m);
+      const w = limitWindow(o);
+      const name = str(o?.display_name);
+      if (w && name && !models.some((x) => x.name === name)) models.push({ ...w, name });
+    }
+  }
+  return { plan: str(r.subscription_type), fiveHour: limitWindow(limits.five_hour), sevenDay: limitWindow(limits.seven_day), models };
+}
+
 export interface ModelOption {
   value: string;
   displayName: string;
@@ -438,6 +490,7 @@ export function initialState(): GuiAgentState {
     lastResult: null,
     subagents: {},
     tasks: {},
+    limits: null,
     interrupting: false,
     fast: { state: null, reason: null, requested: null },
     logs: [],

@@ -32,6 +32,7 @@ import {
   parseCommands,
   parseContextUsage,
   parseMcpStatus,
+  parsePlanLimits,
   type McpServerInfo,
   allowResponse,
   controlRequest,
@@ -685,6 +686,23 @@ export async function refreshPaneStatus(key: string) {
     effort: typeof applied?.effort === 'string' ? applied.effort : s.effort,
     context: usage ?? s.context,
   }));
+  void refreshPaneLimits(key);
+}
+
+const LIMITS_EVERY_MS = 60_000;
+const limitsAskedAt = new Map<string, number>();
+
+/** Your plan's usage limits (5 hours, the week), asked again at most once a minute. */
+export async function refreshPaneLimits(key: string, force = false) {
+  const now = Date.now();
+  if (!force && now - (limitsAskedAt.get(key) ?? 0) < LIMITS_EVERY_MS) return;
+  limitsAskedAt.set(key, now);
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane || pane.status !== 'running') return;
+  const answer = await sendControl(key, 'get_usage', {});
+  if (answer.subtype === 'error') return;
+  const limits = parsePlanLimits(answer.response);
+  patchState(key, (s) => ({ ...s, limits }));
 }
 
 /** Change the model of the session (`/model`). */
@@ -742,6 +760,7 @@ export async function reloadPanePlugins(key: string) {
 export async function loadPaneUsage(key: string): Promise<{ cost: string | null; usage: Record<string, unknown> | null }> {
   if (!(await ensureRunning(key))) return { cost: null, usage: null };
   const [cost, usage] = await Promise.all([sendControl(key, 'get_session_cost', {}), sendControl(key, 'get_usage', {})]);
+  patchState(key, (s) => ({ ...s, limits: parsePlanLimits(usage.response) ?? s.limits }));
   const text = (cost.response as { text?: unknown } | undefined)?.text;
   return { cost: typeof text === 'string' ? text : null, usage: (usage.response as Record<string, unknown> | undefined) ?? null };
 }

@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { setPaneEffort, setPaneModel, setPanePermissionMode } from './agentGuiStore';
 import type { NativePanel } from './slashCommands';
 import type { GuiAgentState } from './streamJson';
-import { DEFAULT_EFFORTS, formatTokens, MODES, STATUS_ITEMS, type StatusItemId } from './statusItems';
+import { DEFAULT_EFFORTS, formatTokens, MODES, resetsIn, STATUS_ITEMS, type StatusItemId } from './statusItems';
 
 /** A ring that fills with the context used: accent, then amber, then coral. */
 export function ContextRing({ percentage, size = 16, stroke = 2.5 }: { percentage: number; size?: number; stroke?: number }) {
@@ -172,6 +172,24 @@ export function StatusBar({
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+
+      {(['weekly', 'session'] as const).map((id) => {
+        const w = id === 'weekly' ? state.limits?.sevenDay : state.limits?.fiveHour;
+        if (!has(id) || !w || w.utilization === null) return null;
+        const when = resetsIn(w.resetsAt);
+        return (
+          <Chip
+            key={id}
+            title={`${id === 'weekly' ? 'Plan usage this week' : 'Plan usage, last 5 hours'}: ${Math.round(w.utilization)}%${when ? ` — resets ${when}` : ''} — details`}
+            onClick={() => onPanel('usage')}
+          >
+            <ContextRing percentage={w.utilization} />
+            <span className="font-mono tabular-nums">
+              {Math.round(w.utilization)}%<span className="ml-1 font-sans text-faint">{id === 'weekly' ? 'week' : '5h'}</span>
+            </span>
+          </Chip>
+        );
+      })}
 
       {has('cost') && state.costUsd !== null && (
         <Chip title="What this usage would cost on the API (not billed on a Claude plan) — details" onClick={() => onPanel('usage')}>

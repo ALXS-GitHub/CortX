@@ -9,6 +9,7 @@ import {
   initialState,
   parseContextUsage,
   parseMcpStatus,
+  parsePlanLimits,
   reduce,
   runningTaskTools,
   shellMessageText,
@@ -343,6 +344,24 @@ test('background work after the result does not bring the turn back', () => {
   assert.equal(s.busy, false);
   s = fold(s, { type: 'system', subtype: 'session_state_changed', state: 'idle' });
   assert.equal([s.busy, s.permissions], [false, []]);
+});
+
+test('plan limits: the week, 5 hours, a model of its own; none with an API key', () => {
+  const limits = parsePlanLimits({
+    subscription_type: 'max',
+    rate_limits_available: true,
+    rate_limits: {
+      five_hour: { utilization: 12.4, resets_at: '2026-12-01T20:00:00Z' },
+      seven_day: { utilization: 63, resets_at: '2026-12-04T08:00:00Z' },
+      seven_day_opus: { utilization: 80, resets_at: null },
+      model_scoped: [{ display_name: 'Fable', utilization: 5, resets_at: null }],
+    },
+  });
+  assert.equal(
+    [limits?.plan, limits?.sevenDay?.utilization, limits?.fiveHour?.utilization, limits?.models.map((m) => m.name)],
+    ['max', 63, 12.4, ['Opus', 'Fable']]
+  );
+  assert.equal(parsePlanLimits({ subscription_type: null, rate_limits_available: false, rate_limits: null }), null);
 });
 
 if (failures.length > 0) {

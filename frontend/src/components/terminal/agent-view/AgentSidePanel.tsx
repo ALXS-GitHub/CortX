@@ -6,6 +6,7 @@ import {
   Circle,
   CircleDot,
   Copy,
+  Gauge,
   FileDiff,
   FilePlus2,
   FolderOpen,
@@ -48,6 +49,7 @@ const DOCUMENT_ICON: Record<DocumentKind, LucideIcon> = {
 import type { GuiAgentState } from './streamJson';
 import { openSide } from './sideArea';
 import { BackgroundTaskList } from './BackgroundTasks';
+import { PlanLimitsBars } from './PlanLimits';
 
 interface AgentSidePanelProps {
   paneKey: string;
@@ -263,6 +265,19 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
             </p>
           )}
         </Section>
+
+        {state.limits && (state.limits.sevenDay || state.limits.fiveHour) && (
+          <Section
+            id="limits"
+            title="Plan usage"
+            icon={Gauge}
+            count={state.limits.sevenDay?.utilization != null ? `${Math.round(state.limits.sevenDay.utilization)}% week` : undefined}
+            folded={folded.has('limits')}
+            onToggle={toggle}
+          >
+            <PlanLimitsBars limits={state.limits} />
+          </Section>
+        )}
 
         {panel.todos.length > 0 && (
           <Section
