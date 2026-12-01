@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Agent view: the model shows by its name ("Opus 5.5") instead of "Default (recommended)", in the status bar, the model menu, `/model` and the header; choosing a model by name no longer shows it as the default one.
 - A table or a diagram shown full screen, and the confirmation before opening a link, now have an opaque background above everything, instead of letting the conversation show through and spreading over the sidebar.
 
 ## 1.0.0 — 2026-12-01

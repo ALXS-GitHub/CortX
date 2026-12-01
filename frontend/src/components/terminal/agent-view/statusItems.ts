@@ -1,4 +1,4 @@
-import type { GuiAgentState } from './streamJson';
+import type { GuiAgentState, ModelOption } from './streamJson';
 
 /**
  * What the line under the agent view's composer can show (ticket CORT-62),
@@ -44,7 +44,34 @@ export const DEFAULT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 /** The current model's entry, by alias or by the id it resolves to. */
 export function currentModel(state: GuiAgentState) {
-  return state.models.find((m) => m.value === state.model || m.resolved === state.model) ?? null;
+  const { models, model } = state;
+  // The option chosen by its own name first, then a named model it resolves
+  // to, the "default" entry last (it resolves to the same model).
+  return (
+    models.find((m) => m.value === model) ??
+    models.find((m) => m.value !== 'default' && m.resolved === model) ??
+    models.find((m) => m.resolved === model) ??
+    null
+  );
+}
+
+/** Is this the "Default (recommended)" entry, which names no model? */
+export function isDefaultModel(option: ModelOption): boolean {
+  return option.value === 'default' || /^default\b/i.test(option.displayName);
+}
+
+/**
+ * A model option's real name: "Default (recommended)" says nothing of the
+ * model, so it shows the one it stands for ("Opus 5.5") — the named option
+ * it resolves to, else the start of its description.
+ */
+export function modelName(option: ModelOption, models: readonly ModelOption[]): string {
+  if (!isDefaultModel(option)) return option.displayName;
+  const same = option.resolved
+    ? models.find((m) => m !== option && !isDefaultModel(m) && (m.resolved === option.resolved || m.value === option.resolved))
+    : undefined;
+  if (same) return same.displayName;
+  return option.description.split(' · ')[0]?.trim() || option.resolved || option.displayName;
 }
 
 /** "in 3 h", "in 2 d", "Mon 14:00" — when a usage window starts again. */

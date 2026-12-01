@@ -34,7 +34,7 @@ import {
 import type { NativePanel } from './slashCommands';
 import type { GuiAgentState, McpServerInfo } from './streamJson';
 import { ContextRing } from './StatusBar';
-import { currentModel, DEFAULT_EFFORTS, formatTokens } from './statusItems';
+import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName } from './statusItems';
 
 const TITLES: Record<NativePanel, { title: string; icon: typeof Plug }> = {
   mcp: { title: 'Connectors', icon: Plug },
@@ -245,7 +245,10 @@ function ModelPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAge
           >
             <span className="mt-0.5 w-4 shrink-0">{on && <Check className="size-4 text-accent-text" />}</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-foreground">{m.displayName}</span>
+              <span className="block text-foreground">
+                {modelName(m, state.models)}
+                {isDefaultModel(m) && <span className="ml-1.5 text-[11px] text-faint">default</span>}
+              </span>
               {m.description && <span className="block text-xs text-muted-foreground">{m.description}</span>}
             </span>
           </Row>

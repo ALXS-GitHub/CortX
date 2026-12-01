@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { setPaneEffort, setPaneModel, setPanePermissionMode } from './agentGuiStore';
 import type { NativePanel } from './slashCommands';
 import type { GuiAgentState } from './streamJson';
-import { DEFAULT_EFFORTS, formatTokens, MODES, resetsIn, STATUS_ITEMS, type StatusItemId } from './statusItems';
+import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName, MODES, resetsIn, STATUS_ITEMS, type StatusItemId } from './statusItems';
 
 /** A ring that fills with the context used: accent, then amber, then coral. */
 export function ContextRing({ percentage, size = 16, stroke = 2.5 }: { percentage: number; size?: number; stroke?: number }) {
@@ -75,7 +75,7 @@ export function StatusBar({
   onPanel: (panel: NativePanel) => void;
 }) {
   const has = (id: StatusItemId) => items.includes(id);
-  const model = state.models.find((m) => m.value === state.model || m.resolved === state.model) ?? null;
+  const model = currentModel(state);
   const efforts = model && model.efforts.length > 0 ? model.efforts : DEFAULT_EFFORTS;
   const mode = MODES.find((m) => m.value === (state.permissionMode ?? 'default')) ?? MODES[0];
 
@@ -109,7 +109,7 @@ export function StatusBar({
           <DropdownMenuTrigger asChild>
             <button type="button" className={chip} title="Model">
               <Sparkles className="size-3.5 shrink-0" />
-              <span className="truncate">{model?.displayName ?? state.model ?? 'Model'}</span>
+              <span className="truncate">{model ? modelName(model, state.models) : (state.model ?? 'Model')}</span>
               <ChevronDown className="size-3 shrink-0" />
             </button>
           </DropdownMenuTrigger>
@@ -120,7 +120,10 @@ export function StatusBar({
               <DropdownMenuItem key={m.value} onSelect={() => void setPaneModel(paneKey, m.value)}>
                 <span className="w-4 shrink-0">{model?.value === m.value && <Check className="size-3.5 text-accent-text" />}</span>
                 <div className="flex min-w-0 flex-col">
-                  <span>{m.displayName}</span>
+                  <span>
+                    {modelName(m, state.models)}
+                    {isDefaultModel(m) && <span className="ml-1.5 text-[11px] text-faint">default</span>}
+                  </span>
                   {m.description && <span className="truncate text-[11px] text-muted-foreground">{m.description}</span>}
                 </div>
               </DropdownMenuItem>

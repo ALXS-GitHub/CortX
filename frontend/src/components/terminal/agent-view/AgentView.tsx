@@ -52,7 +52,7 @@ import { SideChatSheet } from './SideChatSheet';
 import { allCommands, type NativePanel } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
-import { statusItemsOf } from './statusItems';
+import { currentModel, modelName, statusItemsOf } from './statusItems';
 import type { RewindMode } from './rewind';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
@@ -347,7 +347,14 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border/50 pr-1.5 pl-3 text-xs">
             <AgentProviderIcon provider="claude-code" plain />
             <span className="font-medium text-foreground">Claude</span>
-            {state?.model && <span className="truncate font-mono text-xs text-faint">{state.model}</span>}
+            {state?.model && (
+              <span className="truncate text-xs text-faint" title={state.model}>
+                {(() => {
+                  const option = currentModel(state);
+                  return option ? modelName(option, state.models) : state.model;
+                })()}
+              </span>
+            )}
             <span
               className={cn(
                 'size-1.5 shrink-0 rounded-full',
