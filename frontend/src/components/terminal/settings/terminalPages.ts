@@ -179,7 +179,7 @@ function groupsPage(card: CardId, id: string, title: string, description: string
   return { id, title, description, parent, sections: CARD_GROUPS[card].map(groupSection) };
 }
 
-export const TERMINAL_PARENT: SettingsNavParent = { id: 'terminal', title: 'Terminal', icon: SquareTerminal, beta: true };
+export const TERMINAL_PARENT: SettingsNavParent = { id: 'terminal', title: 'Terminal', icon: SquareTerminal };
 
 /** Page ids of the terminal pages, by the card id their "N changed" counts. */
 export const TERMINAL_PAGE_CARD: Record<string, CardId> = {

@@ -14,7 +14,6 @@ import { SplitTree } from '@/components/terminal/SplitTree';
 import { TerminalPalette } from '@/components/terminal/TerminalPalette';
 import { FindBar } from '@/components/terminal/FindBar';
 import { TerminalThemeRoot } from '@/components/terminal/theme/TerminalThemeLayer';
-import { BetaBadge } from '@/components/ui/BetaBadge';
 import { ThemePicker } from '@/components/terminal/theme/ThemePicker';
 import { ThemeStudio } from '@/components/terminal/theme/ThemeStudio';
 import { TerminalSettingsView } from '@/components/terminal/settings/TerminalSettingsView';
@@ -431,7 +430,6 @@ export function TerminalWindow() {
       <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
         <TitleBar
           title={WINDOW_NAME}
-          badge={<BetaBadge />}
           center={ready ? <ScopeSwitcher /> : undefined}
           trailing={
             <>

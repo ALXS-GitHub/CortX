@@ -351,17 +351,22 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
             >
               <Gauge className="size-3.5" />
             </button>
+            {/* The view's two switches, named: what shows beside the
+                conversation, and the terminal — apart from the pane's own
+                icons (split, dock, close) that follow. */}
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-border/70" aria-hidden />
             <button
               type="button"
               onClick={() => toggleSide(terminalId, narrowPane)}
               className={cn(
-                'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-muted hover:text-foreground',
-                showPanel ? 'text-primary' : 'text-muted-foreground',
+                'inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs transition-colors hover:bg-surface-muted hover:text-foreground',
+                showPanel ? 'bg-surface-muted text-foreground' : 'text-muted-foreground',
               )}
-              title={showPanel ? 'Hide the session panel' : 'Show the session panel'}
-              aria-label="Session panel"
+              title={showPanel ? 'Hide the side panel (session, changes, plan, preview)' : 'Show the side panel (session, changes, plan, preview)'}
+              aria-pressed={showPanel}
             >
               <PanelRight className="size-3.5" />
+              Panel
             </button>
             <button
               type="button"
