@@ -309,7 +309,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           <button
             type="button"
             onClick={stop}
-            className="grid size-7 place-items-center rounded-sm bg-foreground text-background hover:bg-foreground/85"
+            // The Send button's colours, which stay opaque: `text-background`
+            // was transparent over a wallpaper (a see-through window makes the
+            // theme's background transparent), and the square vanished.
+            className="grid size-7 place-items-center rounded-sm bg-primary text-primary-foreground transition-colors hover:bg-accent-hover"
             title="Stop (Esc)"
             aria-label="Stop the agent"
           >
