@@ -12,6 +12,8 @@ import {
   reduce,
   runningTaskTools,
   shellMessageText,
+  unansweredPrompt,
+  withInterrupt,
   userMessage,
   withShellCommand,
   withShellOutput,
@@ -304,6 +306,21 @@ test('background tasks: started, progress, stopped, and the level signal', () =>
   assert.equal(s.tasks.t1.status, 'completed');
   s = fold(s, sys('task_notification', { task_id: 't1', status: 'failed', summary: 'It broke', output_file: '' }));
   assert.equal([s.tasks.t1.status, s.tasks.t1.summary], ['failed', 'It broke']);
+});
+
+test('a stop: no error shown, and the prompt is taken back only when nothing answered it', () => {
+  let s = withUserPrompt(initialState(), 'test', [], 0, 'u1');
+  assert.equal(unansweredPrompt(s)?.uuid, 'u1');
+  s = withInterrupt(s);
+  s = fold(s, { type: 'result', subtype: 'error_during_execution', is_error: true, num_turns: 0 });
+  assert.equal([s.lastResult?.isError, s.lastResult?.subtype, s.interrupting], [false, 'interrupted', false]);
+  // Answered already: the answer stays.
+  let t = withUserPrompt(initialState(), 'test', [], 0, 'u2');
+  t = fold(t, { type: 'assistant', uuid: 'a1', message: { id: 'm1', role: 'assistant', content: [{ type: 'text', text: 'Sure' }] } });
+  assert.equal(unansweredPrompt(t), null);
+  // An error that is not a stop still shows.
+  const e = fold(withUserPrompt(initialState(), 'x', [], 0), { type: 'result', subtype: 'error_during_execution', is_error: true });
+  assert.equal(e.lastResult?.isError, true);
 });
 
 if (failures.length > 0) {

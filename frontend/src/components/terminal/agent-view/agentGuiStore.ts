@@ -27,6 +27,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves } from '@/lib/terminalLayout';
 import type { AgentImage, AgentMessage } from '@/types';
 import { rewindPlan, type RewindMode } from './rewind';
+import { setComposerText } from './turnActions';
 import {
   parseCommands,
   parseContextUsage,
@@ -42,6 +43,8 @@ import {
   reduceText,
   userMessage,
   shellMessageText,
+  unansweredPrompt,
+  withInterrupt,
   withPendingControl,
   withShellCommand,
   withShellOutput,
@@ -466,9 +469,18 @@ export async function fileSuggestions(key: string, query: string): Promise<strin
 export async function interruptPaneAgent(key: string) {
   const pane = useAgentGuiStore.getState().panes[key];
   if (!pane || pane.status !== 'running') return;
+  // Stopped before Claude answered anything: as in Claude Code's terminal,
+  // the prompt comes back to the composer and leaves the conversation —
+  // there is nothing of the turn to keep. Once it answered, the answer
+  // stays, marked "Interrupted" (as the Claude desktop app does).
+  const unanswered = unansweredPrompt(pane.state);
   const id = newRequestId();
-  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, state: withPendingControl(p.state, id, 'interrupt') }));
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, state: withPendingControl(withInterrupt(p.state), id, 'interrupt') }));
   await agentGuiSend(key, controlRequest(id, { subtype: 'interrupt' })).catch(() => {});
+  if (!unanswered) return;
+  await waitFor(key, (p) => !p.state.busy || p.status !== 'running', 10_000);
+  const text = await rewindPrompt(key, unanswered.id, 'conversation');
+  if (text !== null) setComposerText(key, text);
 }
 
 /** Change the permission mode (default, acceptEdits, plan, bypassPermissions). */

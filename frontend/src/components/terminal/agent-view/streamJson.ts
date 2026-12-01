@@ -119,6 +119,8 @@ export interface GuiAgentState {
    * finished ones kept, with how they ended.
    */
   tasks: Record<string, BackgroundTask>;
+  /** You asked to stop the turn: its end is no error. */
+  interrupting: boolean;
 }
 
 export type BackgroundTaskStatus = 'pending' | 'running' | 'completed' | 'failed' | 'stopped' | 'paused';
@@ -432,6 +434,7 @@ export function initialState(): GuiAgentState {
     lastResult: null,
     subagents: {},
     tasks: {},
+    interrupting: false,
     logs: [],
     pendingControl: {},
     controlError: null,
@@ -754,9 +757,12 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       if (read.length > 0 && read.every((u) => typeof u === 'string' && isShellMessage(state.messages.find((m) => m.uuid === u)))) {
         return state;
       }
+      // Stopped by you: Claude Code ends the turn with `error_during_execution`,
+      // which is no error to show — the conversation says "Interrupted".
+      const interrupted = state.interrupting && message.subtype === 'error_during_execution';
       const result: TurnResult = {
-        isError: message.is_error === true,
-        subtype: str(message.subtype) ?? 'success',
+        isError: message.is_error === true && !interrupted,
+        subtype: interrupted ? 'interrupted' : (str(message.subtype) ?? 'success'),
         durationMs: typeof message.duration_ms === 'number' ? message.duration_ms : null,
         costUsd: typeof message.total_cost_usd === 'number' ? message.total_cost_usd : null,
         text: str(message.result),
@@ -770,6 +776,7 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         subagents: {},
         activity: null,
         lastResult: result,
+        interrupting: false,
         costUsd: typeof message.total_cost_usd === 'number' ? message.total_cost_usd : state.costUsd,
         turns: typeof message.num_turns === 'number' ? message.num_turns : state.turns,
         contextWindow: contextWindowOf(message.modelUsage) ?? state.contextWindow,
@@ -1066,6 +1073,31 @@ export function withShellOutput(state: GuiAgentState, uuid: string, text: string
     ...state,
     messages: state.messages.map((m) => (m.uuid === uuid ? { ...m, parts: [{ type: 'text', text }] } : m)),
   };
+}
+
+/** You stopped the turn (Esc, the Stop button). */
+export function withInterrupt(state: GuiAgentState): GuiAgentState {
+  return state.busy ? { ...state, interrupting: true } : state;
+}
+
+/**
+ * The prompt a stop came right after: sent, nothing answered yet (no text,
+ * no tool call, nothing streaming) — a prompt to take back, as Claude Code's
+ * terminal puts it back in its input. Null otherwise, or when it carries
+ * images (the composer could not get them back) or prompts wait in the queue.
+ */
+export function unansweredPrompt(state: GuiAgentState): AgentMessage | null {
+  if (!state.busy || state.queue.length > 0) return null;
+  if (state.streaming && Object.values(state.streaming.blocks).some((b) => b.type !== 'text' || b.text.trim())) return null;
+  for (let i = state.messages.length - 1; i >= 0; i--) {
+    const m = state.messages[i];
+    if (m.role === 'assistant' && m.parts.length > 0) return null;
+    if (m.role !== 'user') continue;
+    if (!m.id.startsWith(LOCAL_PROMPT)) return null;
+    if (m.parts.some((p) => p.type !== 'text') || isShellMessage(m)) return null;
+    return m;
+  }
+  return null;
 }
 
 /** Remember a control request of ours, to read its response. */
