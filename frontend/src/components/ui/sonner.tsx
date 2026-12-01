@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useAppStore } from "@/stores/appStore"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
@@ -15,6 +16,9 @@ function useIsDark(): boolean {
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const dark = useIsDark()
+  // Opaque by default: over a conversation or a see-through window, a
+  // translucent toast was hard to read. Below 100%, what shows is blurred.
+  const opacity = Math.max(40, Math.min(100, useAppStore((s) => s.settings?.terminal?.toastOpacity) ?? 100))
 
   return (
     <Sonner
@@ -29,7 +33,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--bg-glass)",
+          "--normal-bg": `color-mix(in oklab, var(--popover) ${opacity}%, transparent)`,
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border-strong)",
           "--border-radius": "var(--radius-md)",
@@ -41,7 +45,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       offset={{ top: "calc(var(--titlebar-h) + 12px)" }}
       toastOptions={{
         classNames: {
-          toast: "cn-toast bg-popover shadow-pop! font-sans! text-[13px]!",
+          toast: "cn-toast shadow-pop! font-sans! text-[13px]! backdrop-blur-md",
           description: "text-muted-foreground!",
         },
       }}

@@ -472,6 +472,10 @@ pub struct TerminalConfig {
     #[serde(default)]
     #[serde(deserialize_with = "lenient_enum")]
     pub agent_notify_position: ToastPosition,
+    /// How opaque the toasts are, 40–100 (%); below 100 they blur what is
+    /// behind. None = 100. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toast_opacity: Option<u8>,
     /// What "New agent" types in the new terminal (`claude`, an alias such as
     /// `cc`, `codex`…). Typed as you would, then Enter — nothing else is sent.
     #[serde(default = "default_agent_launch_command")]
@@ -1455,6 +1459,7 @@ impl Default for TerminalConfig {
             agent_notify_done: true,
             agent_notify_only_when_hidden: true,
             agent_notify_position: ToastPosition::default(),
+            toast_opacity: None,
             agent_launch_command: default_agent_launch_command(),
             agent_prompt_bar: true,
             agent_status_bar: true,

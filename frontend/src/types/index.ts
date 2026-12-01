@@ -155,6 +155,8 @@ export interface TerminalConfig {
   agentNotifyOnlyWhenHidden?: boolean;
   /** Where the agent toasts show up in the window. Default `top-right`. */
   agentNotifyPosition?: ToastPosition;
+  /** Toast opacity, 40–100 (%), default 100: below it, what is behind is blurred. */
+  toastOpacity?: number;
   /** The agent prompt (Warp-style rich input) under a terminal running an
    *  agent. Default true. */
   agentPromptBar?: boolean;

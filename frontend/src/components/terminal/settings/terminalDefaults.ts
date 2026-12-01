@@ -564,6 +564,7 @@ export const TERMINAL_SETTINGS = {
   notifyOnlyWhenHidden: { label: 'Only for terminals out of sight', group: 'delivery', fallback: FROM_RUST },
   agentNotifyOnlyWhenHidden: { label: 'Only for agents out of sight', group: 'delivery', fallback: FROM_RUST },
   agentNotifyPosition: { label: 'Agent notifications appear', group: 'delivery', fallback: FROM_RUST },
+  toastOpacity: { label: 'Toast opacity', group: 'delivery', fallback: 100 },
 
   bell: { label: 'When a program rings the bell', group: 'bell', fallback: FROM_RUST },
 

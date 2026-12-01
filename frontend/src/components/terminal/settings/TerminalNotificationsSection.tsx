@@ -13,7 +13,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Textarea } from '@/components/ui/textarea';
 import { Code, SectionNote } from '@/components/settings/SettingsPrimitives';
 import { cn } from '@/lib/utils';
-import { Group, NumberField, SelectField, SettingField, SwitchField } from './controls';
+import { Group, NumberField, SelectField, SettingField, SliderField, SwitchField } from './controls';
 import {
   DEFAULT_LONG_COMMAND_SECONDS,
   NOTIFY_STYLE_OPTIONS,
@@ -184,6 +184,17 @@ export function TerminalNotificationsSection() {
         >
           <ToastPositionPicker value={position} onChange={(v) => patch({ agentNotifyPosition: v })} disabled={agentsOff} />
         </SettingField>
+        <SliderField
+          k="toastOpacity"
+          id="toast-opacity"
+          label="Toast opacity"
+          hint="Below 100%, what is behind a toast shows through, blurred."
+          value={terminal?.toastOpacity ?? 100}
+          min={40}
+          max={100}
+          unit="%"
+          onChange={(v) => patch({ toastOpacity: v })}
+        />
       </Group>
 
       <Group group="bell">
