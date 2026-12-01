@@ -179,4 +179,4 @@ nul
 AUDIT*.md
 
 # Private notes
-private/
+private/.claude/worktrees/
