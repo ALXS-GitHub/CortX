@@ -263,7 +263,7 @@ test('a prompt says who typed it, and how urgent it is', () => {
 });
 
 test('a `!` command: shown at once, its echo and its turn-less result change nothing else', () => {
-  let s = { ...initialState(), costUsd: 1.5, turns: 4 };
+  let s: GuiAgentState = { ...initialState(), costUsd: 1.5, turns: 4 };
   s = withShellCommand(s, 'sh1', 'ls', 0);
   assert.equal(s.busy, false);
   const text = shellMessageText('ls', { stdout: 'a', stderr: '' });
