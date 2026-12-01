@@ -9,6 +9,7 @@ import {
   ScrollText,
   Wrench,
   SquareTerminal,
+  SquareArrowOutUpRight,
   AppWindow,
   Wand2,
   Bot,
@@ -28,6 +29,8 @@ import { BetaBadge } from '@/components/ui/BetaBadge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ShellNoteBanner } from '@/components/terminal/ShellNoteBanner';
 import { cn } from '@/lib/utils';
+import { openTerminalWindow } from '@/components/terminal/terminalWindows';
+import { toast } from 'sonner';
 import { applyThemeMode, type ThemeMode } from '@/lib/theme';
 import { describeCloseReach, type WindowShare } from '@/lib/closeReach';
 import {
@@ -49,6 +52,10 @@ interface NavItem {
   icon: ComponentType<{ className?: string }>;
   group: string;
   beta?: boolean;
+}
+
+function openTerminalApp() {
+  openTerminalWindow(undefined, { revealSiblings: true }).catch((error) => toast.error(`Failed to open the terminal window: ${String(error)}`));
 }
 
 const NAV: NavItem[] = [
@@ -354,6 +361,18 @@ export function AppSidebar() {
                 </NavButton>
               );
             })}
+            {/* The Terminal app: its own window (its terminals are its own, apart from this dock's). */}
+            {gi === 0 && (
+              <NavButton active={false} collapsed={collapsed} label="Terminal — open its window" onClick={openTerminalApp}>
+                <SquareTerminal />
+                {!collapsed && (
+                  <>
+                    <span className="flex-1 truncate text-left">Terminal</span>
+                    <SquareArrowOutUpRight className="size-3.5 text-faint" />
+                  </>
+                )}
+              </NavButton>
+            )}
           </div>
         ))}
 

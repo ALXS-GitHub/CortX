@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Columns2, Maximize2, MessagesSquare, Minimize2, PanelBottom, RotateCcw, Rows2, X } from 'lucide-react';
+import { Columns2, Maximize2, MessagesSquare, Minimize2, RotateCcw, Rows2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -12,7 +12,7 @@ import { comboLabelFor, type KeybindingActionId } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
 import type { TerminalItem } from '@/components/layout/terminal-dnd/types';
 import type { GlobalScript } from '@/types';
-import { closeLeaf, sendLeafToDock, splitLeaf } from './actions';
+import { closeLeaf, splitLeaf } from './actions';
 import { hasEnded } from './model';
 import { AgentPromptBar } from './AgentPromptBar';
 import { useTerminalAgent } from './agentsStore';
@@ -175,9 +175,6 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
           <Maximize2 className="size-3.5" />
         </PaneAction>
       )}
-      <PaneAction label="Send to dock" onClick={() => sendLeafToDock(leaf.terminalId)}>
-        <PanelBottom className="size-3.5" />
-      </PaneAction>
       <PaneAction label={withCombo('Close', combo('tab.close'))} danger onClick={() => closeLeaf(leaf.terminalId)}>
         <X className="size-3.5" />
       </PaneAction>

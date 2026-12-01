@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { AppWindow, Bot, Columns2, Copy, CopyPlus, Eraser, FolderOpen, Globe, Hash, History, Inbox, LayoutGrid, Maximize2, MessagesSquare, Minimize2, PanelLeft, Pencil, Plus, Rocket, Rows2, Save, Search, Settings2, SquareArrowOutDownLeft, SwatchBook, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { AppWindow, Bot, Columns2, Copy, CopyPlus, Eraser, FolderOpen, Globe, Hash, History, Inbox, LayoutGrid, Maximize2, MessagesSquare, Minimize2, PanelLeft, Pencil, Plus, Rocket, Rows2, Save, Search, Settings2, SwatchBook, X, ZoomIn, ZoomOut } from 'lucide-react';
 import {
   CommandDialog,
   CommandEmpty,
@@ -14,7 +14,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { showMainWindow } from '@/lib/tauri';
 import { collectLeaves, projectIdOfWorkspace } from '@/lib/terminalLayout';
 import { comboLabelFor, tabShortcutNumber, type KeybindingActionId } from '@/lib/keybindings';
-import { openThemePicker, runAction, sendLeafToDock, terminalCwd } from './actions';
+import { openThemePicker, runAction, terminalCwd } from './actions';
 import { openTerminalSettingsPanel } from './settings/meta';
 import { activeLeafOf, tabTitle, useItemMap, visibleTabOrder } from './model';
 import { SaveLaunchConfigDialog } from './launch/SaveLaunchConfigDialog';
@@ -148,10 +148,6 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
                     </CommandItem>
                   </>
                 )}
-                <CommandItem value="send to dock" onSelect={() => run(() => sendLeafToDock(activeLeaf.terminalId))}>
-                  <SquareArrowOutDownLeft />
-                  Send this pane to the dock
-                </CommandItem>
                 <CommandItem value="close pane" onSelect={() => run(() => void runAction('tab.close'))}>
                   <X />
                   Close this pane

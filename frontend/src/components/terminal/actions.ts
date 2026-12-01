@@ -526,10 +526,6 @@ export function otherClosableTabs(tabId: string): TerminalTab[] {
   return bulkCloseTabs().filter((t) => t.id !== tabId && !t.pinned);
 }
 
-/** Hand a terminal back to the main window's dock. */
-export function sendLeafToDock(terminalId: string): void {
-  useTerminalLayoutStore.getState().sendToDock(terminalId);
-}
 
 // ---------------------------------------------------------------------------
 // Several Terminal windows (ticket #20)

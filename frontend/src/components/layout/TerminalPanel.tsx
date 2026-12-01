@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo, Component, type ReactNode, Fragment } from 'react';
 import { useAppStore, parseTerminalId, type TerminalPane } from '@/stores/appStore';
-import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
-import { openTerminalWindow } from '@/components/terminal/terminalWindows';
+// For its registrations: a terminal that lives in the Terminal window opens there.
+import '@/stores/terminalLayoutStore';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -22,8 +22,6 @@ import {
   Terminal,
   AlertTriangle,
   Plus,
-  AppWindow,
-  SquareArrowOutUpRight,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -454,17 +452,6 @@ export function TerminalPanel() {
     return allTerminals.find((t) => t.id === activeTerminalId) || null;
   }, [activeTerminalId, allTerminals]);
 
-  // Dedicated Terminal window (DEV-13 P1)
-  const handleOpenWindow = useCallback(() => {
-    openTerminalWindow(undefined, { revealSiblings: true }).catch((error) => toast.error(`Failed to open the terminal window: ${String(error)}`));
-  }, []);
-
-  const handleSendCurrentToWindow = useCallback(() => {
-    if (!currentTerminal) return;
-    useTerminalLayoutStore.getState().sendToWindow(currentTerminal.id, currentTerminal.projectId || undefined);
-    handleOpenWindow();
-  }, [currentTerminal, handleOpenWindow]);
-
   // Check if current terminal can be stopped
   const canStopCurrent = currentTerminal?.status === 'running';
 
@@ -606,9 +593,6 @@ export function TerminalPanel() {
           )}
           <ChevronUp className="ml-auto size-3.5" />
         </button>
-        <DockButton label="Open the Terminal window (beta)" onClick={handleOpenWindow}>
-          <AppWindow className="size-3.5" />
-        </DockButton>
         <DockButton label={newShellLabel} onClick={handleNewShell}>
           <Plus className="size-3.5" />
         </DockButton>
@@ -660,9 +644,6 @@ export function TerminalPanel() {
             <DockButton label={newShellLabel} onClick={handleNewShell}>
               <Plus className="size-3.5" />
             </DockButton>
-            <DockButton label="Open the Terminal window (beta)" onClick={handleOpenWindow}>
-              <AppWindow className="size-3.5" />
-            </DockButton>
 
             {/* Hidden terminals tray */}
             {hiddenTerminals.length > 0 && (
@@ -694,9 +675,6 @@ export function TerminalPanel() {
 
             {currentTerminal && (
               <>
-                <DockButton label="Move to the Terminal window" onClick={handleSendCurrentToWindow}>
-                  <SquareArrowOutUpRight className="size-3.5" />
-                </DockButton>
                 <DockButton label="Clear output" onClick={handleClearCurrent}>
                   <Trash2 className="size-3.5" />
                 </DockButton>
