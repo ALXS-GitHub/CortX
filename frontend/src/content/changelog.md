@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — 2026-12-01
 
 ### New
 
@@ -21,6 +21,7 @@
 - Agent view colours (Settings → Agents): a colour, an opacity and a background blur for your message bubbles, code, tables, cards, the composer and the side panel.
 - Any terminal pane can start Claude in GUI mode from its floating actions or from the command palette.
 - Toasts have an opacity setting (Settings → Notifications).
+- Agent view: your plan's usage — this week and the last 5 hours, with when each resets — in the side panel's Session tab and in `/usage`, and as two optional items of the status bar.
 
 ### Improved
 
