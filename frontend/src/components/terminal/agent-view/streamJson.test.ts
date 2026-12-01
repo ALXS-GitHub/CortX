@@ -323,6 +323,28 @@ test('a stop: no error shown, and the prompt is taken back only when nothing ans
   assert.equal(e.lastResult?.isError, true);
 });
 
+test('background work after the result does not bring the turn back', () => {
+  let s = withUserPrompt(initialState(), 'review it', [], 0);
+  s = fold(
+    s,
+    { type: 'control_request', request_id: 'main', request: { subtype: 'can_use_tool', tool_name: 'Write', input: {} } },
+    { type: 'control_request', request_id: 'bg', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: {}, agent_id: 'a1' } },
+    { type: 'result', subtype: 'error_during_execution' }
+  );
+  // The turn is over; the background sub-agent still waits for its answer.
+  assert.equal([s.busy, s.permissions.map((p) => p.requestId)], [false, ['bg']]);
+  // Its tool calls, and Claude Code staying `running` for it, are no turn.
+  s = fold(
+    s,
+    { type: 'assistant', parent_tool_use_id: 't1', message: { id: 'x', content: [{ type: 'tool_use', id: 'z', name: 'Read', input: {} }] } },
+    { type: 'system', subtype: 'session_state_changed', state: 'requires_action' },
+    { type: 'system', subtype: 'session_state_changed', state: 'running' }
+  );
+  assert.equal(s.busy, false);
+  s = fold(s, { type: 'system', subtype: 'session_state_changed', state: 'idle' });
+  assert.equal([s.busy, s.permissions], [false, []]);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

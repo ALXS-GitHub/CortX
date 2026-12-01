@@ -44,6 +44,8 @@ export interface PermissionRequest {
   description: string | null;
   /** No "always allow" for this one. */
   suppressAlways: boolean;
+  /** Asked by a sub-agent (its id), not the main conversation. */
+  agentId?: string | null;
 }
 
 export interface TurnResult {
@@ -646,9 +648,11 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         };
       }
       if (subtype === 'session_state_changed') {
-        const s2 = str(message.state);
-        if (s2 === 'idle') return { ...state, busy: false, streaming: null };
-        if (s2 === 'running' || s2 === 'requires_action') return { ...state, busy: true };
+        // `idle` ends everything. `running` / `requires_action` start no
+        // turn: Claude Code stays `running` while background work goes on
+        // after the `result`, and says it again once a background
+        // sub-agent's prompt is answered — the turn itself is long over.
+        if (str(message.state) === 'idle') return { ...state, busy: false, streaming: null, permissions: [] };
         return state;
       }
       if (subtype === 'api_retry') {
@@ -783,7 +787,8 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         sessionId: str(message.session_id) ?? state.sessionId,
         busy: false,
         streaming: null,
-        permissions: [],
+        // A background sub-agent outlives the turn, and still waits for its answer.
+        permissions: state.permissions.filter((p) => p.agentId),
         subagents: {},
         activity: null,
         lastResult: result,
@@ -810,6 +815,7 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
           title: str(request.title),
           description: str(request.description),
           suppressAlways: request.suppress_always_allow_rule === true,
+          agentId: str(request.agent_id),
         };
         return { ...state, permissions: [...state.permissions.filter((p) => p.requestId !== requestId), perm] };
       }

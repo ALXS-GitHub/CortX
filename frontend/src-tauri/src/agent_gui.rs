@@ -65,13 +65,28 @@ struct GuiLive {
     cwd: String,
     session_id: Option<String>,
     model: Option<String>,
-    /// On a turn: from the prompt sent to its `result`.
+    /// On a turn of the main conversation: from the prompt sent (or the
+    /// first answer of a turn the agent starts by itself, on a background
+    /// task's notification) to its `result`. Background work — a sub-agent,
+    /// a shell, a monitor launched in the background — outlives the turn and
+    /// does not keep it busy: Claude waits for you all the same, as in the
+    /// TUI.
     busy: bool,
-    needs_input: Option<NeedsInput>,
-    pending_tool: Option<String>,
+    /// Permission requests (`can_use_tool`) not answered yet, oldest first.
+    /// Several can wait at once (sub-agents in parallel), and a background
+    /// sub-agent's can come after the turn's `result`.
+    pending: Vec<PendingRequest>,
     last_prompt: Option<String>,
     last_reply: Option<String>,
     last_activity: Option<i64>,
+}
+
+#[derive(Debug, Clone)]
+struct PendingRequest {
+    request_id: String,
+    tool: String,
+    /// Asked by a sub-agent (`agent_id`), not the main conversation.
+    from_subagent: bool,
 }
 
 /// Tools whose permission request is by nature a question to you.
@@ -124,6 +139,24 @@ impl GuiLive {
                 }
                 changed
             }
+            // Only with CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS. `idle` is the
+            // authoritative end of everything (no turn, no background agent,
+            // nothing pending). `running` is no turn start: Claude Code stays
+            // — and says again, after a prompt is answered — `running` while
+            // background work goes on after the `result`.
+            "system" if message.get("subtype").and_then(|t| t.as_str()) == Some("session_state_changed") => {
+                if message.get("state").and_then(|t| t.as_str()) != Some("idle") {
+                    return false;
+                }
+                let changed = self.busy || !self.pending.is_empty();
+                self.busy = false;
+                self.pending.clear();
+                changed
+            }
+            // A sub-agent's message (`parent_tool_use_id`) is not the
+            // conversation's: a background one goes on long after the turn's
+            // `result`, and must not make it look busy again.
+            "assistant" if message.get("parent_tool_use_id").is_some_and(|p| !p.is_null()) => false,
             "assistant" => {
                 let reply = text_of(message.get("message").and_then(|m| m.get("content")));
                 let changed = !self.busy || (reply.is_some() && reply != self.last_reply);
@@ -135,10 +168,12 @@ impl GuiLive {
                 changed
             }
             "result" => {
-                let changed = self.busy || self.needs_input.is_some();
+                // The turn is over, background work or not. A background
+                // sub-agent's request outlives it: the sub-agent still waits.
+                let before = self.pending.len();
+                self.pending.retain(|p| p.from_subagent);
+                let changed = self.busy || self.pending.len() != before;
                 self.busy = false;
-                self.needs_input = None;
-                self.pending_tool = None;
                 self.last_activity = Some(now_ms());
                 changed
             }
@@ -149,20 +184,53 @@ impl GuiLive {
                 if request.get("subtype").and_then(|t| t.as_str()) != Some("can_use_tool") {
                     return false;
                 }
-                let tool = str_field(request, "tool_name").unwrap_or_default();
-                self.needs_input =
-                    Some(if QUESTION_TOOLS.contains(&tool.as_str()) { NeedsInput::Question } else { NeedsInput::Permission });
-                self.pending_tool = Some(tool);
+                let request_id = str_field(message, "request_id").unwrap_or_default();
+                self.pending.retain(|p| p.request_id != request_id);
+                self.pending.push(PendingRequest {
+                    request_id,
+                    tool: str_field(request, "tool_name").unwrap_or_default(),
+                    from_subagent: request.get("agent_id").is_some_and(|a| !a.is_null()),
+                });
                 true
             }
-            "control_cancel_request" => {
-                let changed = self.needs_input.is_some();
-                self.needs_input = None;
-                self.pending_tool = None;
-                changed
-            }
+            "control_cancel_request" => self.settle(str_field(message, "request_id").as_deref()),
             _ => false,
         }
+    }
+
+    /// A permission request answered or withdrawn (all of them when the
+    /// message names none).
+    fn settle(&mut self, request_id: Option<&str>) -> bool {
+        let before = self.pending.len();
+        match request_id {
+            Some(id) => self.pending.retain(|p| p.request_id != id),
+            None => self.pending.clear(),
+        }
+        self.pending.len() != before
+    }
+
+    /// Stopped on you, whether the turn runs or not (a background
+    /// sub-agent's request comes after it): a question when any request is
+    /// one, a permission otherwise.
+    fn needs_input(&self) -> Option<NeedsInput> {
+        if self.pending.iter().any(|p| QUESTION_TOOLS.contains(&p.tool.as_str())) {
+            Some(NeedsInput::Question)
+        } else if self.pending.is_empty() {
+            None
+        } else {
+            Some(NeedsInput::Permission)
+        }
+    }
+
+    /// The tool waiting on you: the question when there is one, else the
+    /// latest request.
+    fn pending_tool(&self) -> Option<String> {
+        self.pending
+            .iter()
+            .rev()
+            .find(|p| QUESTION_TOOLS.contains(&p.tool.as_str()))
+            .or_else(|| self.pending.last())
+            .map(|p| p.tool.clone())
     }
 
     /// A message CortX sent: a prompt starts a turn, an answer to a
@@ -178,10 +246,8 @@ impl GuiLive {
                 true
             }
             "control_response" => {
-                let changed = self.needs_input.is_some();
-                self.needs_input = None;
-                self.pending_tool = None;
-                changed
+                let id = message.get("response").and_then(|r| str_field(r, "request_id"));
+                self.settle(id.as_deref())
             }
             _ => false,
         }
@@ -198,14 +264,15 @@ impl GuiLive {
             cwd: (!self.cwd.is_empty()).then(|| self.cwd.clone()),
             kind: Some("gui".to_owned()),
             details: AgentDetails {
-                pending_tool: self.pending_tool.clone(),
+                pending_tool: self.pending_tool(),
                 last_prompt: self.last_prompt.clone(),
                 last_reply: self.last_reply.clone(),
                 git_branch: None,
                 model: self.model.clone(),
                 last_activity: self.last_activity,
+                waiting_on_user: None,
             },
-            needs_input: if self.busy { self.needs_input } else { None },
+            needs_input: self.needs_input(),
         }
     }
 }
@@ -898,5 +965,95 @@ mod tests {
         assert_eq!(agent.session_id.as_deref(), Some("s1"));
         assert_eq!(agent.details.last_reply.as_deref(), Some("Done."));
         assert_eq!(agent.kind.as_deref(), Some("gui"));
+    }
+
+    fn prompt() -> serde_json::Value {
+        serde_json::json!({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": "go"}]}})
+    }
+
+    fn can_use_tool(id: &str, tool: &str, agent_id: Option<&str>) -> serde_json::Value {
+        let mut request = serde_json::json!({"subtype": "can_use_tool", "tool_name": tool, "input": {}, "tool_use_id": format!("tu-{id}")});
+        if let Some(a) = agent_id {
+            request["agent_id"] = serde_json::json!(a);
+        }
+        serde_json::json!({"type": "control_request", "request_id": id, "request": request})
+    }
+
+    fn answer(id: &str) -> serde_json::Value {
+        serde_json::json!({"type": "control_response", "response": {"subtype": "success", "request_id": id, "response": {"behavior": "allow"}}})
+    }
+
+    #[test]
+    fn a_turn_ended_with_background_work_running_waits_for_you() {
+        let mut live = GuiLive::default();
+        live.observe_in(&prompt());
+        // The turn launches a background sub-agent and a background shell…
+        let launch = serde_json::json!({"type": "assistant", "parent_tool_use_id": null, "message": {"content": [
+            {"type": "tool_use", "id": "t1", "name": "Agent", "input": {"run_in_background": true}},
+            {"type": "tool_use", "id": "t2", "name": "Bash", "input": {"run_in_background": true}}
+        ]}});
+        live.observe_out(&launch);
+        live.observe_out(&serde_json::json!({"type": "system", "subtype": "task_started", "task_id": "a1", "tool_use_id": "t1"}));
+        live.observe_out(&serde_json::json!({"type": "assistant", "parent_tool_use_id": null, "message": {"content": [{"type": "text", "text": "Which module first?"}]}}));
+        // …and ends on a question to you: no more working.
+        assert!(live.observe_out(&serde_json::json!({"type": "result", "subtype": "success"})));
+        assert_eq!(live.agent("k", 1).state, AgentState::Waiting);
+        // The background sub-agent goes on (its tool calls are forwarded):
+        // the conversation is still waiting for you.
+        let sub = serde_json::json!({"type": "assistant", "parent_tool_use_id": "t1", "message": {"content": [{"type": "tool_use", "id": "s1", "name": "Read", "input": {}}]}});
+        assert!(!live.observe_out(&sub));
+        assert!(!live.observe_out(&serde_json::json!({"type": "system", "subtype": "background_tasks_changed", "tasks": [{"task_id": "a1"}]})));
+        assert!(!live.observe_out(&serde_json::json!({"type": "system", "subtype": "session_state_changed", "state": "running"})));
+        let agent = live.agent("k", 1);
+        assert_eq!(agent.state, AgentState::Waiting);
+        assert_eq!(agent.details.last_reply.as_deref(), Some("Which module first?"));
+        // Its notification starts a turn of the agent's own, ended by a result.
+        live.observe_out(&serde_json::json!({"type": "system", "subtype": "task_notification", "task_id": "a1", "status": "completed"}));
+        assert!(live.observe_out(&serde_json::json!({"type": "assistant", "parent_tool_use_id": null, "message": {"content": [{"type": "text", "text": "The review is in."}]}})));
+        assert_eq!(live.agent("k", 1).state, AgentState::Running);
+        live.observe_out(&serde_json::json!({"type": "result", "subtype": "success"}));
+        assert_eq!(live.agent("k", 1).state, AgentState::Waiting);
+    }
+
+    #[test]
+    fn every_pending_request_needs_you_until_answered() {
+        let mut live = GuiLive::default();
+        live.observe_in(&prompt());
+        // Two sub-agents in parallel ask, then the main thread asks a question.
+        live.observe_out(&can_use_tool("r1", "Bash", Some("a1")));
+        live.observe_out(&can_use_tool("r2", "Edit", Some("a2")));
+        assert_eq!(live.agent("k", 1).needs_input, Some(NeedsInput::Permission));
+        live.observe_out(&can_use_tool("r3", "AskUserQuestion", None));
+        assert_eq!(live.agent("k", 1).needs_input, Some(NeedsInput::Question));
+        assert_eq!(live.agent("k", 1).details.pending_tool.as_deref(), Some("AskUserQuestion"));
+        // Answering one leaves the others waiting.
+        assert!(live.observe_in(&answer("r3")));
+        assert_eq!(live.agent("k", 1).needs_input, Some(NeedsInput::Permission));
+        assert_eq!(live.agent("k", 1).details.pending_tool.as_deref(), Some("Edit"));
+        assert!(live.observe_out(&serde_json::json!({"type": "control_cancel_request", "request_id": "r2"})));
+        assert!(live.observe_in(&answer("r1")));
+        assert_eq!(live.agent("k", 1).needs_input, None);
+        assert!(!live.observe_in(&answer("unknown")));
+    }
+
+    #[test]
+    fn a_background_subagent_asking_after_the_turn_needs_you() {
+        let mut live = GuiLive::default();
+        live.observe_in(&prompt());
+        live.observe_out(&serde_json::json!({"type": "result", "subtype": "success"}));
+        // After the result, a background sub-agent wants a permission.
+        assert!(live.observe_out(&can_use_tool("r1", "Bash", Some("a1"))));
+        let agent = live.agent("k", 1);
+        assert_eq!(agent.state, AgentState::Waiting);
+        assert_eq!(agent.needs_input, Some(NeedsInput::Permission));
+        // A result keeps a sub-agent's request (it still waits), not the
+        // main thread's.
+        live.observe_in(&prompt());
+        live.observe_out(&can_use_tool("r2", "Write", None));
+        live.observe_out(&serde_json::json!({"type": "result", "subtype": "error_during_execution"}));
+        assert_eq!(live.agent("k", 1).details.pending_tool.as_deref(), Some("Bash"));
+        // `idle`: nothing runs, nothing waits.
+        assert!(live.observe_out(&serde_json::json!({"type": "system", "subtype": "session_state_changed", "state": "idle"})));
+        assert_eq!(live.agent("k", 1).needs_input, None);
     }
 }
