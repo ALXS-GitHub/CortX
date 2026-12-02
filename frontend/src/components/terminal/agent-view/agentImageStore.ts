@@ -4,6 +4,7 @@
  */
 import { createContext } from 'react';
 import { create } from 'zustand';
+import { readFile } from '@tauri-apps/plugin-fs';
 import type { AgentImage } from '@/types';
 
 export interface ViewerImage {
@@ -33,3 +34,21 @@ export function dataUrl(image: AgentImage): string {
 
 /** The directory relative image paths are read from (the agent's cwd). */
 export const AgentCwdContext = createContext<string>('');
+
+const localUrls = new Map<string, Promise<string>>();
+
+const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
+
+/** A local image file as a blob URL, read once and kept. */
+export function imageFileUrl(path: string): Promise<string> {
+  let url = localUrls.get(path);
+  if (!url) {
+    url = readFile(path).then((bytes) => {
+      const type = MIME[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/png';
+      return URL.createObjectURL(new Blob([bytes], { type }));
+    });
+    url.catch(() => localUrls.delete(path));
+    localUrls.set(path, url);
+  }
+  return url;
+}

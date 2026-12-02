@@ -14,9 +14,19 @@ import {
   type AgentAttachment,
   type AgentDraft,
 } from '../agentPrompt';
-import { imageMarker, nextImageNumber, placedImages, visibleAttachments } from '../agentPromptParts';
+import {
+  eraseMarker,
+  imageMarker,
+  markerSpans,
+  nextImageNumber,
+  placedImages,
+  snapCaret,
+  visibleAttachments,
+  type MarkerSpan,
+} from '../agentPromptParts';
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
-import { ImageChip } from './AgentImages';
+import { ImageChip, MarkerPreview } from './AgentImages';
+import { imageFileUrl, useLightbox } from './agentImageStore';
 import { matchCommands, panelOf, type NativePanel, type SlashItem } from './slashCommands';
 import { applyMention, mentionAt, mentionItems, type MentionItem } from './mentions';
 import { fileSuggestions, interruptPaneAgent, runPaneShell, sendPanePrompt } from './agentGuiStore';
@@ -62,6 +72,34 @@ const sentHistory = new Map<string, string[]>();
  * (Claude Code takes it after the current step) and Stop / Esc interrupt it.
  * `/` opens the agent's own slash commands.
  */
+
+/**
+ * The draft's text as the field shows it, each image marker a pill: same
+ * characters, same width (the brackets drawn transparent), so every glyph
+ * sits under its own in the field above.
+ */
+function textWithPills(text: string, spans: readonly MarkerSpan[]): React.ReactNode[] {
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const sp of spans) {
+    if (sp.start > last) out.push(text.slice(last, sp.start));
+    out.push(
+      <span
+        key={sp.start}
+        data-marker={sp.n}
+        className="rounded-xs bg-accent-text/15 text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-text)_45%,transparent)]"
+      >
+        <span className="text-transparent">[</span>
+        {text.slice(sp.start + 1, sp.end - 1)}
+        <span className="text-transparent">]</span>
+      </span>,
+    );
+    last = sp.end;
+  }
+  // A last empty line still takes its height in the field.
+  out.push(text.slice(last) + (text.endsWith('\n') ? '\u200b' : ''));
+  return out;
+}
 
 /** A line for the shell (`!ls`), not for Claude: `!` first, then a command. */
 function isShellLine(text: string): boolean {
@@ -283,6 +321,33 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const mentionOpen = mention !== null && mentionList.length > 0;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // A pasted image's marker is one piece, as in the Ctrl+G prompt: erased
+    // whole, stepped over by the arrows.
+    if (spans.length > 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const field = e.currentTarget;
+      const from = field.selectionStart;
+      const to = field.selectionEnd;
+      if (e.key === 'Backspace' || e.key === 'Delete') {
+        const erased = eraseMarker(draft.text, spans, from, to, e.key);
+        if (erased) {
+          e.preventDefault();
+          recall.current = -1;
+          pendingCaret.current = erased.caret;
+          setDraft((d) => ({ ...d, text: erased.text }));
+          return;
+        }
+      }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && from === to) {
+        const left = e.key === 'ArrowLeft';
+        const hit = spans.find((sp) => (left ? sp.end === from : sp.start === from));
+        if (hit) {
+          e.preventDefault();
+          const caret = left ? hit.start : hit.end;
+          field.setSelectionRange(caret, caret);
+          return;
+        }
+      }
+    }
     if (mentionOpen) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -364,6 +429,20 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
   };
 
+  // Pasted images' markers in the text, drawn as pills under the field.
+  const spans = useMemo(() => markerSpans(draft.text, draft.attachments), [draft.text, draft.attachments]);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const openViewer = useLightbox((st) => st.open);
+  const [hovered, setHovered] = useState<{ n: number; rect: DOMRect } | null>(null);
+  /** The pill under the pointer (the field lies over it, so it is found by its place). */
+  const markerAt = (x: number, y: number): { n: number; rect: DOMRect } | null => {
+    for (const el of backdropRef.current?.querySelectorAll<HTMLElement>('[data-marker]') ?? []) {
+      for (const r of el.getClientRects()) {
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { n: Number(el.dataset.marker), rect: r };
+      }
+    }
+    return null;
+  };
   // The caret after a pasted image's marker, set once the text is in.
   const pendingCaret = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -427,7 +506,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           : d.text,
       attachments: d.attachments.filter((a) => a !== target && a.path !== target.path),
     }));
-  const chips = visibleAttachments(draft.text, draft.attachments);
+  // Placed images are pills in the text; the chips are for files and dropped images.
+  const chips = visibleAttachments(draft.text, draft.attachments).filter((a) => !(a.image && a.n !== undefined));
 
   const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
   const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
@@ -562,35 +642,76 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           </span>
         </div>
       )}
-      <textarea
-        ref={fieldRef}
-        value={draft.text}
-        rows={1}
-        disabled={locked}
-        placeholder={
-          locked
-            ? `Answer ${agentName} above first…`
-            : working
-              ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…`
-              : `Reply to ${agentName}…`
-        }
-        onChange={(e) => {
-          recall.current = -1;
-          setDraft((d) => ({ ...d, text: e.target.value }));
-          trackMention(e.target);
-        }}
-        onSelect={(e) => trackMention(e.currentTarget)}
-        onBlur={() => setMention(null)}
-        onKeyDown={onKeyDown}
-        onPaste={(e) => void onPaste(e)}
-        spellCheck={!shellMode}
-        // Off unless asked: macOS's autocorrect replaced words on a space.
-        autoCorrect={autocorrect ? 'on' : 'off'}
-        className={cn(
-          'block w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words text-foreground outline-none [scrollbar-width:thin] placeholder:text-faint disabled:cursor-not-allowed',
-          shellMode ? 'pt-1 font-mono' : 'pt-3',
+      <div className="relative">
+        {spans.length > 0 && (
+          <div
+            ref={backdropRef}
+            aria-hidden="true"
+            className={cn(
+              'pointer-events-none absolute inset-0 overflow-hidden px-4 pb-1 text-sm leading-6 break-words whitespace-pre-wrap text-foreground [scrollbar-gutter:stable] [scrollbar-width:thin]',
+              shellMode ? 'pt-1 font-mono' : 'pt-3',
+            )}
+          >
+            {textWithPills(draft.text, spans)}
+          </div>
         )}
-      />
+        <textarea
+          ref={fieldRef}
+          value={draft.text}
+          rows={1}
+          disabled={locked}
+          placeholder={
+            locked
+              ? `Answer ${agentName} above first…`
+              : working
+                ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…`
+                : `Reply to ${agentName}…`
+          }
+          onChange={(e) => {
+            recall.current = -1;
+            setDraft((d) => ({ ...d, text: e.target.value }));
+            trackMention(e.target);
+          }}
+          onSelect={(e) => {
+            const field = e.currentTarget;
+            // A click inside a marker puts the caret at its edge.
+            if (spans.length > 0 && field.selectionStart === field.selectionEnd) {
+              const snapped = snapCaret(spans, field.selectionStart);
+              if (snapped !== field.selectionStart) field.setSelectionRange(snapped, snapped);
+            }
+            trackMention(field);
+          }}
+          onScroll={(e) => {
+            if (backdropRef.current) backdropRef.current.scrollTop = e.currentTarget.scrollTop;
+          }}
+          onMouseMove={(e) => setHovered(spans.length > 0 ? markerAt(e.clientX, e.clientY) : null)}
+          onMouseLeave={() => setHovered(null)}
+          onMouseDown={(e) => {
+            const hit = spans.length > 0 ? markerAt(e.clientX, e.clientY) : null;
+            const image = hit && draft.attachments.find((a) => a.image && a.n === hit.n);
+            if (!image) return;
+            // A click on the image opens it, as in the conversation.
+            e.preventDefault();
+            void imageFileUrl(image.path).then((src) => openViewer([{ src, alt: imageMarker(hit.n).slice(1, -1) }], 0));
+          }}
+          onBlur={() => setMention(null)}
+          onKeyDown={onKeyDown}
+          onPaste={(e) => void onPaste(e)}
+          spellCheck={!shellMode}
+          // Off unless asked: macOS's autocorrect replaced words on a space.
+          autoCorrect={autocorrect ? 'on' : 'off'}
+          className={cn(
+            'relative block w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words whitespace-pre-wrap outline-none [scrollbar-width:thin] [scrollbar-gutter:stable] placeholder:text-faint disabled:cursor-not-allowed',
+            shellMode ? 'pt-1 font-mono' : 'pt-3',
+            // With an image in the text, the field keeps the caret and the
+            // editing, transparent; the text is drawn under it, the markers
+            // as pills (as the Ctrl+G prompt does).
+            spans.length > 0 ? 'text-transparent caret-foreground' : 'text-foreground',
+            hovered && 'cursor-pointer',
+          )}
+        />
+        {hovered && <MarkerPreview attachment={draft.attachments.find((a) => a.image && a.n === hovered.n)} rect={hovered.rect} />}
+      </div>
       <div className="flex items-center gap-2 px-2.5 pb-2.5">
         <button
           type="button"

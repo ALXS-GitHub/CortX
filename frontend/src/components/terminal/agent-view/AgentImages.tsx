@@ -1,9 +1,8 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ImageOff, Maximize, Minus, Plus, X } from 'lucide-react';
-import { readFile } from '@tauri-apps/plugin-fs';
 import { cn } from '@/lib/utils';
-import { AgentCwdContext, useLightbox, type ViewerImage } from './agentImageStore';
+import { AgentCwdContext, imageFileUrl, useLightbox, type ViewerImage } from './agentImageStore';
 import { imagePathsIn } from './imagePaths';
 
 /**
@@ -41,7 +40,6 @@ export function Thumbnails({ images, className }: { images: ViewerImage[]; class
 // Local images in the agent's markdown (`![](./shot.png)`, an absolute path)
 // ---------------------------------------------------------------------------
 
-const localUrls = new Map<string, Promise<string>>();
 
 function isRemote(src: string): boolean {
   return /^(https?:|data:|blob:|asset:)/i.test(src);
@@ -54,20 +52,7 @@ function resolvePath(src: string, cwd: string): string {
   return `${cwd.replace(/[\\/]+$/, '')}${sep}${path.replace(/^\.[\\/]/, '')}`;
 }
 
-const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', bmp: 'image/bmp' };
-
-function localUrl(path: string): Promise<string> {
-  let url = localUrls.get(path);
-  if (!url) {
-    url = readFile(path).then((bytes) => {
-      const type = MIME[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'image/png';
-      return URL.createObjectURL(new Blob([bytes], { type }));
-    });
-    url.catch(() => localUrls.delete(path));
-    localUrls.set(path, url);
-  }
-  return url;
-}
+const localUrl = imageFileUrl;
 
 /** The `img` of the agent's markdown: a thumbnail, local files read from disk. */
 export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
@@ -95,6 +80,35 @@ export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string 
   }
   if (!url) return <span className="inline-block h-24 w-36 animate-pulse rounded-md bg-surface-muted" />;
   return <Thumbnails images={[{ src: url, alt }]} className="my-2" />;
+}
+
+/**
+ * A pasted image, larger, over its pill in the composer's text while the
+ * pointer is on it (placed above the pill, in the window).
+ */
+export function MarkerPreview({ attachment, rect }: { attachment: { path: string } | undefined; rect: DOMRect }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const path = attachment?.path;
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    imageFileUrl(path)
+      .then((u) => alive && setUrl(u))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [path]);
+  if (!path || !url) return null;
+  return createPortal(
+    <div
+      className="pointer-events-none fixed z-[150] -translate-y-full rounded-md border border-border bg-popover p-1 shadow-pop"
+      style={{ left: rect.left, top: rect.top - 6 }}
+    >
+      <img src={url} alt="" className="block max-h-56 max-w-72 rounded-[3px] object-contain" />
+    </div>,
+    document.body
+  );
 }
 
 /**

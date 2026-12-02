@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Agent view: a pasted image shows in the composer's text as a pill, as in the Ctrl+G prompt, instead of the bare `[Image #1]` text: hover it to see the picture, click it to open the viewer; it is erased whole with Backspace and stepped over by the arrows.
 - Agent view: the numbers of a question's options (and of a workflow's phases) sit centred in their circles.
 
 ## 1.0.4 — 2026-12-02

@@ -576,7 +576,7 @@ Rewinding during a turn asks first, since it stops it. Each answer of Claude als
 
 ### Pasted images
 
-Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). Delete the marker to drop the image. Its chip above the field shows the picture larger when you hover it, and opens it in the viewer on a click. Images you drop or pick with the paperclip go after your text.
+Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). It shows in the text as a pill, **Image #1**, which goes as one piece (`Backspace` erases it whole, the arrows step over it); erasing it drops the image. Hover the pill to see the picture larger, click it to open it in the viewer. Images you drop or pick with the paperclip go after your text.
 
 ### Long tables and code
 
