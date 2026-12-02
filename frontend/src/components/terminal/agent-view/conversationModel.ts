@@ -70,6 +70,14 @@ export type Turn =
 const CONTENT_TOOLS = new Set(['TodoWrite', 'ExitPlanMode', 'AskUserQuestion']);
 
 const HIDDEN_USER_TEXT = /^\s*<(system-reminder|local-command-caveat|task-notification|user-prompt-submit-hook|bash-notification)>/;
+/**
+ * What Claude Code writes in the user's place for the model, when it comes
+ * without its meta mark: a skill's instructions (Claude Code's own test for
+ * them), the note after an image is read, a deferred tool loaded, a hook's
+ * result.
+ */
+const META_USER_TEXT =
+  /^[\s\u0085\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]*(Base directory for this skill: |ARGUMENTS: |Skill arguments: |\[Image: original \d+x\d+|Tool loaded\.\s*$|Result of calling the \S+ tool)/;
 const COMMAND_RE = /<command-name>\s*([^<]*?)\s*<\/command-name>/;
 const COMMAND_ARGS_RE = /<command-args>([\s\S]*?)<\/command-args>/;
 const STDOUT_RE = /^\s*<local-command-(stdout|stderr)>([\s\S]*?)<\/local-command-(stdout|stderr)>\s*$/;
@@ -128,7 +136,7 @@ function userTurn(m: AgentMessage): Turn | null {
     .map((p) => ({ mediaType: p.mediaType, data: p.data }));
   const kept: string[] = [];
   for (const t of texts) {
-    if (HIDDEN_USER_TEXT.test(t) || BASH_OUT_RE.test(t)) continue;
+    if (HIDDEN_USER_TEXT.test(t) || META_USER_TEXT.test(t) || BASH_OUT_RE.test(t)) continue;
     if (INTERRUPTED_RE.test(t)) return { kind: 'notice', id: m.id, timestamp: m.timestamp, text: 'Interrupted' };
     const cmd = COMMAND_RE.exec(t);
     if (cmd) {

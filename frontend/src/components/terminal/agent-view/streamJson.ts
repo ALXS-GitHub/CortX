@@ -779,7 +779,13 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
     case 'user': {
       const msg = obj(message.message);
       if (!msg) return state;
-      const parts = partsOf(msg.content, 'user');
+      // Claude Code's own messages in the user's place (`isSynthetic`): a
+      // skill's instructions, a task's notice, a compaction summary — for
+      // the model, not you; the transcript keeps them as meta. Only their
+      // tool results matter here. (Shown as a prompt, a skill's whole text
+      // filled a bubble, and took the uuid of the prompt under way.)
+      const synthetic = message.isSynthetic === true;
+      const parts = partsOf(msg.content, 'user').filter((p) => !synthetic || p.type === 'tool-result');
       if (parent) return state;
       if (parts.length === 0) return state;
       // A tool result ends the sub-agent it belonged to.

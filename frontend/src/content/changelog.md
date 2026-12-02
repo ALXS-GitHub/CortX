@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Agent view: what Claude Code writes in your place for the model — a skill's instructions, the note after an image is read, a compaction summary — no longer shows as a message of yours, live or in a resumed session.
+
 ## 1.0.3 — 2026-12-01
 
 ### Improved

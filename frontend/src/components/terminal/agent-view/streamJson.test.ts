@@ -364,6 +364,19 @@ test('plan limits: the week, 5 hours, a model of its own; none with an API key',
   assert.equal(parsePlanLimits({ subscription_type: null, rate_limits_available: false, rate_limits: null }), null);
 });
 
+test("Claude Code's synthetic messages (a skill's text) are no prompt of yours", () => {
+  let s = withUserPrompt(initialState(), 'use the skill', [], 0);
+  s = fold(s, {
+    type: 'user',
+    uuid: 'meta1',
+    isSynthetic: true,
+    message: { role: 'user', content: [{ type: 'text', text: 'Base directory for this skill: /x\n# Skill' }] },
+  });
+  assert.equal(s.messages.length, 1);
+  // The prompt under way keeps waiting for its own uuid.
+  assert.equal(s.messages[0].uuid, undefined);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

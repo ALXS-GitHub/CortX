@@ -127,6 +127,16 @@ test('a `!` command of the view runs until its output is in', () => {
   assert.equal((turns[0] as { running?: boolean }).running, true);
 });
 
+test("Claude Code's notes for the model never show as your prompts", () => {
+  const turns = buildTurns([
+    msg('user', [text('Base directory for this skill: /Users/a/.claude/skills/dev-browser\n\n# Dev Browser')]),
+    msg('user', [text('[Image: original 2298x1268, displayed at 2000x1104. Multiply coordinates by 1.15 to map to original image.]')]),
+    msg('user', [text('Tool loaded.')]),
+    msg('user', [text('Look at [Image: this one] please')]),
+  ]) as { kind: string; text?: string }[];
+  assert.equal(turns.map((t) => [t.kind, t.text]), [['user', 'Look at [Image: this one] please']]);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

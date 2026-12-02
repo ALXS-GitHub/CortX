@@ -206,6 +206,9 @@ struct Line<B> {
     is_meta: bool,
     #[serde(default)]
     is_compact_summary: bool,
+    /// Kept for the transcript, never sent to the model nor shown as yours.
+    #[serde(default)]
+    is_visible_in_transcript_only: bool,
     message: Option<Message<B>>,
     #[serde(default)]
     ai_title: Option<String>,
@@ -803,7 +806,9 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
         if entry.ty != "user" && entry.ty != "assistant" {
             return;
         }
-        if (entry.is_sidechain && !sidechain) || entry.is_meta {
+        // Claude Code's own lines in the user's place (a skill's text, a
+        // compaction summary, a note after an image is read) are no prompt.
+        if (entry.is_sidechain && !sidechain) || entry.is_meta || entry.is_compact_summary || entry.is_visible_in_transcript_only {
             return;
         }
         let Some(message) = entry.message else {
