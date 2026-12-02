@@ -75,7 +75,7 @@ CortX manages ten types of entities:
 | `cortx export [--file PATH]` | Export all data as JSON. Default: cortx-export.json in cwd. |
 | `cortx import <file> [--all]` | Import from export file. `--all` imports every category without prompting. |
 | `cortx backup` | Git-backup all data files to the configured `backupRepoPath` (add + commit + push). |
-| `cortx docs` | Print this documentation to stdout. |
+| `cortx docs [--guide]` | Print this documentation to stdout. `--guide`: the app's complete user guide instead. |
 | `cortx agents list [--all] [--json]` | List coding-agent sessions (Claude Code, Codex) discovered from `~/.claude` / `~/.codex` — beta. `--all` includes old and hidden sessions. `cortx agents show <id> [--limit N]` prints the end of a transcript. |
 
 ### `cortx script` — global scripts
@@ -261,6 +261,81 @@ cortx export --file /tmp/cortx.json
 # On machine B
 cortx import /tmp/cortx.json --all
 ```
+
+## Terminal themes and the look (for agents writing a theme)
+
+No CLI command manages themes: a theme is a file, so an agent writes it directly. **To make a theme**: write `<key>.yaml` in the themes folder (below), with the wallpaper next to it if any; it appears in the picker at once. **To use it**: `cortx settings set terminal.themeDark <key>` (or `terminal.themeLight`; `terminal.themeFollowsApp false` keeps the dark one all the time).
+
+A theme is one YAML file in the **themes folder** (`terminal/themes/` in CortX's data folder: `~/Library/Application Support/com.cortx.Cortx/terminal/themes` on macOS, `%APPDATA%\cortx\Cortx\data\terminal\themes` on Windows, `~/.local/share/cortx/terminal/themes` on Linux; **Themes folder** opens it). Its **key** is the file name without `.yaml`; a file saved there shows up at once, and its wallpaper sits next to it. The format is Warp's, plus an optional `cortx:` block Warp ignores:
+
+```yaml
+name: Aespa WDA              # shown in the picker; the file name when missing
+background: "#713d39"        # or a gradient: { top: "#…", bottom: "#…" }
+foreground: "#ffffff"        # the text
+accent: "#2dd4bf"            # or a gradient: { left: "#…", right: "#…" }
+details: darker              # darker (a dark theme) | lighter (a light one)
+background_image:            # optional wallpaper
+  path: aespa_wda.jpeg       # next to the yaml, or an absolute path
+  opacity: 30                # %
+terminal_colors:             # the 16 ANSI colours
+  normal: { black: "#…", red: "#…", green: "#…", yellow: "#…", blue: "#…", magenta: "#…", cyan: "#…", white: "#…" }
+  bright: { black: "#…", red: "#…", green: "#…", yellow: "#…", blue: "#…", magenta: "#…", cyan: "#…", white: "#…" }
+cortx:                       # all optional: what is left out is worked out from the colours above
+  cursor: "#2dd4bf"
+  cursorText: "#0b0b0b"      # the text under a block cursor
+  selection: "#ffffff40"
+  selectionText: "#ffffff"
+  selectionInactive: "#ffffff20"
+  scrollbar: "#ffffff30"
+  surface: "#1d1f24"         # panels, menus, cards
+  chrome: "#16181c"          # title bar and sessions rail
+  border: "#ffffff1f"
+  mutedText: "#9aa0a6"       # hints, counts, labels
+  tabActive: "#2dd4bf2e"
+  blur: 6                    # px, on the wallpaper
+  imageFit: cover            # cover | contain | tile | center
+  window:                    # suggestions for the window (see Window look)
+    opacity: 88              # 20–100 %
+    effect: acrylic          # none | acrylic | mica (Windows) | vibrancy (macOS)
+    chromeMaterial: frosted  # title bar and rail: clear | tint | blur | frosted | solid
+    chromeOpacity: 60        # 0–100 %
+    chromeBlur: 24           # px
+  agentView:                 # suggestions for the agent view (see Agent view look)
+    card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
+    composer: { material: frosted, opacity: 60, blur: 20 }
+    # also: bubble (your messages), code, table, panel (the side panel)
+    # material: theme | clear | tint | blur | frosted | solid
+```
+
+- Colours are hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` with an alpha (handy for `selection`, `border`, `tabActive`). Opacities are 0–100, blurs in px (at most 60 for a surface).
+- `details` says which side the theme is on. Set it to match the background (`darker` for a dark one): it decides how far panels and cards are lifted towards white, so the wrong side paints pale cards under light text.
+- `window` and `agentView` are **suggestions**: each user applies them or not (**Window look**, **Agent view look**), and each part is optional. A theme that sets none leaves everyone's own settings.
+- A file with a bad value is refused with a message naming it (`cortx.agentView.card.material must be …`); the theme studio and the picker's legibility report check the contrast.
+
+Rules an agent should follow:
+- Check contrast: text on `background`, on `surface` and on `chrome` must stay readable (4.5:1 for text), and `details` must match the background's side.
+- Leave a `cortx:` key out rather than guess it: every one has a derived default.
+- Keep `window` / `agentView` to what the theme really needs: they are suggestions the user can refuse, never settings to force.
+
+### The user's own look (settings)
+
+Set with `cortx settings set terminal.<key> <value>`:
+
+| Key | What |
+|---|---|
+| `themeWindowLook` | `theme` (apply the theme's `window` suggestions, default) or `settings` |
+| `windowOpacity`, `windowEffect` | the window (20–100 %; `none` / `acrylic` / `mica` / `vibrancy`) |
+| `chromeMaterial`, `chromeOpacity`, `chromeBlur` | title bar and rail: `clear` / `tint` / `blur` (default) / `frosted` / `solid` |
+| `themeAgentViewLook` | `theme` (apply the theme's `agentView` suggestions, default) or `settings` |
+| `agentView<Surface>Material` | `theme` / `clear` / `tint` / `blur` / `frosted` / `solid`, for `Bubble`, `Code`, `Table`, `Card`, `Composer`, `Panel` |
+| `agentView<Surface>Color`, `…Opacity`, `…Blur` | its colour (CSS), opacity (0–100), blur (px) |
+| `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | override the theme's wallpaper |
+
+**Materials**: `theme` leaves the element as the theme draws it; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
+
+## The app's own guide
+
+`cortx docs --guide` prints the complete user guide of the CortX app (every screen, setting and shortcut: the Terminal window, agents and the GUI agent view, themes, settings…) — the same text as the app's **Info › Guide**. Read it when a question is about the app rather than the CLI.
 
 ## When to use CLI vs MCP
 

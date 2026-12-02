@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Agent view: **Send now** on a queued message sends it (it ends the running turn and starts one for it) instead of making it vanish.
+
+### New
+
+- Guide: the complete theme file format (every key, the `window` and `agentView` suggestions, where the themes folder is), next to *Materials*.
+- `cortx docs` (the reference for AI agents) explains how to write a theme and every look setting; `cortx docs --guide` prints the app's full guide.
+
 ## 1.0.8 — 2026-12-02
 
 ### Fixed

@@ -447,6 +447,54 @@ The Terminal window wears its theme everywhere: title bar, rail, panes, with an 
 - **Wallpaper**: opacity, blur, dimming and fit (cover, contain, tile, centre), overriding the theme's own values.
 - **Text** (**Settings > Terminal > Text**): font (pick the "Nerd Font Mono" build of a Nerd Font), size, line height, text and bold weight, letter spacing, ligatures, renderer (**Canvas** by default, **GPU**, **Browser**), minimum text contrast, screen reader support.
 
+#### Theme files
+
+A theme is one YAML file in the **themes folder** (`terminal/themes/` in CortX's data folder: `~/Library/Application Support/com.cortx.Cortx/terminal/themes` on macOS, `%APPDATA%\cortx\Cortx\data\terminal\themes` on Windows, `~/.local/share/cortx/terminal/themes` on Linux; **Themes folder** opens it). Its **key** is the file name without `.yaml`; a file saved there shows up at once, and its wallpaper sits next to it. The format is Warp's, plus an optional `cortx:` block Warp ignores:
+
+```yaml
+name: Aespa WDA              # shown in the picker; the file name when missing
+background: "#713d39"        # or a gradient: { top: "#…", bottom: "#…" }
+foreground: "#ffffff"        # the text
+accent: "#2dd4bf"            # or a gradient: { left: "#…", right: "#…" }
+details: darker              # darker (a dark theme) | lighter (a light one)
+background_image:            # optional wallpaper
+  path: aespa_wda.jpeg       # next to the yaml, or an absolute path
+  opacity: 30                # %
+terminal_colors:             # the 16 ANSI colours
+  normal: { black: "#…", red: "#…", green: "#…", yellow: "#…", blue: "#…", magenta: "#…", cyan: "#…", white: "#…" }
+  bright: { black: "#…", red: "#…", green: "#…", yellow: "#…", blue: "#…", magenta: "#…", cyan: "#…", white: "#…" }
+cortx:                       # all optional: what is left out is worked out from the colours above
+  cursor: "#2dd4bf"
+  cursorText: "#0b0b0b"      # the text under a block cursor
+  selection: "#ffffff40"
+  selectionText: "#ffffff"
+  selectionInactive: "#ffffff20"
+  scrollbar: "#ffffff30"
+  surface: "#1d1f24"         # panels, menus, cards
+  chrome: "#16181c"          # title bar and sessions rail
+  border: "#ffffff1f"
+  mutedText: "#9aa0a6"       # hints, counts, labels
+  tabActive: "#2dd4bf2e"
+  blur: 6                    # px, on the wallpaper
+  imageFit: cover            # cover | contain | tile | center
+  window:                    # suggestions for the window (see Window look)
+    opacity: 88              # 20–100 %
+    effect: acrylic          # none | acrylic | mica (Windows) | vibrancy (macOS)
+    chromeMaterial: frosted  # title bar and rail: clear | tint | blur | frosted | solid
+    chromeOpacity: 60        # 0–100 %
+    chromeBlur: 24           # px
+  agentView:                 # suggestions for the agent view (see Agent view look)
+    card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
+    composer: { material: frosted, opacity: 60, blur: 20 }
+    # also: bubble (your messages), code, table, panel (the side panel)
+    # material: theme | clear | tint | blur | frosted | solid
+```
+
+- Colours are hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` with an alpha (handy for `selection`, `border`, `tabActive`). Opacities are 0–100, blurs in px (at most 60 for a surface).
+- `details` says which side the theme is on. Set it to match the background (`darker` for a dark one): it decides how far panels and cards are lifted towards white, so the wrong side paints pale cards under light text.
+- `window` and `agentView` are **suggestions**: each user applies them or not (**Window look**, **Agent view look**), and each part is optional. A theme that sets none leaves everyone's own settings.
+- A file with a bad value is refused with a message naming it (`cortx.agentView.card.material must be …`); the theme studio and the picker's legibility report check the contrast.
+
 ### Launch configurations
 
 A **launch configuration** opens a set of terminals in one go: tabs, splits, a directory and an optional command for each (typed into its shell, so your profile and aliases apply).
@@ -834,7 +882,8 @@ CortX ships a `cortx` command that reads and writes the same data as the app; ch
 | `cortx export [--file PATH]`, `cortx import <file> [--all]` | Exports or imports all data |
 | `cortx backup` | Commits your data to the backup repository |
 | `cortx mcp` | Runs CortX's MCP server on stdio, for agents |
-| `cortx docs` | Prints the full CLI documentation |
+| `cortx docs` | Prints the full CLI documentation, written for AI agents (with the theme file format and the look settings) |
+| `cortx docs --guide` | Prints this guide |
 
 ### Managing your data
 

@@ -255,7 +255,11 @@ enum Command {
     },
 
     /// Print full CLI documentation — if you're an AI agent, read this first
-    Docs,
+    Docs {
+        /// Print the app's complete user guide instead (every screen and setting)
+        #[arg(long)]
+        guide: bool,
+    },
 
     /// Fallback: bare `cortx <name>` still runs a script
     #[command(external_subcommand)]
@@ -1603,7 +1607,7 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
         Some(Command::Export { file }) => cmd_export(&storage, file.as_deref()),
         Some(Command::Import { file, all }) => cmd_import(&storage, &file, all),
         Some(Command::Backup) => cmd_backup(&storage),
-        Some(Command::Docs) => cmd_docs(),
+        Some(Command::Docs { guide }) => cmd_docs(guide),
         Some(Command::Agents { action }) => match action {
             AgentsAction::List { all } => cmd_agents_list(&storage, all, json),
             AgentsAction::Show { id, limit } => cmd_agents_show(&storage, &id, limit, json),
@@ -4526,7 +4530,12 @@ fn cmd_backup(storage: &Storage) -> anyhow::Result<()> {
 }
 
 /// Print full CLI documentation — intended to be read by AI agents first
-fn cmd_docs() -> anyhow::Result<()> {
+fn cmd_docs(guide: bool) -> anyhow::Result<()> {
+    if guide {
+        // The app's Info > Guide, the one source of truth for the app itself.
+        print!("{}", include_str!("../../../src/content/guide.md"));
+        return Ok(());
+    }
     print!("{}", include_str!("docs.md"));
     Ok(())
 }
