@@ -3,7 +3,7 @@
  *
  *     node src/lib/pageLinks.test.ts
  */
-import { pageTokenAt } from './pageLinks.ts';
+import { pageLinkCandidates, pageTokenAt } from './pageLinks.ts';
 
 let passed = 0;
 const failures: string[] = [];
@@ -41,6 +41,14 @@ equal('a URL', pageTokenAt('go to https://example.com/a?b=1, then', 12), {
   end: 31,
 });
 equal('a URL is not taken for a path', (pageTokenAt('https://x.dev/a/b', 10) as { kind: string }).kind, 'url');
+
+const all = pageLinkCandidates('Edited src/a.ts:3 and ./b/c.md, see https://x.dev/p/q and docs/');
+equal(
+  'every candidate, URLs and paths',
+  all.map((t) => (t.kind === 'url' ? t.url : t.variants.map((v) => v.raw))),
+  ['https://x.dev/p/q', ['src/a.ts'], ['./b/c.md, see', './b/c.md'], ['docs/']]
+);
+equal('no path inside a URL', pageLinkCandidates('https://x.dev/a/b').length, 1);
 
 if (failures.length > 0) throw new Error(failures.join('\n'));
 console.log(`pageLinks: ${passed} passed`);

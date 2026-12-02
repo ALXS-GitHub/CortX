@@ -85,7 +85,7 @@ function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
   return (
     <a
       href={href}
-      className={cn('wrap-anywhere font-medium text-primary underline underline-offset-2', className)}
+      className={cn('wrap-anywhere font-medium text-accent-text underline underline-offset-2', className)}
       onClick={(e) => {
         e.preventDefault();
         if (!href) return;

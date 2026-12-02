@@ -84,3 +84,39 @@ export function pageTokenAt(text: string, offset: number): PageToken | null {
   variants.sort((a, b) => b.raw.length - a.raw.length);
   return variants.length > 0 ? { kind: 'path', variants } : null;
 }
+
+/**
+ * Every link candidate in `text`, for marking them all (not only the hovered
+ * one): URLs, and each path with the lengths it could have, longest first —
+ * the caller keeps the first that exists. A path never starts inside a URL.
+ */
+export function pageLinkCandidates(text: string): PageToken[] {
+  const out: PageToken[] = [];
+  const urls: { start: number; end: number }[] = [];
+  URL_RE.lastIndex = 0;
+  for (let m = URL_RE.exec(text); m; m = URL_RE.exec(text)) {
+    urls.push({ start: m.index, end: m.index + m[0].length });
+    out.push({ kind: 'url', url: m[0], start: m.index, end: m.index + m[0].length });
+  }
+  const inUrl = (i: number) => urls.some((u) => i >= u.start && i < u.end);
+  const seen = new Set<string>();
+  for (let i = 0; i < text.length; ) {
+    const run = runAt(text, i);
+    if (!run) {
+      i++;
+      continue;
+    }
+    if (!inUrl(run.start) && /[\\/]/.test(text.slice(run.start, run.end))) {
+      const token = pageTokenAt(text, run.start);
+      if (token?.kind === 'path') {
+        // From the run's own start only: a path reaching back over a space
+        // to an earlier run was offered by that run already.
+        const variants = token.variants.filter((v) => v.index >= run.start - 1 && !seen.has(`${v.index}:${v.raw}`));
+        variants.forEach((v) => seen.add(`${v.index}:${v.raw}`));
+        if (variants.length > 0) out.push({ kind: 'path', variants });
+      }
+    }
+    i = run.end;
+  }
+  return out;
+}

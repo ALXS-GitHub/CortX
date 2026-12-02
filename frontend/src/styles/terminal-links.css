@@ -180,6 +180,11 @@ body.cortx-link-mod .cortx-xterm .xterm .xterm-cursor-pointer {
 /* The agent view (`agent-view/agentLinkHover.ts`): the hovered path or link,
    underlined through the CSS Custom Highlight API, and the hand while the
    open modifier is held — the terminal's affordances, on HTML text. */
+/* Every link of the conversation, marked as one all the time: the theme's
+   link colour (its readable accent), as markdown links have. */
+::highlight(cortx-page-links) {
+  color: var(--accent-text, var(--primary));
+}
 ::highlight(cortx-page-link) {
   text-decoration: underline;
   text-decoration-thickness: 1px;

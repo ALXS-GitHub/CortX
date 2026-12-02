@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Agent view: URLs and file paths in the conversation show as links all the time (in the theme's link colour, as markdown links now are too), not only when hovered — paths once they are found on disk, as in the terminal.
 - Settings › Terminal › Text: the Terminal window's zoom (Ctrl + / −) shows beside the font size — how far it is zoomed, the size on screen, and a reset.
 - Agent view: a suggested prompt too long for the composer (a zoomed window, a narrow pane) no longer adds a horizontal scrollbar; it is cut with an ellipsis, in full on hover.
 

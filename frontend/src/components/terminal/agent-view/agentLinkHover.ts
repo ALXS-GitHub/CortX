@@ -13,9 +13,14 @@
  * `lib/pageLinks.ts` finds the link in it. The hovered link is underlined
  * with the CSS Custom Highlight API where the webview has it.
  *
+ * Every link is also **marked** as one, all the time, in the theme's link
+ * colour (the readable accent) — URLs, and paths once the disk says they
+ * exist — through the same Highlight API: no DOM is touched, so React's
+ * text stays React's. Rescanned (debounced) as the conversation changes.
+ *
  * The composer and other fields are left alone: their text is being written.
  */
-import { pageTokenAt } from '@/lib/pageLinks';
+import { pageLinkCandidates, pageTokenAt } from '@/lib/pageLinks';
 import {
   filePathLinksEnabled,
   hidePageLinkPanel,
@@ -183,9 +188,108 @@ function highlights(): HighlightRegistry | null {
   return css?.highlights && H ? css.highlights : null;
 }
 
+// ---------------------------------------------------------------------------
+// Marking every link
+// ---------------------------------------------------------------------------
+
+const MARKS = 'cortx-page-links';
+/** Each watched view's marked ranges; the one Highlight holds them all. */
+const marked = new Map<HTMLElement, Range[]>();
+/** Path existence, kept longer than the hover's: a scan asks about many. */
+const known = new Map<string, { at: number; path: string | null }>();
+const KNOWN_TTL_MS = 60_000;
+const SCAN_DELAY_MS = 400;
+/** A scan's ceilings: a huge transcript is marked in part rather than slowly. */
+const MAX_NODES = 1500;
+const MAX_CHECKS = 150;
+
+function publishMarks() {
+  const reg = highlights();
+  if (!reg) return;
+  const all = [...marked.values()].flat();
+  if (all.length === 0) return reg.delete(MARKS);
+  const H = (globalThis as unknown as { Highlight: new (...r: Range[]) => unknown }).Highlight;
+  reg.set(MARKS, new H(...all));
+}
+
+async function existingPath(raw: string, cwd: string | undefined, budget: { left: number }): Promise<string | null> {
+  const key = `${cwd ?? ''}\0${raw}`;
+  const hit = known.get(key);
+  if (hit && Date.now() - hit.at < KNOWN_TTL_MS) return hit.path;
+  if (budget.left <= 0) return null;
+  budget.left--;
+  const resolved = await resolveCandidate(raw, cwd);
+  const path = resolved && (await pathExists(resolved)) ? resolved : null;
+  if (known.size > 2000) known.clear();
+  known.set(key, { at: Date.now(), path });
+  return path;
+}
+
+/** Find and mark every link in `root` (text nodes one by one). */
+async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () => boolean) {
+  if (!highlights()) return;
+  const ranges: Range[] = [];
+  const budget = { left: MAX_CHECKS };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => {
+      const el = n.parentElement;
+      if (!el || !n.nodeValue || !/[\\/]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+      // Markdown links are links already; fields are being written.
+      return el.closest(`a[href],${SKIP}`) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  let count = 0;
+  for (let n = walker.nextNode() as Text | null; n && count < MAX_NODES; n = walker.nextNode() as Text | null, count++) {
+    const node = n;
+    for (const c of pageLinkCandidates(node.data)) {
+      if (c.kind === 'url') {
+        const r = document.createRange();
+        r.setStart(node, c.start);
+        r.setEnd(node, c.end);
+        ranges.push(r);
+        continue;
+      }
+      if (!filePathLinksEnabled()) continue;
+      for (const v of c.variants) {
+        if (!(await existingPath(v.raw, cwd, budget))) continue;
+        if (!alive() || !node.isConnected || v.index + v.length > node.length) break;
+        const r = document.createRange();
+        r.setStart(node, v.index);
+        r.setEnd(node, v.index + v.length);
+        ranges.push(r);
+        break;
+      }
+    }
+    if (!alive()) return;
+  }
+  if (!alive()) return;
+  marked.set(root, ranges);
+  publishMarks();
+}
+
 /** Watch `root` for links under the pointer. Returns the disposer. */
 export function attachLinkHover(root: HTMLElement, cwd: () => string | undefined): () => void {
   watchOpenModifier();
+  // Every link marked, rescanned a moment after the conversation changes.
+  let scanTimer = 0;
+  let scanGen = 0;
+  let firstPending = 0;
+  const scheduleScan = () => {
+    // Debounced, but never put off for long: a streaming answer changes the
+    // page every few milliseconds and still gets its links marked.
+    const now = Date.now();
+    if (firstPending && now - firstPending > 1500) return;
+    if (!firstPending) firstPending = now;
+    window.clearTimeout(scanTimer);
+    scanTimer = window.setTimeout(() => {
+      firstPending = 0;
+      const gen = ++scanGen;
+      void scanLinks(root, cwd(), () => gen === scanGen);
+    }, SCAN_DELAY_MS);
+  };
+  const observer = new MutationObserver(scheduleScan);
+  observer.observe(root, { childList: true, subtree: true, characterData: true });
+  scheduleScan();
   const owner = {};
   let timer = 0;
   let closeTimer = 0;
@@ -282,6 +386,11 @@ export function attachLinkHover(root: HTMLElement, cwd: () => string | undefined
     root.removeEventListener('mouseleave', onLeave);
     root.removeEventListener('click', onClick, true);
     root.removeEventListener('scroll', close, true);
+    observer.disconnect();
+    window.clearTimeout(scanTimer);
+    scanGen++;
+    marked.delete(root);
+    publishMarks();
     close();
   };
 }
