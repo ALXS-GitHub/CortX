@@ -8,25 +8,19 @@
  * Used for the agent view's surfaces and the Terminal window's title bar and
  * rail; any other see-through surface should take it too.
  */
-import type { CSSProperties } from "react";
-import { Input } from "@/components/ui/input";
-import { ColorField } from "@/components/ui/ColorField";
-import { Segmented } from "@/components/ui/Segmented";
-import {
-  MATERIAL_KINDS,
-  materialCss,
-  materialKind,
-  type Material,
-  type MaterialKind,
-} from "@/lib/materials";
-import { cn } from "@/lib/utils";
+import type { CSSProperties } from 'react';
+import { Input } from '@/components/ui/input';
+import { ColorField } from '@/components/ui/ColorField';
+import { Segmented } from '@/components/ui/Segmented';
+import { MATERIAL_KINDS, materialCss, materialKind, type Material, type MaterialKind } from '@/lib/materials';
+import { cn } from '@/lib/utils';
 
 /** A colourful, detailed backdrop: what is behind shows, and a blur shows on it. */
 const BACKDROP: CSSProperties = {
   backgroundImage: [
-    "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 2px, transparent 2px 7px)",
-    "linear-gradient(90deg, #f43f5e, #f59e0b 30%, #10b981 60%, #3b82f6)",
-  ].join(", "),
+    'repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 2px, transparent 2px 7px)',
+    'linear-gradient(90deg, #f43f5e, #f59e0b 30%, #10b981 60%, #3b82f6)',
+  ].join(', '),
 };
 
 /**
@@ -45,26 +39,18 @@ export function MaterialPreview({
   themeLook?: Material;
   className?: string;
 }) {
-  const css = materialCss(
-    material.kind === "theme" && themeLook ? themeLook : material,
-    base,
-  ) ?? {
+  const css = materialCss(material.kind === 'theme' && themeLook ? themeLook : material, base) ?? {
     background: base,
-    filter: "none",
-    shadow: "none",
+    filter: 'none',
+    shadow: 'none',
   };
   return (
     <div
       aria-hidden
-      className={cn(
-        "relative h-12 w-20 shrink-0 overflow-hidden rounded-md border border-border",
-        className,
-      )}
+      className={cn('relative h-12 w-20 shrink-0 overflow-hidden rounded-md border border-border', className)}
       style={BACKDROP}
     >
-      <span className="absolute top-1 left-1.5 text-[10px] font-bold text-white mix-blend-difference">
-        Aa
-      </span>
+      <span className="absolute top-1 left-1.5 text-[10px] font-bold text-white mix-blend-difference">Aa</span>
       <div
         className="absolute inset-x-2 top-3 bottom-1.5 grid place-items-center rounded-[5px] border border-white/15 text-[10px] font-medium text-foreground"
         style={{
@@ -152,17 +138,12 @@ export function MaterialPicker({
   /** Only the values (the material is chosen elsewhere). */
   hideKinds?: boolean;
 }) {
-  const offered = MATERIAL_KINDS.filter(
-    (k) => !kinds || kinds.includes(k.kind),
-  );
+  const offered = MATERIAL_KINDS.filter((k) => !kinds || kinds.includes(k.kind));
   const kind = materialKind(value.kind);
   const set = (change: Partial<Material>) => onChange({ ...value, ...change });
-  const showColor =
-    colorable && value.kind !== "theme" && value.kind !== "clear";
+  const showColor = colorable && value.kind !== 'theme' && value.kind !== 'clear';
   return (
-    <div
-      className={cn("space-y-2", disabled && "pointer-events-none opacity-50")}
-    >
+    <div className={cn('space-y-2', disabled && 'pointer-events-none opacity-50')}>
       {!hideKinds && (
         <>
           <Segmented<MaterialKind>
@@ -183,11 +164,9 @@ export function MaterialPicker({
         <div className="space-y-1.5">
           {showColor && (
             <div className="flex items-center gap-2 text-xs">
-              <span className="w-14 shrink-0 text-muted-foreground">
-                Colour
-              </span>
+              <span className="w-14 shrink-0 text-muted-foreground">Colour</span>
               <ColorField
-                value={value.color ?? ""}
+                value={value.color ?? ''}
                 onChange={(hex) => set({ color: hex || null })}
                 clearable
                 placeholder="Its own"
@@ -197,25 +176,9 @@ export function MaterialPicker({
             </div>
           )}
           {kind.opacity && (
-            <MiniSlider
-              label="Opacity"
-              value={value.opacity}
-              min={0}
-              max={100}
-              unit="%"
-              onChange={(v) => set({ opacity: v })}
-            />
+            <MiniSlider label="Opacity" value={value.opacity} min={0} max={100} unit="%" onChange={(v) => set({ opacity: v })} />
           )}
-          {kind.blur && (
-            <MiniSlider
-              label="Blur"
-              value={value.blur}
-              min={0}
-              max={maxBlur}
-              unit="px"
-              onChange={(v) => set({ blur: v })}
-            />
-          )}
+          {kind.blur && <MiniSlider label="Blur" value={value.blur} min={0} max={maxBlur} unit="px" onChange={(v) => set({ blur: v })} />}
         </div>
       )}
     </div>

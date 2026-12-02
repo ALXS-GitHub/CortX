@@ -22,20 +22,9 @@
  *
  * Pure, tested in `surfaces.test.ts`.
  */
-import {
-  materialCss,
-  readMaterial,
-  type Material,
-  type MaterialKind,
-} from "../../../lib/materials.ts";
+import { materialCss, readMaterial, type Material, type MaterialKind } from '../../../lib/materials.ts';
 
-export type SurfaceId =
-  | "bubble"
-  | "code"
-  | "table"
-  | "card"
-  | "composer"
-  | "panel";
+export type SurfaceId = 'bubble' | 'code' | 'table' | 'card' | 'composer' | 'panel';
 
 export interface SurfaceDef {
   id: SurfaceId;
@@ -77,85 +66,42 @@ function def(
 }
 
 export const SURFACES: readonly SurfaceDef[] = [
+  def('bubble', 'Bubble', 'Your messages', 'The bubbles of what you wrote.', 'var(--secondary)', 100, 'solid, a shade off the background'),
+  def('code', 'Code', 'Code', "Code blocks, inline code, and the commands and diffs of the agent's steps.", 'var(--sidebar)', 100, 'solid'),
+  def('table', 'Table', 'Tables', 'Tables in the answers.', 'var(--sidebar)', 100, 'solid'),
   def(
-    "bubble",
-    "Bubble",
-    "Your messages",
-    "The bubbles of what you wrote.",
-    "var(--secondary)",
-    100,
-    "solid, a shade off the background",
-  ),
-  def(
-    "code",
-    "Code",
-    "Code",
-    "Code blocks, inline code, and the commands and diffs of the agent's steps.",
-    "var(--sidebar)",
-    100,
-    "solid",
-  ),
-  def(
-    "table",
-    "Table",
-    "Tables",
-    "Tables in the answers.",
-    "var(--sidebar)",
-    100,
-    "solid",
-  ),
-  def(
-    "card",
-    "Card",
-    "Cards",
-    "To-do list, plan, questions, permission requests, step details, background tasks.",
-    "var(--card)",
+    'card',
+    'Card',
+    'Cards',
+    'To-do list, plan, questions, permission requests, step details, background tasks.',
+    'var(--card)',
     75,
-    "tinted about 75 %, a light blur on the task list",
+    'tinted about 75 %, a light blur on the task list',
   ),
-  def(
-    "composer",
-    "Composer",
-    "Composer",
-    "The field you write in.",
-    "var(--card)",
-    100,
-    "solid",
-  ),
-  def(
-    "panel",
-    "Panel",
-    "Side panel",
-    "The session panel on the right.",
-    "var(--card)",
-    40,
-    "tinted 40 %, lightly blurred",
-  ),
+  def('composer', 'Composer', 'Composer', 'The field you write in.', 'var(--card)', 100, 'solid'),
+  def('panel', 'Panel', 'Side panel', 'The session panel on the right.', 'var(--card)', 40, 'tinted 40 %, lightly blurred'),
 ];
 
 /** The one blur every surface shared before materials (px). */
-export const LEGACY_BLUR_KEY = "agentViewSurfaceBlur";
+export const LEGACY_BLUR_KEY = 'agentViewSurfaceBlur';
 
 type Config = Record<string, unknown> | null | undefined;
 
 function num(v: unknown): number | undefined {
-  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+  return typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 }
 
 /** A surface's material as the settings hold it (older settings read in). */
 export function surfaceMaterial(cfg: Config, s: SurfaceDef): Material {
   const rawColor = cfg?.[s.colorKey];
-  const color =
-    typeof rawColor === "string" && rawColor.trim() ? rawColor.trim() : null;
+  const color = typeof rawColor === 'string' && rawColor.trim() ? rawColor.trim() : null;
   const opacity = num(cfg?.[s.opacityKey]);
   const legacyBlur = num(cfg?.[LEGACY_BLUR_KEY]) ?? 0;
   const rawKind = cfg?.[s.materialKey];
   let kind: unknown = rawKind;
-  if (typeof rawKind !== "string") {
-    const tinted =
-      color !== null ||
-      (opacity !== undefined && Math.round(opacity) !== s.defaultOpacity);
-    kind = legacyBlur > 0 ? "blur" : tinted ? "tint" : "theme";
+  if (typeof rawKind !== 'string') {
+    const tinted = color !== null || (opacity !== undefined && Math.round(opacity) !== s.defaultOpacity);
+    kind = legacyBlur > 0 ? 'blur' : tinted ? 'tint' : 'theme';
   }
   return readMaterial(
     {
@@ -169,10 +115,7 @@ export function surfaceMaterial(cfg: Config, s: SurfaceDef): Material {
 }
 
 /** The settings that store a material for a surface (the legacy blur left to the caller). */
-export function surfacePatch(
-  s: SurfaceDef,
-  m: Material,
-): Record<string, unknown> {
+export function surfacePatch(s: SurfaceDef, m: Material): Record<string, unknown> {
   return {
     [s.materialKey]: m.kind satisfies MaterialKind,
     [s.colorKey]: m.color ?? undefined,
@@ -189,9 +132,9 @@ export function surfacePatch(
 export function materializeSurfaces(cfg: Config): Record<string, unknown> {
   const out: Record<string, unknown> = { [LEGACY_BLUR_KEY]: undefined };
   for (const s of SURFACES) {
-    if (typeof cfg?.[s.materialKey] === "string") continue;
+    if (typeof cfg?.[s.materialKey] === 'string') continue;
     const m = surfaceMaterial(cfg, s);
-    if (m.kind !== "theme") Object.assign(out, surfacePatch(s, m));
+    if (m.kind !== 'theme') Object.assign(out, surfacePatch(s, m));
   }
   return out;
 }
@@ -213,12 +156,9 @@ export type SurfaceSuggestions =
   | undefined;
 
 /** The material a theme suggests for a surface, null when none. */
-export function suggestedMaterial(
-  suggestions: SurfaceSuggestions,
-  s: SurfaceDef,
-): Material | null {
+export function suggestedMaterial(suggestions: SurfaceSuggestions, s: SurfaceDef): Material | null {
   const sug = suggestions?.[s.id];
-  if (!sug || typeof sug.material !== "string") return null;
+  if (!sug || typeof sug.material !== 'string') return null;
   const m = readMaterial(
     {
       kind: sug.material,
@@ -226,15 +166,15 @@ export function suggestedMaterial(
       opacity: sug.opacity ?? undefined,
       blur: sug.blur ?? undefined,
     },
-    { kind: "theme", opacity: s.defaultOpacity },
+    { kind: 'theme', opacity: s.defaultOpacity },
   );
   // A material it does not know: no suggestion rather than "theme".
-  return m.kind === "theme" && sug.material !== "theme" ? null : m;
+  return m.kind === 'theme' && sug.material !== 'theme' ? null : m;
 }
 
 /** Whether the theme's suggestions apply (the setting, default yes). */
 export function followsThemeSurfaces(cfg: Config): boolean {
-  return cfg?.themeAgentViewLook !== "settings";
+  return cfg?.themeAgentViewLook !== 'settings';
 }
 
 /** A surface's material as it applies, and where it comes from. */
@@ -242,13 +182,9 @@ export function effectiveSurface(
   cfg: Config,
   s: SurfaceDef,
   suggestions: SurfaceSuggestions,
-): { material: Material; from: "theme" | "settings" } {
-  const sug = followsThemeSurfaces(cfg)
-    ? suggestedMaterial(suggestions, s)
-    : null;
-  return sug
-    ? { material: sug, from: "theme" }
-    : { material: surfaceMaterial(cfg, s), from: "settings" };
+): { material: Material; from: 'theme' | 'settings' } {
+  const sug = followsThemeSurfaces(cfg) ? suggestedMaterial(suggestions, s) : null;
+  return sug ? { material: sug, from: 'theme' } : { material: surfaceMaterial(cfg, s), from: 'settings' };
 }
 
 /**
@@ -257,17 +193,14 @@ export function effectiveSurface(
  * you change one surface while they applied (that one becomes yours, the
  * others are kept as they looked).
  */
-export function adoptSurfaces(
-  cfg: Config,
-  suggestions: SurfaceSuggestions,
-): Record<string, unknown> {
+export function adoptSurfaces(cfg: Config, suggestions: SurfaceSuggestions): Record<string, unknown> {
   const out: Record<string, unknown> = {
     ...materializeSurfaces(cfg),
-    themeAgentViewLook: "settings",
+    themeAgentViewLook: 'settings',
   };
   for (const s of SURFACES) {
     const { material, from } = effectiveSurface(cfg, s, suggestions);
-    if (from === "theme") Object.assign(out, surfacePatch(s, material));
+    if (from === 'theme') Object.assign(out, surfacePatch(s, material));
   }
   return out;
 }
@@ -282,10 +215,7 @@ export interface SurfaceStyle {
 }
 
 /** The root's variables and surface lists, from the terminal settings (and the theme's suggestions). */
-export function surfaceStyle(
-  cfg: Config,
-  suggestions?: SurfaceSuggestions,
-): SurfaceStyle {
+export function surfaceStyle(cfg: Config, suggestions?: SurfaceSuggestions): SurfaceStyle {
   const vars: Record<string, string> = {};
   const on: string[] = [];
   const frosted: string[] = [];
@@ -296,10 +226,10 @@ export function surfaceStyle(
     vars[`--av-${s.id}-bg`] = css.background;
     vars[`--av-${s.id}-filter`] = css.filter;
     on.push(s.id);
-    if (m.kind === "frosted") {
+    if (m.kind === 'frosted') {
       vars[`--av-${s.id}-shadow`] = css.shadow;
       frosted.push(s.id);
     }
   }
-  return { vars, on: on.join(" "), frosted: frosted.join(" ") };
+  return { vars, on: on.join(' '), frosted: frosted.join(' ') };
 }

@@ -19,15 +19,9 @@
  * Pure, tested in `materials.test.ts`.
  */
 
-export type MaterialKind =
-  | "theme"
-  | "clear"
-  | "tint"
-  | "blur"
-  | "frosted"
-  | "solid";
+export type MaterialKind = 'theme' | 'clear' | 'tint' | 'blur' | 'frosted' | 'solid';
 /** What the Terminal window's title bar and rail can be: no "theme" — they are the theme's own chrome. */
-export type ChromeMaterialKind = Exclude<MaterialKind, "theme">;
+export type ChromeMaterialKind = Exclude<MaterialKind, 'theme'>;
 
 export interface Material {
   kind: MaterialKind;
@@ -47,44 +41,44 @@ export const MATERIAL_KINDS: readonly {
   blur: boolean;
 }[] = [
   {
-    kind: "theme",
-    label: "Theme",
-    hint: "As the theme draws it.",
+    kind: 'theme',
+    label: 'Theme',
+    hint: 'As the theme draws it.',
     opacity: false,
     blur: false,
   },
   {
-    kind: "clear",
-    label: "Transparent",
-    hint: "No background: what is behind shows as it is.",
+    kind: 'clear',
+    label: 'Transparent',
+    hint: 'No background: what is behind shows as it is.',
     opacity: false,
     blur: false,
   },
   {
-    kind: "tint",
-    label: "Tinted",
-    hint: "The colour at an opacity; what is behind stays sharp.",
+    kind: 'tint',
+    label: 'Tinted',
+    hint: 'The colour at an opacity; what is behind stays sharp.',
     opacity: true,
     blur: false,
   },
   {
-    kind: "blur",
-    label: "Blurred",
-    hint: "The colour at an opacity; what is behind is blurred.",
+    kind: 'blur',
+    label: 'Blurred',
+    hint: 'The colour at an opacity; what is behind is blurred.',
     opacity: true,
     blur: true,
   },
   {
-    kind: "frosted",
-    label: "Frosted",
-    hint: "A milky blur: what is behind blurred and brightened, a light edge on top.",
+    kind: 'frosted',
+    label: 'Frosted',
+    hint: 'A milky blur: what is behind blurred and brightened, a light edge on top.',
     opacity: true,
     blur: true,
   },
   {
-    kind: "solid",
-    label: "Solid",
-    hint: "The colour, opaque: nothing shows through.",
+    kind: 'solid',
+    label: 'Solid',
+    hint: 'The colour, opaque: nothing shows through.',
     opacity: false,
     blur: false,
   },
@@ -97,31 +91,19 @@ export function materialKind(kind: MaterialKind) {
 const KINDS = new Set<MaterialKind>(MATERIAL_KINDS.map((k) => k.kind));
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
-  return typeof n === "number" && Number.isFinite(n)
-    ? Math.min(max, Math.max(min, Math.round(n)))
-    : fallback;
+  return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
 }
 
 /** A stored material, checked (a settings file is edited by hand too). */
-export function readMaterial(
-  raw: unknown,
-  defaults: Partial<Material> = {},
-): Material {
-  const o =
-    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const kind =
-    typeof o.kind === "string" && KINDS.has(o.kind as MaterialKind)
-      ? (o.kind as MaterialKind)
-      : (defaults.kind ?? "theme");
-  const color =
-    typeof o.color === "string" && o.color.trim()
-      ? o.color.trim()
-      : (defaults.color ?? null);
+export function readMaterial(raw: unknown, defaults: Partial<Material> = {}): Material {
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const kind = typeof o.kind === 'string' && KINDS.has(o.kind as MaterialKind) ? (o.kind as MaterialKind) : (defaults.kind ?? 'theme');
+  const color = typeof o.color === 'string' && o.color.trim() ? o.color.trim() : (defaults.color ?? null);
   return {
     kind,
     color,
     opacity: clamp(o.opacity, 0, 100, defaults.opacity ?? 80),
-    blur: clamp(o.blur, 0, 60, defaults.blur ?? (kind === "frosted" ? 24 : 12)),
+    blur: clamp(o.blur, 0, 60, defaults.blur ?? (kind === 'frosted' ? 24 : 12)),
   };
 }
 
@@ -135,9 +117,7 @@ export interface MaterialCss {
 }
 
 function at(color: string, opacity: number): string {
-  return opacity >= 100
-    ? color
-    : `color-mix(in srgb, ${color} ${opacity}%, transparent)`;
+  return opacity >= 100 ? color : `color-mix(in srgb, ${color} ${opacity}%, transparent)`;
 }
 
 /**
@@ -147,30 +127,30 @@ function at(color: string, opacity: number): string {
 export function materialCss(m: Material, base: string): MaterialCss | null {
   const color = m.color ?? base;
   switch (m.kind) {
-    case "theme":
+    case 'theme':
       return null;
-    case "clear":
-      return { background: "transparent", filter: "none", shadow: "none" };
-    case "solid":
-      return { background: color, filter: "none", shadow: "none" };
-    case "tint":
+    case 'clear':
+      return { background: 'transparent', filter: 'none', shadow: 'none' };
+    case 'solid':
+      return { background: color, filter: 'none', shadow: 'none' };
+    case 'tint':
       return {
         background: at(color, m.opacity),
-        filter: "none",
-        shadow: "none",
+        filter: 'none',
+        shadow: 'none',
       };
-    case "blur":
+    case 'blur':
       return {
         background: at(color, m.opacity),
-        filter: m.blur > 0 ? `blur(${m.blur}px)` : "none",
-        shadow: "none",
+        filter: m.blur > 0 ? `blur(${m.blur}px)` : 'none',
+        shadow: 'none',
       };
-    case "frosted":
+    case 'frosted':
       return {
         // A touch of white in the tint: frosted glass scatters light.
         background: `color-mix(in srgb, ${at(color, m.opacity)} 88%, rgb(255 255 255 / ${Math.round(m.opacity * 0.12)}%))`,
         filter: `blur(${Math.max(m.blur, 1)}px) saturate(170%) brightness(1.04)`,
-        shadow: "inset 0 1px 0 rgb(255 255 255 / 12%)",
+        shadow: 'inset 0 1px 0 rgb(255 255 255 / 12%)',
       };
   }
 }
@@ -181,5 +161,5 @@ export function describeMaterial(m: Material): string {
   const parts: string[] = [k.label];
   if (k.opacity) parts.push(`${m.opacity} %`);
   if (k.blur) parts.push(`${m.blur} px`);
-  return parts.join(", ");
+  return parts.join(', ');
 }
