@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Agent view: an image Claude Code attaches itself (one you name with `@image.png`) shows again; only the text of its notes for the model stays hidden.
+
 ## 1.0.5 — 2026-12-02
 
 ### Fixed

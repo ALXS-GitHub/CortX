@@ -375,6 +375,14 @@ test("Claude Code's synthetic messages (a skill's text) are no prompt of yours",
   assert.equal(s.messages.length, 1);
   // The prompt under way keeps waiting for its own uuid.
   assert.equal(s.messages[0].uuid, undefined);
+  // An image it carries still shows.
+  s = fold(s, {
+    type: 'user',
+    uuid: 'meta2',
+    isSynthetic: true,
+    message: { role: 'user', content: [{ type: 'text', text: '[Image: original 10x10]' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AA==' } }] },
+  });
+  assert.equal(s.messages[1].parts.map((p) => p.type), ['image']);
 });
 
 if (failures.length > 0) {

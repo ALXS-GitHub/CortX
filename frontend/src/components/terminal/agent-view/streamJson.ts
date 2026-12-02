@@ -782,10 +782,11 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       // Claude Code's own messages in the user's place (`isSynthetic`): a
       // skill's instructions, a task's notice, a compaction summary — for
       // the model, not you; the transcript keeps them as meta. Only their
-      // tool results matter here. (Shown as a prompt, a skill's whole text
+      // tool results and images matter here. (Shown as a prompt, a skill's whole text
       // filled a bubble, and took the uuid of the prompt under way.)
       const synthetic = message.isSynthetic === true;
-      const parts = partsOf(msg.content, 'user').filter((p) => !synthetic || p.type === 'tool-result');
+      // Their images stay (one Claude Code attached, an `@image.png` you named).
+      const parts = partsOf(msg.content, 'user').filter((p) => !synthetic || p.type === 'tool-result' || p.type === 'image');
       if (parent) return state;
       if (parts.length === 0) return state;
       // A tool result ends the sub-agent it belonged to.
@@ -800,7 +801,8 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       // One of our prompts, echoed back (`--replay-user-messages`) with the
       // uuid Claude Code gave it: the prompt is already shown — it only gets
       // its uuid (its checkpoint id, for a rewind).
-      const isPrompt = !parts.some((p) => p.type === 'tool-result');
+      // (Claude Code's own messages are never an echo of a prompt of yours.)
+      const isPrompt = !synthetic && !parts.some((p) => p.type === 'tool-result');
       // A queued prompt echoed back: it stays in the queue until read.
       if (isPrompt && uuid && state.queue.some((q) => q.uuid === uuid)) return state;
       // A prompt of ours echoed back with the uuid we gave it.
