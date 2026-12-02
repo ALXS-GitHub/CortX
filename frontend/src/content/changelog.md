@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- Agent view: after a turn, Claude Code's guess at your next prompt shows greyed in the empty composer; **Tab** takes it into the field. On by default (Settings → Agents → Suggest the next prompt).
+
 ## 1.0.7 — 2026-12-02
 
 ### New

@@ -565,6 +565,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   queued={state?.queue.length ?? 0}
                   agents={state?.agents ?? NO_AGENTS}
                   onSideChat={(question) => setSideChat({ question })}
+                  suggestion={state?.suggestion ?? null}
                   onTakeBackQueue={async () => {
                     const texts: string[] = [];
                     for (const q of useAgentGuiStore.getState().panes[terminalId]?.state.queue ?? []) {

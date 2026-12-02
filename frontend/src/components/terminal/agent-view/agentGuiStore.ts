@@ -324,6 +324,9 @@ export async function startPaneAgent(key: string): Promise<boolean> {
         // The view has a Stop per background task (as the Claude desktop
         // app): Esc stops the turn, not the sub-agents working beside it.
         perTaskStopAffordance: true,
+        // A guess at your next prompt after each turn, shown in the composer
+        // (Settings > Agents: "Suggest the next prompt").
+        promptSuggestions: useAppStore.getState().settings?.terminal?.agentGuiPromptSuggestions ?? true,
       }));
     // As the SDK does: the first prompt waits for the handshake's answer.
     await waitFor(key, (p) => p.state.initialized || p.status === 'exited', INIT_TIMEOUT_MS);

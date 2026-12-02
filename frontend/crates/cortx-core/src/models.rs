@@ -609,6 +609,11 @@ pub struct TerminalConfig {
     /// frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_gui_task_list: Option<bool>,
+    /// GUI mode: Claude Code's guess at your next prompt after each turn,
+    /// shown in the composer (`promptSuggestions`). None = on. Only the
+    /// frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_gui_prompt_suggestions: Option<bool>,
     /// Font of every terminal (dock and window). None = bundled default stack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
@@ -1510,6 +1515,7 @@ impl Default for TerminalConfig {
             agent_view_status_items: None,
             agent_gui_permission_mode: None,
             agent_gui_task_list: None,
+            agent_gui_prompt_suggestions: None,
             font_family: None,
             font_size: None,
             window_zoom: 0,

@@ -123,6 +123,8 @@ export interface GuiAgentState {
   tasks: Record<string, BackgroundTask>;
   /** You asked to stop the turn: its end is no error. */
   interrupting: boolean;
+  /** Claude Code's guess at your next prompt (`prompt_suggestion`, after a turn): the composer's placeholder. */
+  suggestion: string | null;
   /** Your plan's usage limits (`get_usage`): the 5-hour and weekly windows. Null until asked, or without a plan. */
   limits: PlanLimits | null;
   /** Fast mode: what Claude Code reports (`on`, `off`, `cooldown`) and why it cannot serve, if it cannot. */
@@ -490,6 +492,7 @@ export function initialState(): GuiAgentState {
     lastResult: null,
     subagents: {},
     tasks: {},
+    suggestion: null,
     limits: null,
     interrupting: false,
     fast: { state: null, reason: null, requested: null },
@@ -721,6 +724,13 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         return content ? { ...state, messages: [...state.messages, systemNote(str(message.uuid) ?? `out:${now}`, content, now)] } : state;
       }
       return state;
+    }
+
+    case 'prompt_suggestion': {
+      // After a turn's result: what you might ask next. Only while nothing
+      // new started (a prompt sent since makes it stale).
+      const text = str(message.suggestion)?.trim();
+      return text && !state.busy ? { ...state, suggestion: text } : state;
     }
 
     case 'command_lifecycle': {
@@ -1049,7 +1059,7 @@ export function userMessage(
 
 /** A prompt sent while the agent works: shown as queued until read. */
 export function withQueuedPrompt(state: GuiAgentState, prompt: QueuedPrompt): GuiAgentState {
-  return { ...state, queue: [...state.queue, prompt] };
+  return { ...state, suggestion: null, queue: [...state.queue, prompt] };
 }
 
 /** One of our control requests (`interrupt`, `initialize`, `set_permission_mode`…). */
@@ -1116,7 +1126,7 @@ export function withUserPrompt(
     isSidechain: false,
     uuid,
   };
-  return { ...state, busy: true, lastResult: null, messages: [...state.messages, message] };
+  return { ...state, busy: true, lastResult: null, suggestion: null, messages: [...state.messages, message] };
 }
 
 /** The text of a `!` command in the conversation, as Claude Code's own bash mode writes it. */

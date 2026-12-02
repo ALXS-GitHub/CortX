@@ -385,6 +385,16 @@ test("Claude Code's synthetic messages (a skill's text) are no prompt of yours",
   assert.equal(s.messages[1].parts.map((p) => p.type), ['image']);
 });
 
+test("Claude Code's suggested next prompt: kept after a turn, dropped once you send one", () => {
+  let s = fold(initialState(), { type: 'prompt_suggestion', suggestion: 'Run the tests' });
+  assert.equal(s.suggestion, 'Run the tests');
+  s = withUserPrompt(s, 'Something else', [], 0);
+  assert.equal(s.suggestion, null);
+  // One arriving while a turn runs is stale.
+  s = fold(s, { type: 'prompt_suggestion', suggestion: 'Late' });
+  assert.equal(s.suggestion, null);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

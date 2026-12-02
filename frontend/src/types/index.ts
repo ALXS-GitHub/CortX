@@ -222,6 +222,8 @@ export interface TerminalConfig {
   agentGuiPermissionMode?: AgentPermissionMode;
   /** GUI mode: offer Claude its task-list tools (default on). */
   agentGuiTaskList?: boolean;
+  /** GUI mode: suggest the next prompt after each turn (default on). */
+  agentGuiPromptSuggestions?: boolean;
   /** Typed in the terminal "New agent" opens. Default `claude`. */
   agentLaunchCommand?: string;
   /** Ask before closing a terminal — or quitting CortX — while a command is

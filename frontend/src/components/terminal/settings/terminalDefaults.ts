@@ -576,6 +576,7 @@ export const TERMINAL_SETTINGS = {
   agentGuiCommand: { label: 'GUI mode runs', group: 'agentNew', fallback: 'claude' },
   agentGuiPermissionMode: { label: 'GUI agents start in', group: 'agentNew', fallback: undefined },
   agentGuiTaskList: { label: 'Task list in GUI mode', group: 'agentNew', fallback: true },
+  agentGuiPromptSuggestions: { label: 'Suggest the next prompt', group: 'agentNew', fallback: true },
 
   agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
   agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },

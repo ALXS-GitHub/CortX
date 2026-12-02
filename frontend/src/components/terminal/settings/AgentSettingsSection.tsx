@@ -158,6 +158,15 @@ export function AgentSettingsSection() {
           onChange={(v) => patch({ agentGuiTaskList: v })}
           disabled={off}
         />
+        <SwitchField
+          k="agentGuiPromptSuggestions"
+          id="agent-gui-prompt-suggestions"
+          label="Suggest the next prompt"
+          hint="After a turn, Claude Code's guess at what you will ask next shows greyed in the composer; Tab takes it. Nearly free (it reuses the turn's cache). Applies to agents started from then on."
+          checked={terminal?.agentGuiPromptSuggestions ?? true}
+          onChange={(v) => patch({ agentGuiPromptSuggestions: v })}
+          disabled={off}
+        />
       </Group>
 
       <Group group="agentView">

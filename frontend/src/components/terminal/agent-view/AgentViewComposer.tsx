@@ -59,6 +59,8 @@ interface AgentViewComposerProps {
   status?: React.ReactNode;
   /** `/btw <question>`: asked in a side chat instead. */
   onSideChat?: (question: string) => void;
+  /** Claude Code's guess at the next prompt: the placeholder, taken with Tab. */
+  suggestion?: string | null;
 }
 
 /** Prompts sent from this composer, per pane, most recent last (↑ walks them). */
@@ -107,7 +109,7 @@ function isShellLine(text: string): boolean {
 }
 
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
   ref,
 ) {
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
@@ -321,6 +323,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const mentionOpen = mention !== null && mentionList.length > 0;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Tab on an empty field takes Claude Code's suggested prompt.
+    if (e.key === 'Tab' && !e.shiftKey && suggestion && !draft.text && draft.attachments.length === 0 && !working) {
+      e.preventDefault();
+      pendingCaret.current = suggestion.length;
+      setDraft((d) => ({ ...d, text: suggestion }));
+      return;
+    }
     // A pasted image's marker is one piece, as in the Ctrl+G prompt: erased
     // whole, stepped over by the arrows.
     if (spans.length > 0 && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -665,8 +674,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               ? `Answer ${agentName} above first…`
               : working
                 ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…`
-                : `Reply to ${agentName}…`
+                : suggestion
+                  ? `${suggestion}   ⇥ Tab`
+                  : `Reply to ${agentName}…`
           }
+          title={!working && !locked && suggestion && !draft.text ? `Suggested: ${suggestion} — Tab to take it` : undefined}
           onChange={(e) => {
             recall.current = -1;
             setDraft((d) => ({ ...d, text: e.target.value }));
