@@ -61,6 +61,7 @@ import { taskListOf } from './taskList';
 import { TaskListCard } from './TaskListCard';
 import { TasksStrip } from './BackgroundTasks';
 import { surfaceStyle } from './surfaces';
+import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
 import { AgentSideArea } from './AgentSideArea';
@@ -169,9 +170,14 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const width = useAppStore((s) => s.settings?.terminal?.agentViewWidth ?? 'wide');
   const lineHeight = useAppStore((s) => s.settings?.terminal?.agentViewLineHeight ?? 'normal');
   const terminalFont = useAppStore((s) => s.settings?.terminal?.fontFamily);
-  // Settings > Agents > Agent view colours (`surfaces.ts`).
+  // Settings > Agents > Agent view surfaces, and what the theme suggests
+  // for them (`surfaces.ts`).
   const terminalCfg = useAppStore((s) => s.settings?.terminal);
-  const surfaces = useMemo(() => surfaceStyle(terminalCfg as unknown as Record<string, unknown> | undefined), [terminalCfg]);
+  const themeSurfaces = useCurrentTerminalTheme()?.cortx?.agentView;
+  const surfaces = useMemo(
+    () => surfaceStyle(terminalCfg as unknown as Record<string, unknown> | undefined, themeSurfaces),
+    [terminalCfg, themeSurfaces]
+  );
   const column = WIDTH_CLASS[width] ?? WIDTH_CLASS.wide;
   const zoom = useAgentViewZoom(terminalId);
 
@@ -335,6 +341,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           // Drops attach to the composer (`pasteDroppedPaths`).
           data-agent-bar={terminalId}
           data-av-surfaces={surfaces.on || undefined}
+          data-av-frosted={surfaces.frosted || undefined}
           className={cn(
             'agent-view absolute inset-0 z-10 flex flex-col outline-none',
             background === 'app' ? 'bg-background' : 'bg-terminal',

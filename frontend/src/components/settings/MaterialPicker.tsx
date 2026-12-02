@@ -1,0 +1,223 @@
+/**
+ * The one control for what a surface is made of (`lib/materials.ts`): the
+ * material, then only the values it uses — a colour, an opacity (Tinted,
+ * Blurred, Frosted), a blur (Blurred, Frosted) — and a preview of the result
+ * over a busy backdrop, so the difference between Tinted, Blurred and Frosted
+ * is visible before it is applied.
+ *
+ * Used for the agent view's surfaces and the Terminal window's title bar and
+ * rail; any other see-through surface should take it too.
+ */
+import type { CSSProperties } from "react";
+import { Input } from "@/components/ui/input";
+import { ColorField } from "@/components/ui/ColorField";
+import { Segmented } from "@/components/ui/Segmented";
+import {
+  MATERIAL_KINDS,
+  materialCss,
+  materialKind,
+  type Material,
+  type MaterialKind,
+} from "@/lib/materials";
+import { cn } from "@/lib/utils";
+
+/** A colourful, detailed backdrop: what is behind shows, and a blur shows on it. */
+const BACKDROP: CSSProperties = {
+  backgroundImage: [
+    "repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 2px, transparent 2px 7px)",
+    "linear-gradient(90deg, #f43f5e, #f59e0b 30%, #10b981 60%, #3b82f6)",
+  ].join(", "),
+};
+
+/**
+ * The material over a striped, colourful backdrop. `themeLook` is how the
+ * surface looks as the theme draws it, for "Theme".
+ */
+export function MaterialPreview({
+  material,
+  base,
+  themeLook,
+  className,
+}: {
+  material: Material;
+  /** The surface's own colour (CSS). */
+  base: string;
+  themeLook?: Material;
+  className?: string;
+}) {
+  const css = materialCss(
+    material.kind === "theme" && themeLook ? themeLook : material,
+    base,
+  ) ?? {
+    background: base,
+    filter: "none",
+    shadow: "none",
+  };
+  return (
+    <div
+      aria-hidden
+      className={cn(
+        "relative h-12 w-20 shrink-0 overflow-hidden rounded-md border border-border",
+        className,
+      )}
+      style={BACKDROP}
+    >
+      <span className="absolute top-1 left-1.5 text-[10px] font-bold text-white mix-blend-difference">
+        Aa
+      </span>
+      <div
+        className="absolute inset-x-2 top-3 bottom-1.5 grid place-items-center rounded-[5px] border border-white/15 text-[10px] font-medium text-foreground"
+        style={{
+          background: css.background,
+          backdropFilter: css.filter,
+          WebkitBackdropFilter: css.filter,
+          boxShadow: css.shadow,
+        }}
+      >
+        Aa
+      </div>
+    </div>
+  );
+}
+
+function MiniSlider({
+  label,
+  value,
+  min,
+  max,
+  unit,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  unit: string;
+  disabled?: boolean;
+  onChange: (v: number) => void;
+}) {
+  const clamp = (n: number) => Math.min(max, Math.max(min, Math.round(n)));
+  return (
+    <label className="flex items-center gap-2 text-xs">
+      <span className="w-14 shrink-0 text-muted-foreground">{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={1}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(clamp(Number(e.target.value)))}
+        className="h-1.5 w-32 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-50"
+      />
+      <Input
+        type="number"
+        min={min}
+        max={max}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => {
+          const n = Number(e.target.value);
+          if (Number.isFinite(n)) onChange(clamp(n));
+        }}
+        className="h-7 w-16 text-xs tabular-nums"
+        aria-label={label}
+      />
+      <span className="w-5 text-muted-foreground">{unit}</span>
+    </label>
+  );
+}
+
+export function MaterialPicker({
+  value,
+  onChange,
+  kinds,
+  colorable = true,
+  maxBlur = 60,
+  disabled,
+  label,
+  hideKinds = false,
+}: {
+  value: Material;
+  onChange: (m: Material) => void;
+  /** The materials offered (default: all). */
+  kinds?: readonly MaterialKind[];
+  /** Whether a colour can be set (else the surface's own is used). */
+  colorable?: boolean;
+  maxBlur?: number;
+  disabled?: boolean;
+  /** For the accessible names. */
+  label: string;
+  /** Only the values (the material is chosen elsewhere). */
+  hideKinds?: boolean;
+}) {
+  const offered = MATERIAL_KINDS.filter(
+    (k) => !kinds || kinds.includes(k.kind),
+  );
+  const kind = materialKind(value.kind);
+  const set = (change: Partial<Material>) => onChange({ ...value, ...change });
+  const showColor =
+    colorable && value.kind !== "theme" && value.kind !== "clear";
+  return (
+    <div
+      className={cn("space-y-2", disabled && "pointer-events-none opacity-50")}
+    >
+      {!hideKinds && (
+        <>
+          <Segmented<MaterialKind>
+            size="sm"
+            className="flex-wrap"
+            value={value.kind}
+            onChange={(k) => set({ kind: k })}
+            options={offered.map((k) => ({
+              value: k.kind,
+              label: k.label,
+              title: k.hint,
+            }))}
+          />
+          <p className="text-xs text-muted-foreground">{kind.hint}</p>
+        </>
+      )}
+      {(showColor || kind.opacity || kind.blur) && (
+        <div className="space-y-1.5">
+          {showColor && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="w-14 shrink-0 text-muted-foreground">
+                Colour
+              </span>
+              <ColorField
+                value={value.color ?? ""}
+                onChange={(hex) => set({ color: hex || null })}
+                clearable
+                placeholder="Its own"
+                aria-label={`${label} colour`}
+                className="w-40"
+              />
+            </div>
+          )}
+          {kind.opacity && (
+            <MiniSlider
+              label="Opacity"
+              value={value.opacity}
+              min={0}
+              max={100}
+              unit="%"
+              onChange={(v) => set({ opacity: v })}
+            />
+          )}
+          {kind.blur && (
+            <MiniSlider
+              label="Blur"
+              value={value.blur}
+              min={0}
+              max={maxBlur}
+              unit="px"
+              onChange={(v) => set({ blur: v })}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

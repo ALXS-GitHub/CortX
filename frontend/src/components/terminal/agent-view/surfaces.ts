@@ -1,17 +1,41 @@
 /**
- * The surfaces of the agent view (ticket CORT-62) whose colour and opacity
- * the user can set: Settings > Agents > Agent view colours.
+ * The surfaces of the agent view (ticket CORT-62) and what each is made of:
+ * Settings > Agents > Agent view surfaces.
  *
- * Nothing set, a surface keeps the theme's look. Set (a colour, or an
- * opacity other than its default), the view gets `--av-<id>-bg` and lists
- * the surface in `data-av-surfaces`, which `styles/agent-view-surfaces.css`
+ * Each surface has a material (`lib/materials.ts`): as the theme draws it,
+ * transparent, tinted, blurred, frosted or solid — plus its colour, opacity
+ * and blur where the material uses them. Left as the theme, a surface keeps
+ * its own look and nothing is written. Set, the view gets `--av-<id>-bg`,
+ * `--av-<id>-filter` (and `--av-<id>-shadow` when frosted) and lists the
+ * surface in `data-av-surfaces`, which `styles/agent-view-surfaces.css`
  * applies to the elements marked `av-<id>` (and to Streamdown's code blocks,
- * inline code and tables).
+ * inline code and tables) — background *and* backdrop, so a Tinted surface
+ * really is sharp behind, even one the theme blurs.
+ *
+ * A theme may suggest a material for any surface (`cortx.agentView`); while
+ * "Agent view look" (`themeAgentViewLook`) follows the theme, a surface it
+ * suggests one for takes it, the others keep your settings. Neither side is
+ * forced: the theme can suggest nothing, you can choose "My settings".
+ *
+ * Settings from before materials (a colour and an opacity per surface, one
+ * blur for all) are read as Tinted — Blurred when that blur was on.
  *
  * Pure, tested in `surfaces.test.ts`.
  */
+import {
+  materialCss,
+  readMaterial,
+  type Material,
+  type MaterialKind,
+} from "../../../lib/materials.ts";
 
-export type SurfaceId = 'bubble' | 'code' | 'table' | 'card' | 'composer' | 'panel';
+export type SurfaceId =
+  | "bubble"
+  | "code"
+  | "table"
+  | "card"
+  | "composer"
+  | "panel";
 
 export interface SurfaceDef {
   id: SurfaceId;
@@ -19,83 +43,233 @@ export interface SurfaceDef {
   hint: string;
   colorKey: string;
   opacityKey: string;
+  materialKey: string;
+  blurKey: string;
   /** The theme colour the surface uses when no colour is set. */
   token: string;
-  /** Its opacity in the theme's own look (%), the slider's default. */
+  /** The opacity a material starts at (%): the theme's own, about. */
   defaultOpacity: number;
+  /** What "Theme" looks like here, in words. */
+  themeLook: string;
+}
+
+function def(
+  id: SurfaceId,
+  key: string,
+  label: string,
+  hint: string,
+  token: string,
+  defaultOpacity: number,
+  themeLook: string,
+): SurfaceDef {
+  return {
+    id,
+    label,
+    hint,
+    colorKey: `agentView${key}Color`,
+    opacityKey: `agentView${key}Opacity`,
+    materialKey: `agentView${key}Material`,
+    blurKey: `agentView${key}Blur`,
+    token,
+    defaultOpacity,
+    themeLook,
+  };
 }
 
 export const SURFACES: readonly SurfaceDef[] = [
-  {
-    id: 'bubble',
-    label: 'Your messages',
-    hint: 'The bubbles of what you wrote.',
-    colorKey: 'agentViewBubbleColor',
-    opacityKey: 'agentViewBubbleOpacity',
-    token: 'var(--secondary)',
-    defaultOpacity: 100,
-  },
-  {
-    id: 'code',
-    label: 'Code',
-    hint: "Code blocks, inline code, and the commands and diffs of the agent's steps.",
-    colorKey: 'agentViewCodeColor',
-    opacityKey: 'agentViewCodeOpacity',
-    token: 'var(--sidebar)',
-    defaultOpacity: 100,
-  },
-  {
-    id: 'table',
-    label: 'Tables',
-    hint: 'Tables in the answers.',
-    colorKey: 'agentViewTableColor',
-    opacityKey: 'agentViewTableOpacity',
-    token: 'var(--sidebar)',
-    defaultOpacity: 100,
-  },
-  {
-    id: 'card',
-    label: 'Cards',
-    hint: 'To-do list, plan, questions, permission requests, step details.',
-    colorKey: 'agentViewCardColor',
-    opacityKey: 'agentViewCardOpacity',
-    token: 'var(--card)',
-    defaultOpacity: 75,
-  },
-  {
-    id: 'composer',
-    label: 'Composer',
-    hint: 'The field you write in.',
-    colorKey: 'agentViewComposerColor',
-    opacityKey: 'agentViewComposerOpacity',
-    token: 'var(--card)',
-    defaultOpacity: 100,
-  },
-  {
-    id: 'panel',
-    label: 'Side panel',
-    hint: 'The session panel on the right.',
-    colorKey: 'agentViewPanelColor',
-    opacityKey: 'agentViewPanelOpacity',
-    token: 'var(--card)',
-    defaultOpacity: 40,
-  },
+  def(
+    "bubble",
+    "Bubble",
+    "Your messages",
+    "The bubbles of what you wrote.",
+    "var(--secondary)",
+    100,
+    "solid, a shade off the background",
+  ),
+  def(
+    "code",
+    "Code",
+    "Code",
+    "Code blocks, inline code, and the commands and diffs of the agent's steps.",
+    "var(--sidebar)",
+    100,
+    "solid",
+  ),
+  def(
+    "table",
+    "Table",
+    "Tables",
+    "Tables in the answers.",
+    "var(--sidebar)",
+    100,
+    "solid",
+  ),
+  def(
+    "card",
+    "Card",
+    "Cards",
+    "To-do list, plan, questions, permission requests, step details, background tasks.",
+    "var(--card)",
+    75,
+    "tinted about 75 %, a light blur on the task list",
+  ),
+  def(
+    "composer",
+    "Composer",
+    "Composer",
+    "The field you write in.",
+    "var(--card)",
+    100,
+    "solid",
+  ),
+  def(
+    "panel",
+    "Panel",
+    "Side panel",
+    "The session panel on the right.",
+    "var(--card)",
+    40,
+    "tinted 40 %, lightly blurred",
+  ),
 ];
 
-export const BLUR_KEY = 'agentViewSurfaceBlur';
+/** The one blur every surface shared before materials (px). */
+export const LEGACY_BLUR_KEY = "agentViewSurfaceBlur";
 
 type Config = Record<string, unknown> | null | undefined;
 
-function clampPct(v: number): number {
-  return Math.min(100, Math.max(0, Math.round(v)));
+function num(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
 }
 
-/** A surface's colour (null = the theme's) and opacity, as the settings hold them. */
-export function surfaceSetting(cfg: Config, s: SurfaceDef): { color: string | null; opacity: number } {
-  const raw = cfg?.[s.colorKey];
-  const color = typeof raw === 'string' && raw.trim() ? raw.trim() : null;
-  const op = cfg?.[s.opacityKey];
-  return { color, opacity: typeof op === 'number' && Number.isFinite(op) ? clampPct(op) : s.defaultOpacity };
+/** A surface's material as the settings hold it (older settings read in). */
+export function surfaceMaterial(cfg: Config, s: SurfaceDef): Material {
+  const rawColor = cfg?.[s.colorKey];
+  const color =
+    typeof rawColor === "string" && rawColor.trim() ? rawColor.trim() : null;
+  const opacity = num(cfg?.[s.opacityKey]);
+  const legacyBlur = num(cfg?.[LEGACY_BLUR_KEY]) ?? 0;
+  const rawKind = cfg?.[s.materialKey];
+  let kind: unknown = rawKind;
+  if (typeof rawKind !== "string") {
+    const tinted =
+      color !== null ||
+      (opacity !== undefined && Math.round(opacity) !== s.defaultOpacity);
+    kind = legacyBlur > 0 ? "blur" : tinted ? "tint" : "theme";
+  }
+  return readMaterial(
+    {
+      kind,
+      color,
+      opacity,
+      blur: num(cfg?.[s.blurKey]) ?? (legacyBlur > 0 ? legacyBlur : undefined),
+    },
+    { opacity: s.defaultOpacity },
+  );
+}
+
+/** The settings that store a material for a surface (the legacy blur left to the caller). */
+export function surfacePatch(
+  s: SurfaceDef,
+  m: Material,
+): Record<string, unknown> {
+  return {
+    [s.materialKey]: m.kind satisfies MaterialKind,
+    [s.colorKey]: m.color ?? undefined,
+    [s.opacityKey]: m.opacity,
+    [s.blurKey]: m.blur,
+  };
+}
+
+/**
+ * Every surface's material written out and the legacy shared blur dropped:
+ * done on the first change, so changing one surface never changes how the
+ * others read.
+ */
+export function materializeSurfaces(cfg: Config): Record<string, unknown> {
+  const out: Record<string, unknown> = { [LEGACY_BLUR_KEY]: undefined };
+  for (const s of SURFACES) {
+    if (typeof cfg?.[s.materialKey] === "string") continue;
+    const m = surfaceMaterial(cfg, s);
+    if (m.kind !== "theme") Object.assign(out, surfacePatch(s, m));
+  }
+  return out;
+}
+
+/** What a theme suggests, per surface (any may be missing). */
+export type SurfaceSuggestions =
+  | Partial<
+      Record<
+        SurfaceId,
+        {
+          material: string;
+          color?: string | null;
+          opacity?: number | null;
+          blur?: number | null;
+        } | null
+      >
+    >
+  | null
+  | undefined;
+
+/** The material a theme suggests for a surface, null when none. */
+export function suggestedMaterial(
+  suggestions: SurfaceSuggestions,
+  s: SurfaceDef,
+): Material | null {
+  const sug = suggestions?.[s.id];
+  if (!sug || typeof sug.material !== "string") return null;
+  const m = readMaterial(
+    {
+      kind: sug.material,
+      color: sug.color ?? null,
+      opacity: sug.opacity ?? undefined,
+      blur: sug.blur ?? undefined,
+    },
+    { kind: "theme", opacity: s.defaultOpacity },
+  );
+  // A material it does not know: no suggestion rather than "theme".
+  return m.kind === "theme" && sug.material !== "theme" ? null : m;
+}
+
+/** Whether the theme's suggestions apply (the setting, default yes). */
+export function followsThemeSurfaces(cfg: Config): boolean {
+  return cfg?.themeAgentViewLook !== "settings";
+}
+
+/** A surface's material as it applies, and where it comes from. */
+export function effectiveSurface(
+  cfg: Config,
+  s: SurfaceDef,
+  suggestions: SurfaceSuggestions,
+): { material: Material; from: "theme" | "settings" } {
+  const sug = followsThemeSurfaces(cfg)
+    ? suggestedMaterial(suggestions, s)
+    : null;
+  return sug
+    ? { material: sug, from: "theme" }
+    : { material: surfaceMaterial(cfg, s), from: "settings" };
+}
+
+/**
+ * The materials that apply now, written as your settings, with the look
+ * switched to "My settings": to start from the theme's suggestions, or when
+ * you change one surface while they applied (that one becomes yours, the
+ * others are kept as they looked).
+ */
+export function adoptSurfaces(
+  cfg: Config,
+  suggestions: SurfaceSuggestions,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    ...materializeSurfaces(cfg),
+    themeAgentViewLook: "settings",
+  };
+  for (const s of SURFACES) {
+    const { material, from } = effectiveSurface(cfg, s, suggestions);
+    if (from === "theme") Object.assign(out, surfacePatch(s, material));
+  }
+  return out;
 }
 
 export interface SurfaceStyle {
@@ -103,22 +277,29 @@ export interface SurfaceStyle {
   vars: Record<string, string>;
   /** `data-av-surfaces`: the surfaces that are set (empty = theme look everywhere). */
   on: string;
+  /** `data-av-frosted`: the frosted ones (their light edge). */
+  frosted: string;
 }
 
-/** The root's variables and surface list, from the terminal settings. */
-export function surfaceStyle(cfg: Config): SurfaceStyle {
+/** The root's variables and surface lists, from the terminal settings (and the theme's suggestions). */
+export function surfaceStyle(
+  cfg: Config,
+  suggestions?: SurfaceSuggestions,
+): SurfaceStyle {
   const vars: Record<string, string> = {};
   const on: string[] = [];
+  const frosted: string[] = [];
   for (const s of SURFACES) {
-    const { color, opacity } = surfaceSetting(cfg, s);
-    if (!color && opacity === s.defaultOpacity) continue;
-    vars[`--av-${s.id}-bg`] = opacity >= 100 ? color ?? s.token : `color-mix(in srgb, ${color ?? s.token} ${opacity}%, transparent)`;
+    const m = effectiveSurface(cfg, s, suggestions).material;
+    const css = materialCss(m, s.token);
+    if (!css) continue;
+    vars[`--av-${s.id}-bg`] = css.background;
+    vars[`--av-${s.id}-filter`] = css.filter;
     on.push(s.id);
+    if (m.kind === "frosted") {
+      vars[`--av-${s.id}-shadow`] = css.shadow;
+      frosted.push(s.id);
+    }
   }
-  const blur = cfg?.[BLUR_KEY];
-  if (typeof blur === 'number' && blur > 0) {
-    vars['--av-blur'] = `${Math.min(40, Math.round(blur))}px`;
-    on.push('blur');
-  }
-  return { vars, on: on.join(' ') };
+  return { vars, on: on.join(" "), frosted: frosted.join(" ") };
 }

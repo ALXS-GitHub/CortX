@@ -1,12 +1,17 @@
 /* ============================================================
-   Agent view (ticket CORT-62): the colours and opacities of its surfaces,
-   set in Settings > Agents > Agent view colours.
+   Agent view (ticket CORT-62): what each surface is made of, set in
+   Settings > Agents > Agent view surfaces, or suggested by the theme.
 
-   The view lists the surfaces the user set in `data-av-surfaces` and gives
-   each one `--av-<id>-bg` (`agent-view/surfaces.ts`). A surface not listed
-   keeps the theme's look, so nothing here applies until something is set.
-   `!important`: the elements carry the theme's own background as a
-   Tailwind class, and Streamdown its own on its code blocks and tables.
+   The view lists the surfaces that have a material in `data-av-surfaces`
+   and gives each one `--av-<id>-bg` and `--av-<id>-filter` (and, frosted,
+   `--av-<id>-shadow`, listed in `data-av-frosted`) — `agent-view/surfaces.ts`
+   over `lib/materials.ts`. A surface not listed keeps the theme's look, so
+   nothing here applies until something is set.
+
+   Background *and* backdrop are set together: a Tinted or Solid surface
+   loses the blur some elements carry in the theme's look, a Blurred or
+   Frosted one gets its own. `!important`: the elements carry the theme's
+   own background (and blur) as Tailwind classes, Streamdown its own.
 
    Kept out of index.css, which the design system regenerates.
    ============================================================ */
@@ -14,6 +19,8 @@
 /* Your messages */
 .agent-view[data-av-surfaces~='bubble'] .av-bubble {
   background-color: var(--av-bubble-bg) !important;
+  -webkit-backdrop-filter: var(--av-bubble-filter) !important;
+  backdrop-filter: var(--av-bubble-filter) !important;
 }
 
 /* Code: Streamdown's blocks (frame + body as one surface), inline code, and
@@ -22,6 +29,8 @@
 .agent-view[data-av-surfaces~='code'] [data-streamdown='inline-code'],
 .agent-view[data-av-surfaces~='code'] .av-code {
   background-color: var(--av-code-bg) !important;
+  -webkit-backdrop-filter: var(--av-code-filter) !important;
+  backdrop-filter: var(--av-code-filter) !important;
 }
 .agent-view[data-av-surfaces~='code'] [data-streamdown='code-block-body'] {
   background-color: transparent !important;
@@ -30,27 +39,49 @@
 /* Tables: the frame, and a header a shade apart from it. */
 .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper'] {
   background-color: var(--av-table-bg) !important;
+  -webkit-backdrop-filter: var(--av-table-filter) !important;
+  backdrop-filter: var(--av-table-filter) !important;
 }
 .agent-view[data-av-surfaces~='table'] [data-streamdown='table-header'] {
   background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
 }
 
-/* Cards: to-do, plan, questions, permission requests, step details. */
+/* Cards: to-do, plan, questions, permission requests, step details, the
+   background-task chips. */
 .agent-view[data-av-surfaces~='card'] .av-card {
   background-color: var(--av-card-bg) !important;
+  -webkit-backdrop-filter: var(--av-card-filter) !important;
+  backdrop-filter: var(--av-card-filter) !important;
 }
 
 .agent-view[data-av-surfaces~='composer'] .av-composer {
   background-color: var(--av-composer-bg) !important;
+  -webkit-backdrop-filter: var(--av-composer-filter) !important;
+  backdrop-filter: var(--av-composer-filter) !important;
 }
 
 .agent-view[data-av-surfaces~='panel'] .av-panel {
   background-color: var(--av-panel-bg) !important;
+  -webkit-backdrop-filter: var(--av-panel-filter) !important;
+  backdrop-filter: var(--av-panel-filter) !important;
 }
 
-/* Frosted glass behind every surface, over the wallpaper. */
-.agent-view[data-av-surfaces~='blur']
-  :is(.av-bubble, .av-card, .av-composer, .av-panel, [data-streamdown='code-block'], [data-streamdown='table-wrapper']) {
-  -webkit-backdrop-filter: blur(var(--av-blur));
-  backdrop-filter: blur(var(--av-blur));
+/* Frosted: the light catching the top edge of the glass. */
+.agent-view[data-av-frosted~='bubble'] .av-bubble {
+  box-shadow: var(--av-bubble-shadow);
+}
+.agent-view[data-av-frosted~='code'] :is([data-streamdown='code-block'], .av-code) {
+  box-shadow: var(--av-code-shadow);
+}
+.agent-view[data-av-frosted~='table'] [data-streamdown='table-wrapper'] {
+  box-shadow: var(--av-table-shadow);
+}
+.agent-view[data-av-frosted~='card'] .av-card {
+  box-shadow: var(--av-card-shadow) !important;
+}
+.agent-view[data-av-frosted~='composer'] .av-composer {
+  box-shadow: var(--av-composer-shadow) !important;
+}
+.agent-view[data-av-frosted~='panel'] .av-panel {
+  box-shadow: var(--av-panel-shadow);
 }

@@ -36,6 +36,11 @@
 //!     effect: acrylic        # none | acrylic | mica | vibrancy
 //!     chromeOpacity: 60      # title bar and rail, 0–100 %
 //!     chromeBlur: 24         # px
+//!     chromeMaterial: frosted  # clear | tint | blur | frosted | solid
+//!   agentView:               # the agent view's surfaces, suggested
+//!     card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
+//!     # bubble, code, table, card, composer, panel; material: theme | clear
+//!     # | tint | blur | frosted | solid
 //! ```
 //!
 //! A theme's **key** is its file stem (`gruvbox-dark`); the settings refer to
@@ -262,6 +267,62 @@ pub struct CortxThemeExt {
     /// "Window look" setting follows the theme, each one only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub window: Option<ThemeWindow>,
+    /// What the agent view's surfaces are made of, suggested — used while the
+    /// user's "Agent view look" follows the theme, each surface only when set.
+    #[serde(default, alias = "agent_view", skip_serializing_if = "Option::is_none")]
+    pub agent_view: Option<ThemeAgentView>,
+}
+
+/// The materials a theme suggests for the agent view's surfaces.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeAgentView {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bubble: Option<ThemeSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<ThemeSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<ThemeSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<ThemeSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub composer: Option<ThemeSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub panel: Option<ThemeSurface>,
+}
+
+/// One surface's material (`lib/materials.ts` in the frontend).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeSurface {
+    /// theme, clear, tint, blur, frosted or solid.
+    pub material: String,
+    /// Hex colour; else the surface's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// 0–100 %.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<u8>,
+    /// px.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blur: Option<u16>,
+}
+
+impl ThemeAgentView {
+    fn surfaces(&self) -> [(&'static str, &Option<ThemeSurface>); 6] {
+        [
+            ("bubble", &self.bubble),
+            ("code", &self.code),
+            ("table", &self.table),
+            ("card", &self.card),
+            ("composer", &self.composer),
+            ("panel", &self.panel),
+        ]
+    }
+
+    fn is_empty(&self) -> bool {
+        self.surfaces().iter().all(|(_, s)| s.is_none())
+    }
 }
 
 /// A theme's window settings (see `CortxThemeExt::window`).
@@ -280,11 +341,18 @@ pub struct ThemeWindow {
     /// Title bar and rail blur, px.
     #[serde(default, alias = "chrome_blur", skip_serializing_if = "Option::is_none")]
     pub chrome_blur: Option<u16>,
+    /// Title bar and rail material: clear, tint, blur, frosted or solid.
+    #[serde(default, alias = "chrome_material", skip_serializing_if = "Option::is_none")]
+    pub chrome_material: Option<String>,
 }
 
 impl ThemeWindow {
     fn is_empty(&self) -> bool {
-        self.opacity.is_none() && self.effect.is_none() && self.chrome_opacity.is_none() && self.chrome_blur.is_none()
+        self.opacity.is_none()
+            && self.effect.is_none()
+            && self.chrome_opacity.is_none()
+            && self.chrome_blur.is_none()
+            && self.chrome_material.is_none()
     }
 }
 
@@ -311,6 +379,7 @@ impl CortxThemeExt {
             && self.blur.is_none()
             && self.image_fit.is_none()
             && self.window.as_ref().map_or(true, ThemeWindow::is_empty)
+            && self.agent_view.as_ref().map_or(true, ThemeAgentView::is_empty)
     }
 }
 
@@ -490,6 +559,36 @@ impl TerminalTheme {
                 }
                 if w.chrome_opacity.is_some_and(|o| o > 100) {
                     return Err("cortx.window.chromeOpacity must be between 0 and 100".into());
+                }
+                if let Some(m) = &w.chrome_material {
+                    if !["clear", "tint", "blur", "frosted", "solid"].contains(&m.as_str()) {
+                        return Err(format!(
+                            "cortx.window.chromeMaterial must be clear, tint, blur, frosted or solid, got '{}'",
+                            m
+                        ));
+                    }
+                }
+            }
+            if let Some(av) = &ext.agent_view {
+                for (name, surface) in av.surfaces() {
+                    let Some(sf) = surface else { continue };
+                    if !["theme", "clear", "tint", "blur", "frosted", "solid"].contains(&sf.material.as_str()) {
+                        return Err(format!(
+                            "cortx.agentView.{}.material must be theme, clear, tint, blur, frosted or solid, got '{}'",
+                            name, sf.material
+                        ));
+                    }
+                    if let Some(c) = &sf.color {
+                        if !is_hex_color(c) {
+                            return Err(format!("cortx.agentView.{}.color must be a hex colour, got '{}'", name, c));
+                        }
+                    }
+                    if sf.opacity.is_some_and(|o| o > 100) {
+                        return Err(format!("cortx.agentView.{}.opacity must be between 0 and 100", name));
+                    }
+                    if sf.blur.is_some_and(|b| b > 60) {
+                        return Err(format!("cortx.agentView.{}.blur must be at most 60", name));
+                    }
                 }
             }
         }
@@ -1188,6 +1287,11 @@ terminal_colors:
                 effect: Some(crate::models::WindowEffect::Acrylic),
                 chrome_opacity: Some(60),
                 chrome_blur: Some(24),
+                chrome_material: Some("frosted".into()),
+            }),
+            agent_view: Some(ThemeAgentView {
+                card: Some(ThemeSurface { material: "blur".into(), color: Some("#1d1f24".into()), opacity: Some(70), blur: Some(14) }),
+                ..Default::default()
             }),
             ..Default::default()
         });
@@ -1195,6 +1299,11 @@ terminal_colors:
         assert!(yaml.contains("effect: acrylic") && yaml.contains("chromeOpacity: 60") && yaml.contains("mutedText:"), "{yaml}");
         assert_eq!(TerminalTheme::from_yaml(&yaml, "aespa_wda").unwrap(), t);
         assert!(TerminalTheme::from_yaml(&yaml.replace("#1d1f24", "teal"), "aespa_wda").unwrap_err().contains("cortx.surface"));
+        assert!(TerminalTheme::from_yaml(&yaml.replace("frosted", "lava"), "aespa_wda").unwrap_err().contains("chromeMaterial"));
+        assert!(yaml.contains("agentView:") && yaml.contains("material: blur"), "{yaml}");
+        assert!(TerminalTheme::from_yaml(&yaml.replace("material: blur", "material: lava"), "aespa_wda")
+            .unwrap_err()
+            .contains("agentView.card"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("opacity: 88", "opacity: 5"), "aespa_wda").unwrap_err().contains("window.opacity"));
         // An empty window block is no extension at all.
         let mut bare = TerminalTheme::from_yaml(AESPA, "aespa_wda").unwrap();

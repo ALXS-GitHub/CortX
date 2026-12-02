@@ -15,7 +15,7 @@
 import { readFile } from '@tauri-apps/plugin-fs';
 import { isDarkBackground, parseHex } from '@/lib/color';
 import type { AnsiSet, ThemeDraft as Generated } from '@/lib/terminalThemeGen';
-import type { TerminalTheme, TerminalThemeImageFit } from '@/types';
+import type { ChromeMaterialKind, TerminalTheme, TerminalThemeAgentView, TerminalThemeImageFit } from '@/types';
 
 export interface DraftImage {
   /**
@@ -56,6 +56,8 @@ export interface Draft {
   extra: Record<ExtraColor, string>;
   /** The window settings the theme suggests (null: none for that one). */
   window: DraftWindow;
+  /** The agent view materials it suggests (a surface missing: none for it). */
+  agentView: TerminalThemeAgentView;
   image: DraftImage | null;
   normal: AnsiSet;
   bright: AnsiSet;
@@ -81,6 +83,7 @@ export interface DraftWindow {
   effect: 'none' | 'acrylic' | 'mica' | 'vibrancy' | null;
   chromeOpacity: number | null;
   chromeBlur: number | null;
+  chromeMaterial: ChromeMaterialKind | null;
 }
 
 function emptyExtra(): Record<ExtraColor, string> {
@@ -121,7 +124,8 @@ export function blankDraft(): Draft {
     cursor: '',
     selection: '',
     extra: emptyExtra(),
-    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null },
+    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null },
+    agentView: {},
     image: null,
     normal: { ...DEFAULT_NORMAL },
     bright: { ...DEFAULT_BRIGHT },
@@ -156,7 +160,9 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
       effect: theme.cortx?.window?.effect ?? null,
       chromeOpacity: theme.cortx?.window?.chromeOpacity ?? null,
       chromeBlur: theme.cortx?.window?.chromeBlur ?? null,
+      chromeMaterial: theme.cortx?.window?.chromeMaterial ?? null,
     },
+    agentView: { ...(theme.cortx?.agentView ?? {}) },
     image:
       img && imageUrl
         ? {
@@ -209,7 +215,9 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     effect: w.effect ?? undefined,
     chromeOpacity: w.chromeOpacity ?? undefined,
     chromeBlur: w.chromeBlur ?? undefined,
+    chromeMaterial: w.chromeMaterial ?? undefined,
   };
+  const agentView = Object.fromEntries(Object.entries(draft.agentView).filter(([, v]) => v));
   const cortx = {
     cursor: draft.cursor.trim() || undefined,
     selection: draft.selection.trim() || undefined,
@@ -217,6 +225,7 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     blur: draft.image && draft.image.blur > 0 ? draft.image.blur : undefined,
     imageFit: draft.image ? draft.image.fit : undefined,
     window: Object.values(window).some((v) => v !== undefined) ? window : undefined,
+    agentView: Object.keys(agentView).length > 0 ? agentView : undefined,
   };
   const hasCortx = Object.values(cortx).some((v) => v !== undefined);
   return {

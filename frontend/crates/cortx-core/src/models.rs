@@ -584,6 +584,54 @@ pub struct TerminalConfig {
     /// none. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_surface_blur: Option<u8>,
+    /// Agent view surfaces: the material of your message bubbles (`theme`, `clear`, `tint`,
+    /// `blur`, `frosted`, `solid`; see `lib/materials.ts`). None = the theme's
+    /// look, or read from the colour/opacity/blur set before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_bubble_material: Option<String>,
+    /// Agent view surfaces: blur behind your message bubbles, px (Blurred / Frosted). Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_bubble_blur: Option<u8>,
+    /// Agent view surfaces: the material of code (`theme`, `clear`, `tint`,
+    /// `blur`, `frosted`, `solid`; see `lib/materials.ts`). None = the theme's
+    /// look, or read from the colour/opacity/blur set before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_code_material: Option<String>,
+    /// Agent view surfaces: blur behind code, px (Blurred / Frosted). Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_code_blur: Option<u8>,
+    /// Agent view surfaces: the material of tables (`theme`, `clear`, `tint`,
+    /// `blur`, `frosted`, `solid`; see `lib/materials.ts`). None = the theme's
+    /// look, or read from the colour/opacity/blur set before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_table_material: Option<String>,
+    /// Agent view surfaces: blur behind tables, px (Blurred / Frosted). Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_table_blur: Option<u8>,
+    /// Agent view surfaces: the material of cards (`theme`, `clear`, `tint`,
+    /// `blur`, `frosted`, `solid`; see `lib/materials.ts`). None = the theme's
+    /// look, or read from the colour/opacity/blur set before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_card_material: Option<String>,
+    /// Agent view surfaces: blur behind cards, px (Blurred / Frosted). Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_card_blur: Option<u8>,
+    /// Agent view surfaces: the material of the composer (`theme`, `clear`, `tint`,
+    /// `blur`, `frosted`, `solid`; see `lib/materials.ts`). None = the theme's
+    /// look, or read from the colour/opacity/blur set before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_composer_material: Option<String>,
+    /// Agent view surfaces: blur behind the composer, px (Blurred / Frosted). Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_composer_blur: Option<u8>,
+    /// Agent view surfaces: the material of the side panel (`theme`, `clear`, `tint`,
+    /// `blur`, `frosted`, `solid`; see `lib/materials.ts`). None = the theme's
+    /// look, or read from the colour/opacity/blur set before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_panel_material: Option<String>,
+    /// Agent view surfaces: blur behind the side panel, px (Blurred / Frosted). Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_panel_blur: Option<u8>,
     /// Agent view: the line of controls under the composer (context, model,
     /// effort, mode…). None = shown. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -732,6 +780,12 @@ pub struct TerminalConfig {
     /// reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme_window_look: Option<String>,
+    /// Agent view look: `theme` (None, the default) gives each agent view
+    /// surface the material the theme suggests for it, when it suggests one,
+    /// else these settings; `settings` always these settings. Separate from
+    /// the window look. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_agent_view_look: Option<String>,
     /// Ghost-text completions from the command history (→ to accept). When
     /// on, `cortx init` turns PSReadLine's own prediction off so only one
     /// suggestion shows.
@@ -754,6 +808,11 @@ pub struct TerminalConfig {
     /// Title bar + sessions rail backdrop blur, px.
     #[serde(default = "default_chrome_blur")]
     pub chrome_blur: u16,
+    /// Title bar and rail material: `clear`, `tint`, `blur`, `frosted` or
+    /// `solid` (`lib/materials.ts`). None = `blur` (the opacity and blur
+    /// above). Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chrome_material: Option<String>,
     /// How much of the terminal theme the main window's dock takes (ticket
     /// #38). `None` = `App`. Only the frontend reads it (see
     /// `lib/terminalTheme.ts › dockThemeMode`).
@@ -1510,6 +1569,18 @@ impl Default for TerminalConfig {
             agent_view_panel_color: None,
             agent_view_panel_opacity: None,
             agent_view_surface_blur: None,
+            agent_view_bubble_material: None,
+            agent_view_bubble_blur: None,
+            agent_view_code_material: None,
+            agent_view_code_blur: None,
+            agent_view_table_material: None,
+            agent_view_table_blur: None,
+            agent_view_card_material: None,
+            agent_view_card_blur: None,
+            agent_view_composer_material: None,
+            agent_view_composer_blur: None,
+            agent_view_panel_material: None,
+            agent_view_panel_blur: None,
             agent_view_status_bar: None,
             agent_autocorrect: None,
             agent_view_status_items: None,
@@ -1541,6 +1612,7 @@ impl Default for TerminalConfig {
             cursor_inactive_style: CursorInactiveStyle::default(),
             padding: default_terminal_padding(),
             theme_window_look: None,
+            theme_agent_view_look: None,
             window_opacity: default_window_opacity(),
             interface_size: None,
             window_effect: WindowEffect::default(),
@@ -1551,6 +1623,7 @@ impl Default for TerminalConfig {
             wallpaper_dim: 0,
             chrome_opacity: default_chrome_opacity(),
             chrome_blur: default_chrome_blur(),
+            chrome_material: None,
             dock_theme: None,
             legacy_dock_uses_terminal_theme: None,
             copy_on_select: true,

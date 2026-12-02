@@ -438,10 +438,11 @@ The Terminal window wears its theme everywhere: title bar, rail, panes, with an 
 - **Follow the app's light / dark mode**: off, the dark-mode theme is used all the time.
 - **The theme studio** (**New theme…**, or edit a theme) builds a theme without touching YAML: start from **an image** or **the background colour** (five readings are offered: Dark, Light, Vivid, Muted, High contrast, each checked for contrast), then adjust the **core colours** (background, text, accent, cursor, selection), **light or dark**, the **wallpaper** (opacity, blur, fit) and the 16 **terminal colours**. Every colour is checked against what it sits on, and a legibility report names the problems.
   - **More colours**: the text under the cursor, the selected text, the selection when the pane is not focused, the scrollbar, panels and menus, the title bar and rail, borders, secondary text and the active tab. Left empty, each is worked out from the core colours.
-  - **Window (suggested)**: the window opacity, backdrop effect, and title bar and rail opacity and blur the theme suggests. Each is optional, and none is imposed (see *Window look* below).
+  - **Window (suggested)**: the window opacity, backdrop effect, and title bar and rail material, opacity and blur the theme suggests. Each is optional, and none is imposed (see *Window look* below).
+  - **Agent view (suggested)**: a material for any of the agent view's surfaces. Optional surface by surface, never imposed (see *Agent view look* in Settings > Agents).
 - **Cursor and selection**: cursor shape (bar by default, block, underline), blink, the cursor in an unfocused pane (outline by default), padding, selection colour.
-- **Terminal window**: **Window opacity**, **Backdrop effect** (Acrylic or Mica on Windows, Vibrancy on macOS), **Title bar and rail opacity** and **blur**.
-  - **Window look**: a theme may *suggest* values for these. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. The hint says what the current theme suggests.
+- **Terminal window**: **Window opacity**, **Backdrop effect** (Acrylic or Mica on Windows, Vibrancy on macOS), and what the **Title bar and rail** are made of: Transparent, Tinted, Blurred (the default), Frosted or Solid, with the opacity and blur that material uses (see *Materials* below).
+  - **Window look**: a theme may *suggest* values for these. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. A table shows, for each value, what the theme suggests, what your settings say and what applies. It concerns the window only: the agent view has its own choice.
   - Change one of these values yourself while the theme's suggestions apply, and it becomes yours: the window switches to **My settings**, keeping the theme's other values as yours. **Use the theme's values** copies its suggestions into your settings, to start from them.
 - **Wallpaper**: opacity, blur, dimming and fit (cover, contain, tile, centre), overriding the theme's own values.
 - **Text** (**Settings > Terminal > Text**): font (pick the "Nerd Font Mono" build of a Nerd Font), size, line height, text and bold weight, letter spacing, ligatures, renderer (**Canvas** by default, **GPU**, **Browser**), minimum text contrast, screen reader support.
@@ -653,7 +654,23 @@ If Claude Code stops, the view says **Claude Code stopped** with its error outpu
 
 - **New agent**: **Opens in** (Terminal (TUI) or GUI), **TUI mode runs** (the command typed in a new terminal), **GUI mode runs** (the command CortX starts with the stream-json flags, `claude` by default), **GUI agents start in** (the permission mode: **As the command says**, **Ask**, **Accept edits**, **Plan**, **Bypass permissions**; one session can change it from its view options), **Task list in GUI mode**.
 - **Agent view**: **Background** (the terminal's theme, wallpaper and opacity, or the app's), **Font** (interface or terminal), **Size** (the whole view, 80–150 %, whatever the interface's size; the pane's zoom comes on top), **Width**, **Line spacing**, **Autocorrect when writing to an agent**, **Status bar under the composer** and what it shows.
-- **Agent view colours**: the colour and opacity of each surface (your messages, code, tables, cards, the composer, the side panel) and a **Blur behind** them. Empty uses the theme.
+- **Agent view surfaces**: what each surface is made of (your messages, code, tables, cards, the composer, the side panel), each in its own card with a preview: **Theme** (as the theme draws it), **Transparent**, **Tinted**, **Blurred**, **Frosted** or **Solid**, plus its colour, opacity and blur where the material uses them (see *Materials* below).
+  - **Agent view look**: a theme may suggest a material for some surfaces. **Theme's suggestions** (the default) applies them to those surfaces, your settings to the others; **My settings** always uses yours. Separate from the window look. A surface the theme styles says **from the theme**; change it and it becomes yours, the theme's other suggestions kept. **Use the theme's values** copies them into your settings.
+
+### Materials
+
+One model for every see-through surface (the agent view's, the Terminal window's title bar and rail):
+
+| Material | Background | What is behind |
+| --- | --- | --- |
+| **Theme** | as the theme draws it | as the theme draws it |
+| **Transparent** | none | shows as it is |
+| **Tinted** | the colour at the opacity | shows, sharp |
+| **Blurred** | the colour at the opacity | shows, blurred |
+| **Frosted** | the colour at the opacity, lifted towards white | blurred more, colours brightened, a light edge on top |
+| **Solid** | the colour, opaque | hidden |
+
+The opacity only counts for Tinted, Blurred and Frosted, the blur only for Blurred and Frosted: the settings show only those. A blur only shows where something is behind the surface (a wallpaper, a see-through window, the conversation scrolling under the composer); over a plain background Blurred and Frosted look like Tinted.
 - **Agent prompt**, **Grid** and **Dot colours**: see above.
 
 ## Settings

@@ -147,9 +147,10 @@ export const TERMINAL_GROUPS: Record<GroupId, TerminalGroupMeta> = {
     keywords: 'gui conversation background font text size width line spacing',
   },
   agentViewColors: {
-    title: 'Agent view colours',
-    description: 'The colour and opacity of each surface of the conversation. Empty = the theme.',
-    keywords: 'gui colour color opacity transparency bubble message code block table card composer panel blur glass frosted',
+    title: 'Agent view surfaces',
+    description:
+      'What each part of the conversation is made of: as the theme draws it, transparent, tinted, blurred, frosted or solid — and its colour.',
+    keywords: 'gui colour color opacity transparency transparent tinted solid material bubble message code block table card composer panel blur glass frosted',
   },
   agentPrompt: {
     title: 'Agent prompt',

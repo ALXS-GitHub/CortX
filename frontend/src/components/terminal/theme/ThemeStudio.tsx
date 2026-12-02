@@ -44,6 +44,9 @@ import { auditTheme, paletteFromColor, quantize, variants, VARIANTS, type AnsiSe
 import { useTerminalThemeStore } from '@/stores/terminalThemeStore';
 import { cn } from '@/lib/utils';
 import type { TerminalThemeImageFit } from '@/types';
+import { MaterialPicker } from '@/components/settings/MaterialPicker';
+import { MATERIAL_KINDS, readMaterial, type MaterialKind } from '@/lib/materials';
+import { SURFACES } from '../agent-view/surfaces';
 import {
   applyGenerated,
   blankDraft,
@@ -522,6 +525,75 @@ export function ThemeStudio() {
                 value={draft.window.chromeBlur}
                 onChange={(v) => patch({ window: { ...draft.window, chromeBlur: v } })}
               />
+              <Row label="Title bar and rail material" hint="Opacity and blur above count where it uses them.">
+                <select
+                  value={draft.window.chromeMaterial ?? ''}
+                  onChange={(e) =>
+                    patch({ window: { ...draft.window, chromeMaterial: (e.target.value || null) as DraftWindow['chromeMaterial'] } })
+                  }
+                  className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                  aria-label="Suggested title bar and rail material"
+                >
+                  <option value="">Not set</option>
+                  {MATERIAL_KINDS.filter((k) => k.kind !== 'theme').map((k) => (
+                    <option key={k.kind} value={k.kind}>
+                      {k.label}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            </Group>
+
+            <Group title="Agent view (suggested)">
+              <p className="mb-2 text-xs leading-snug text-faint">
+                What the theme suggests for the surfaces of the GUI agent view. Optional, surface by surface: in
+                Settings › Agents › Agent view surfaces, each user picks the theme&apos;s suggestions or their own
+                settings — apart from the window&apos;s.
+              </p>
+              {SURFACES.map((sf) => {
+                const sug = draft.agentView[sf.id] ?? null;
+                const m = sug
+                  ? readMaterial(
+                      { kind: sug.material, color: sug.color ?? null, opacity: sug.opacity ?? undefined, blur: sug.blur ?? undefined },
+                      { opacity: sf.defaultOpacity }
+                    )
+                  : null;
+                const set = (next: ReturnType<typeof readMaterial> | null) =>
+                  patch({
+                    agentView: {
+                      ...draft.agentView,
+                      [sf.id]: next
+                        ? { material: next.kind, color: next.color, opacity: next.opacity, blur: next.blur }
+                        : null,
+                    },
+                  });
+                return (
+                  <div key={sf.id} className="border-t border-border/50 first-of-type:border-t-0">
+                    <Row label={sf.label} hint={sf.hint}>
+                      <select
+                        value={m?.kind ?? ''}
+                        onChange={(e) =>
+                          set(e.target.value ? readMaterial({ ...(m ?? {}), kind: e.target.value as MaterialKind }, { opacity: sf.defaultOpacity }) : null)
+                        }
+                        className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                        aria-label={`Suggested material for ${sf.label}`}
+                      >
+                        <option value="">Not set</option>
+                        {MATERIAL_KINDS.map((k) => (
+                          <option key={k.kind} value={k.kind}>
+                            {k.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Row>
+                    {m && m.kind !== 'theme' && (
+                      <div className="pb-2 pl-2">
+                        <MaterialPicker label={sf.label} value={m} onChange={set} hideKinds />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </Group>
 
             <Group title="Light or dark">

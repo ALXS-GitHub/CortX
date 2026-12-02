@@ -1,3 +1,7 @@
+import type { ChromeMaterialKind, MaterialKind } from '../lib/materials';
+
+export type { ChromeMaterialKind, MaterialKind };
+
 export interface Service {
   id: string;
   name: string;
@@ -210,7 +214,32 @@ export interface TerminalConfig {
   /** Agent view colours: the side panel, opacity 0–100 (%). Unset = the theme's look. */
   agentViewPanelOpacity?: number;
   /** Agent view colours: blur behind the surfaces, px (0–40). Default 0. */
+  /** Legacy: one blur behind every agent view surface, px. Read as each surface's own when it has none. */
   agentViewSurfaceBlur?: number;
+  /** Agent view surfaces: the material of your messages (`lib/materials.ts`). Unset = the theme's look (or read from the colour / opacity / blur set before). */
+  agentViewBubbleMaterial?: MaterialKind;
+  /** Agent view surfaces: blur behind your messages, px (Blurred / Frosted). */
+  agentViewBubbleBlur?: number;
+  /** Agent view surfaces: the material of code (`lib/materials.ts`). Unset = the theme's look (or read from the colour / opacity / blur set before). */
+  agentViewCodeMaterial?: MaterialKind;
+  /** Agent view surfaces: blur behind code, px (Blurred / Frosted). */
+  agentViewCodeBlur?: number;
+  /** Agent view surfaces: the material of tables (`lib/materials.ts`). Unset = the theme's look (or read from the colour / opacity / blur set before). */
+  agentViewTableMaterial?: MaterialKind;
+  /** Agent view surfaces: blur behind tables, px (Blurred / Frosted). */
+  agentViewTableBlur?: number;
+  /** Agent view surfaces: the material of cards (`lib/materials.ts`). Unset = the theme's look (or read from the colour / opacity / blur set before). */
+  agentViewCardMaterial?: MaterialKind;
+  /** Agent view surfaces: blur behind cards, px (Blurred / Frosted). */
+  agentViewCardBlur?: number;
+  /** Agent view surfaces: the material of the composer (`lib/materials.ts`). Unset = the theme's look (or read from the colour / opacity / blur set before). */
+  agentViewComposerMaterial?: MaterialKind;
+  /** Agent view surfaces: blur behind the composer, px (Blurred / Frosted). */
+  agentViewComposerBlur?: number;
+  /** Agent view surfaces: the material of the side panel (`lib/materials.ts`). Unset = the theme's look (or read from the colour / opacity / blur set before). */
+  agentViewPanelMaterial?: MaterialKind;
+  /** Agent view surfaces: blur behind the side panel, px (Blurred / Frosted). */
+  agentViewPanelBlur?: number;
   /** Agent view: the line of controls under the composer. Default true. */
   agentViewStatusBar?: boolean;
   /** The system's autocorrect in the agent composer and prompt (default off). */
@@ -297,6 +326,8 @@ export interface TerminalConfig {
   windowEffect?: 'none' | 'acrylic' | 'mica' | 'vibrancy';
   /** Window opacity, effect, title bar and rail opacity and blur: the theme's when it sets them (`theme`, default), or always these settings (`settings`). */
   themeWindowLook?: 'theme' | 'settings';
+  /** Agent view surfaces: the theme's suggestions (`theme`, default) or yours only. Separate from the window look. */
+  themeAgentViewLook?: 'theme' | 'settings';
   /** Ghost-text completions from the command history (→ accepts). Default true. */
   inlineSuggestions?: boolean;
   /** Wallpaper overrides; undefined = the theme file's own values. */
@@ -309,6 +340,8 @@ export interface TerminalConfig {
   chromeOpacity?: number;
   /** Title bar + rail backdrop blur in px. Default 20. */
   chromeBlur?: number;
+  /** Title bar + rail material (`lib/materials.ts`). Default `blur`. */
+  chromeMaterial?: ChromeMaterialKind;
   /** How much of the terminal theme the main window's dock takes (ticket #38).
    *  Default `app`. (The legacy `dockUsesTerminalTheme: true` is migrated to
    *  `chrome` by the backend when the file is read.) */
@@ -1469,6 +1502,8 @@ export interface TerminalThemeCortxExt {
   imageFit?: TerminalThemeImageFit | null;
   /** The window settings the theme comes with (used while "Window look" follows the theme). */
   window?: TerminalThemeWindow | null;
+  /** The agent view materials it suggests (used while "Agent view look" follows the theme). */
+  agentView?: TerminalThemeAgentView | null;
 }
 
 export interface TerminalThemeWindow {
@@ -1479,6 +1514,26 @@ export interface TerminalThemeWindow {
   chromeOpacity?: number | null;
   /** Title bar and rail blur, px. */
   chromeBlur?: number | null;
+  /** Title bar and rail material. */
+  chromeMaterial?: ChromeMaterialKind | null;
+}
+
+/** One agent view surface's material, as a theme suggests it. */
+export interface TerminalThemeSurface {
+  material: MaterialKind;
+  color?: string | null;
+  opacity?: number | null;
+  blur?: number | null;
+}
+
+/** The materials a theme suggests for the agent view (each surface optional). */
+export interface TerminalThemeAgentView {
+  bubble?: TerminalThemeSurface | null;
+  code?: TerminalThemeSurface | null;
+  table?: TerminalThemeSurface | null;
+  card?: TerminalThemeSurface | null;
+  composer?: TerminalThemeSurface | null;
+  panel?: TerminalThemeSurface | null;
 }
 
 export interface TerminalTheme {

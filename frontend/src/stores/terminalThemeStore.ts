@@ -275,6 +275,7 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
         look: {
           chromeOpacity: look.chromeOpacity,
           chromeBlur: look.chromeBlur,
+          chromeMaterial: look.chromeMaterial,
           selectionColor: settings?.terminal.selectionColor,
         },
       });

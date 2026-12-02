@@ -20,7 +20,14 @@
  * wallpaper and acrylic / mica all compose like in Warp.
  */
 import type { ITheme } from '@xterm/xterm';
-import type { AppSettings, TerminalConfig, TerminalTheme, TerminalThemeGradient, TerminalThemeSummary } from '@/types';
+import type {
+  AppSettings,
+  ChromeMaterialKind,
+  TerminalConfig,
+  TerminalTheme,
+  TerminalThemeGradient,
+  TerminalThemeSummary,
+} from '@/types';
 import { accentForeground, setAppThemeSuspended } from '@/lib/theme';
 import { CONTRAST, parseHex as parseRgb, readableOn, toHex as rgbToHex } from '@/lib/color';
 
@@ -335,6 +342,7 @@ export function effectiveWindowLook(
   effect: 'none' | 'acrylic' | 'mica' | 'vibrancy';
   chromeOpacity: number | undefined;
   chromeBlur: number | undefined;
+  chromeMaterial: ChromeMaterialKind;
 } {
   const fromTheme = (cfg?.themeWindowLook ?? 'theme') === 'theme' ? theme?.cortx?.window : null;
   return {
@@ -342,6 +350,7 @@ export function effectiveWindowLook(
     effect: fromTheme?.effect ?? cfg?.windowEffect ?? 'none',
     chromeOpacity: fromTheme?.chromeOpacity ?? cfg?.chromeOpacity,
     chromeBlur: fromTheme?.chromeBlur ?? cfg?.chromeBlur,
+    chromeMaterial: fromTheme?.chromeMaterial ?? cfg?.chromeMaterial ?? 'blur',
   };
 }
 
@@ -351,6 +360,8 @@ export interface ChromeLook {
   chromeOpacity?: number;
   /** Backdrop blur of the title bar and rail, px. Default 20. */
   chromeBlur?: number;
+  /** What the title bar and rail are made of (`lib/materials.ts`). Default `blur`. */
+  chromeMaterial?: ChromeMaterialKind;
   /** Selection colour override (any CSS colour). */
   selectionColor?: string | null;
 }
@@ -365,14 +376,20 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
   const fg = theme.foreground;
   const ac = theme.accent;
   const alpha = clampOpacity(opacity) / 100;
-  const chrome = Math.max(0, Math.min(100, look.chromeOpacity ?? DEFAULT_CHROME_OPACITY)) / 100;
-  const blur = Math.max(0, Math.min(80, look.chromeBlur ?? DEFAULT_CHROME_BLUR));
+  // The title bar and rail's material: its opacity and blur only count
+  // where it uses them (Transparent: none; Solid: opaque, nothing to blur).
+  const material = look.chromeMaterial ?? 'blur';
+  const chromeOpacity = Math.max(0, Math.min(100, look.chromeOpacity ?? DEFAULT_CHROME_OPACITY)) / 100;
+  const chrome = material === 'clear' ? 0 : material === 'solid' ? 1 : chromeOpacity;
+  const chromeBlur = Math.max(0, Math.min(80, look.chromeBlur ?? DEFAULT_CHROME_BLUR));
+  const blur = material === 'blur' || material === 'frosted' ? (material === 'frosted' ? Math.max(1, chromeBlur) : chromeBlur) : 0;
   // Surfaces lift towards white on both sides: a dark theme's card is a hair
   // lighter than the canvas, a light theme's card is nearly white.
   const ext = theme.cortx ?? {};
   const card = ext.surface ?? (dark ? mix(bg, '#ffffff', 0.06) : mix(bg, '#ffffff', 0.45));
   // The title bar and rail: the theme's own colour, else the surfaces'.
   const chromeTint = ext.chrome ?? card;
+  const glassTint = material === 'frosted' ? mix(chromeTint, '#ffffff', dark ? 0.06 : 0.2) : chromeTint;
   const muted = ext.mutedText ?? mix(fg, bg, 0.35);
   // The accent as text or icon (checks, links, the active item) and as a
   // focus ring: Zinc's `accent-text` / `focus-ring`, the readable versions of
@@ -420,14 +437,16 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
     '--ring': focusRing,
     '--text-faint': mix(fg, bg, 0.5),
     '--accent-border': rgba(ac, 0.4),
-    '--bg-sidebar': rgba(chromeTint, chrome * 0.8 * alpha),
-    '--bg-glass': rgba(chromeTint, chrome * alpha),
+    // The rail a shade lighter than the title bar — except Solid, opaque.
+    // Frosted glass scatters light: its tint lifts a little towards white.
+    '--bg-sidebar': rgba(glassTint, chrome * (material === 'solid' ? 1 : 0.8) * alpha),
+    '--bg-glass': rgba(glassTint, chrome * alpha),
     '--glass-blur': `${blur}px`,
     '--glass-strong-blur': `${blur}px`,
     // No saturation boost over a wallpaper: the app skin punches colours up
     // by 1.5×, which made the rail and title bar look garish (worse the more
     // see-through they are).
-    '--glass-saturate': '100%',
+    '--glass-saturate': material === 'frosted' ? '170%' : '100%',
     '--bg-input': rgba(card, 0.9),
     // Panes are see-through: the root paints the colour, wallpaper above.
     '--bg-terminal': 'transparent',

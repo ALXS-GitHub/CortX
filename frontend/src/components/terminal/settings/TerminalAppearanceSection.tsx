@@ -27,9 +27,13 @@ import { ThemeStudio } from '@/components/terminal/theme/ThemeStudio';
 import { Group, SelectField, SettingField, SliderField, SwitchField, NumberField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { INTERFACE_SIZES } from '@/lib/interfaceScale';
+import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
+import { describeMaterial, materialKind, readMaterial, type MaterialKind } from '@/lib/materials';
 import { useTerminalThemeStore, useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { useAppStore } from '@/stores/appStore';
 import {
+  DEFAULT_CHROME_BLUR,
+  DEFAULT_CHROME_OPACITY,
   DEFAULT_THEME_DARK,
   DEFAULT_THEME_LIGHT,
   clampOpacity,
@@ -42,6 +46,7 @@ import {
   themeCanvasCss,
 } from '@/lib/terminalTheme';
 import type {
+  ChromeMaterialKind,
   TerminalConfig,
   TerminalCursorInactiveStyle,
   TerminalDockTheme,
@@ -55,15 +60,90 @@ const IS_MAC = /Mac/i.test(navigator.userAgent);
 
 type WindowEffect = NonNullable<TerminalConfig['windowEffect']>;
 
+/** The title bar and rail are the theme's own chrome: no "Theme" material. */
+const CHROME_KINDS: readonly MaterialKind[] = ['clear', 'tint', 'blur', 'frosted', 'solid'];
+
 /** A theme's window suggestions, in words ("88 % opacity, acrylic"). */
 function describeSuggestions(w: TerminalThemeWindow | null | undefined): string[] {
   if (!w) return [];
   const out: string[] = [];
   if (w.opacity != null) out.push(`${w.opacity} % opacity`);
   if (w.effect) out.push(w.effect === 'none' ? 'no backdrop effect' : `${w.effect} backdrop`);
+  if (w.chromeMaterial != null) out.push(`title bar and rail ${materialKind(w.chromeMaterial).label.toLowerCase()}`);
   if (w.chromeOpacity != null) out.push(`title bar and rail at ${w.chromeOpacity} %`);
   if (w.chromeBlur != null) out.push(`${w.chromeBlur} px blur`);
   return out;
+}
+
+const EFFECT_LABEL: Record<string, string> = { none: 'None', acrylic: 'Acrylic', mica: 'Mica', vibrancy: 'Vibrancy' };
+
+/** The title bar and rail as a material, in words ("Blurred, 72 %, 20 px"). */
+function chromeWords(kind: ChromeMaterialKind | null | undefined, opacity: number | null | undefined, blur: number | null | undefined) {
+  return describeMaterial(
+    readMaterial({ kind: kind ?? 'blur', opacity: opacity ?? DEFAULT_CHROME_OPACITY, blur: blur ?? DEFAULT_CHROME_BLUR })
+  );
+}
+
+/**
+ * What the theme suggests, what your settings say and what applies, side by
+ * side: choosing between the two then shows exactly what changes.
+ */
+function WindowLookTable({
+  suggested,
+  mine,
+  applied,
+}: {
+  suggested: TerminalThemeWindow | null;
+  mine: TerminalConfig;
+  applied: ReturnType<typeof effectiveWindowLook>;
+}) {
+  const rows: { label: string; theme: string | null; mine: string; applied: string }[] = [
+    {
+      label: 'Window opacity',
+      theme: suggested?.opacity != null ? `${suggested.opacity} %` : null,
+      mine: `${clampOpacity(mine.windowOpacity)} %`,
+      applied: `${clampOpacity(applied.opacity)} %`,
+    },
+    {
+      label: 'Backdrop effect',
+      theme: suggested?.effect ? EFFECT_LABEL[suggested.effect] ?? suggested.effect : null,
+      mine: EFFECT_LABEL[mine.windowEffect ?? 'none'] ?? String(mine.windowEffect),
+      applied: EFFECT_LABEL[applied.effect] ?? applied.effect,
+    },
+    {
+      label: 'Title bar and rail',
+      theme:
+        suggested && (suggested.chromeMaterial != null || suggested.chromeOpacity != null || suggested.chromeBlur != null)
+          ? chromeWords(suggested.chromeMaterial, suggested.chromeOpacity, suggested.chromeBlur)
+          : null,
+      mine: chromeWords(mine.chromeMaterial, mine.chromeOpacity, mine.chromeBlur),
+      applied: chromeWords(applied.chromeMaterial, applied.chromeOpacity, applied.chromeBlur),
+    },
+  ];
+  return (
+    <div className="px-4 pb-3">
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-left text-muted-foreground">
+            <th className="py-1 pr-3 font-medium"></th>
+            <th className="py-1 pr-3 font-medium">Theme suggests</th>
+            <th className="py-1 pr-3 font-medium">My settings</th>
+            <th className="py-1 font-medium">Applied</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label} className="border-t border-border/60">
+              <td className="py-1.5 pr-3 text-muted-foreground">{r.label}</td>
+              <td className="py-1.5 pr-3">{r.theme ?? <span className="text-faint">—</span>}</td>
+              <td className="py-1.5 pr-3">{r.mine}</td>
+              <td className="py-1.5 font-medium">{r.applied}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 /** The window values of a look, as settings (only those it has). */
@@ -72,6 +152,7 @@ function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<Ter
   if (look.opacity !== undefined) out.windowOpacity = clampOpacity(look.opacity);
   if (look.chromeOpacity !== undefined) out.chromeOpacity = look.chromeOpacity;
   if (look.chromeBlur !== undefined) out.chromeBlur = look.chromeBlur;
+  out.chromeMaterial = look.chromeMaterial;
   return out;
 }
 type CursorStyle = NonNullable<TerminalConfig['cursorStyle']>;
@@ -290,6 +371,11 @@ export function TerminalThemePage() {
   /** The theme's suggestions copied into your settings, to start from them. */
   const adoptSuggestions = () => patch({ ...windowValues(look), themeWindowLook: 'settings' });
   const effectHint = EFFECT_OPTIONS.find((o) => o.value === effect)?.hint;
+  const chromeMaterial = readMaterial({
+    kind: look.chromeMaterial,
+    opacity: look.chromeOpacity ?? DEFAULT_CHROME_OPACITY,
+    blur: look.chromeBlur ?? DEFAULT_CHROME_BLUR,
+  });
   const previewKey =
     follows && !dark ? value.themeLight?.trim() || DEFAULT_THEME_LIGHT : value.themeDark?.trim() || DEFAULT_THEME_DARK;
   const previewTheme = useMemo(() => themes.find((t) => t.key === previewKey) ?? null, [themes, previewKey]);
@@ -447,7 +533,7 @@ export function TerminalThemePage() {
               <>
                 {currentTheme?.name ?? 'This theme'} suggests: {suggestions.join(', ')}.{' '}
                 {followsThemeLook
-                  ? 'They apply below; change one and it becomes yours, the others kept.'
+                  ? 'They apply below; change one and it becomes yours, the others kept. Only the window: the agent view has its own choice (Settings › Agents).'
                   : 'Your settings apply below.'}
               </>
             ) : (
@@ -472,6 +558,7 @@ export function TerminalThemePage() {
             )}
           </div>
         </SettingField>
+        {suggestions.length > 0 && <WindowLookTable suggested={suggested} mine={value} applied={look} />}
         <SliderField
           k="windowOpacity"
           id="terminal-window-opacity"
@@ -505,30 +592,28 @@ export function TerminalThemePage() {
             </SelectContent>
           </Select>
         </SettingField>
-        <SliderField
-          k="chromeOpacity"
-          id="terminal-chrome-opacity"
-          label="Title bar and rail opacity"
-          hint="Background of the title bar and the sessions rail."
-          value={look.chromeOpacity ?? 72}
-          min={0}
-          max={100}
-          unit="%"
-          onChange={(v) => patchWindow({ chromeOpacity: v })}
-          disabled={off}
-        />
-        <SliderField
-          k="chromeBlur"
-          id="terminal-chrome-blur"
-          label="Title bar and rail blur"
-          hint="Blur behind the title bar and the rail."
-          value={look.chromeBlur ?? 20}
-          min={0}
-          max={60}
-          unit="px"
-          onChange={(v) => patchWindow({ chromeBlur: v })}
-          disabled={off}
-        />
+        <SettingField
+          k={['chromeMaterial', 'chromeOpacity', 'chromeBlur']}
+          label="Title bar and rail"
+          wide
+          hint="What the title bar and the sessions rail are made of, in the theme's chrome colour (Theme Studio › More colours)."
+        >
+          <div className="flex w-full items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <MaterialPicker
+                label="Title bar and rail"
+                kinds={CHROME_KINDS}
+                colorable={false}
+                value={chromeMaterial}
+                onChange={(m) =>
+                  patchWindow({ chromeMaterial: m.kind as ChromeMaterialKind, chromeOpacity: m.opacity, chromeBlur: m.blur })
+                }
+                disabled={off}
+              />
+            </div>
+            <MaterialPreview material={chromeMaterial} base="var(--card)" />
+          </div>
+        </SettingField>
       </Group>
 
       <Group group="wallpaper">
