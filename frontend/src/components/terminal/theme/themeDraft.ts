@@ -52,9 +52,39 @@ export interface Draft {
   /** CortX extensions; empty string means "not set". */
   cursor: string;
   selection: string;
+  /** The finer colours (empty: derived from the base ones). */
+  extra: Record<ExtraColor, string>;
+  /** The window settings the theme suggests (null: none for that one). */
+  window: DraftWindow;
   image: DraftImage | null;
   normal: AnsiSet;
   bright: AnsiSet;
+}
+
+/** The finer colours a theme may set, in the studio's order. */
+export const EXTRA_COLORS = [
+  { key: 'cursorText', label: 'Text under the cursor', alpha: false },
+  { key: 'selectionText', label: 'Selected text', alpha: false },
+  { key: 'selectionInactive', label: 'Selection, unfocused', alpha: true },
+  { key: 'scrollbar', label: 'Scrollbar', alpha: true },
+  { key: 'surface', label: 'Panels and menus', alpha: false },
+  { key: 'chrome', label: 'Title bar and rail', alpha: false },
+  { key: 'border', label: 'Borders', alpha: true },
+  { key: 'mutedText', label: 'Secondary text', alpha: false },
+  { key: 'tabActive', label: 'Active tab', alpha: true },
+] as const;
+
+export type ExtraColor = (typeof EXTRA_COLORS)[number]['key'];
+
+export interface DraftWindow {
+  opacity: number | null;
+  effect: 'none' | 'acrylic' | 'mica' | 'vibrancy' | null;
+  chromeOpacity: number | null;
+  chromeBlur: number | null;
+}
+
+function emptyExtra(): Record<ExtraColor, string> {
+  return Object.fromEntries(EXTRA_COLORS.map((c) => [c.key, ''])) as Record<ExtraColor, string>;
 }
 
 const DEFAULT_NORMAL: AnsiSet = {
@@ -90,6 +120,8 @@ export function blankDraft(): Draft {
     detailsAuto: true,
     cursor: '',
     selection: '',
+    extra: emptyExtra(),
+    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null },
     image: null,
     normal: { ...DEFAULT_NORMAL },
     bright: { ...DEFAULT_BRIGHT },
@@ -118,6 +150,13 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
     detailsAuto: false,
     cursor: theme.cortx?.cursor ?? '',
     selection: theme.cortx?.selection ?? '',
+    extra: Object.fromEntries(EXTRA_COLORS.map((c) => [c.key, theme.cortx?.[c.key] ?? ''])) as Record<ExtraColor, string>,
+    window: {
+      opacity: theme.cortx?.window?.opacity ?? null,
+      effect: theme.cortx?.window?.effect ?? null,
+      chromeOpacity: theme.cortx?.window?.chromeOpacity ?? null,
+      chromeBlur: theme.cortx?.window?.chromeBlur ?? null,
+    },
     image:
       img && imageUrl
         ? {
@@ -164,11 +203,20 @@ export function resolvedDetails(draft: Draft): 'darker' | 'lighter' {
  * in its file the first time it is opened in the studio.
  */
 export function draftToTheme(draft: Draft): TerminalTheme {
+  const w = draft.window;
+  const window = {
+    opacity: w.opacity ?? undefined,
+    effect: w.effect ?? undefined,
+    chromeOpacity: w.chromeOpacity ?? undefined,
+    chromeBlur: w.chromeBlur ?? undefined,
+  };
   const cortx = {
     cursor: draft.cursor.trim() || undefined,
     selection: draft.selection.trim() || undefined,
+    ...Object.fromEntries(EXTRA_COLORS.map((c) => [c.key, draft.extra[c.key].trim() || undefined])),
     blur: draft.image && draft.image.blur > 0 ? draft.image.blur : undefined,
     imageFit: draft.image ? draft.image.fit : undefined,
+    window: Object.values(window).some((v) => v !== undefined) ? window : undefined,
   };
   const hasCortx = Object.values(cortx).some((v) => v !== undefined);
   return {

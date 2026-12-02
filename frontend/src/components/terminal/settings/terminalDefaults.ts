@@ -470,6 +470,7 @@ export const TERMINAL_SETTINGS = {
 
   windowOpacity: { label: 'Window opacity', group: 'window', fallback: FROM_RUST },
   interfaceSize: { label: 'Interface size', group: 'window', fallback: 100 },
+  themeWindowLook: { label: 'Window look', group: 'window', fallback: 'theme' },
   windowEffect: { label: 'Backdrop effect', group: 'window', fallback: FROM_RUST },
   chromeOpacity: { label: 'Title bar and rail opacity', group: 'window', fallback: FROM_RUST },
   chromeBlur: { label: 'Title bar and rail blur', group: 'window', fallback: FROM_RUST },

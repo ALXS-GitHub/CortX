@@ -34,6 +34,7 @@ import {
   DEFAULT_THEME_LIGHT,
   clampOpacity,
   dockThemeMode,
+  effectiveWindowLook,
   isAppDark,
   mix,
   rgba,
@@ -45,12 +46,34 @@ import type {
   TerminalCursorInactiveStyle,
   TerminalDockTheme,
   TerminalThemeSummary,
+  TerminalThemeWindow,
 } from '@/types';
+import { cn } from '@/lib/utils';
 
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 const IS_MAC = /Mac/i.test(navigator.userAgent);
 
 type WindowEffect = NonNullable<TerminalConfig['windowEffect']>;
+
+/** A theme's window suggestions, in words ("88 % opacity, acrylic"). */
+function describeSuggestions(w: TerminalThemeWindow | null | undefined): string[] {
+  if (!w) return [];
+  const out: string[] = [];
+  if (w.opacity != null) out.push(`${w.opacity} % opacity`);
+  if (w.effect) out.push(w.effect === 'none' ? 'no backdrop effect' : `${w.effect} backdrop`);
+  if (w.chromeOpacity != null) out.push(`title bar and rail at ${w.chromeOpacity} %`);
+  if (w.chromeBlur != null) out.push(`${w.chromeBlur} px blur`);
+  return out;
+}
+
+/** The window values of a look, as settings (only those it has). */
+function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<TerminalConfig> {
+  const out: Partial<TerminalConfig> = { windowEffect: look.effect };
+  if (look.opacity !== undefined) out.windowOpacity = clampOpacity(look.opacity);
+  if (look.chromeOpacity !== undefined) out.chromeOpacity = look.chromeOpacity;
+  if (look.chromeBlur !== undefined) out.chromeBlur = look.chromeBlur;
+  return out;
+}
 type CursorStyle = NonNullable<TerminalConfig['cursorStyle']>;
 type WallpaperFit = 'cover' | 'contain' | 'tile' | 'center';
 
@@ -246,8 +269,26 @@ export function TerminalThemePage() {
   const dark = isAppDark(settings);
   const cursorStyle: CursorStyle = value.cursorStyle ?? 'bar';
   const padding = value.padding ?? 8;
-  const opacity = clampOpacity(value.windowOpacity);
-  const effect: WindowEffect = value.windowEffect ?? 'none';
+  // The window's look as it applies: the theme's suggestions (while "Window
+  // look" follows them) for what it suggests, your settings for the rest.
+  const suggested = currentTheme?.cortx?.window ?? null;
+  const suggestions = describeSuggestions(suggested);
+  const followsThemeLook = (value.themeWindowLook ?? 'theme') === 'theme';
+  const look = effectiveWindowLook(value, currentTheme);
+  const opacity = clampOpacity(look.opacity);
+  const effect: WindowEffect = look.effect;
+  /**
+   * A window setting you change yourself: yours from then on. While the
+   * theme's suggestions applied, the other ones it suggested are kept, now
+   * as your settings — you override one value, not the whole look.
+   */
+  const patchWindow = (change: Partial<TerminalConfig>) => {
+    if (followsThemeLook && suggestions.length > 0) {
+      patch({ ...windowValues(look), themeWindowLook: 'settings', ...change });
+    } else patch(change);
+  };
+  /** The theme's suggestions copied into your settings, to start from them. */
+  const adoptSuggestions = () => patch({ ...windowValues(look), themeWindowLook: 'settings' });
   const effectHint = EFFECT_OPTIONS.find((o) => o.value === effect)?.hint;
   const previewKey =
     follows && !dark ? value.themeLight?.trim() || DEFAULT_THEME_LIGHT : value.themeDark?.trim() || DEFAULT_THEME_DARK;
@@ -398,6 +439,39 @@ export function TerminalThemePage() {
           onChange={(v) => patch({ interfaceSize: Number(v) })}
           disabled={off}
         />
+        <SettingField
+          k="themeWindowLook"
+          label="Window look"
+          hint={
+            suggestions.length > 0 ? (
+              <>
+                {currentTheme?.name ?? 'This theme'} suggests: {suggestions.join(', ')}.{' '}
+                {followsThemeLook
+                  ? 'They apply below; change one and it becomes yours, the others kept.'
+                  : 'Your settings apply below.'}
+              </>
+            ) : (
+              `${currentTheme?.name ?? 'This theme'} suggests no window settings: yours apply.`
+            )
+          }
+        >
+          <div className={cn('flex flex-wrap items-center gap-2', off && 'pointer-events-none opacity-50')}>
+            <Segmented<'theme' | 'settings'>
+              size="sm"
+              value={followsThemeLook ? 'theme' : 'settings'}
+              onChange={(v) => patch({ themeWindowLook: v })}
+              options={[
+                { value: 'theme', label: "Theme's suggestions" },
+                { value: 'settings', label: 'My settings' },
+              ]}
+            />
+            {suggestions.length > 0 && !followsThemeLook && (
+              <Button variant="ghost" size="xs" onClick={adoptSuggestions} title="Copy the theme's suggestions into your settings">
+                Use the theme's values
+              </Button>
+            )}
+          </div>
+        </SettingField>
         <SliderField
           k="windowOpacity"
           id="terminal-window-opacity"
@@ -407,11 +481,11 @@ export function TerminalThemePage() {
           min={20}
           max={100}
           unit="%"
-          onChange={(v) => patch({ windowOpacity: clampOpacity(v) })}
+          onChange={(v) => patchWindow({ windowOpacity: clampOpacity(v) })}
           disabled={off}
         />
         <SettingField k="windowEffect" label="Backdrop effect" htmlFor="terminal-window-effect" hint={effectHint}>
-          <Select value={effect} onValueChange={(v) => patch({ windowEffect: v as WindowEffect })} disabled={off}>
+          <Select value={effect} onValueChange={(v) => patchWindow({ windowEffect: v as WindowEffect })} disabled={off}>
             <SelectTrigger id="terminal-window-effect" className={CONTROL_WIDTH}>
               <SelectValue />
             </SelectTrigger>
@@ -436,11 +510,11 @@ export function TerminalThemePage() {
           id="terminal-chrome-opacity"
           label="Title bar and rail opacity"
           hint="Background of the title bar and the sessions rail."
-          value={value.chromeOpacity ?? 72}
+          value={look.chromeOpacity ?? 72}
           min={0}
           max={100}
           unit="%"
-          onChange={(v) => patch({ chromeOpacity: v })}
+          onChange={(v) => patchWindow({ chromeOpacity: v })}
           disabled={off}
         />
         <SliderField
@@ -448,11 +522,11 @@ export function TerminalThemePage() {
           id="terminal-chrome-blur"
           label="Title bar and rail blur"
           hint="Blur behind the title bar and the rail."
-          value={value.chromeBlur ?? 20}
+          value={look.chromeBlur ?? 20}
           min={0}
           max={60}
           unit="px"
-          onChange={(v) => patch({ chromeBlur: v })}
+          onChange={(v) => patchWindow({ chromeBlur: v })}
           disabled={off}
         />
       </Group>

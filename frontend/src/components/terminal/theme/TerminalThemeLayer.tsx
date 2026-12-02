@@ -1,3 +1,4 @@
+import { effectiveWindowLook } from '@/lib/terminalTheme';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
@@ -74,7 +75,7 @@ export function TerminalThemeLayer() {
   const opacityPct = look?.wallpaperOpacity ?? image?.opacity ?? 100;
   // The window opacity applies to the wallpaper too: at 60 % you must see
   // the desktop through the picture, not just around it.
-  const windowAlpha = Math.max(0, Math.min(100, look?.windowOpacity ?? 100)) / 100;
+  const windowAlpha = Math.max(0, Math.min(100, effectiveWindowLook(look, theme).opacity ?? 100)) / 100;
   const opacity = Math.max(0, Math.min(1, (opacityPct / 100) * windowAlpha));
   const fit: Fit = look?.wallpaperFit ?? theme.cortx?.imageFit ?? 'cover';
   const blur = Math.max(0, look?.wallpaperBlur ?? theme.cortx?.blur ?? 0);

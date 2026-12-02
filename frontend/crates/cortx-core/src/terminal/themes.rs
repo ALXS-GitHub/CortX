@@ -17,11 +17,25 @@
 //! terminal_colors:
 //!   normal: { black, red, green, yellow, blue, magenta, cyan, white }
 //!   bright: { … }
-//! cortx:                     # CortX extensions (ignored by Warp)
+//! cortx:                     # CortX extensions (ignored by Warp), all optional
 //!   cursor: "#2dd4bf"
+//!   cursorText: "#0b0b0b"    # the text under a block cursor
 //!   selection: "#ffffff40"
+//!   selectionText: "#ffffff" # the selected text
+//!   selectionInactive: "#ffffff20"
+//!   scrollbar: "#ffffff30"
+//!   surface: "#1d1f24"       # panels, menus, cards
+//!   chrome: "#16181c"        # title bar and sessions rail
+//!   border: "#ffffff1f"
+//!   mutedText: "#9aa0a6"
+//!   tabActive: "#2dd4bf2e"
 //!   blur: 6                  # px, on the wallpaper
 //!   imageFit: cover          # cover | contain | tile | center
+//!   window:                  # the window settings the theme comes with
+//!     opacity: 88            # 20–100 %
+//!     effect: acrylic        # none | acrylic | mica | vibrancy
+//!     chromeOpacity: 60      # title bar and rail, 0–100 %
+//!     chromeBlur: 24         # px
 //! ```
 //!
 //! A theme's **key** is its file stem (`gruvbox-dark`); the settings refer to
@@ -202,24 +216,101 @@ pub struct BackgroundImage {
     pub opacity: Option<f64>,
 }
 
-/// CortX-only knobs, under a `cortx:` key so Warp ignores them.
+/// CortX-only knobs, under a `cortx:` key so Warp ignores them. Every one
+/// is optional: missing, it is derived from the theme's base colours (or,
+/// for the window, taken from the user's settings).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CortxThemeExt {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
+    /// The text under a block cursor.
+    #[serde(default, alias = "cursor_text", skip_serializing_if = "Option::is_none")]
+    pub cursor_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selection: Option<String>,
+    /// The selected text's colour (else it keeps its own).
+    #[serde(default, alias = "selection_text", skip_serializing_if = "Option::is_none")]
+    pub selection_text: Option<String>,
+    /// The selection while the terminal is not focused.
+    #[serde(default, alias = "selection_inactive", skip_serializing_if = "Option::is_none")]
+    pub selection_inactive: Option<String>,
+    /// The terminal's scrollbar thumb.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scrollbar: Option<String>,
+    /// Panels, menus, cards (else lifted from the background).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
+    /// The title bar and the sessions rail (else the surface colour).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chrome: Option<String>,
+    /// Borders and dividers (else the text colour, faint).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub border: Option<String>,
+    /// Secondary text: hints, counts, labels (else between text and background).
+    #[serde(default, alias = "muted_text", skip_serializing_if = "Option::is_none")]
+    pub muted_text: Option<String>,
+    /// The active tab's highlight (else the accent, faint).
+    #[serde(default, alias = "tab_active", skip_serializing_if = "Option::is_none")]
+    pub tab_active: Option<String>,
     /// Blur radius applied to the wallpaper, in px.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blur: Option<u16>,
     #[serde(default, alias = "image_fit", skip_serializing_if = "Option::is_none")]
     pub image_fit: Option<ImageFit>,
+    /// The window settings the theme comes with — used while the user's
+    /// "Window look" setting follows the theme, each one only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<ThemeWindow>,
+}
+
+/// A theme's window settings (see `CortxThemeExt::window`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeWindow {
+    /// Window opacity, 20–100 %.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<u8>,
+    /// Backdrop effect: none, acrylic, mica (Windows), vibrancy (macOS).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<crate::models::WindowEffect>,
+    /// Title bar and rail opacity, 0–100 %.
+    #[serde(default, alias = "chrome_opacity", skip_serializing_if = "Option::is_none")]
+    pub chrome_opacity: Option<u8>,
+    /// Title bar and rail blur, px.
+    #[serde(default, alias = "chrome_blur", skip_serializing_if = "Option::is_none")]
+    pub chrome_blur: Option<u16>,
+}
+
+impl ThemeWindow {
+    fn is_empty(&self) -> bool {
+        self.opacity.is_none() && self.effect.is_none() && self.chrome_opacity.is_none() && self.chrome_blur.is_none()
+    }
 }
 
 impl CortxThemeExt {
+    /// The colours, by their YAML name, for validation.
+    fn colors(&self) -> [(&'static str, &Option<String>); 10] {
+        [
+            ("cursor", &self.cursor),
+            ("cursorText", &self.cursor_text),
+            ("selection", &self.selection),
+            ("selectionText", &self.selection_text),
+            ("selectionInactive", &self.selection_inactive),
+            ("scrollbar", &self.scrollbar),
+            ("surface", &self.surface),
+            ("chrome", &self.chrome),
+            ("border", &self.border),
+            ("mutedText", &self.muted_text),
+        ]
+    }
+
     fn is_empty(&self) -> bool {
-        self.cursor.is_none() && self.selection.is_none() && self.blur.is_none() && self.image_fit.is_none()
+        self.colors().iter().all(|(_, c)| c.is_none())
+            && self.tab_active.is_none()
+            && self.blur.is_none()
+            && self.image_fit.is_none()
+            && self.window.as_ref().map_or(true, ThemeWindow::is_empty)
     }
 }
 
@@ -386,11 +477,19 @@ impl TerminalTheme {
             }
         }
         if let Some(ext) = &self.cortx {
-            for (what, value) in [("cursor", &ext.cursor), ("selection", &ext.selection)] {
+            for (what, value) in ext.colors().into_iter().chain([("tabActive", &ext.tab_active)]) {
                 if let Some(v) = value {
                     if !is_hex_color(v) {
                         return Err(format!("cortx.{} must be a hex colour, got '{}'", what, v));
                     }
+                }
+            }
+            if let Some(w) = &ext.window {
+                if w.opacity.is_some_and(|o| !(20..=100).contains(&o)) {
+                    return Err("cortx.window.opacity must be between 20 and 100".into());
+                }
+                if w.chrome_opacity.is_some_and(|o| o > 100) {
+                    return Err("cortx.window.chromeOpacity must be between 0 and 100".into());
                 }
             }
         }
@@ -1074,13 +1173,43 @@ terminal_colors:
     }
 
     #[test]
+    fn the_cortx_colours_and_window_settings_round_trip_and_are_checked() {
+        let mut t = TerminalTheme::from_yaml(AESPA, "aespa_wda").unwrap();
+        t.cortx = Some(CortxThemeExt {
+            cursor_text: Some("#000000".into()),
+            selection_text: Some("#ffffff".into()),
+            surface: Some("#1d1f24".into()),
+            chrome: Some("#16181c".into()),
+            border: Some("#ffffff1f".into()),
+            muted_text: Some("#9aa0a6".into()),
+            tab_active: Some("#2dd4bf2e".into()),
+            window: Some(ThemeWindow {
+                opacity: Some(88),
+                effect: Some(crate::models::WindowEffect::Acrylic),
+                chrome_opacity: Some(60),
+                chrome_blur: Some(24),
+            }),
+            ..Default::default()
+        });
+        let yaml = t.to_yaml().unwrap();
+        assert!(yaml.contains("effect: acrylic") && yaml.contains("chromeOpacity: 60") && yaml.contains("mutedText:"), "{yaml}");
+        assert_eq!(TerminalTheme::from_yaml(&yaml, "aespa_wda").unwrap(), t);
+        assert!(TerminalTheme::from_yaml(&yaml.replace("#1d1f24", "teal"), "aespa_wda").unwrap_err().contains("cortx.surface"));
+        assert!(TerminalTheme::from_yaml(&yaml.replace("opacity: 88", "opacity: 5"), "aespa_wda").unwrap_err().contains("window.opacity"));
+        // An empty window block is no extension at all.
+        let mut bare = TerminalTheme::from_yaml(AESPA, "aespa_wda").unwrap();
+        bare.cortx = Some(CortxThemeExt { window: Some(ThemeWindow::default()), ..Default::default() });
+        assert!(TerminalTheme::from_yaml(&bare.to_yaml().unwrap(), "aespa_wda").unwrap().cortx.is_none());
+    }
+
+    #[test]
     fn round_trips_through_yaml_including_cortx_extensions() {
         let mut t = TerminalTheme::from_yaml(AESPA, "aespa_wda").unwrap();
         t.cortx = Some(CortxThemeExt {
             cursor: Some("#ff8272".into()),
-            selection: None,
             blur: Some(6),
             image_fit: Some(ImageFit::Tile),
+            ..Default::default()
         });
         let yaml = t.to_yaml().unwrap();
         assert!(!yaml.contains("key:"), "the key is carried by the file name:\n{yaml}");

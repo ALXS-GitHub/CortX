@@ -293,6 +293,8 @@ export interface TerminalConfig {
   /** The Terminal windows' interface size, in % (default 100), apart from the main window's. */
   interfaceSize?: number;
   windowEffect?: 'none' | 'acrylic' | 'mica' | 'vibrancy';
+  /** Window opacity, effect, title bar and rail opacity and blur: the theme's when it sets them (`theme`, default), or always these settings (`settings`). */
+  themeWindowLook?: 'theme' | 'settings';
   /** Ghost-text completions from the command history (→ accepts). Default true. */
   inlineSuggestions?: boolean;
   /** Wallpaper overrides; undefined = the theme file's own values. */
@@ -1441,10 +1443,40 @@ export interface TerminalThemeGradient {
 /** CortX-only knobs under the `cortx:` key (ignored by Warp). */
 export interface TerminalThemeCortxExt {
   cursor?: string | null;
+  /** The text under a block cursor. */
+  cursorText?: string | null;
   selection?: string | null;
+  /** The selected text's colour. */
+  selectionText?: string | null;
+  /** The selection while the terminal is not focused. */
+  selectionInactive?: string | null;
+  /** The terminal's scrollbar thumb. */
+  scrollbar?: string | null;
+  /** Panels, menus, cards. */
+  surface?: string | null;
+  /** Title bar and sessions rail. */
+  chrome?: string | null;
+  /** Borders and dividers. */
+  border?: string | null;
+  /** Secondary text. */
+  mutedText?: string | null;
+  /** The active tab's highlight. */
+  tabActive?: string | null;
   /** Wallpaper blur in px. */
   blur?: number | null;
   imageFit?: TerminalThemeImageFit | null;
+  /** The window settings the theme comes with (used while "Window look" follows the theme). */
+  window?: TerminalThemeWindow | null;
+}
+
+export interface TerminalThemeWindow {
+  /** 20–100 %. */
+  opacity?: number | null;
+  effect?: 'none' | 'acrylic' | 'mica' | 'vibrancy' | null;
+  /** Title bar and rail opacity, 0–100 %. */
+  chromeOpacity?: number | null;
+  /** Title bar and rail blur, px. */
+  chromeBlur?: number | null;
 }
 
 export interface TerminalTheme {

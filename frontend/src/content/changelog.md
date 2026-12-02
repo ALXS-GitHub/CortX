@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7 — 2026-12-02
+
+### New
+
+- Terminal themes can set more colours: the text under the cursor, the selected text, the selection when the pane is not focused, the scrollbar, panels and menus, the title bar and rail, borders, secondary text and the active tab (each worked out from the core colours when left empty). The theme studio has them under **More colours**.
+- Themes can suggest window settings (opacity, backdrop effect, title bar and rail opacity and blur), never imposed: **Window look** (Settings → Terminal → Appearance) applies the theme's suggestions or your own settings; change one value yourself and it becomes yours, the theme's others kept; **Use the theme's values** copies them into your settings. The theme studio edits them under **Window (suggested)**.
+
 ## 1.0.6 — 2026-12-02
 
 ### Fixed

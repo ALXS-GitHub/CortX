@@ -721,6 +721,12 @@ pub struct TerminalConfig {
     #[serde(default)]
     #[serde(deserialize_with = "lenient_enum")]
     pub window_effect: WindowEffect,
+    /// Window opacity and effect, title bar and rail opacity and blur:
+    /// `theme` (None, the default) uses the theme's when it sets them, else
+    /// these settings; `settings` always these settings. Only the frontend
+    /// reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_window_look: Option<String>,
     /// Ghost-text completions from the command history (→ to accept). When
     /// on, `cortx init` turns PSReadLine's own prediction off so only one
     /// suggestion shows.
@@ -1528,6 +1534,7 @@ impl Default for TerminalConfig {
             cursor_blink: true,
             cursor_inactive_style: CursorInactiveStyle::default(),
             padding: default_terminal_padding(),
+            theme_window_look: None,
             window_opacity: default_window_opacity(),
             interface_size: None,
             window_effect: WindowEffect::default(),

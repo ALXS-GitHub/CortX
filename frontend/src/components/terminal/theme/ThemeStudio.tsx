@@ -52,7 +52,9 @@ import {
   loadImage,
   resolvedDetails,
   wallpaperStyle,
+  EXTRA_COLORS,
   type Draft,
+  type DraftWindow,
 } from './themeDraft';
 
 const ANSI_ORDER: Array<keyof AnsiSet> = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
@@ -69,6 +71,43 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
       </div>
       <div className="shrink-0">{children}</div>
     </div>
+  );
+}
+
+/** A suggested window value: unset (the user's applies), or a value on a slider. */
+function SuggestedNumber({
+  label,
+  unit,
+  min,
+  max,
+  fallback,
+  value,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  fallback: number;
+  value: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  return (
+    <Row label={value === null ? label : `${label} — ${value} ${unit}`}>
+      <div className="flex items-center gap-2">
+        <input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? fallback : null)} aria-label={`Suggest a ${label.toLowerCase()}`} />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          value={value ?? fallback}
+          disabled={value === null}
+          onChange={(e) => onChange(Number(e.target.value))}
+          className="w-32 disabled:opacity-40"
+          aria-label={label}
+        />
+      </div>
+    </Row>
   );
 }
 
@@ -415,6 +454,74 @@ export function ThemeStudio() {
               <Row label="Selection" hint="A wash: give it an opacity.">
                 <ColorField value={draft.selection} onChange={(v) => patch({ selection: v })} swatches={swatches} allowAlpha clearable placeholder="from accent" className="w-40" aria-label="Selection" />
               </Row>
+            </Group>
+
+            <Group title="More colours">
+              <p className="mb-2 text-xs leading-snug text-faint">
+                Empty: worked out from the colours above. Set one to choose it yourself.
+              </p>
+              {EXTRA_COLORS.map((c) => (
+                <Row key={c.key} label={c.label}>
+                  <ColorField
+                    value={draft.extra[c.key]}
+                    onChange={(v) => patch({ extra: { ...draft.extra, [c.key]: v } })}
+                    swatches={swatches}
+                    allowAlpha={c.alpha}
+                    clearable
+                    placeholder="automatic"
+                    className="w-40"
+                    aria-label={c.label}
+                  />
+                </Row>
+              ))}
+            </Group>
+
+            <Group title="Window (suggested)">
+              <p className="mb-2 text-xs leading-snug text-faint">
+                What the theme suggests for the window. A suggestion, not a rule: in Settings › Appearance › Window look,
+                each user picks the theme&apos;s suggestions or their own settings. Leave one unset to keep the user&apos;s.
+              </p>
+              <SuggestedNumber
+                label="Window opacity"
+                unit="%"
+                min={20}
+                max={100}
+                fallback={92}
+                value={draft.window.opacity}
+                onChange={(v) => patch({ window: { ...draft.window, opacity: v } })}
+              />
+              <Row label="Backdrop effect">
+                <select
+                  value={draft.window.effect ?? ''}
+                  onChange={(e) => patch({ window: { ...draft.window, effect: (e.target.value || null) as DraftWindow['effect'] } })}
+                  className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                  aria-label="Suggested backdrop effect"
+                >
+                  <option value="">Not set</option>
+                  <option value="none">None</option>
+                  <option value="acrylic">Acrylic (Windows)</option>
+                  <option value="mica">Mica (Windows 11)</option>
+                  <option value="vibrancy">Vibrancy (macOS)</option>
+                </select>
+              </Row>
+              <SuggestedNumber
+                label="Title bar and rail opacity"
+                unit="%"
+                min={0}
+                max={100}
+                fallback={72}
+                value={draft.window.chromeOpacity}
+                onChange={(v) => patch({ window: { ...draft.window, chromeOpacity: v } })}
+              />
+              <SuggestedNumber
+                label="Title bar and rail blur"
+                unit="px"
+                min={0}
+                max={60}
+                fallback={20}
+                value={draft.window.chromeBlur}
+                onChange={(v) => patch({ window: { ...draft.window, chromeBlur: v } })}
+              />
             </Group>
 
             <Group title="Light or dark">

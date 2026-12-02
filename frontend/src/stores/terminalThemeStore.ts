@@ -29,6 +29,7 @@ import {
   applyWindowTheme,
   clampOpacity,
   dockThemeMode,
+  effectiveWindowLook,
   isAppDark,
   resolveActiveThemeName,
   setXtermThemeOverride,
@@ -233,8 +234,9 @@ function currentSettings() {
 
 /** Push the current (preview ?? active) theme to xterm and, when themed, the window. */
 function syncWindowEffect(theme: TerminalTheme | null, cfg: TerminalConfig | undefined) {
-  const effect = cfg?.windowEffect ?? 'none';
-  const opacity = clampOpacity(cfg?.windowOpacity);
+  const look = effectiveWindowLook(cfg, theme);
+  const effect = look.effect;
+  const opacity = clampOpacity(look.opacity);
   const tint = theme?.background ?? null;
   const dark = theme ? theme.details !== 'lighter' : isAppDark(currentSettings());
   const key = [effect, opacity, tint, dark].join('|');
@@ -264,12 +266,15 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
     // always paints, whatever the dock setting says.
     setXtermThemeOverride(chrome || dockThemeMode(settings?.terminal) !== 'app' ? theme : null);
     if (chrome) {
+      // The theme's window settings when it has them (and "Window look"
+      // follows it), the user's otherwise.
+      const look = effectiveWindowLook(settings?.terminal, theme);
       applyWindowTheme(theme, {
-        opacity: settings?.terminal.windowOpacity,
+        opacity: look.opacity,
         dark: isAppDark(settings),
         look: {
-          chromeOpacity: settings?.terminal.chromeOpacity,
-          chromeBlur: settings?.terminal.chromeBlur,
+          chromeOpacity: look.chromeOpacity,
+          chromeBlur: look.chromeBlur,
           selectionColor: settings?.terminal.selectionColor,
         },
       });

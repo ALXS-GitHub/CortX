@@ -213,9 +213,18 @@ export function themeToXterm(
     background: opts.transparentBackground ? rgba(theme.background, 0) : theme.background,
     foreground: theme.foreground,
     cursor: themeCursor(theme),
-    cursorAccent: theme.background,
+    cursorAccent: theme.cortx?.cursorText ?? theme.background,
     selectionBackground: selection,
-    selectionInactiveBackground: opts.selectionColor || theme.cortx?.selection ? selection : rgba(theme.foreground, 0.15),
+    ...(theme.cortx?.selectionText ? { selectionForeground: theme.cortx.selectionText } : {}),
+    selectionInactiveBackground:
+      theme.cortx?.selectionInactive ?? (opts.selectionColor || theme.cortx?.selection ? selection : rgba(theme.foreground, 0.15)),
+    ...(theme.cortx?.scrollbar
+      ? {
+          scrollbarSliderBackground: theme.cortx.scrollbar,
+          scrollbarSliderHoverBackground: theme.cortx.scrollbar,
+          scrollbarSliderActiveBackground: theme.cortx.scrollbar,
+        }
+      : {}),
     black: normal.black,
     red: normal.red,
     green: normal.green,
@@ -312,6 +321,30 @@ const CHROME_TOKENS = [
   '--focus-ring',
 ] as const;
 
+/**
+ * The window's opacity, backdrop effect, and title bar and rail opacity and
+ * blur, as they apply: the theme's own (`cortx.window`) for each it sets
+ * while `terminal.themeWindowLook` follows the theme (the default), the
+ * user's settings otherwise.
+ */
+export function effectiveWindowLook(
+  cfg: TerminalConfig | undefined | null,
+  theme: TerminalTheme | null | undefined
+): {
+  opacity: number | undefined;
+  effect: 'none' | 'acrylic' | 'mica' | 'vibrancy';
+  chromeOpacity: number | undefined;
+  chromeBlur: number | undefined;
+} {
+  const fromTheme = (cfg?.themeWindowLook ?? 'theme') === 'theme' ? theme?.cortx?.window : null;
+  return {
+    opacity: fromTheme?.opacity ?? cfg?.windowOpacity,
+    effect: fromTheme?.effect ?? cfg?.windowEffect ?? 'none',
+    chromeOpacity: fromTheme?.chromeOpacity ?? cfg?.chromeOpacity,
+    chromeBlur: fromTheme?.chromeBlur ?? cfg?.chromeBlur,
+  };
+}
+
 /** User-level look of the window chrome (title bar + rail); see TerminalConfig. */
 export interface ChromeLook {
   /** Background alpha of the title bar and rail, 0–100 %. Default 72. */
@@ -336,7 +369,11 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
   const blur = Math.max(0, Math.min(80, look.chromeBlur ?? DEFAULT_CHROME_BLUR));
   // Surfaces lift towards white on both sides: a dark theme's card is a hair
   // lighter than the canvas, a light theme's card is nearly white.
-  const card = dark ? mix(bg, '#ffffff', 0.06) : mix(bg, '#ffffff', 0.45);
+  const ext = theme.cortx ?? {};
+  const card = ext.surface ?? (dark ? mix(bg, '#ffffff', 0.06) : mix(bg, '#ffffff', 0.45));
+  // The title bar and rail: the theme's own colour, else the surfaces'.
+  const chromeTint = ext.chrome ?? card;
+  const muted = ext.mutedText ?? mix(fg, bg, 0.35);
   // The accent as text or icon (checks, links, the active item) and as a
   // focus ring: Zinc's `accent-text` / `focus-ring`, the readable versions of
   // the accent — 4.5:1 on the surfaces, 3:1 against the canvas for a ring.
@@ -358,7 +395,7 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
     '--secondary': mix(bg, fg, 0.1),
     '--secondary-foreground': fg,
     '--muted': mix(bg, fg, 0.08),
-    '--muted-foreground': mix(fg, bg, 0.35),
+    '--muted-foreground': muted,
     // Zinc's `--accent` is the solid accent; the old tint is `--accent-soft`.
     '--accent': ac,
     '--accent-hover': mix(ac, dark ? '#ffffff' : '#000000', 0.12),
@@ -375,16 +412,16 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
     '--surface-muted': mix(bg, fg, 0.08),
     '--surface-sunken': bg,
     '--text': fg,
-    '--text-muted': mix(fg, bg, 0.35),
+    '--text-muted': muted,
     '--border-control': rgba(fg, 0.32),
-    '--border': rgba(fg, 0.12),
-    '--border-strong': rgba(fg, 0.2),
+    '--border': ext.border ?? rgba(fg, 0.12),
+    '--border-strong': ext.border ? mix(ext.border, fg, 0.15) : rgba(fg, 0.2),
     '--input': rgba(fg, 0.16),
     '--ring': focusRing,
     '--text-faint': mix(fg, bg, 0.5),
     '--accent-border': rgba(ac, 0.4),
-    '--bg-sidebar': rgba(card, chrome * 0.8 * alpha),
-    '--bg-glass': rgba(card, chrome * alpha),
+    '--bg-sidebar': rgba(chromeTint, chrome * 0.8 * alpha),
+    '--bg-glass': rgba(chromeTint, chrome * alpha),
     '--glass-blur': `${blur}px`,
     '--glass-strong-blur': `${blur}px`,
     // No saturation boost over a wallpaper: the app skin punches colours up
@@ -395,7 +432,7 @@ export function chromeTokens(theme: TerminalTheme, opacity = 100, look: ChromeLo
     // Panes are see-through: the root paints the colour, wallpaper above.
     '--bg-terminal': 'transparent',
     '--terminal-fg': fg,
-    '--tab-active-bg': rgba(ac, 0.18),
+    '--tab-active-bg': ext.tabActive ?? rgba(ac, 0.18),
     '--btn-outline-bg': rgba(card, 0.7),
     '--canvas-wash': 'none',
     // A `background` shorthand: a gradient theme paints its stops here, so
