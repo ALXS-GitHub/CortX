@@ -114,7 +114,7 @@ export function isLinkOpenClick(event: MouseEvent): boolean {
  * extends the selection, and that is a gesture we have no business overriding
  * now that the modifier is what decides whether anything opens at all.
  */
-function wantsReveal(event: MouseEvent): boolean {
+export function wantsReveal(event: MouseEvent): boolean {
   return event.altKey;
 }
 
@@ -132,7 +132,7 @@ function wantsReveal(event: MouseEvent): boolean {
 const MOD_CLASS = 'cortx-link-mod';
 let modifierWatched = false;
 
-function watchOpenModifier(): void {
+export function watchOpenModifier(): void {
   if (modifierWatched || typeof window === 'undefined') return;
   modifierWatched = true;
   const sync = (held: boolean) => document.body.classList.toggle(MOD_CLASS, held);
@@ -195,7 +195,7 @@ const existsCache = new Map<string, { at: number; ok: boolean }>();
  */
 const existsInFlight = new Map<string, Promise<boolean>>();
 
-async function pathExists(path: string): Promise<boolean> {
+export async function pathExists(path: string): Promise<boolean> {
   const now = Date.now();
   const hit = existsCache.get(path);
   if (hit && now - hit.at < CACHE_TTL_MS) return hit.ok;
@@ -238,12 +238,12 @@ function linkConfig(): LinkConfig | undefined {
 }
 
 /** Underline file paths and open them (default on). */
-function filePathLinksEnabled(): boolean {
+export function filePathLinksEnabled(): boolean {
   return linkConfig()?.filePathLinks !== false;
 }
 
 /** Show the target + actions panel on hover (default on). */
-function linkTooltipEnabled(): boolean {
+export function linkTooltipEnabled(): boolean {
   return linkConfig()?.linkTooltip !== false;
 }
 
@@ -397,7 +397,7 @@ function activationKey(path: string, reveal: boolean): string {
  * `cortx_core::terminal::open_path`. `reveal` (Ctrl+Alt+click, or the "Open
  * folder" button) shows the containing folder with the item selected.
  */
-async function activate(path: string, reveal: boolean, line?: number, column?: number) {
+export async function activate(path: string, reveal: boolean, line?: number, column?: number) {
   lastActivation = { key: activationKey(path, reveal), at: Date.now() };
   try {
     if (reveal) await api.revealInFileManager(path);
@@ -1022,4 +1022,72 @@ export function registerFileLinkProvider(term: Terminal, terminalId: string): ID
       hover.dispose();
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// The same panel, for links outside a terminal grid (the agent view)
+// ---------------------------------------------------------------------------
+
+/** A link found in page text: a file path (resolved) or a URL. */
+export type PageLink =
+  | { kind: 'path'; target: string; line?: number; column?: number }
+  | { kind: 'url'; target: string };
+
+/** The actions of a link: Open / Open folder for a path, Open / Copy for a URL. */
+function pageLinkActions(link: PageLink): LinkAction[] {
+  if (link.kind === 'url') {
+    const url = link.target;
+    return [
+      {
+        label: 'Open',
+        icon: 'external',
+        run: () => {
+          openExternal(url).catch((err) => {
+            toast.error('Could not open that link', { description: err instanceof Error ? err.message : String(err) });
+          });
+        },
+      },
+      { label: 'Copy', icon: 'copy', run: () => void writeText(url).catch(() => {}) },
+    ];
+  }
+  const path = link.target;
+  return [
+    { label: 'Open', icon: 'file', run: () => void activate(path, false, link.line, link.column) },
+    { label: 'Open folder', icon: 'folder', run: () => void activate(path, true) },
+    { label: 'Copy path', icon: 'copy', run: () => void writeText(path).catch(() => {}) },
+  ];
+}
+
+/** Open a page link as its Ctrl+click would (Alt: reveal a path in its folder). */
+export function openPageLink(link: PageLink, reveal = false): void {
+  if (link.kind === 'url') {
+    openExternal(link.target).catch((err) => {
+      toast.error('Could not open that link', { description: err instanceof Error ? err.message : String(err) });
+    });
+  } else void activate(link.target, reveal, link.line, link.column);
+}
+
+/**
+ * Put the link panel up for `owner`, anchored on a rectangle of the page —
+ * the terminal's panel, with the same target line and buttons.
+ */
+export function showPageLinkPanel(
+  owner: object,
+  link: PageLink,
+  anchor: { left: number; top: number; bottom: number },
+  hooks: { onEnter: () => void; onLeave: () => void },
+  palette: { fg: string; bg: string } = { fg: 'var(--popover-foreground, var(--foreground))', bg: 'var(--popover, var(--card))' }
+): void {
+  const position =
+    link.kind === 'path' && link.line !== undefined ? `:${link.line}${link.column === undefined ? '' : `:${link.column}`}` : '';
+  panel().show(owner, { target: link.target, position, actions: pageLinkActions(link), palette, anchor, ...hooks });
+}
+
+export function hidePageLinkPanel(owner: object): void {
+  panelInstance?.hide(owner);
+}
+
+/** The pointer is on the panel `owner` put up. */
+export function pageLinkPanelHasPointer(owner: object): boolean {
+  return panelInstance !== null && panelInstance.isOwnedBy(owner) && panelInstance.isPointerInside;
 }

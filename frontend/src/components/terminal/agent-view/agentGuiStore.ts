@@ -55,6 +55,7 @@ import {
   type OutgoingContent,
   type PermissionRequest,
 } from './streamJson';
+import { knownModels, rememberModels } from './modelCache';
 
 export type PaneAgentStatus = 'idle' | 'starting' | 'running' | 'exited';
 
@@ -259,7 +260,9 @@ export function ensurePaneAgent(key: string, cwd: string, sessionId: string | nu
           resumeId: sessionId,
           history: [],
           historyState: 'none',
-          state: initialState(),
+          // The models of the last session, until this one says its own:
+          // the picker works before the agent has started.
+          state: { ...initialState(), models: knownModels() },
           exitCode: null,
           error: null,
           turnStartedAt: null,
@@ -330,7 +333,9 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       }));
     // As the SDK does: the first prompt waits for the handshake's answer.
     await waitFor(key, (p) => p.state.initialized || p.status === 'exited', INIT_TIMEOUT_MS);
-    const running = useAgentGuiStore.getState().panes[key]?.status === 'running';
+    const after = useAgentGuiStore.getState().panes[key];
+    const running = after?.status === 'running';
+    if (after?.state.initialized) rememberModels(after.state.models);
     if (running) void refreshPaneStatus(key);
     return running;
   } catch (error) {

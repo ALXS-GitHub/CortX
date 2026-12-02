@@ -80,3 +80,15 @@
   --shadow-color: 220 40% 2%;
   --overlay-bg: color-mix(in srgb, #000 60%, transparent);
 }
+
+/*
+ * 3. Hover that does not stick. A webview stops following the mouse once its
+ *    window loses the focus (another app, a screenshot, a native dialog), or
+ *    once the pointer leaves the page: the last element hovered kept its
+ *    hover look — a highlighted Copy, a row of message actions left shown —
+ *    until the mouse came back and moved. `lib/pointerAway.ts` marks the
+ *    root `data-pointer-away` meanwhile, and Tailwind's `hover:` (and with
+ *    it `group-hover:` and `peer-hover:`) holds only without it. `:where`
+ *    adds no specificity, so nothing else about the cascade changes.
+ */
+@custom-variant hover (&:where(:root:not([data-pointer-away]) *):hover);

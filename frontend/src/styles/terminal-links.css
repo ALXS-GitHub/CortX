@@ -176,3 +176,15 @@ body.cortx-link-mod .cortx-xterm .xterm .xterm-cursor-pointer {
     transition: none;
   }
 }
+
+/* The agent view (`agent-view/agentLinkHover.ts`): the hovered path or link,
+   underlined through the CSS Custom Highlight API, and the hand while the
+   open modifier is held — the terminal's affordances, on HTML text. */
+::highlight(cortx-page-link) {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.cortx-link-mod .agent-view[data-link-hot] {
+  cursor: pointer;
+}

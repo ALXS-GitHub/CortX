@@ -15,6 +15,7 @@ import './styles/code-text.css'
 import './styles/agent-view-surfaces.css'
 import './styles/streamdown-overlays.css'
 import App from './App.tsx'
+import { watchPointerAway } from './lib/pointerAway'
 import { TerminalWindow } from './windows/TerminalWindow.tsx'
 
 // The dedicated Terminal window (DEV-13) loads the same bundle; the window
@@ -29,6 +30,9 @@ const isTerminalWindow = (() => {
     return false;
   }
 })();
+
+// Buttons must not stay lit once the mouse is gone (`lib/pointerAway.ts`).
+watchPointerAway()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

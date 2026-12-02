@@ -43,7 +43,10 @@ import {
 import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { codeHighlighter } from './codeHighlighter';
-import { dataUrl } from './agentImageStore';
+import { AgentCwdContext, dataUrl } from './agentImageStore';
+import { resolveLinkPath } from './agentLinkHover';
+import { openPageLink } from '@/lib/terminalLinks';
+import { toast } from 'sonner';
 import { agentIdOf, RunningTasksContext, SubagentOpenerContext, TurnActionsContext } from './turnActions';
 import {
   DropdownMenu,
@@ -68,18 +71,28 @@ const OUTPUT_LIMIT = 6000;
 /**
  * A link in the agent's markdown opens in the browser. Streamdown's own asks
  * first in a modal, then calls `window.open` — which, in a webview, opens
- * the page inside CortX.
+ * the page inside CortX. A link to a file (relative to the agent's folder,
+ * or `file://`) opens the file, as the terminal does; Alt+click shows it in
+ * its folder. Hovering either shows the link panel (`agentLinkHover.ts`).
  */
 function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
+  const cwd = useContext(AgentCwdContext);
   const external = !!href && /^(https?:|mailto:)/i.test(href);
   return (
     <a
       href={href}
-      title={href}
       className={cn('wrap-anywhere font-medium text-primary underline underline-offset-2', className)}
       onClick={(e) => {
         e.preventDefault();
+        if (!href) return;
         if (external) openExternal(href).catch(() => {});
+        else {
+          const reveal = e.altKey;
+          void resolveLinkPath(href, cwd || undefined).then((path) => {
+            if (path) openPageLink({ kind: 'path', target: path }, reveal);
+            else toast.error('No such file', { description: href });
+          });
+        }
       }}
     >
       {children}

@@ -2,12 +2,18 @@
 
 ## 1.0.8 — 2026-12-02
 
+### Fixed
+
+- Buttons no longer stay lit (and a message's actions no longer stay shown) after the mouse has left: when the window loses the focus or the pointer leaves it, hover effects wait for the mouse to come back.
+
 ### New
 
 - **Materials**: every see-through surface is made of a material, the same everywhere: **Theme**, **Transparent**, **Tinted** (sharp behind), **Blurred**, **Frosted** (stronger, brighter blur with a light edge) or **Solid**, and the settings show only the opacity and blur that material uses, with a preview.
 - Agent view: **Settings → Agents → Agent view surfaces** (was *Agent view colours*) gives each surface its own card and material, with its own blur. The blur some surfaces always had (side panel, task list, task chips) can now be turned off (Tinted or Solid). Older colour, opacity and blur settings are read as Tinted or Blurred.
 - Themes can suggest agent view materials, surface by surface (theme studio: **Agent view (suggested)**). **Agent view look** applies them or not, separately from the window look.
 - Terminal window: the title bar and rail take a material (default Blurred, as before); themes can suggest one. **Window look** shows what the theme suggests, your settings and what applies side by side.
+- Agent view: file paths, URLs and markdown links get the terminal's hover panel (**Open**, **Open folder**, **Copy**) and open with **Ctrl+click** (**Ctrl+Alt+click**: in their folder). A markdown link to a file opens it.
+- Agent view: the model can be picked before the session has started (the models of the last session, else Claude Code's aliases); picking one starts it.
 - Agent view: after a turn, Claude Code's guess at your next prompt shows greyed in the empty composer; **Tab** takes it into the field. On by default (Settings → Agents → Suggest the next prompt).
 
 ## 1.0.7 — 2026-12-02

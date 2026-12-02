@@ -61,6 +61,7 @@ import { taskListOf } from './taskList';
 import { TaskListCard } from './TaskListCard';
 import { TasksStrip } from './BackgroundTasks';
 import { surfaceStyle } from './surfaces';
+import { attachLinkHover } from './agentLinkHover';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
@@ -293,6 +294,17 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   };
 
   const rootRef = useRef<HTMLDivElement>(null);
+  // Paths and links under the pointer: the terminal's panel (Open, Open
+  // folder, Copy) and Ctrl+click (`agentLinkHover.ts`).
+  const workDirRef = useRef(workDir);
+  useEffect(() => {
+    workDirRef.current = workDir;
+  }, [workDir]);
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    return attachLinkHover(el, () => workDirRef.current || undefined);
+  }, []);
   const paneWidth = useWidth(rootRef);
   const panelOpen = useSideAreaStore((st) => st.open);
   const side = usePaneSide(terminalId);
