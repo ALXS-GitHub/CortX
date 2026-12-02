@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Windows built-in dictation: when Windows declines it, the message names every setting it takes (online speech recognition, inking & typing personalization, microphone for desktop apps), with **Open settings**.
 - Dictation writes in the composer itself, at the caret where it started (after the text when the field had no caret, in place of a selection): the phrase being heard shows there and updates, each finished phrase stays.
 
 ## 1.0.10 — 2026-12-02

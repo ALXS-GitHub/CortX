@@ -86,6 +86,24 @@ pub async fn voice_start(app: AppHandle, lang: Option<String>) -> Result<(), Str
     }
 }
 
+/// Windows: open Settings at the speech privacy page (`ms-settings:` is not
+/// an URL the shell plugin opens).
+#[tauri::command]
+pub fn voice_open_speech_settings() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg("ms-settings:privacy-speech")
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Windows only.".into())
+    }
+}
+
 #[tauri::command]
 pub async fn voice_stop() -> Result<(), String> {
     #[cfg(windows)]
@@ -129,12 +147,16 @@ mod win {
     /// The recognizer listening now (one at a time).
     static ACTIVE: Mutex<Option<SpeechRecognizer>> = Mutex::new(None);
 
-    /// The speech privacy policy was not accepted (Online speech recognition off).
+    /// The speech privacy policy was not accepted: online speech recognition,
+    /// "Getting to know you" (inking & typing personalization) or the
+    /// microphone for desktop apps is off.
     const PRIVACY_DECLINED: i32 = 0x8004_5509_u32 as i32;
 
     fn message(e: &windows::core::Error) -> String {
         if e.code().0 == PRIVACY_DECLINED {
-            "Online speech recognition is off: turn it on in Windows Settings > Privacy & security > Speech.".into()
+            // SPERR_SPEECH_PRIVACY_POLICY_NOT_ACCEPTED: Windows' speech
+            // consent, which takes more than the online toggle.
+            "Windows declined speech recognition for CortX. In Settings > Privacy & security, check: Speech > Online speech recognition (on); Inking & typing personalization > Custom inking and typing dictionary (on, the old \"Getting to know you\"); Microphone > Let desktop apps access your microphone (on). Then try again — or use the Web mode.".into()
         } else {
             format!("{} ({:#010x})", e.message(), e.code().0)
         }

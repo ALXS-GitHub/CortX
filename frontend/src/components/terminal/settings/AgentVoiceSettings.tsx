@@ -30,7 +30,7 @@ function inputHint(mode: 'off' | 'web' | 'native'): string {
   if (kind === 'system-dictation')
     return "macOS dictation: its own panel, typing into the composer. Turn it on in System Settings › Keyboard › Dictation; it ends on Done, Escape or a pause.";
   if (kind === 'windows-speech')
-    return "Windows speech recognition, Microsoft's online service: turn on Settings › Privacy & security › Speech › Online speech recognition. The microphone button starts and stops it.";
+    return "Windows speech recognition, Microsoft's online service. In Settings › Privacy & security, turn on: Speech › Online speech recognition; Inking & typing personalization › Custom inking and typing dictionary (Windows' speech consent); Microphone › Let desktop apps access your microphone. The microphone button starts and stops it.";
   return 'No built-in dictation on this system.';
 }
 

@@ -916,6 +916,7 @@ pub fn run() {
             voice::voice_system_dictation,
             voice::voice_start,
             voice::voice_stop,
+            voice::voice_open_speech_settings,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,
             commands::resume_agent_session,
