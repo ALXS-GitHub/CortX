@@ -1,15 +1,10 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- The terminal theme picker no longer lags or freezes while scrolling: a theme's wallpaper was read in full (up to 24 MB) on the app's main thread for each card; it is now read in the background and shown as a small thumbnail.
-
 ## 1.0.6 — 2026-12-02
 
 ### Fixed
 
+- The terminal theme picker no longer lags or freezes while scrolling: a theme's wallpaper was read in full (up to 24 MB) on the app's main thread for each card; it is now read in the background and shown as a small thumbnail.
 - Agent view: an image Claude Code attaches itself (one you name with `@image.png`) shows again; only the text of its notes for the model stays hidden.
 
 ## 1.0.5 — 2026-12-02
