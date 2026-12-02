@@ -339,6 +339,7 @@ export type GroupId =
   | 'agentView'
   | 'agentViewColors'
   | 'agentPrompt'
+  | 'agentVoice'
   | 'grid'
   | 'agentColors';
 
@@ -372,6 +373,7 @@ export const GROUP_CARD: Record<GroupId, CardId> = {
   agentView: 'agents',
   agentViewColors: 'agents',
   agentPrompt: 'agents',
+  agentVoice: 'agents',
   grid: 'agents',
   agentColors: 'agents',
 };
@@ -581,6 +583,12 @@ export const TERMINAL_SETTINGS = {
   agentGuiPermissionMode: { label: 'GUI agents start in', group: 'agentNew', fallback: undefined },
   agentGuiTaskList: { label: 'Task list in GUI mode', group: 'agentNew', fallback: true },
   agentGuiPromptSuggestions: { label: 'Suggest the next prompt', group: 'agentNew', fallback: true },
+  voiceInput: { label: 'Dictation', group: 'agentVoice', fallback: 'off' },
+  voiceLanguage: { label: 'Dictation language', group: 'agentVoice', fallback: undefined },
+  voiceOutput: { label: 'Read answers aloud', group: 'agentVoice', fallback: 'off' },
+  voiceOutputVoice: { label: 'Reading voice', group: 'agentVoice', fallback: undefined },
+  voiceOutputRate: { label: 'Reading speed', group: 'agentVoice', fallback: 100 },
+  voiceOutputAuto: { label: 'Read each answer as it ends', group: 'agentVoice', fallback: false },
 
   agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
   agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },

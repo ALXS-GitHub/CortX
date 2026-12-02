@@ -39,6 +39,7 @@ import type { AgentPhase } from '../agentPhase';
 import { Group, SelectField, SettingField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { AgentSurfacesSettings } from './AgentSurfacesSettings';
+import { AgentVoiceSettings } from './AgentVoiceSettings';
 import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
 import { POP_KINDS, readMaterial } from '@/lib/materials';
 import { STATUS_ITEMS, statusItemsOf } from '../agent-view/statusItems';
@@ -280,6 +281,8 @@ export function AgentSettingsSection() {
       </Group>
 
       <AgentSurfacesSettings />
+
+      <AgentVoiceSettings />
 
       <Group group="agentPrompt">
         <SwitchField

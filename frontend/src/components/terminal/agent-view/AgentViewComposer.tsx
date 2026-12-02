@@ -1,8 +1,9 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Mic, Paperclip, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
+import { startDictation, type Dictation } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
 import {
@@ -519,6 +520,43 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const chips = visibleAttachments(draft.text, draft.attachments).filter((a) => !(a.image && a.n !== undefined));
 
   const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
+  // Experimental dictation (Settings > Agents > Voice, `lib/voice.ts`): a
+  // microphone beside the paperclip; what is heard goes into the text.
+  const voiceMode = useAppStore((s) => s.settings?.terminal?.voiceInput ?? 'off');
+  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage);
+  const dictation = useRef<Dictation | null>(null);
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState('');
+  useEffect(() => () => dictation.current?.stop(), []);
+  const toggleDictation = async () => {
+    if (dictation.current) {
+      dictation.current.stop();
+      return;
+    }
+    fieldRef.current?.focus();
+    try {
+      const d = await startDictation(voiceMode, voiceLang, {
+        onPartial: setHeard,
+        onFinal: (text) => {
+          setHeard('');
+          const spoken = text.trim();
+          if (spoken) setDraft((d) => ({ ...d, text: d.text && !/\s$/.test(d.text) ? `${d.text} ${spoken}` : `${d.text}${spoken}` }));
+        },
+        onEnd: (error) => {
+          dictation.current = null;
+          setListening(false);
+          setHeard('');
+          if (error) toast.error('Dictation stopped', { description: error });
+        },
+      });
+      // macOS dictation shows its own panel and types into the field.
+      if (d.typesItself) return;
+      dictation.current = d;
+      setListening(true);
+    } catch (error) {
+      toast.error('Dictation could not start', { description: error instanceof Error ? error.message : String(error) });
+    }
+  };
   const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;
@@ -738,7 +776,25 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         >
           <Paperclip className="size-4" />
         </button>
-        <div className="min-w-0 flex-1 truncate text-xs text-faint">{status}</div>
+        {voiceMode !== 'off' && (
+          <button
+            type="button"
+            onClick={() => void toggleDictation()}
+            disabled={locked}
+            className={cn(
+              'grid size-7 place-items-center rounded-sm transition-colors disabled:opacity-50',
+              listening ? 'bg-st-blocked/15 text-st-blocked' : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground'
+            )}
+            title={listening ? 'Stop dictating' : 'Dictate (experimental)'}
+            aria-label={listening ? 'Stop dictating' : 'Dictate'}
+            aria-pressed={listening}
+          >
+            <Mic className={cn('size-4', listening && 'animate-pulse')} />
+          </button>
+        )}
+        <div className="min-w-0 flex-1 truncate text-xs text-faint">
+          {listening ? <span className="italic">{heard ? `“${heard}”` : 'Listening…'}</span> : status}
+        </div>
         {showStop ? (
           <button
             type="button"

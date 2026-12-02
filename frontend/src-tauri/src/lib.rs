@@ -5,6 +5,7 @@ mod models;
 mod process_manager;
 mod storage;
 mod tauri_emitter;
+mod voice;
 
 use commands::AppState;
 use cortx_core::agents::{terminal_link::TerminalAgent, watcher as agent_watcher, AgentIndex};
@@ -910,6 +911,11 @@ pub fn run() {
             agent_git::agent_git_diff,
             agent_git::agent_git_commit,
             agent_git::agent_git_push,
+            // Experimental voice dictation (built-in mode)
+            voice::voice_native_kind,
+            voice::voice_system_dictation,
+            voice::voice_start,
+            voice::voice_stop,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,
             commands::resume_agent_session,

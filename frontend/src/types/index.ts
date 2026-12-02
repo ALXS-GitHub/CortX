@@ -261,6 +261,18 @@ export interface TerminalConfig {
   agentGuiTaskList?: boolean;
   /** GUI mode: suggest the next prompt after each turn (default on). */
   agentGuiPromptSuggestions?: boolean;
+  /** Experimental: dictation in the agent composer (`off` default, `web`, `native`). */
+  voiceInput?: 'off' | 'web' | 'native';
+  /** Dictation language (BCP-47). Unset: the system's. */
+  voiceLanguage?: string;
+  /** Experimental: reading answers aloud (`off` default, `system` voices). */
+  voiceOutput?: 'off' | 'system';
+  /** The voice that reads (its name). Unset: the language's default. */
+  voiceOutputVoice?: string;
+  /** Reading speed, % (50–200). Default 100. */
+  voiceOutputRate?: number;
+  /** Read each answer aloud as its turn ends. Default off. */
+  voiceOutputAuto?: boolean;
   /** Typed in the terminal "New agent" opens. Default `claude`. */
   agentLaunchCommand?: string;
   /** Ask before closing a terminal — or quitting CortX — while a command is

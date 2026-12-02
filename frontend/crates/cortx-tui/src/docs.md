@@ -333,6 +333,9 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | your wallpaper values (`wallpaperDim` always applies) |
 | `toastMaterial`, `toastOpacity`, `toastBlur` | toasts: `tint` / `blur` (default) / `frosted` / `solid` |
 | `agentPromptMaterial`, `agentPromptColor`, `agentPromptOpacity`, `agentPromptBlur` | the agent prompt's bubble (Ctrl+G), same materials |
+| `voiceInput` | experimental dictation in the agent composer: `off` (default), `web`, `native` |
+| `voiceLanguage` | its language, a BCP-47 tag (`fr-FR`); empty = the system's |
+| `voiceOutput`, `voiceOutputVoice`, `voiceOutputRate`, `voiceOutputAuto` | experimental reading of answers: `off` / `system`, a voice name, speed % (50–200), read each answer as it ends |
 
 **Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
 

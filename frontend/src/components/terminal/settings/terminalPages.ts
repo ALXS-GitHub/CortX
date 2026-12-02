@@ -152,6 +152,11 @@ export const TERMINAL_GROUPS: Record<GroupId, TerminalGroupMeta> = {
       'What each part of the conversation is made of: as the theme draws it, transparent, tinted, blurred, frosted or solid — and its colour.',
     keywords: 'gui colour color opacity transparency transparent tinted solid material bubble message code block table card composer panel blur glass frosted',
   },
+  agentVoice: {
+    title: 'Voice (experimental)',
+    description: 'Dictate to an agent, and hear its answers. Off by default; what works depends on the system.',
+    keywords: 'voice dictation speech microphone mic speak read aloud tts text to speech listen whisper',
+  },
   agentPrompt: {
     title: 'Agent prompt',
     keywords: 'prompt bar ctrl g editor status bar bubble colour opacity',

@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.10 — 2026-12-02
+
+### New
+
+- **Voice (experimental)**, Settings › Agents › Voice, off by default: dictate to an agent with a microphone in the composer — **Web** (the window's speech recognition) or **Built-in** (macOS dictation, Windows speech recognition) — and have answers read aloud with the system's voices (a Read button under each answer, or each answer as it ends; code and tables are not read).
 
 ### Fixed
 

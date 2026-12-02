@@ -6,11 +6,16 @@
   NSMicrophoneUsageDescription: a program run in CortX's terminal (Claude
   Code's voice mode, for one) asks macOS for the microphone in CortX's name —
   the app that owns the terminal. Without this key macOS refuses, without
-  even asking you.
+  even asking you. CortX's own experimental dictation (web mode) needs it too.
+
+  NSSpeechRecognitionUsageDescription: the web mode of that dictation uses
+  the webview's speech recognition, which is Apple's, and asks for it.
 -->
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>A program running in a CortX terminal (Claude Code's voice mode, for example) wants to use the microphone.</string>
+  <string>CortX, or a program running in one of its terminals (Claude Code's voice mode, for example), wants to use the microphone.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>CortX's dictation turns what you say into the text of your message.</string>
 </dict>
 </plist>

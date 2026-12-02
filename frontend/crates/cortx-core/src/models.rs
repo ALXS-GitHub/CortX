@@ -676,6 +676,27 @@ pub struct TerminalConfig {
     /// frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_gui_prompt_suggestions: Option<bool>,
+    /// Experimental voice — dictation in the agent view's composer: `off`
+    /// (None), `web` (the webview's speech recognition) or `native` (macOS
+    /// dictation / Windows speech recognition). Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_input: Option<String>,
+    /// Dictation language, a BCP-47 tag (`fr-FR`). None = the system's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_language: Option<String>,
+    /// Experimental voice — reading answers aloud: `off` (None) or `system`
+    /// (the system's voices). Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_output: Option<String>,
+    /// The voice reading answers (its name). None = the language's default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_output_voice: Option<String>,
+    /// Reading speed, % (50–200). None = 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_output_rate: Option<u16>,
+    /// Read each answer aloud as its turn ends. None = off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_output_auto: Option<bool>,
     /// Font of every terminal (dock and window). None = bundled default stack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
@@ -1610,6 +1631,12 @@ impl Default for TerminalConfig {
             agent_gui_permission_mode: None,
             agent_gui_task_list: None,
             agent_gui_prompt_suggestions: None,
+            voice_input: None,
+            voice_language: None,
+            voice_output: None,
+            voice_output_voice: None,
+            voice_output_rate: None,
+            voice_output_auto: None,
             font_family: None,
             font_size: None,
             window_zoom: 0,

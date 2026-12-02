@@ -19,7 +19,9 @@ import {
   MessageCircleQuestion,
   Pencil,
   Search,
+  Square,
   SquareTerminal,
+  Volume2,
   Wrench,
   X,
 } from 'lucide-react';
@@ -44,6 +46,8 @@ import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { codeHighlighter } from './codeHighlighter';
 import { AgentCwdContext, dataUrl } from './agentImageStore';
+import { speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
+import { useAppStore } from '@/stores/appStore';
 import { resolveLinkPath } from './agentLinkHover';
 import { openPageLink } from '@/lib/terminalLinks';
 import { toast } from 'sonner';
@@ -487,6 +491,22 @@ function AssistantTurn({
       window.setTimeout(() => setCopied(false), 1200);
     });
   };
+  // Experimental: reading the answer aloud (Settings > Agents > Voice).
+  const voiceOut = useAppStore((s) => s.settings?.terminal?.voiceOutput ?? 'off');
+  const voiceAuto = useAppStore((s) => s.settings?.terminal?.voiceOutputAuto === true);
+  const voiceName = useAppStore((s) => s.settings?.terminal?.voiceOutputVoice);
+  const voiceRate = useAppStore((s) => s.settings?.terminal?.voiceOutputRate);
+  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage);
+  const speaking = useSpeakingKey() === turn.id;
+  const read = () => speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
+  // Read as the turn ends, when asked to: the answer that was live, once.
+  const wasLive = useRef(live);
+  useEffect(() => {
+    if (wasLive.current && !live && voiceOut === 'system' && voiceAuto && text) {
+      speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
+    }
+    wasLive.current = live;
+  }, [live, voiceOut, voiceAuto, text, turn.id, voiceName, voiceRate, voiceLang]);
 
   return (
     <div className="group/answer flex flex-col gap-3">
@@ -504,6 +524,20 @@ function AssistantTurn({
           >
             {copied ? <Check className="size-3.5 text-st-done" /> : <Copy className="size-3.5" />}
           </button>
+          {voiceOut === 'system' && (
+            <button
+              type="button"
+              onClick={() => (speaking ? stopSpeaking() : read())}
+              className={cn(
+                'grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground',
+                speaking ? 'text-accent-text' : 'text-faint'
+              )}
+              title={speaking ? 'Stop reading' : 'Read aloud (experimental)'}
+              aria-label={speaking ? 'Stop reading' : 'Read the answer aloud'}
+            >
+              {speaking ? <Square className="size-3 fill-current" /> : <Volume2 className="size-3.5" />}
+            </button>
+          )}
           <time className="text-[11px] text-faint" dateTime={turn.timestamp}>
             {formatTime(turn.timestamp)}
           </time>
