@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Agent view: a suggested prompt too long for the composer (a zoomed window, a narrow pane) no longer adds a horizontal scrollbar; it is cut with an ellipsis, in full on hover.
+
 ## 1.0.9 — 2026-12-02
 
 ### Fixed

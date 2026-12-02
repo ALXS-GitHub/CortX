@@ -713,7 +713,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           // Off unless asked: macOS's autocorrect replaced words on a space.
           autoCorrect={autocorrect ? 'on' : 'off'}
           className={cn(
-            'relative block w-full resize-none bg-transparent px-4 pb-1 text-sm leading-6 break-words whitespace-pre-wrap outline-none [scrollbar-width:thin] [scrollbar-gutter:stable] placeholder:text-faint disabled:cursor-not-allowed',
+            // Never a horizontal scrollbar: the text wraps, and a placeholder too
+            // long for the field (a suggestion, a zoomed interface) is cut with
+            // an ellipsis rather than pushing the field sideways.
+            'relative block w-full resize-none overflow-x-hidden bg-transparent px-4 pb-1 text-sm leading-6 break-words whitespace-pre-wrap outline-none [scrollbar-width:thin] [scrollbar-gutter:stable] placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-faint disabled:cursor-not-allowed',
             shellMode ? 'pt-1 font-mono' : 'pt-3',
             // With an image in the text, the field keeps the caret and the
             // editing, transparent; the text is drawn under it, the markers
