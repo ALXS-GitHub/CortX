@@ -1,0 +1,30 @@
+/**
+ * Tests for where dictation writes (`dictationText.ts`).
+ *
+ *     node src/components/terminal/agent-view/dictationText.test.ts
+ */
+import { joinSpoken, placeSpoken } from './dictationText.ts';
+
+let passed = 0;
+const failures: string[] = [];
+function equal(name: string, actual: unknown, expected: unknown) {
+  if (JSON.stringify(actual) === JSON.stringify(expected)) passed++;
+  else failures.push(`${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+
+// At the caret in the middle of the text, spaced from both sides.
+let s = placeSpoken('fix thebug', { start: 7, length: 0 }, 'parser');
+equal('inserted at the caret', s.text, 'fix the parser bug');
+equal('caret after the words', s.caret, 14);
+// The phrase being heard changes: it replaces itself, not appends.
+s = placeSpoken(s.text, s.region, 'parser and the');
+equal('a partial replaces the last one', s.text, 'fix the parser and the bug');
+s = placeSpoken(s.text, s.region, joinSpoken('parser and the', 'lexer'));
+equal('then the finished phrases', s.text, 'fix the parser and the lexer bug');
+equal('in an empty field', placeSpoken('', { start: 0, length: 0 }, ' hello ').text, 'hello');
+equal('after a space, no second one', placeSpoken('fix ', { start: 4, length: 0 }, 'it').text, 'fix it');
+equal('nothing heard leaves the text', placeSpoken('a b', { start: 1, length: 0 }, '').text, 'a b');
+equal('joined phrases', joinSpoken(' one', '', 'two '), 'one two');
+
+if (failures.length > 0) throw new Error(failures.join('\n'));
+console.log(`dictationText: ${passed} passed`);

@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
 import { startDictation, type Dictation } from '@/lib/voice';
+import { joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
 import {
@@ -521,31 +522,48 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
 
   const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
   // Experimental dictation (Settings > Agents > Voice, `lib/voice.ts`): a
-  // microphone beside the paperclip; what is heard goes into the text.
+  // microphone beside the paperclip. What is heard is written in the text
+  // itself (`dictationText.ts`): at the caret where it started, or after the
+  // text when the field had no caret; the phrase being heard shows there and
+  // keeps changing, each finished phrase stays.
   const voiceMode = useAppStore((s) => s.settings?.terminal?.voiceInput ?? 'off');
   const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage);
   const dictation = useRef<Dictation | null>(null);
+  const spoken = useRef<{ region: DictationRegion; done: string }>({ region: { start: 0, length: 0 }, done: '' });
   const [listening, setListening] = useState(false);
-  const [heard, setHeard] = useState('');
   useEffect(() => () => dictation.current?.stop(), []);
+  const writeSpoken = (words: string) =>
+    setDraft((d) => {
+      const placed = placeSpoken(d.text, spoken.current.region, words);
+      spoken.current.region = placed.region;
+      pendingCaret.current = placed.caret;
+      return { ...d, text: placed.text };
+    });
   const toggleDictation = async () => {
     if (dictation.current) {
       dictation.current.stop();
       return;
     }
-    fieldRef.current?.focus();
+    const field = fieldRef.current;
+    const hadCaret = !!field && document.activeElement === field;
+    const start = hadCaret && field ? field.selectionStart : draft.text.length;
+    const end = hadCaret && field ? field.selectionEnd : start;
+    // A selection is replaced by what is said; no caret: after the text.
+    spoken.current = { region: { start, length: Math.max(0, end - start) }, done: '' };
+    field?.focus();
+    if (!hadCaret && field) field.setSelectionRange(start, start);
     try {
       const d = await startDictation(voiceMode, voiceLang, {
-        onPartial: setHeard,
-        onFinal: (text) => {
-          setHeard('');
-          const spoken = text.trim();
-          if (spoken) setDraft((d) => ({ ...d, text: d.text && !/\s$/.test(d.text) ? `${d.text} ${spoken}` : `${d.text}${spoken}` }));
+        onPartial: (heard) => writeSpoken(joinSpoken(spoken.current.done, heard)),
+        onFinal: (phrase) => {
+          spoken.current.done = joinSpoken(spoken.current.done, phrase);
+          writeSpoken(spoken.current.done);
         },
         onEnd: (error) => {
           dictation.current = null;
           setListening(false);
-          setHeard('');
+          // A phrase still being heard when it stopped: keep only what was finished.
+          writeSpoken(spoken.current.done);
           if (error) toast.error('Dictation stopped', { description: error });
         },
       });
@@ -793,7 +811,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           </button>
         )}
         <div className="min-w-0 flex-1 truncate text-xs text-faint">
-          {listening ? <span className="italic">{heard ? `“${heard}”` : 'Listening…'}</span> : status}
+          {listening ? <span className="italic">Listening… (the microphone again to stop)</span> : status}
         </div>
         {showStop ? (
           <button
