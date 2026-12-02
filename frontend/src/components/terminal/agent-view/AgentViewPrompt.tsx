@@ -190,7 +190,7 @@ function WorkflowCard({ paneKey, request }: PermissionCardProps) {
         <ol className="space-y-1">
           {meta.phases.map((phase, i) => (
             <li key={`${i}:${phase}`} className="flex items-center gap-2 text-xs text-foreground">
-              <span className="grid size-4 shrink-0 place-items-center rounded-full bg-muted font-mono text-[10px] text-muted-foreground">
+              <span className="grid size-[18px] shrink-0 place-items-center rounded-full bg-muted text-[10px] leading-none font-medium tabular-nums text-muted-foreground">
                 {i + 1}
               </span>
               {phase}
@@ -327,7 +327,9 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
                 >
                   <span
                     className={cn(
-                      'mt-0.5 grid size-4 shrink-0 place-items-center border text-[11px]',
+                      // Its own line height: the view's (for the text) is taller
+                      // than the circle and pushed the number down.
+                      'mt-px grid size-[18px] shrink-0 place-items-center border text-[11px] leading-none font-medium tabular-nums',
                       q.multiSelect ? 'rounded-[4px]' : 'rounded-full',
                       on ? 'border-primary bg-primary text-primary-foreground' : 'border-border-strong text-faint',
                     )}

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Agent view: the numbers of a question's options (and of a workflow's phases) sit centred in their circles.
+
 ## 1.0.4 — 2026-12-02
 
 ### Fixed
