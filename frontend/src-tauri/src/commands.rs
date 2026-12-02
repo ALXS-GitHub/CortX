@@ -3632,9 +3632,16 @@ pub fn save_terminal_theme(
 }
 
 /// The theme's wallpaper as a `data:` URL (`None` when the theme has none).
+///
+/// Off the main thread: a wallpaper can weigh 24 MB, read and base64-encoded
+/// here — as a plain (sync) command that ran on the app's main thread and
+/// froze every window for each card scrolled into the theme picker.
 #[tauri::command]
-pub fn read_terminal_theme_image(state: State<AppState>, name: String) -> Result<Option<String>, String> {
-    theme_store(&state).read_image(&name)
+pub async fn read_terminal_theme_image(state: State<'_, AppState>, name: String) -> Result<Option<String>, String> {
+    let store = theme_store(&state);
+    tokio::task::spawn_blocking(move || store.read_image(&name))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Apply a backdrop effect to the Terminal window (`window-vibrancy`).

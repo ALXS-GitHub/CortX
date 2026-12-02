@@ -149,13 +149,81 @@ export function loadThemeImage(key: string): Promise<string | null> {
   return p;
 }
 
+/**
+ * A theme's wallpaper made small, for the picker's cards: read, decoded and
+ * scaled down once, then kept as a small JPEG — a card is 112 px tall, the
+ * wallpaper up to 24 MB. Two at a time, so a scroll through the gallery
+ * stays smooth. The window's own wallpaper still uses the full image
+ * (`loadThemeImage`).
+ */
+const THUMB_WIDTH = 480;
+const thumbCache = new Map<string, Promise<string | null>>();
+let thumbsRunning = 0;
+const thumbsWaiting: (() => void)[] = [];
+
+async function inThumbSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (thumbsRunning >= 2) await new Promise<void>((resolve) => thumbsWaiting.push(resolve));
+  thumbsRunning++;
+  try {
+    return await fn();
+  } finally {
+    thumbsRunning--;
+    thumbsWaiting.shift()?.();
+  }
+}
+
+async function shrink(dataUrl: string): Promise<string> {
+  const blob = await (await fetch(dataUrl)).blob();
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const scale = Math.min(1, THUMB_WIDTH / bitmap.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+    return small ? URL.createObjectURL(small) : dataUrl;
+  } finally {
+    bitmap.close();
+  }
+}
+
+export function loadThemeThumbnail(key: string): Promise<string | null> {
+  let p = thumbCache.get(key);
+  if (!p) {
+    p = inThumbSlot(async () => {
+      // Not through `imageCache`: the full image is not kept for a card.
+      const full = await api.readTerminalThemeImage(key);
+      if (!full) return null;
+      return shrink(full).catch(() => full);
+    }).catch((err) => {
+      console.warn(`Wallpaper of terminal theme "${key}" could not be read:`, err);
+      return null;
+    });
+    thumbCache.set(key, p);
+    p.then((url) => {
+      if (!url) thumbCache.delete(key);
+    });
+  }
+  return p;
+}
+
+function dropThumb(key: string) {
+  void thumbCache.get(key)?.then((url) => {
+    if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+  });
+  thumbCache.delete(key);
+}
+
 function invalidate(key?: string) {
   if (key) {
     themeCache.delete(key);
     imageCache.delete(key);
+    dropThumb(key);
   } else {
     themeCache.clear();
     imageCache.clear();
+    for (const k of [...thumbCache.keys()]) dropThumb(k);
   }
 }
 

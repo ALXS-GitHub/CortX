@@ -4,7 +4,7 @@
  * wallpaper at the opacity the file asks for, a mock prompt in the ANSI
  * colours, and the name with a `bundled` / `user` badge.
  *
- * Wallpapers are read on demand (`loadThemeImage`, a base64 data URL): a
+ * Wallpapers are read on demand, as small thumbnails (`loadThemeThumbnail`): a
  * card only asks for its picture once it has been near the viewport, so
  * opening the picker with 40 imported themes does not inline 40 images.
  */
@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Image as ImageIcon, Moon, Pencil, Sun } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { themeAccentCss, themeCanvasCss } from '@/lib/terminalTheme';
-import { loadThemeImage, useTerminalThemeStore } from '@/stores/terminalThemeStore';
+import { loadThemeThumbnail, useTerminalThemeStore } from '@/stores/terminalThemeStore';
 import { cn } from '@/lib/utils';
 import type { TerminalThemeSummary } from '@/types';
 
@@ -35,14 +35,14 @@ function useNearViewport(ref: React.RefObject<HTMLElement | null>): boolean {
   return near;
 }
 
-/** The theme's wallpaper as a data URL, loaded only when `enabled`. */
+/** The theme's wallpaper, small (a card's thumbnail), loaded only when `enabled`. */
 function useThemeImage(key: string, enabled: boolean): string | null {
   const assetVersion = useTerminalThemeStore((s) => s.assetVersion);
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    void loadThemeImage(key).then((u) => {
+    void loadThemeThumbnail(key).then((u) => {
       if (!cancelled) setUrl(u);
     });
     return () => {

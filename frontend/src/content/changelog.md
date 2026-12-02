@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The terminal theme picker no longer lags or freezes while scrolling: a theme's wallpaper was read in full (up to 24 MB) on the app's main thread for each card; it is now read in the background and shown as a small thumbnail.
+
 ## 1.0.6 — 2026-12-02
 
 ### Fixed
