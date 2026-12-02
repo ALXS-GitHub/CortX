@@ -265,6 +265,20 @@ export function TerminalTextPage() {
           k="fontSize"
           id="terminal-font-size"
           label="Size"
+          hint={
+            // The Terminal window's Ctrl + / − zoom (`windowZoom`, px on top of
+            // this size): shown here, since it is not a setting of its own.
+            terminal?.windowZoom ? (
+              <>
+                The Terminal window is zoomed {terminal.windowZoom > 0 ? '+' : '−'}
+                {Math.abs(terminal.windowZoom)} px: {(terminal.fontSize ?? DEFAULT_FONT_SIZE) + terminal.windowZoom} px on screen (
+                <code>Ctrl + / −</code>).{' '}
+                <button type="button" className="text-primary hover:underline" onClick={() => patch({ windowZoom: 0 })}>
+                  Reset the zoom
+                </button>
+              </>
+            ) : undefined
+          }
           value={terminal?.fontSize ?? DEFAULT_FONT_SIZE}
           min={8}
           max={32}
