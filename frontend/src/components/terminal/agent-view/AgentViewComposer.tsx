@@ -5,7 +5,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { invoke } from '@tauri-apps/api/core';
 import { growField } from '@/lib/growField';
 import { startDictation, type Dictation } from '@/lib/voice';
-import { joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
+import { freshWords, joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
 import {
@@ -526,17 +526,40 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   // microphone beside the paperclip. What is heard is written in the text
   // itself (`dictationText.ts`): at the caret where it started, or after the
   // text when the field had no caret; the phrase being heard shows there and
-  // keeps changing, each finished phrase stays.
+  // keeps changing, each finished phrase stays. Type, erase or move the caret
+  // while it listens, and it goes on from there: what was written is yours,
+  // only what you say next is added, at the caret.
   const voiceMode = useAppStore((s) => s.settings?.terminal?.voiceInput ?? 'off');
   const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage);
   const dictation = useRef<Dictation | null>(null);
-  const spoken = useRef<{ region: DictationRegion; done: string }>({ region: { start: 0, length: 0 }, done: '' });
+  interface Spoken {
+    /** The part of the text the dictation writes. */
+    region: DictationRegion;
+    /** Finished phrases since it (re)started there. */
+    done: string;
+    /** Where it left the caret: a caret elsewhere is yours. */
+    caret: number;
+    /** The phrase being heard, as last received. */
+    heard: string;
+    /** Its words written before you took over: not written again. */
+    stale: string;
+  }
+  const spoken = useRef<Spoken>({ region: { start: 0, length: 0 }, done: '', caret: 0, heard: '', stale: '' });
+  /** When the dictation last wrote: the caret moves the browser makes then are not yours. */
+  const spokenWroteAt = useRef(0);
+  /** You edited or moved the caret while it listens: go on from your caret, with nothing of before. */
+  const rebaseDictation = (caret: number) => {
+    const cur = spoken.current;
+    spoken.current = { region: { start: caret, length: 0 }, done: '', caret, heard: cur.heard, stale: cur.heard };
+  };
   const [listening, setListening] = useState(false);
   useEffect(() => () => dictation.current?.stop(), []);
   const writeSpoken = (words: string) =>
     setDraft((d) => {
       const placed = placeSpoken(d.text, spoken.current.region, words);
       spoken.current.region = placed.region;
+      spoken.current.caret = placed.caret;
+      spokenWroteAt.current = performance.now();
       pendingCaret.current = placed.caret;
       return { ...d, text: placed.text };
     });
@@ -550,14 +573,20 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const start = hadCaret && field ? field.selectionStart : draft.text.length;
     const end = hadCaret && field ? field.selectionEnd : start;
     // A selection is replaced by what is said; no caret: after the text.
-    spoken.current = { region: { start, length: Math.max(0, end - start) }, done: '' };
+    spoken.current = { region: { start, length: Math.max(0, end - start) }, done: '', caret: start, heard: '', stale: '' };
     field?.focus();
     if (!hadCaret && field) field.setSelectionRange(start, start);
     try {
       const d = await startDictation(voiceMode, voiceLang, {
-        onPartial: (heard) => writeSpoken(joinSpoken(spoken.current.done, heard)),
+        onPartial: (heard) => {
+          spoken.current.heard = heard;
+          writeSpoken(joinSpoken(spoken.current.done, freshWords(heard, spoken.current.stale)));
+        },
         onFinal: (phrase) => {
-          spoken.current.done = joinSpoken(spoken.current.done, phrase);
+          const words = freshWords(phrase, spoken.current.stale);
+          spoken.current.heard = '';
+          spoken.current.stale = '';
+          spoken.current.done = joinSpoken(spoken.current.done, words);
           writeSpoken(spoken.current.done);
         },
         onEnd: (error) => {
@@ -746,6 +775,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           title={!working && !locked && suggestion && !draft.text ? `Suggested: ${suggestion} — Tab to take it` : undefined}
           onChange={(e) => {
             recall.current = -1;
+            // Edited while dictating: it goes on from here.
+            if (dictation.current) rebaseDictation(e.target.selectionStart);
             setDraft((d) => ({ ...d, text: e.target.value }));
             trackMention(e.target);
           }}
@@ -755,6 +786,15 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             if (spans.length > 0 && field.selectionStart === field.selectionEnd) {
               const snapped = snapCaret(spans, field.selectionStart);
               if (snapped !== field.selectionStart) field.setSelectionRange(snapped, snapped);
+            }
+            // The caret moved by you while dictating: the next words go there.
+            if (
+              dictation.current &&
+              performance.now() - spokenWroteAt.current > 150 &&
+              field.selectionStart === field.selectionEnd &&
+              field.selectionStart !== spoken.current.caret
+            ) {
+              rebaseDictation(field.selectionStart);
             }
             trackMention(field);
           }}

@@ -35,3 +35,20 @@ export function joinSpoken(...parts: string[]): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/**
+ * What is new in a phrase still being heard, once its start was already
+ * written and then edited away: recognisers send the whole phrase each time,
+ * so the words before the edit (`stale`) are taken off — the longest common
+ * start, as a recogniser may revise the end of what it heard.
+ */
+export function freshWords(heard: string, stale: string): string {
+  if (!stale) return heard;
+  let i = 0;
+  while (i < heard.length && i < stale.length && heard[i] === stale[i]) i++;
+  // The whole stale text matched and ends a word: what follows is new.
+  // Otherwise back to a word boundary, so a revised word is written whole.
+  const endsWord = i === stale.length && (i === heard.length || /\s/.test(heard[i]));
+  if (!endsWord) while (i > 0 && i < heard.length && !/\s/.test(heard[i - 1])) i--;
+  return heard.slice(i).trim();
+}

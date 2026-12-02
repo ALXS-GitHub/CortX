@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.12 — 2026-12-02
+
+### Fixed
+
+- Dictation: what you erase or type while it listens stays as you left it — it goes on from your caret (moved or not) with only what you say next, instead of writing everything heard since the start again.
+
 ## 1.0.11 — 2026-12-02
 
 ### Fixed

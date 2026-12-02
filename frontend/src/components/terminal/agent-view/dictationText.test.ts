@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/dictationText.test.ts
  */
-import { joinSpoken, placeSpoken } from './dictationText.ts';
+import { freshWords, joinSpoken, placeSpoken } from './dictationText.ts';
 
 let passed = 0;
 const failures: string[] = [];
@@ -25,6 +25,11 @@ equal('in an empty field', placeSpoken('', { start: 0, length: 0 }, ' hello ').t
 equal('after a space, no second one', placeSpoken('fix ', { start: 4, length: 0 }, 'it').text, 'fix it');
 equal('nothing heard leaves the text', placeSpoken('a b', { start: 1, length: 0 }, '').text, 'a b');
 equal('joined phrases', joinSpoken(' one', '', 'two '), 'one two');
+
+equal('nothing stale: all of it', freshWords('fix the bug', ''), 'fix the bug');
+equal('the words after the edit only', freshWords('fix the bug in the parser', 'fix the bug'), 'in the parser');
+equal('a revised last word is written whole', freshWords('fix the bugs now', 'fix the bug'), 'bugs now');
+equal('nothing new yet', freshWords('fix the bug', 'fix the bug'), '');
 
 if (failures.length > 0) throw new Error(failures.join('\n'));
 console.log(`dictationText: ${passed} passed`);
