@@ -263,7 +263,7 @@ export interface TerminalConfig {
   agentGuiPromptSuggestions?: boolean;
   /** Experimental: dictation in the agent composer (`off` default, `web`, `native`). */
   voiceInput?: 'off' | 'web' | 'native';
-  /** Dictation language (BCP-47). Unset: the system's. */
+  /** Dictation and reading language: `fr-FR` (default) or `en-US`. */
   voiceLanguage?: string;
   /** Experimental: reading answers aloud (`off` default, `system` voices). */
   voiceOutput?: 'off' | 'system';
@@ -355,7 +355,11 @@ export interface TerminalConfig {
   /** Wallpaper overrides; undefined = the theme file's own values. */
   wallpaperOpacity?: number;
   wallpaperBlur?: number;
-  wallpaperFit?: 'cover' | 'contain' | 'tile' | 'center';
+  wallpaperFit?: TerminalThemeImageFit;
+  /** Picture size for the tile and centre fits, % of its own size on this screen. Default 100. */
+  wallpaperScale?: number;
+  /** Where the wallpaper is painted: the whole window (default) or the panes' area only. */
+  wallpaperArea?: 'window' | 'content';
   /** Darkening overlay on the wallpaper, 0–90 %. Default 0. */
   wallpaperDim?: number;
   /** Title bar + rail background alpha 0–100 %. Default 72. */
@@ -1463,7 +1467,7 @@ export interface AgentTranscriptQuery {
 // ---------------------------------------------------------------------------
 
 export type TerminalThemeDetails = 'darker' | 'lighter';
-export type TerminalThemeImageFit = 'cover' | 'contain' | 'tile' | 'center';
+export type TerminalThemeImageFit = 'cover' | 'contain' | 'tile' | 'center' | 'stretch' | 'fit-width' | 'fit-height';
 export type TerminalThemeSource = 'bundled' | 'user';
 
 export interface TerminalAnsiColors {

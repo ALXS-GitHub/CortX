@@ -46,7 +46,7 @@ import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { codeHighlighter } from './codeHighlighter';
 import { AgentCwdContext, dataUrl } from './agentImageStore';
-import { speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
+import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { resolveLinkPath } from './agentLinkHover';
 import { openPageLink } from '@/lib/terminalLinks';
@@ -496,7 +496,7 @@ function AssistantTurn({
   const voiceAuto = useAppStore((s) => s.settings?.terminal?.voiceOutputAuto === true);
   const voiceName = useAppStore((s) => s.settings?.terminal?.voiceOutputVoice);
   const voiceRate = useAppStore((s) => s.settings?.terminal?.voiceOutputRate);
-  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage);
+  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage) || DEFAULT_VOICE_LANGUAGE;
   const speaking = useSpeakingKey() === turn.id;
   const read = () => speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
   // Read as the turn ends, when asked to: the answer that was live, once.

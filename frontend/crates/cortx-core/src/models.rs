@@ -681,7 +681,8 @@ pub struct TerminalConfig {
     /// dictation / Windows speech recognition). Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_input: Option<String>,
-    /// Dictation language, a BCP-47 tag (`fr-FR`). None = the system's.
+    /// Dictation (and reading) language, a BCP-47 tag: `fr-FR` (None, the
+    /// default) or `en-US`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_language: Option<String>,
     /// Experimental voice — reading answers aloud: `off` (None) or `system`
@@ -838,6 +839,16 @@ pub struct TerminalConfig {
     pub wallpaper_blur: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wallpaper_fit: Option<String>,
+    /// Size of the picture for the `tile` and `center` fits, % of its own
+    /// size on this screen (pixels over the device pixel ratio). None = 100.
+    /// Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wallpaper_scale: Option<u16>,
+    /// Where the wallpaper is painted: `window` (None, the whole window) or
+    /// `content` (the panes' area only, without the title bar and the rail).
+    /// Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wallpaper_area: Option<String>,
     /// Darkening overlay on the wallpaper, 0–90 (%): how much the theme
     /// colour tones the picture down.
     #[serde(default)]
@@ -1671,6 +1682,8 @@ impl Default for TerminalConfig {
             wallpaper_opacity: None,
             wallpaper_blur: None,
             wallpaper_fit: None,
+            wallpaper_scale: None,
+            wallpaper_area: None,
             wallpaper_dim: 0,
             chrome_opacity: default_chrome_opacity(),
             chrome_blur: default_chrome_blur(),

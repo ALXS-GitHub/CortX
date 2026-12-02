@@ -14,7 +14,7 @@ import { WindowTabStrip } from '@/components/terminal/WindowTabStrip';
 import { SplitTree } from '@/components/terminal/SplitTree';
 import { TerminalPalette } from '@/components/terminal/TerminalPalette';
 import { FindBar } from '@/components/terminal/FindBar';
-import { TerminalThemeRoot } from '@/components/terminal/theme/TerminalThemeLayer';
+import { TerminalThemeLayer, TerminalThemeRoot } from '@/components/terminal/theme/TerminalThemeLayer';
 import { ThemePicker } from '@/components/terminal/theme/ThemePicker';
 import { ThemeStudio } from '@/components/terminal/theme/ThemeStudio';
 import { TerminalSettingsView } from '@/components/terminal/settings/TerminalSettingsView';
@@ -505,6 +505,9 @@ export function TerminalWindow() {
             <div className="flex min-w-0 flex-1 flex-col">
               {tabsPlacement === 'top' && !hideTabs && <WindowTabStrip />}
               <div className="terminal-dock relative flex min-h-0 flex-1">
+                {/* The wallpaper when it covers the panes only (Settings >
+                    Wallpaper > Area). */}
+                <TerminalThemeLayer area="content" />
                 {/* Settings take the content area over (ticket #27), but the
                     terminals are only *hidden*: unmounting the tree would take
                     every xterm instance with it and a running agent would lose

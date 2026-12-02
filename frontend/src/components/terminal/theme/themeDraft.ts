@@ -292,7 +292,20 @@ export async function loadImage(path: string): Promise<LoadedImage> {
 /** CSS for the wallpaper layer of a preview, matching how the window paints it. */
 export function wallpaperStyle(image: DraftImage | null): Record<string, string> {
   if (!image) return {};
-  const size = image.fit === 'tile' ? 'auto' : image.fit === 'center' ? 'auto' : image.fit;
+  // A preview is a small window: tile and centre are shown in proportion
+  // (their real size depends on the screen and Settings > Wallpaper > Image size).
+  const size =
+    image.fit === 'tile'
+      ? '25% auto'
+      : image.fit === 'center'
+        ? '50% auto'
+        : image.fit === 'stretch'
+          ? '100% 100%'
+          : image.fit === 'fit-width'
+            ? '100% auto'
+            : image.fit === 'fit-height'
+              ? 'auto 100%'
+              : image.fit;
   return {
     backgroundImage: `url("${image.url}")`,
     backgroundSize: size,

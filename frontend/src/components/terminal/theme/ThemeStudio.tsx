@@ -660,17 +660,20 @@ export function ThemeStudio() {
                     />
                   </Row>
                   <Row label="Fit">
-                    <Segmented
-                      size="sm"
+                    <select
                       value={draft.image.fit}
-                      onChange={(v) => patch({ image: { ...draft.image!, fit: v as TerminalThemeImageFit } })}
-                      options={[
-                        { value: 'cover', label: 'Cover' },
-                        { value: 'contain', label: 'Contain' },
-                        { value: 'tile', label: 'Tile' },
-                        { value: 'center', label: 'Center' },
-                      ]}
-                    />
+                      onChange={(e) => patch({ image: { ...draft.image!, fit: e.target.value as TerminalThemeImageFit } })}
+                      className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                      aria-label="Wallpaper fit"
+                    >
+                      <option value="cover">Cover</option>
+                      <option value="contain">Contain</option>
+                      <option value="stretch">Stretch</option>
+                      <option value="fit-width">Fit width</option>
+                      <option value="fit-height">Fit height</option>
+                      <option value="tile">Tile</option>
+                      <option value="center">Centre</option>
+                    </select>
                   </Row>
                 </div>
               ) : (

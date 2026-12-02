@@ -4,7 +4,32 @@ import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { loadThemeImage, useCurrentTerminalTheme, useTerminalThemeStore } from '@/stores/terminalThemeStore';
 
-type Fit = 'cover' | 'contain' | 'tile' | 'center';
+import type { TerminalThemeImageFit } from '@/types';
+
+type Fit = TerminalThemeImageFit;
+
+/** `background-size` of a fit; tile and centre take the picture's own size on this screen. */
+function backgroundSize(fit: Fit, natural: { w: number; h: number } | null, scale: number): string {
+  switch (fit) {
+    case 'cover':
+    case 'contain':
+      return fit;
+    case 'stretch':
+      return '100% 100%';
+    case 'fit-width':
+      return '100% auto';
+    case 'fit-height':
+      return 'auto 100%';
+    case 'tile':
+    case 'center': {
+      // Its pixels over the screen's scale: a 3840 px picture on a 2× screen
+      // is 1920 CSS px, as it shows anywhere else — not twice too large.
+      if (!natural) return 'auto';
+      const k = scale / 100 / (window.devicePixelRatio || 1);
+      return `${Math.max(1, Math.round(natural.w * k))}px ${Math.max(1, Math.round(natural.h * k))}px`;
+    }
+  }
+}
 
 /**
  * Wallpaper of the current terminal theme, painted behind the whole
@@ -15,9 +40,11 @@ type Fit = 'cover' | 'contain' | 'tile' | 'center';
  * `.terminal-window-root`, above the window background colour and below
  * every panel.
  */
-export function TerminalThemeLayer() {
+export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'content' }) {
   const theme = useCurrentTerminalTheme();
   const look = useAppStore((s) => s.settings?.terminal);
+  // The picture's own size, for the tile and centre fits.
+  const [natural, setNatural] = useState<{ url: string; w: number; h: number } | null>(null);
   // Bumped when the theme files change on disk: a wallpaper replaced under
   // the same theme key must be read again (the store cleared its cache).
   const assetVersion = useTerminalThemeStore((s) => s.assetVersion);
@@ -67,6 +94,14 @@ export function TerminalThemeLayer() {
     };
   }, [key, imagePath, assetVersion]);
 
+  const url = src?.url;
+  useEffect(() => {
+    if (!url) return;
+    const img = new Image();
+    img.onload = () => setNatural({ url, w: img.naturalWidth, h: img.naturalHeight });
+    img.src = url;
+  }, [url]);
+
   // A stale `src` (previous theme) is ignored rather than cleared: the key
   // check below hides it until the new wallpaper is in.
   if (!theme || !imagePath || !src || src.key !== theme.key) return null;
@@ -78,12 +113,15 @@ export function TerminalThemeLayer() {
   // the desktop through the picture, not just around it.
   const windowAlpha = Math.max(0, Math.min(100, effectiveWindowLook(look, theme).opacity ?? 100)) / 100;
   const opacity = Math.max(0, Math.min(1, (opacityPct / 100) * windowAlpha));
+  // Painted where Wallpaper > Area says: the whole window, or the panes only
+  // (this layer is mounted in both places; the other one draws nothing).
+  if (wallpaper.area !== area) return null;
   const fit: Fit = wallpaper.fit;
   const blur = wallpaper.blur;
   const dim = wallpaper.dim / 100;
   const style: CSSProperties = {
     backgroundImage: `url("${src.url}")`,
-    backgroundSize: fit === 'cover' ? 'cover' : fit === 'contain' ? 'contain' : 'auto',
+    backgroundSize: backgroundSize(fit, natural && natural.url === src.url ? natural : null, wallpaper.scale),
     backgroundRepeat: fit === 'tile' ? 'repeat' : 'no-repeat',
     opacity,
   };
@@ -93,7 +131,8 @@ export function TerminalThemeLayer() {
     style.inset = `${-blur * 2}px`;
   }
   return (
-    <>
+    // A clipping box: the blur's bleed stays inside the area it paints.
+    <div aria-hidden className="terminal-theme-area">
       <div aria-hidden className="terminal-theme-layer" style={style} />
       {dim > 0 && (
         // Black, not the theme colour: dimming must darken the picture, not
@@ -105,7 +144,7 @@ export function TerminalThemeLayer() {
           style={{ backgroundImage: 'none', backgroundColor: '#000', opacity: dim * windowAlpha }}
         />
       )}
-    </>
+    </div>
   );
 }
 

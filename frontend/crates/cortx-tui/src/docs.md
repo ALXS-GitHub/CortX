@@ -293,7 +293,7 @@ cortx:                       # all optional: what is left out is worked out from
   mutedText: "#9aa0a6"       # hints, counts, labels
   tabActive: "#2dd4bf2e"
   blur: 6                    # px, on the wallpaper
-  imageFit: cover            # cover | contain | tile | center
+  imageFit: cover            # cover | contain | stretch | fit-width | fit-height | tile | center
   window:                    # suggestions for the window (see Window look)
     opacity: 88              # 20–100 %
     effect: acrylic          # none | acrylic | mica (Windows) | vibrancy (macOS)
@@ -330,11 +330,12 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `agentView<Surface>Material` | `theme` / `clear` / `tint` / `blur` / `frosted` / `solid`, for `Bubble`, `Code`, `Table`, `Card`, `Composer`, `Panel` |
 | `agentView<Surface>Color`, `…Opacity`, `…Blur` | its colour (CSS), opacity (0–100), blur (px) |
 | `themeWallpaperLook` | `theme` (the theme's wallpaper values, default) or `settings` |
-| `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | your wallpaper values (`wallpaperDim` always applies) |
+| `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | your wallpaper values (`wallpaperDim` always applies); fits: `cover` `contain` `stretch` `fit-width` `fit-height` `tile` `center` |
+| `wallpaperScale`, `wallpaperArea` | picture size for tile / center (%, 100 = its own size on screen); `window` (default) or `content` (the panes only) |
 | `toastMaterial`, `toastOpacity`, `toastBlur` | toasts: `tint` / `blur` (default) / `frosted` / `solid` |
 | `agentPromptMaterial`, `agentPromptColor`, `agentPromptOpacity`, `agentPromptBlur` | the agent prompt's bubble (Ctrl+G), same materials |
 | `voiceInput` | experimental dictation in the agent composer: `off` (default), `web`, `native` |
-| `voiceLanguage` | its language, a BCP-47 tag (`fr-FR`); empty = the system's |
+| `voiceLanguage` | its language: `fr-FR` (default) or `en-US` |
 | `voiceOutput`, `voiceOutputVoice`, `voiceOutputRate`, `voiceOutputAuto` | experimental reading of answers: `off` / `system`, a voice name, speed % (50–200), read each answer as it ends |
 
 **Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).

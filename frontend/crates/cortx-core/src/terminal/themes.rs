@@ -30,7 +30,7 @@
 //!   mutedText: "#9aa0a6"
 //!   tabActive: "#2dd4bf2e"
 //!   blur: 6                  # px, on the wallpaper
-//!   imageFit: cover          # cover | contain | tile | center
+//!   imageFit: cover          # cover | contain | tile | center | stretch | fit-width | fit-height
 //!   window:                  # the window settings the theme comes with
 //!     opacity: 88            # 20–100 %
 //!     effect: acrylic        # none | acrylic | mica | vibrancy
@@ -74,13 +74,19 @@ pub enum ThemeDetails {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "kebab-case")]
 pub enum ImageFit {
     #[default]
     Cover,
     Contain,
     Tile,
     Center,
+    /// Stretched to fill, its proportions not kept.
+    Stretch,
+    /// As wide as the area, its height following.
+    FitWidth,
+    /// As tall as the area, its width following.
+    FitHeight,
 }
 
 /// A Warp gradient: the stops of `background` (`top` / `bottom`) or of
@@ -1329,6 +1335,8 @@ terminal_colors:
         let alt = yaml.replace("imageFit: tile", "image_fit: center");
         let back = TerminalTheme::from_yaml(&alt, "aespa_wda").unwrap();
         assert_eq!(back.cortx.unwrap().image_fit, Some(ImageFit::Center));
+        let wide = yaml.replace("imageFit: tile", "imageFit: fit-width");
+        assert_eq!(TerminalTheme::from_yaml(&wide, "x").unwrap().cortx.unwrap().image_fit, Some(ImageFit::FitWidth));
     }
 
     /// Warp's `snowy`: a `{top, bottom}` background. `synthwave_84` adds a

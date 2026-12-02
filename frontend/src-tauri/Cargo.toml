@@ -43,9 +43,9 @@ window-vibrancy = "0.6"
 tauri-plugin-window-state = "2"
 
 # Experimental voice dictation, built-in mode (`src/voice.rs`): macOS sends
-# AppKit's `startDictation:`; Windows uses WinRT's speech recognizer.
+# AppKit's `startDictation:`; Windows opens its voice typing (Win+H).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Media_SpeechRecognition", "Foundation", "Foundation_Collections", "Globalization", "Win32_System_Com"] }
+windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }

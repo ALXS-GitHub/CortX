@@ -8,28 +8,33 @@
  *   Apple's on macOS (WKWebView, asks for the microphone and speech
  *   recognition), Microsoft's online service on Windows (WebView2) where it
  *   works at all; not on Linux. Text comes back here, partial then final.
- * - `native`: the system's — macOS dictation (its own panel, typing into the
- *   focused field), or Windows' speech recognizer (`src-tauri/src/voice.rs`,
- *   online service; text comes back as events).
+ * - `native`: the system's own dictation, typing into the focused field —
+ *   macOS dictation, or Windows voice typing (Win+H) — `src-tauri/src/voice.rs`.
  *
  * **Reading answers aloud**: the webview's `speechSynthesis`, i.e. the
  * system's voices (on macOS and Windows alike) — free, offline, no model.
  * The prose only (`speakable.ts`).
  */
 import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import { speakableText } from './speakable';
 
 export type VoiceInputMode = 'off' | 'web' | 'native';
-export type NativeVoiceKind = 'system-dictation' | 'windows-speech' | 'none';
+export type NativeVoiceKind = 'system-dictation' | 'voice-typing' | 'none';
+
+/** The dictation languages offered (one at a time: a recogniser listens for one). */
+export const VOICE_LANGUAGES = [
+  { tag: 'fr-FR', label: 'Français', short: 'FR' },
+  { tag: 'en-US', label: 'English', short: 'EN' },
+] as const;
+export const DEFAULT_VOICE_LANGUAGE = 'fr-FR';
 
 const IS_MAC = /Mac/i.test(navigator.userAgent);
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 
 /** The native dictation this platform has (no IPC needed: it follows the OS). */
 export function nativeVoiceKind(): NativeVoiceKind {
-  return IS_MAC ? 'system-dictation' : IS_WINDOWS ? 'windows-speech' : 'none';
+  return IS_MAC ? 'system-dictation' : IS_WINDOWS ? 'voice-typing' : 'none';
 }
 
 type RecognitionCtor = new () => SpeechRecognitionLike;
@@ -84,7 +89,7 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
     const Ctor = recognitionCtor();
     if (!Ctor) throw new Error('This window has no web speech recognition (Linux, or an older system).');
     const rec = new Ctor();
-    rec.lang = lang || navigator.language;
+    rec.lang = lang || DEFAULT_VOICE_LANGUAGE;
     rec.continuous = true;
     rec.interimResults = true;
     let error: string | undefined;
@@ -112,32 +117,10 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
       // itself (Done, Escape, or a pause).
       return { stop: () => {}, typesItself: true };
     }
-    if (kind === 'windows-speech') {
-      const unlisten: UnlistenFn[] = [];
-      const done = () => unlisten.forEach((u) => u());
-      unlisten.push(await listen<string>('voice:partial', (e) => h.onPartial(e.payload)));
-      unlisten.push(await listen<string>('voice:final', (e) => h.onFinal(e.payload)));
-      unlisten.push(
-        await listen<string | null>('voice:end', (e) => {
-          done();
-          h.onEnd(e.payload ?? undefined);
-        })
-      );
-      try {
-        await invoke('voice_start', { lang: lang || null });
-      } catch (err) {
-        done();
-        throw new Error(String(err));
-      }
-      return {
-        stop: () => {
-          void invoke('voice_stop').finally(() => {
-            done();
-            h.onEnd();
-          });
-        },
-        typesItself: false,
-      };
+    if (kind === 'voice-typing') {
+      // Windows voice typing (Win+H): its panel types into the field.
+      await invoke('voice_windows_typing');
+      return { stop: () => {}, typesItself: true };
     }
     throw new Error('No built-in dictation on this system: try the web mode.');
   }

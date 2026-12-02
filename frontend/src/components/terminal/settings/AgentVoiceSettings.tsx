@@ -4,11 +4,10 @@
  * on this system and what it needs.
  */
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CONTROL_WIDTH, SectionNote } from '@/components/settings/SettingsPrimitives';
-import { nativeVoiceKind, speakAnswer, speechAvailable, stopSpeaking, useSystemVoices, webDictationAvailable } from '@/lib/voice';
+import { DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, speakAnswer, VOICE_LANGUAGES, speechAvailable, stopSpeaking, useSystemVoices, webDictationAvailable } from '@/lib/voice';
 import { cn } from '@/lib/utils';
 import { Group, SettingField, SliderField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
@@ -29,8 +28,8 @@ function inputHint(mode: 'off' | 'web' | 'native'): string {
   const kind = nativeVoiceKind();
   if (kind === 'system-dictation')
     return "macOS dictation: its own panel, typing into the composer. Turn it on in System Settings › Keyboard › Dictation; it ends on Done, Escape or a pause.";
-  if (kind === 'windows-speech')
-    return "Windows speech recognition, Microsoft's online service. In Settings › Privacy & security, turn on: Speech › Online speech recognition; Inking & typing personalization › Custom inking and typing dictionary (Windows' speech consent); Microphone › Let desktop apps access your microphone. The microphone button starts and stops it.";
+  if (kind === 'voice-typing')
+    return "Windows voice typing (Win+H): its panel types into the composer, in the language Windows uses for it. It needs Settings › Privacy & security › Speech › Online speech recognition.";
   return 'No built-in dictation on this system.';
 }
 
@@ -40,7 +39,7 @@ export function AgentVoiceSettings() {
   const input = terminal?.voiceInput ?? 'off';
   const output = terminal?.voiceOutput ?? 'off';
   const voices = useSystemVoices();
-  const lang = terminal?.voiceLanguage?.trim() || navigator.language;
+  const lang = terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE;
   const base = lang.split('-')[0].toLowerCase();
   // The voices of the dictation language first, then the rest.
   const sorted = [...voices].sort((a, b) => {
@@ -62,7 +61,7 @@ export function AgentVoiceSettings() {
               { value: 'off', label: 'Off' },
               { value: 'web', label: 'Web', title: 'The window\'s speech recognition' },
               ...(nativeOk
-                ? [{ value: 'native' as const, label: 'Built-in', title: IS_MAC ? 'macOS dictation' : 'Windows speech recognition' }]
+                ? [{ value: 'native' as const, label: 'Built-in', title: IS_MAC ? 'macOS dictation' : 'Windows voice typing (Win+H)' }]
                 : []),
             ]}
           />
@@ -71,18 +70,27 @@ export function AgentVoiceSettings() {
       <SettingField
         k="voiceLanguage"
         label="Language"
-        hint={`A language tag (fr-FR, en-US…) for dictation and for the reading voice. Empty: the system's (${navigator.language}).${
-          input === 'native' && IS_MAC ? ' macOS dictation uses its own language (System Settings).' : ''
+        hint={`The web dictation listens for one language at a time: this one. It is also the reading voice's language.${
+          input === 'native' ? ' The built-in dictation uses the system\'s own language setting.' : ''
         }`}
       >
-        <Input
-          value={terminal?.voiceLanguage ?? ''}
-          placeholder={navigator.language}
-          onChange={(e) => patch({ voiceLanguage: e.target.value.trim() || undefined })}
+        <Select
+          value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE}
+          onValueChange={(v) => patch({ voiceLanguage: v })}
           disabled={off}
-          className="w-28"
-          aria-label="Voice language"
-        />
+        >
+          <SelectTrigger className="w-40" aria-label="Voice language">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {VOICE_LANGUAGES.map((l) => (
+              <SelectItem key={l.tag} value={l.tag}>
+                {l.label}
+                {l.tag === DEFAULT_VOICE_LANGUAGE ? ' (default)' : ''}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </SettingField>
 
       <SettingField
@@ -170,8 +178,8 @@ export function AgentVoiceSettings() {
       )}
       <SectionNote>
         Experimental: what works depends on the system and its settings. Nothing is sent anywhere by CortX itself — the
-        web and Windows dictation use their system's online service, macOS dictation and the voices are Apple's and
-        Microsoft's own.
+        web dictation and Windows voice typing use their system's online service; macOS dictation and the voices are
+        Apple's and Microsoft's own.
       </SectionNote>
     </Group>
   );

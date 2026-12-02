@@ -479,6 +479,8 @@ export const TERMINAL_SETTINGS = {
   chromeMaterial: { label: 'Title bar and rail material', group: 'window', fallback: 'blur' },
 
   themeWallpaperLook: { label: 'Wallpaper look', group: 'wallpaper', fallback: undefined },
+  wallpaperScale: { label: 'Wallpaper image size', group: 'wallpaper', fallback: undefined },
+  wallpaperArea: { label: 'Wallpaper area', group: 'wallpaper', fallback: undefined },
   wallpaperOpacity: { label: 'Wallpaper opacity', group: 'wallpaper', fallback: undefined },
   wallpaperBlur: { label: 'Wallpaper blur', group: 'wallpaper', fallback: undefined },
   wallpaperDim: { label: 'Wallpaper dimming', group: 'wallpaper', fallback: FROM_RUST },

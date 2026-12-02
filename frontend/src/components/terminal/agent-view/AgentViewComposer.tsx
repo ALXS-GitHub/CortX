@@ -2,9 +2,8 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffec
 import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Mic, Paperclip, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { invoke } from '@tauri-apps/api/core';
 import { growField } from '@/lib/growField';
-import { startDictation, type Dictation } from '@/lib/voice';
+import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
 import { freshWords, joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
@@ -530,7 +529,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   // while it listens, and it goes on from there: what was written is yours,
   // only what you say next is added, at the caret.
   const voiceMode = useAppStore((s) => s.settings?.terminal?.voiceInput ?? 'off');
-  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage);
+  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage) || DEFAULT_VOICE_LANGUAGE;
   const dictation = useRef<Dictation | null>(null);
   interface Spoken {
     /** The part of the text the dictation writes. */
@@ -606,10 +605,6 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       toast.error('Dictation could not start', {
         description: message,
         duration: 12_000,
-        // Windows' speech consent: straight to the settings it names.
-        action: /Privacy & security/.test(message)
-          ? { label: 'Open settings', onClick: () => void invoke('voice_open_speech_settings').catch(() => {}) }
-          : undefined,
       });
     }
   };

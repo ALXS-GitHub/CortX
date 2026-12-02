@@ -2,15 +2,22 @@
 
 ## 1.0.12 — 2026-12-02
 
+### New
+
+- Wallpaper: three more fits — **Stretch**, **Fit width**, **Fit height** (in the theme files too) — and an **Area**: the whole window (default) or the panes only, without the title bar and the rail.
+- Wallpaper: **Image size** for Tile and Centre.
+- Dictation: **Language**, Français (default) or English, in the settings.
+
 ### Fixed
 
+- Wallpaper: Tile and Centre showed the picture at its raw pixel size (twice too large on a 2× screen); it is now its own size on the screen, scaled by **Image size**.
+- Windows built-in dictation does something now: it opens Windows voice typing (Win+H), which types into the composer. Windows' speech API refused to run inside CortX (0x80131509).
 - Dictation: what you erase or type while it listens stays as you left it — it goes on from your caret (moved or not) with only what you say next, instead of writing everything heard since the start again.
 
 ## 1.0.11 — 2026-12-02
 
 ### Fixed
 
-- Windows built-in dictation: when Windows declines it, the message names every setting it takes (online speech recognition, inking & typing personalization, microphone for desktop apps), with **Open settings**.
 - Dictation writes in the composer itself, at the caret where it started (after the text when the field had no caret, in place of a selection): the phrase being heard shows there and updates, each finished phrase stays.
 
 ## 1.0.10 — 2026-12-02

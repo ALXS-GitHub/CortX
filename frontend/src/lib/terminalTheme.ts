@@ -26,6 +26,7 @@ import type {
   TerminalConfig,
   TerminalTheme,
   TerminalThemeGradient,
+  TerminalThemeImageFit,
   TerminalThemeSummary,
 } from '@/types';
 import { accentForeground, setAppThemeSuspended } from '@/lib/theme';
@@ -373,7 +374,7 @@ export function wallpaperFollowsTheme(cfg: TerminalConfig | undefined | null): b
 export function effectiveWallpaper(
   cfg: TerminalConfig | undefined | null,
   theme: TerminalTheme | null | undefined
-): { opacity: number; blur: number; fit: 'cover' | 'contain' | 'tile' | 'center'; dim: number } {
+): { opacity: number; blur: number; fit: TerminalThemeImageFit; dim: number; scale: number; area: 'window' | 'content' } {
   const theirs = { opacity: theme?.background_image?.opacity, blur: theme?.cortx?.blur, fit: theme?.cortx?.imageFit };
   const mine = { opacity: cfg?.wallpaperOpacity, blur: cfg?.wallpaperBlur, fit: cfg?.wallpaperFit };
   const [first, then] = wallpaperFollowsTheme(cfg) ? [theirs, mine] : [mine, theirs];
@@ -382,6 +383,9 @@ export function effectiveWallpaper(
     blur: Math.max(0, first.blur ?? then.blur ?? 0),
     fit: first.fit ?? then.fit ?? 'cover',
     dim: Math.max(0, Math.min(90, cfg?.wallpaperDim ?? 0)),
+    // Always yours: no theme sets them.
+    scale: Math.max(5, Math.min(400, cfg?.wallpaperScale ?? 100)),
+    area: cfg?.wallpaperArea === 'content' ? 'content' : 'window',
   };
 }
 

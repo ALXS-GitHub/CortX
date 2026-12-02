@@ -57,6 +57,7 @@ import type {
   TerminalCursorInactiveStyle,
   TerminalDockTheme,
   TerminalThemeSummary,
+  TerminalThemeImageFit,
   TerminalThemeWindow,
 } from '@/types';
 
@@ -99,7 +100,7 @@ function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<Ter
   return out;
 }
 type CursorStyle = NonNullable<TerminalConfig['cursorStyle']>;
-type WallpaperFit = 'cover' | 'contain' | 'tile' | 'center';
+type WallpaperFit = TerminalThemeImageFit;
 
 const EFFECT_OPTIONS: { value: WindowEffect; label: string; hint: string }[] = IS_WINDOWS
   ? [
@@ -158,7 +159,24 @@ function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
 
 const EDITING_HINT = "Editing the theme's suggestion: saved into the theme's file with Save to the theme, above.";
 
-const FIT_LABEL: Record<string, string> = { cover: 'Cover', contain: 'Contain', tile: 'Tile', center: 'Centre' };
+const FIT_LABEL: Record<string, string> = {
+  cover: 'Cover',
+  contain: 'Contain',
+  stretch: 'Stretch',
+  'fit-width': 'Fit width',
+  'fit-height': 'Fit height',
+  tile: 'Tile',
+  center: 'Centre',
+};
+const FIT_HINT: Record<string, string> = {
+  cover: 'Fills the area, cropped to keep its proportions.',
+  contain: 'Whole, as large as fits; the theme colour around.',
+  stretch: 'Fills the area exactly, its proportions not kept.',
+  'fit-width': 'As wide as the area, cropped or bordered top and bottom.',
+  'fit-height': 'As tall as the area, cropped or bordered left and right.',
+  tile: 'Repeated, at its image size below.',
+  center: 'Once, in the middle, at its image size below.',
+};
 
 function ThemeSelect({
   id,
@@ -903,12 +921,15 @@ export function TerminalThemePage() {
           k="wallpaperFit"
           id="terminal-wallpaper-fit"
           label="Fit"
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.fit ? WALLPAPER_LOCKED : undefined}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.fit ? WALLPAPER_LOCKED : FIT_HINT[shownWp.fit]}
           value={editingWp ? shownWp.fit : wallpaperLocked.fit ? wallpaper.fit : ((value.wallpaperFit as WallpaperFit | undefined) ?? 'theme')}
           options={[
             { value: 'theme', label: `The theme's (${FIT_LABEL[currentTheme?.cortx?.imageFit ?? 'cover']})` },
             { value: 'cover', label: 'Cover' },
             { value: 'contain', label: 'Contain' },
+            { value: 'stretch', label: 'Stretch' },
+            { value: 'fit-width', label: 'Fit width' },
+            { value: 'fit-height', label: 'Fit height' },
             { value: 'tile', label: 'Tile' },
             { value: 'center', label: 'Centre' },
           ]}
@@ -918,6 +939,37 @@ export function TerminalThemePage() {
               : patch({ wallpaperFit: v === 'theme' ? undefined : v })
           }
           disabled={off || (wallpaperLocked.fit && !editingWp)}
+        />
+        {(shownWp.fit === 'tile' || shownWp.fit === 'center') && (
+          <SliderField
+            k="wallpaperScale"
+            id="terminal-wallpaper-scale"
+            label="Image size"
+            hint="For Tile and Centre: 100 % is the picture at its own size on this screen (its pixels over the screen's scale). Always yours."
+            value={wallpaper.scale}
+            min={5}
+            max={400}
+            unit="%"
+            onChange={(v) => patch({ wallpaperScale: v })}
+            disabled={off}
+          />
+        )}
+        <SelectField<'window' | 'content'>
+          k="wallpaperArea"
+          id="terminal-wallpaper-area"
+          label="Area"
+          hint={
+            wallpaper.area === 'content'
+              ? 'Only the panes: the title bar and the rail keep the theme colour. Always yours.'
+              : 'The whole window, behind the title bar and the rail too. Always yours.'
+          }
+          value={wallpaper.area}
+          options={[
+            { value: 'window', label: 'Whole window (default)' },
+            { value: 'content', label: 'Panes only' },
+          ]}
+          onChange={(v) => patch({ wallpaperArea: v === 'window' ? undefined : v })}
+          disabled={off}
         />
       </Group>
 

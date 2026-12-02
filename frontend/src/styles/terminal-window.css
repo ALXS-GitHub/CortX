@@ -721,10 +721,22 @@
      colour instead of showing the desktop or a black hole. */
   background: var(--terminal-window-bg, var(--card));
 }
-.terminal-theme-layer {
+/* The wallpaper's box: the whole window, or the panes' area (Settings >
+   Wallpaper > Area; the dock is isolated so this stays under its panes). It
+   clips the blur's bleed to the area. */
+.terminal-theme-area {
   position: absolute;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.terminal-dock {
+  isolation: isolate;
+}
+.terminal-theme-layer {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
   background-position: center;
   background-repeat: no-repeat;
