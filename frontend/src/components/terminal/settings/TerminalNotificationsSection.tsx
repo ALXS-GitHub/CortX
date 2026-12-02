@@ -13,7 +13,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Textarea } from '@/components/ui/textarea';
 import { Code, SectionNote } from '@/components/settings/SettingsPrimitives';
 import { cn } from '@/lib/utils';
-import { Group, NumberField, SelectField, SettingField, SliderField, SwitchField } from './controls';
+import { Group, NumberField, SelectField, SettingField, SwitchField } from './controls';
 import {
   DEFAULT_LONG_COMMAND_SECONDS,
   NOTIFY_STYLE_OPTIONS,
@@ -30,7 +30,9 @@ import {
 } from './notificationPolicy';
 import { BELL_OPTIONS, resolveBellStyle } from './meta';
 import { useTerminalSettings } from './useTerminalSettings';
-import type { TerminalBellStyle, TerminalNotifyStyle, TerminalNotifyWhen, ToastPosition } from '@/types';
+import type { PopMaterialKind, TerminalBellStyle, TerminalNotifyStyle, TerminalNotifyWhen, ToastPosition } from '@/types';
+import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
+import { POP_KINDS, readMaterial } from '@/lib/materials';
 
 export function TerminalNotificationsSection() {
   const { terminal, patch } = useTerminalSettings();
@@ -184,17 +186,39 @@ export function TerminalNotificationsSection() {
         >
           <ToastPositionPicker value={position} onChange={(v) => patch({ agentNotifyPosition: v })} disabled={agentsOff} />
         </SettingField>
-        <SliderField
-          k="toastOpacity"
-          id="toast-opacity"
-          label="Toast opacity"
-          hint="Below 100%, what is behind a toast shows through, blurred."
-          value={terminal?.toastOpacity ?? 100}
-          min={40}
-          max={100}
-          unit="%"
-          onChange={(v) => patch({ toastOpacity: v })}
-        />
+        <SettingField
+          k={['toastMaterial', 'toastOpacity', 'toastBlur']}
+          label="Toasts"
+          hint="What a toast is made of, over what it covers. Opaque reads best over a busy wallpaper."
+          wide
+        >
+          <div className="flex w-full items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <MaterialPicker
+                label="Toasts"
+                kinds={POP_KINDS}
+                colorable={false}
+                minOpacity={40}
+                value={readMaterial({
+                  kind: terminal?.toastMaterial ?? 'blur',
+                  opacity: terminal?.toastOpacity ?? 100,
+                  blur: terminal?.toastBlur ?? 12,
+                })}
+                onChange={(m) =>
+                  patch({ toastMaterial: m.kind as PopMaterialKind, toastOpacity: Math.max(40, m.opacity), toastBlur: m.blur })
+                }
+              />
+            </div>
+            <MaterialPreview
+              material={readMaterial({
+                kind: terminal?.toastMaterial ?? 'blur',
+                opacity: terminal?.toastOpacity ?? 100,
+                blur: terminal?.toastBlur ?? 12,
+              })}
+              base="var(--popover)"
+            />
+          </div>
+        </SettingField>
       </Group>
 
       <Group group="bell">

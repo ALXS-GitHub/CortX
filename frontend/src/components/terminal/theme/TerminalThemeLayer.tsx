@@ -1,4 +1,4 @@
-import { effectiveWindowLook } from '@/lib/terminalTheme';
+import { effectiveWallpaper, effectiveWindowLook } from '@/lib/terminalTheme';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
@@ -71,15 +71,16 @@ export function TerminalThemeLayer() {
   // check below hides it until the new wallpaper is in.
   if (!theme || !imagePath || !src || src.key !== theme.key) return null;
 
-  const image = theme.background_image;
-  const opacityPct = look?.wallpaperOpacity ?? image?.opacity ?? 100;
+  // The theme's values or yours, as Wallpaper look says (`effectiveWallpaper`).
+  const wallpaper = effectiveWallpaper(look, theme);
+  const opacityPct = wallpaper.opacity;
   // The window opacity applies to the wallpaper too: at 60 % you must see
   // the desktop through the picture, not just around it.
   const windowAlpha = Math.max(0, Math.min(100, effectiveWindowLook(look, theme).opacity ?? 100)) / 100;
   const opacity = Math.max(0, Math.min(1, (opacityPct / 100) * windowAlpha));
-  const fit: Fit = look?.wallpaperFit ?? theme.cortx?.imageFit ?? 'cover';
-  const blur = Math.max(0, look?.wallpaperBlur ?? theme.cortx?.blur ?? 0);
-  const dim = Math.max(0, Math.min(90, look?.wallpaperDim ?? 0)) / 100;
+  const fit: Fit = wallpaper.fit;
+  const blur = wallpaper.blur;
+  const dim = wallpaper.dim / 100;
   const style: CSSProperties = {
     backgroundImage: `url("${src.url}")`,
     backgroundSize: fit === 'cover' ? 'cover' : fit === 'contain' ? 'contain' : 'auto',

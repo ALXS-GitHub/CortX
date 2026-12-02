@@ -1,6 +1,6 @@
-import type { ChromeMaterialKind, MaterialKind } from '../lib/materials';
+import type { ChromeMaterialKind, MaterialKind, PopMaterialKind } from '../lib/materials';
 
-export type { ChromeMaterialKind, MaterialKind };
+export type { ChromeMaterialKind, MaterialKind, PopMaterialKind };
 
 export interface Service {
   id: string;
@@ -161,6 +161,10 @@ export interface TerminalConfig {
   agentNotifyPosition?: ToastPosition;
   /** Toast opacity, 40–100 (%), default 100: below it, what is behind is blurred. */
   toastOpacity?: number;
+  /** What toasts are made of (`lib/materials.ts`). Default `blur`. */
+  toastMaterial?: PopMaterialKind;
+  /** Blur behind toasts, px. Default 12. */
+  toastBlur?: number;
   /** The agent prompt (Warp-style rich input) under a terminal running an
    *  agent. Default true. */
   agentPromptBar?: boolean;
@@ -172,6 +176,10 @@ export interface TerminalConfig {
   agentPromptColor?: string;
   /** Opacity of the agent prompt's bubble, 20–100 (%). Default 95. */
   agentPromptOpacity?: number;
+  /** What the agent prompt's bubble is made of. Default `blur`. */
+  agentPromptMaterial?: PopMaterialKind;
+  /** Blur behind the agent prompt's bubble, px. Default 8. */
+  agentPromptBlur?: number;
   /** GUI mode of an agent pane (CORT-62): the command Claude Code is
    *  started with, before its stream-json flags. Default `claude`. */
   agentGuiCommand?: string;
@@ -328,6 +336,8 @@ export interface TerminalConfig {
   themeWindowLook?: 'theme' | 'settings';
   /** Agent view surfaces: the theme's suggestions (`theme`, default) or yours only. Separate from the window look. */
   themeAgentViewLook?: 'theme' | 'settings';
+  /** Wallpaper: the theme's own values (`theme`) or yours. Unset: the theme's, unless one of yours was set before. */
+  themeWallpaperLook?: 'theme' | 'settings';
   /** Ghost-text completions from the command history (→ accepts). Default true. */
   inlineSuggestions?: boolean;
   /** Wallpaper overrides; undefined = the theme file's own values. */

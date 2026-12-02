@@ -37,6 +37,7 @@ import {
   visibleAttachments,
   type MarkerSpan,
 } from './agentPromptParts';
+import { materialCss, readMaterial } from '@/lib/materials';
 
 const PROVIDER_NAME: Record<TerminalAgentInfo['provider'], string> = {
   'claude-code': 'Claude Code',
@@ -99,6 +100,13 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
   const bubbleColor = useAppStore((s) => s.settings?.terminal?.agentPromptColor);
   const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
   const bubbleOpacity = useAppStore((s) => s.settings?.terminal?.agentPromptOpacity ?? 95);
+  const bubbleKind = useAppStore((s) => s.settings?.terminal?.agentPromptMaterial ?? 'blur');
+  const bubbleBlur = useAppStore((s) => s.settings?.terminal?.agentPromptBlur ?? 8);
+  // Settings > Agents > Agent prompt: what the bubble is made of (`lib/materials.ts`).
+  const bubble = materialCss(
+    readMaterial({ kind: bubbleKind, color: bubbleColor || null, opacity: Math.max(20, bubbleOpacity), blur: bubbleBlur }),
+    'var(--color-popover)'
+  );
   const statusBar = useAppStore((s) => s.settings?.terminal?.agentStatusBar !== false);
   const unseen = useTerminalAgentsStore((s) => s.unseen.has(terminalId));
   const phase = agentPhase(agent, unseen);
@@ -510,10 +518,11 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
       {expanded && (
         <div className="absolute inset-x-0 bottom-0 z-20 px-2 pb-1.5">
           <div
-            className="rounded-md border border-border-strong shadow-pop backdrop-blur-sm"
+            className="rounded-md border border-border-strong shadow-pop"
             style={{
-              // Settings > Agents > Agent prompt: colour and opacity.
-              background: `color-mix(in srgb, ${bubbleColor || 'var(--color-popover)'} ${Math.min(100, Math.max(20, bubbleOpacity))}%, transparent)`,
+              background: bubble?.background,
+              backdropFilter: bubble?.filter,
+              WebkitBackdropFilter: bubble?.filter,
             }}
             onMouseDown={(e) => {
               // A click on the frame (not the field) keeps the caret in it.

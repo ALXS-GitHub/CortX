@@ -24,6 +24,7 @@ import type {
   AgentViewLineHeight,
   AgentViewWidth,
   GridTileInfo,
+  PopMaterialKind,
   TerminalConfig,
 } from '@/types';
 import { AgentPhaseDot } from '../TerminalStatusGlyph';
@@ -35,9 +36,11 @@ import {
   resolveGridTileTextScale,
 } from '../gridTileInfo';
 import type { AgentPhase } from '../agentPhase';
-import { Group, SelectField, SettingField, SliderField, SwitchField } from './controls';
+import { Group, SelectField, SettingField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { AgentSurfacesSettings } from './AgentSurfacesSettings';
+import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
+import { POP_KINDS, readMaterial } from '@/lib/materials';
 import { STATUS_ITEMS, statusItemsOf } from '../agent-view/statusItems';
 
 type ColorSetting = 'agentColorWorking' | 'agentColorNeedsYou' | 'agentColorDone' | 'agentColorIdle';
@@ -298,29 +301,48 @@ export function AgentSettingsSection() {
           disabled={off || !promptBar}
           indent
         />
-        <SettingField k="agentPromptColor" label="Bubble colour" hint="Empty = the theme's." indent disabled={!promptBar}>
-          <ColorField
-            value={terminal?.agentPromptColor ?? ''}
-            onChange={(hex) => patch({ agentPromptColor: hex || undefined })}
-            clearable
-            placeholder="Theme"
-            disabled={off || !promptBar}
-            aria-label="Agent prompt bubble colour"
-            className={CONTROL_WIDTH}
-          />
+        <SettingField
+          k={['agentPromptMaterial', 'agentPromptColor', 'agentPromptOpacity', 'agentPromptBlur']}
+          label="Bubble"
+          hint="What the prompt's bubble is made of, over the terminal it covers."
+          wide
+          indent
+          disabled={!promptBar}
+        >
+          <div className="flex w-full items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <MaterialPicker
+                label="Agent prompt bubble"
+                kinds={POP_KINDS}
+                minOpacity={20}
+                value={readMaterial({
+                  kind: terminal?.agentPromptMaterial ?? 'blur',
+                  color: terminal?.agentPromptColor || null,
+                  opacity: terminal?.agentPromptOpacity ?? 95,
+                  blur: terminal?.agentPromptBlur ?? 8,
+                })}
+                onChange={(m) =>
+                  patch({
+                    agentPromptMaterial: m.kind as PopMaterialKind,
+                    agentPromptColor: m.color ?? undefined,
+                    agentPromptOpacity: Math.max(20, m.opacity),
+                    agentPromptBlur: m.blur,
+                  })
+                }
+                disabled={off || !promptBar}
+              />
+            </div>
+            <MaterialPreview
+              material={readMaterial({
+                kind: terminal?.agentPromptMaterial ?? 'blur',
+                color: terminal?.agentPromptColor || null,
+                opacity: terminal?.agentPromptOpacity ?? 95,
+                blur: terminal?.agentPromptBlur ?? 8,
+              })}
+              base="var(--popover)"
+            />
+          </div>
         </SettingField>
-        <SliderField
-          k="agentPromptOpacity"
-          id="agent-prompt-opacity"
-          label="Bubble opacity"
-          hint="How much of the terminal shows through."
-          value={terminal?.agentPromptOpacity ?? 95}
-          min={20}
-          max={100}
-          unit="%"
-          onChange={(v) => patch({ agentPromptOpacity: v })}
-          disabled={off || !promptBar}
-        />
       </Group>
 
       <Group group="grid">

@@ -324,14 +324,17 @@ Set with `cortx settings set terminal.<key> <value>`:
 | Key | What |
 |---|---|
 | `themeWindowLook` | `theme` (apply the theme's `window` suggestions, default) or `settings` |
-| `windowOpacity`, `windowEffect` | the window (20–100 %; `none` / `acrylic` / `mica` / `vibrancy`) |
+| `windowOpacity`, `windowEffect` | the window (20–100 %; `none` / `acrylic` / `mica` / `vibrancy`): shown in the app as Tinted / Blurred / Solid |
 | `chromeMaterial`, `chromeOpacity`, `chromeBlur` | title bar and rail: `clear` / `tint` / `blur` (default) / `frosted` / `solid` |
-| `themeAgentViewLook` | `theme` (apply the theme's `agentView` suggestions, default) or `settings` |
+| `themeAgentViewLook` | `theme` (apply the theme's `agentView` suggestions, default; the surfaces it styles are then locked in the app) or `settings` |
 | `agentView<Surface>Material` | `theme` / `clear` / `tint` / `blur` / `frosted` / `solid`, for `Bubble`, `Code`, `Table`, `Card`, `Composer`, `Panel` |
 | `agentView<Surface>Color`, `…Opacity`, `…Blur` | its colour (CSS), opacity (0–100), blur (px) |
-| `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | override the theme's wallpaper |
+| `themeWallpaperLook` | `theme` (the theme's wallpaper values, default) or `settings` |
+| `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | your wallpaper values (`wallpaperDim` always applies) |
+| `toastMaterial`, `toastOpacity`, `toastBlur` | toasts: `tint` / `blur` (default) / `frosted` / `solid` |
+| `agentPromptMaterial`, `agentPromptColor`, `agentPromptOpacity`, `agentPromptBlur` | the agent prompt's bubble (Ctrl+G), same materials |
 
-**Materials**: `theme` leaves the element as the theme draws it; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
+**Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
 
 ## The app's own guide
 

@@ -354,6 +354,37 @@ export function effectiveWindowLook(
   };
 }
 
+/**
+ * Whether the wallpaper takes the theme's own values. Unset, it does —
+ * unless one of yours was set before this choice existed: those kept
+ * applying then, and they still do.
+ */
+export function wallpaperFollowsTheme(cfg: TerminalConfig | undefined | null): boolean {
+  const look = cfg?.themeWallpaperLook;
+  if (look) return look === 'theme';
+  return cfg?.wallpaperOpacity == null && cfg?.wallpaperBlur == null && cfg?.wallpaperFit == null;
+}
+
+/**
+ * The wallpaper's values as they apply. Following the theme: the theme's
+ * where it has one, yours for the rest. Your settings: yours where set, the
+ * theme's for the rest. The dimming is only ever yours (no theme sets it).
+ */
+export function effectiveWallpaper(
+  cfg: TerminalConfig | undefined | null,
+  theme: TerminalTheme | null | undefined
+): { opacity: number; blur: number; fit: 'cover' | 'contain' | 'tile' | 'center'; dim: number } {
+  const theirs = { opacity: theme?.background_image?.opacity, blur: theme?.cortx?.blur, fit: theme?.cortx?.imageFit };
+  const mine = { opacity: cfg?.wallpaperOpacity, blur: cfg?.wallpaperBlur, fit: cfg?.wallpaperFit };
+  const [first, then] = wallpaperFollowsTheme(cfg) ? [theirs, mine] : [mine, theirs];
+  return {
+    opacity: first.opacity ?? then.opacity ?? 100,
+    blur: Math.max(0, first.blur ?? then.blur ?? 0),
+    fit: first.fit ?? then.fit ?? 'cover',
+    dim: Math.max(0, Math.min(90, cfg?.wallpaperDim ?? 0)),
+  };
+}
+
 /** User-level look of the window chrome (title bar + rail); see TerminalConfig. */
 export interface ChromeLook {
   /** Background alpha of the title bar and rail, 0–100 %. Default 72. */

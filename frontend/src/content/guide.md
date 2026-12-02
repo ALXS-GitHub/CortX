@@ -425,7 +425,7 @@ CortX tells you when a command or an agent is worth your attention (**Settings >
 
 - **Commands**: **Notify me when** never, **a command fails** (default), a command fails or takes long (**"Long" starts at** 10 seconds by default), or any command ends. **Never notify for these commands** lists programs to ignore (agents, editors and remote shells, whose exit code only says you closed them).
 - **Agents**: when an agent **needs you** (a question, a plan to approve, a permission) and when it is **done** (its turn ended).
-- **Delivery**: **Show it as** a toast inside CortX, a system notification, or both (default: a toast, plus a desktop notification when the window is in the background); **Only when out of sight** (nothing for the terminal or agent you are looking at); where agent toasts appear (top right by default); **Toast opacity**.
+- **Delivery**: **Show it as** a toast inside CortX, a system notification, or both (default: a toast, plus a desktop notification when the window is in the background); **Only when out of sight** (nothing for the terminal or agent you are looking at); where agent toasts appear (top right by default); what **Toasts** are made of (Tinted, Blurred by default, Frosted or Solid, with their opacity and blur).
 - **Bell**: when a program rings the bell, ignore it, **flash the pane** (default) or flash and beep.
 
 An agent toast has an **Open** button that brings its terminal to the front. Tabs also show what happened: a spinner while a command runs, a result pill for a command that finished out of sight.
@@ -441,10 +441,11 @@ The Terminal window wears its theme everywhere: title bar, rail, panes, with an 
   - **Window (suggested)**: the window opacity, backdrop effect, and title bar and rail material, opacity and blur the theme suggests. Each is optional, and none is imposed (see *Window look* below).
   - **Agent view (suggested)**: a material for any of the agent view's surfaces. Optional surface by surface, never imposed (see *Agent view look* in Settings > Agents).
 - **Cursor and selection**: cursor shape (bar by default, block, underline), blink, the cursor in an unfocused pane (outline by default), padding, selection colour.
-- **Terminal window**: **Window opacity**, **Backdrop effect** (Acrylic or Mica on Windows, Vibrancy on macOS), and what the **Title bar and rail** are made of: Transparent, Tinted, Blurred (the default), Frosted or Solid, with the opacity and blur that material uses (see *Materials* below).
-  - **Window look**: a theme may *suggest* values for these. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. A table shows, for each value, what the theme suggests, what your settings say and what applies. It concerns the window only: the agent view has its own choice.
-  - Change one of these values yourself while the theme's suggestions apply, and it becomes yours: the window switches to **My settings**, keeping the theme's other values as yours. **Use the theme's values** copies its suggestions into your settings, to start from them.
-- **Wallpaper**: opacity, blur, dimming and fit (cover, contain, tile, centre), overriding the theme's own values.
+- **Terminal window**: what the **Window** is made of over the desktop — **Tinted** (the theme colour at an opacity, the desktop sharp behind), **Blurred** (the system's blur: Acrylic or Mica on Windows, Vibrancy on macOS) or **Solid** — and what the **Title bar and rail** are made of: Transparent, Tinted, Blurred (the default), Frosted or Solid, with the opacity and blur that material uses (see *Materials* below).
+  - **Window look**: a theme may *suggest* values for these. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. Switching asks first, listing each value that changes, from → to.
+  - While the theme's suggestions apply, what it suggests is **locked** (its hint says so); what it does not suggest stays yours and editable. To change a suggested value for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the theme's suggestions into your settings, after listing what changes, with an undo.
+  - **Edit the suggestions** (in Theme's suggestions) changes what the **theme** suggests: the controls unlock on a draft, **Save to the theme** writes it into the theme's file after listing what changes, **Cancel** drops it. Your own settings are never touched; the theme's file only ever changes from there.
+- **Wallpaper**: opacity, blur, dimming and fit (cover, contain, tile, centre). **Wallpaper look** works like Window look: **Theme's suggestions** uses the theme's own wallpaper values (locked, with **Edit the suggestions** to change them in the theme's file), **My settings** yours (what you have not set takes the theme's). The dimming is always yours.
 - **Text** (**Settings > Terminal > Text**): font (pick the "Nerd Font Mono" build of a Nerd Font), size, line height, text and bold weight, letter spacing, ligatures, renderer (**Canvas** by default, **GPU**, **Browser**), minimum text contrast, screen reader support.
 
 #### Theme files
@@ -492,7 +493,7 @@ cortx:                       # all optional: what is left out is worked out from
 
 - Colours are hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` with an alpha (handy for `selection`, `border`, `tabActive`). Opacities are 0–100, blurs in px (at most 60 for a surface).
 - `details` says which side the theme is on. Set it to match the background (`darker` for a dark one): it decides how far panels and cards are lifted towards white, so the wrong side paints pale cards under light text.
-- `window` and `agentView` are **suggestions**: each user applies them or not (**Window look**, **Agent view look**), and each part is optional. A theme that sets none leaves everyone's own settings.
+- `window`, `agentView` and the wallpaper values (`background_image.opacity`, `blur`, `imageFit`) are **suggestions**: each user applies them or not (**Window look**, **Agent view look**, **Wallpaper look**), and can change them from Settings with **Edit the suggestions**, and each part is optional. A theme that sets none leaves everyone's own settings.
 - A file with a bad value is refused with a message naming it (`cortx.agentView.card.material must be …`); the theme studio and the picker's legibility report check the contrast.
 
 ### Launch configurations
@@ -554,7 +555,7 @@ While an agent runs in its TUI (Claude Code or Codex), `Ctrl+G` opens the **agen
 - Right after a send, `Esc` goes to the agent (it stops it) and a prompt still queued comes back into the field.
 - The **status bar under the terminal** names the agent, says what it is doing and shows a draft waiting to be sent; click it to open the prompt.
 
-In a pane in GUI mode, `Ctrl+G` focuses the composer instead. **Settings > Agents > Agent prompt** turns the prompt and its status bar on or off and sets the bubble's colour and opacity.
+In a pane in GUI mode, `Ctrl+G` focuses the composer instead. **Settings > Agents > Agent prompt** turns the prompt and its status bar on or off and sets what its **Bubble** is made of (Tinted, Blurred by default, Frosted or Solid, its colour, opacity and blur).
 
 ## The GUI mode
 
@@ -704,8 +705,8 @@ If Claude Code stops, the view says **Claude Code stopped** with its error outpu
 
 - **New agent**: **Opens in** (Terminal (TUI) or GUI), **TUI mode runs** (the command typed in a new terminal), **GUI mode runs** (the command CortX starts with the stream-json flags, `claude` by default), **GUI agents start in** (the permission mode: **As the command says**, **Ask**, **Accept edits**, **Plan**, **Bypass permissions**; one session can change it from its view options), **Task list in GUI mode**.
 - **Agent view**: **Background** (the terminal's theme, wallpaper and opacity, or the app's), **Font** (interface or terminal), **Size** (the whole view, 80–150 %, whatever the interface's size; the pane's zoom comes on top), **Width**, **Line spacing**, **Autocorrect when writing to an agent**, **Status bar under the composer** and what it shows.
-- **Agent view surfaces**: what each surface is made of (your messages, code, tables, cards, the composer, the side panel), each in its own card with a preview: **Theme** (as the theme draws it), **Transparent**, **Tinted**, **Blurred**, **Frosted** or **Solid**, plus its colour, opacity and blur where the material uses them (see *Materials* below).
-  - **Agent view look**: a theme may suggest a material for some surfaces. **Theme's suggestions** (the default) applies them to those surfaces, your settings to the others; **My settings** always uses yours. Separate from the window look. A surface the theme styles says **from the theme**; change it and it becomes yours, the theme's other suggestions kept. **Use the theme's values** copies them into your settings.
+- **Agent view surfaces**: what each surface is made of (your messages, code, tables, cards, the composer, the side panel), each in its own card with a preview: **Default** (CortX's own look for it, in the theme's colours), **Transparent**, **Tinted**, **Blurred**, **Frosted** or **Solid**, plus its colour, opacity and blur where the material uses them (see *Materials* below).
+  - **Agent view look**: a theme may suggest a material for some surfaces. **Theme's suggestions** (the default) applies them to those surfaces, your settings to the others; **My settings** always uses yours. Separate from the window look; switching asks first, listing what changes. A surface the theme styles says **from the theme · locked** while they apply; the others stay yours and editable. To change a styled one for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the suggestions into your settings and **All to default** puts every surface back to **Default**, both with an undo. **Edit the suggestions** (in Theme's suggestions) edits what the theme suggests, on a draft saved into its file with **Save to the theme**.
 
 ### Materials
 
@@ -713,7 +714,7 @@ One model for every see-through surface (the agent view's, the Terminal window's
 
 | Material | Background | What is behind |
 | --- | --- | --- |
-| **Theme** | as the theme draws it | as the theme draws it |
+| **Default** | CortX's own, in the theme's colours | as CortX draws it |
 | **Transparent** | none | shows as it is |
 | **Tinted** | the colour at the opacity | shows, sharp |
 | **Blurred** | the colour at the opacity | shows, blurred |

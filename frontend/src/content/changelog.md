@@ -1,13 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.0.9 — 2026-12-02
 
 ### Fixed
 
+- Theme suggestions no longer overwrite your settings: while **Window look**, **Wallpaper look** or **Agent view look** follows the theme, what the theme suggests is locked (choose **My settings** to change it; your own values are kept there), and what it does not suggest stays editable.
+- Switching between **Theme's suggestions** and **My settings** asks first, listing each value that changes (from → to), instead of a comparison table always shown; **Use the theme's values** too, with an undo.
+- The **Theme** material is now called **Default**: CortX's own look for the element, in the theme's colours (it never meant the theme's suggestions). **All to default** puts every agent view surface back to it, with an undo.
+- Agent view: a table or code block set to a material keeps the header and inner background it has by default, so **Solid** and **Default** look the same.
+- Agent view surfaces settings: the **from the theme** badge stays on one line, and the material choice is an even grid.
 - Agent view: **Send now** on a queued message sends it (it ends the running turn and starts one for it) instead of making it vanish.
 
 ### New
 
+- **Edit the suggestions** (Window, Wallpaper, Agent view, in Theme's suggestions): change what the theme suggests on a draft, then **Save to the theme** writes it into the theme's file after listing the changes. Never from My settings: the two stay apart.
+- **Wallpaper look**: the wallpaper's theme values or yours, as for the window and the agent view.
+- The **window** itself is set as a material: Tinted (desktop sharp behind), Blurred (the system's Acrylic, Mica or Vibrancy) or Solid.
+- **Toasts** and the **agent prompt bubble** (Ctrl+G) take a material too (Tinted, Blurred by default, Frosted, Solid), with their own blur.
 - Guide: the complete theme file format (every key, the `window` and `agentView` suggestions, where the themes folder is), next to *Materials*.
 - `cortx docs` (the reference for AI agents) explains how to write a theme and every look setting; `cortx docs --guide` prints the app's full guide.
 

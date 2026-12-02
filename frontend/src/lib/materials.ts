@@ -4,7 +4,8 @@
  * panel…, the Terminal window's title bar and rail), so an opacity and a blur
  * mean the same thing everywhere and only show where they have an effect:
  *
- * - **As the theme**: nothing changed — the element's own look.
+ * - **Default** (`theme`): nothing changed — CortX's own look for the
+ *   element, in the theme's colours. Not the theme's *suggestions*.
  * - **Transparent**: no background at all; what is behind shows as it is.
  * - **Tinted**: the colour at an opacity; what is behind stays sharp.
  * - **Blurred**: the colour at an opacity, what is behind blurred.
@@ -22,6 +23,9 @@
 export type MaterialKind = 'theme' | 'clear' | 'tint' | 'blur' | 'frosted' | 'solid';
 /** What the Terminal window's title bar and rail can be: no "theme" — they are the theme's own chrome. */
 export type ChromeMaterialKind = Exclude<MaterialKind, 'theme'>;
+/** What a floating surface you read (a toast, the agent prompt) can be: never transparent. */
+export type PopMaterialKind = Exclude<MaterialKind, 'theme' | 'clear'>;
+export const POP_KINDS: readonly MaterialKind[] = ['tint', 'blur', 'frosted', 'solid'];
 
 export interface Material {
   kind: MaterialKind;
@@ -42,8 +46,8 @@ export const MATERIAL_KINDS: readonly {
 }[] = [
   {
     kind: 'theme',
-    label: 'Theme',
-    hint: 'As the theme draws it.',
+    label: 'Default',
+    hint: "CortX's own look for it, in the theme's colours — nothing of yours set.",
     opacity: false,
     blur: false,
   },
@@ -122,7 +126,7 @@ function at(color: string, opacity: number): string {
 
 /**
  * The CSS of a material over an element whose own colour is `base` (a CSS
- * colour or `var(...)`). Null for "As the theme": leave the element alone.
+ * colour or `var(...)`). Null for "Default": leave the element alone.
  */
 export function materialCss(m: Material, base: string): MaterialCss | null {
   const color = m.color ?? base;

@@ -23,8 +23,10 @@
   backdrop-filter: var(--av-bubble-filter) !important;
 }
 
-/* Code: Streamdown's blocks (frame + body as one surface), inline code, and
-   the commands / diffs / outputs of the steps and permission cards. */
+/* Code: the frame of Streamdown's blocks, inline code, and the commands /
+   diffs / outputs of the steps and permission cards. The block's inner body
+   keeps Streamdown's own background (`bg-background`, see-through in the
+   Terminal window), as in the Default look. */
 .agent-view[data-av-surfaces~='code'] [data-streamdown='code-block'],
 .agent-view[data-av-surfaces~='code'] [data-streamdown='inline-code'],
 .agent-view[data-av-surfaces~='code'] .av-code {
@@ -32,18 +34,13 @@
   -webkit-backdrop-filter: var(--av-code-filter) !important;
   backdrop-filter: var(--av-code-filter) !important;
 }
-.agent-view[data-av-surfaces~='code'] [data-streamdown='code-block-body'] {
-  background-color: transparent !important;
-}
 
-/* Tables: the frame, and a header a shade apart from it. */
+/* Tables: the frame. Its header keeps Streamdown's own shade (`bg-muted/80`)
+   whatever the material, so Solid and Default render the same table. */
 .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper'] {
   background-color: var(--av-table-bg) !important;
   -webkit-backdrop-filter: var(--av-table-filter) !important;
   backdrop-filter: var(--av-table-filter) !important;
-}
-.agent-view[data-av-surfaces~='table'] [data-streamdown='table-header'] {
-  background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
 }
 
 /* Cards: to-do, plan, questions, permission requests, step details, the

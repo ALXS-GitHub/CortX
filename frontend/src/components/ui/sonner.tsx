@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useAppStore } from "@/stores/appStore"
+import { materialCss, readMaterial } from "@/lib/materials"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
@@ -19,6 +20,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
   // Opaque by default: over a conversation or a see-through window, a
   // translucent toast was hard to read. Below 100%, what shows is blurred.
   const opacity = Math.max(40, Math.min(100, useAppStore((s) => s.settings?.terminal?.toastOpacity) ?? 100))
+  // What a toast is made of (Settings > Notifications, `lib/materials.ts`):
+  // blurred by default, as before.
+  const kind = useAppStore((s) => s.settings?.terminal?.toastMaterial) ?? "blur"
+  const blur = useAppStore((s) => s.settings?.terminal?.toastBlur) ?? 12
+  const material = materialCss(readMaterial({ kind, opacity, blur }), "var(--popover)")
 
   return (
     <Sonner
@@ -33,7 +39,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": `color-mix(in oklab, var(--popover) ${opacity}%, transparent)`,
+          "--normal-bg": material?.background ?? "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border-strong)",
           "--border-radius": "var(--radius-md)",
@@ -44,8 +50,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       // controls; the other sides keep sonner's 24px.
       offset={{ top: "calc(var(--titlebar-h) + 12px)" }}
       toastOptions={{
+        style: { backdropFilter: material?.filter, WebkitBackdropFilter: material?.filter },
         classNames: {
-          toast: "cn-toast shadow-pop! font-sans! text-[13px]! backdrop-blur-md",
+          toast: "cn-toast shadow-pop! font-sans! text-[13px]!",
           description: "text-muted-foreground!",
         },
       }}

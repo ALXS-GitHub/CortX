@@ -476,6 +476,7 @@ export const TERMINAL_SETTINGS = {
   chromeBlur: { label: 'Title bar and rail blur', group: 'window', fallback: FROM_RUST },
   chromeMaterial: { label: 'Title bar and rail material', group: 'window', fallback: 'blur' },
 
+  themeWallpaperLook: { label: 'Wallpaper look', group: 'wallpaper', fallback: undefined },
   wallpaperOpacity: { label: 'Wallpaper opacity', group: 'wallpaper', fallback: undefined },
   wallpaperBlur: { label: 'Wallpaper blur', group: 'wallpaper', fallback: undefined },
   wallpaperDim: { label: 'Wallpaper dimming', group: 'wallpaper', fallback: FROM_RUST },
@@ -568,6 +569,8 @@ export const TERMINAL_SETTINGS = {
   agentNotifyOnlyWhenHidden: { label: 'Only for agents out of sight', group: 'delivery', fallback: FROM_RUST },
   agentNotifyPosition: { label: 'Agent notifications appear', group: 'delivery', fallback: FROM_RUST },
   toastOpacity: { label: 'Toast opacity', group: 'delivery', fallback: 100 },
+  toastMaterial: { label: 'Toast material', group: 'delivery', fallback: 'blur' },
+  toastBlur: { label: 'Toast blur', group: 'delivery', fallback: 12 },
 
   bell: { label: 'When a program rings the bell', group: 'bell', fallback: FROM_RUST },
 
@@ -618,6 +621,8 @@ export const TERMINAL_SETTINGS = {
   agentStatusBar: { label: 'Agent status bar', group: 'agentPrompt', fallback: FROM_RUST },
   agentPromptColor: { label: 'Agent prompt colour', group: 'agentPrompt', fallback: undefined },
   agentPromptOpacity: { label: 'Agent prompt opacity', group: 'agentPrompt', fallback: FROM_RUST },
+  agentPromptMaterial: { label: 'Agent prompt material', group: 'agentPrompt', fallback: 'blur' },
+  agentPromptBlur: { label: 'Agent prompt blur', group: 'agentPrompt', fallback: 8 },
 
   agentModeHidesTabs: { label: 'Agent mode hides the rail', group: 'grid', fallback: FROM_RUST },
   gridTilesInteractive: { label: 'Type into grid tiles', group: 'grid', fallback: FROM_RUST },

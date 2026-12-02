@@ -7,8 +7,9 @@
  * (search, live preview, Warp imports) they open. Both write the same three
  * fields (`themeDark`, `themeLight`, `themeFollowsApp`).
  */
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Minus, Palette, RectangleHorizontal, TextCursor, Underline } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/Segmented';
 import { ColorField } from '@/components/ui/ColorField';
@@ -28,6 +29,9 @@ import { Group, SelectField, SettingField, SliderField, SwitchField, NumberField
 import { useTerminalSettings } from './useTerminalSettings';
 import { INTERFACE_SIZES } from '@/lib/interfaceScale';
 import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
+import { LookChoice } from './LookChoice';
+import { lookChanges } from './lookChanges';
+import { saveThemeSuggestions } from './themeSuggestions';
 import { describeMaterial, materialKind, readMaterial, type MaterialKind } from '@/lib/materials';
 import { useTerminalThemeStore, useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { useAppStore } from '@/stores/appStore';
@@ -38,7 +42,9 @@ import {
   DEFAULT_THEME_LIGHT,
   clampOpacity,
   dockThemeMode,
+  effectiveWallpaper,
   effectiveWindowLook,
+  wallpaperFollowsTheme,
   isAppDark,
   mix,
   rgba,
@@ -53,7 +59,6 @@ import type {
   TerminalThemeSummary,
   TerminalThemeWindow,
 } from '@/types';
-import { cn } from '@/lib/utils';
 
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 const IS_MAC = /Mac/i.test(navigator.userAgent);
@@ -84,68 +89,6 @@ function chromeWords(kind: ChromeMaterialKind | null | undefined, opacity: numbe
   );
 }
 
-/**
- * What the theme suggests, what your settings say and what applies, side by
- * side: choosing between the two then shows exactly what changes.
- */
-function WindowLookTable({
-  suggested,
-  mine,
-  applied,
-}: {
-  suggested: TerminalThemeWindow | null;
-  mine: TerminalConfig;
-  applied: ReturnType<typeof effectiveWindowLook>;
-}) {
-  const rows: { label: string; theme: string | null; mine: string; applied: string }[] = [
-    {
-      label: 'Window opacity',
-      theme: suggested?.opacity != null ? `${suggested.opacity} %` : null,
-      mine: `${clampOpacity(mine.windowOpacity)} %`,
-      applied: `${clampOpacity(applied.opacity)} %`,
-    },
-    {
-      label: 'Backdrop effect',
-      theme: suggested?.effect ? EFFECT_LABEL[suggested.effect] ?? suggested.effect : null,
-      mine: EFFECT_LABEL[mine.windowEffect ?? 'none'] ?? String(mine.windowEffect),
-      applied: EFFECT_LABEL[applied.effect] ?? applied.effect,
-    },
-    {
-      label: 'Title bar and rail',
-      theme:
-        suggested && (suggested.chromeMaterial != null || suggested.chromeOpacity != null || suggested.chromeBlur != null)
-          ? chromeWords(suggested.chromeMaterial, suggested.chromeOpacity, suggested.chromeBlur)
-          : null,
-      mine: chromeWords(mine.chromeMaterial, mine.chromeOpacity, mine.chromeBlur),
-      applied: chromeWords(applied.chromeMaterial, applied.chromeOpacity, applied.chromeBlur),
-    },
-  ];
-  return (
-    <div className="px-4 pb-3">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th className="py-1 pr-3 font-medium"></th>
-            <th className="py-1 pr-3 font-medium">Theme suggests</th>
-            <th className="py-1 pr-3 font-medium">My settings</th>
-            <th className="py-1 font-medium">Applied</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.label} className="border-t border-border/60">
-              <td className="py-1.5 pr-3 text-muted-foreground">{r.label}</td>
-              <td className="py-1.5 pr-3">{r.theme ?? <span className="text-faint">—</span>}</td>
-              <td className="py-1.5 pr-3">{r.mine}</td>
-              <td className="py-1.5 font-medium">{r.applied}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 /** The window values of a look, as settings (only those it has). */
 function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<TerminalConfig> {
   const out: Partial<TerminalConfig> = { windowEffect: look.effect };
@@ -170,6 +113,52 @@ const EFFECT_OPTIONS: { value: WindowEffect; label: string; hint: string }[] = I
         { value: 'vibrancy', label: 'Vibrancy', hint: 'The macOS translucent material behind the window.' },
       ]
     : [{ value: 'none', label: 'None', hint: 'Backdrop effects are not available on this platform.' }];
+
+/** The system blur a "Blurred" window uses here (none on Linux). */
+const SYSTEM_BLUR: WindowEffect | null = IS_WINDOWS ? 'acrylic' : IS_MAC ? 'vibrancy' : null;
+const WINDOW_KINDS: readonly MaterialKind[] = SYSTEM_BLUR ? ['tint', 'blur', 'solid'] : ['tint', 'solid'];
+const WINDOW_HINTS: Partial<Record<MaterialKind, string>> = {
+  tint: 'The theme colour at an opacity: the desktop shows through, sharp.',
+  blur: IS_WINDOWS
+    ? 'The theme colour at an opacity over the desktop, blurred by Windows (Acrylic) or tinted by your wallpaper (Mica).'
+    : 'The theme colour at an opacity over the desktop, blurred by macOS (Vibrancy).',
+  solid: 'The theme colour, opaque: nothing of the desktop shows.',
+};
+
+/** The window as a material: its opacity and the system effect behind it. */
+function windowMaterial(opacity: number, effect: WindowEffect) {
+  return readMaterial({ kind: effect !== 'none' ? 'blur' : opacity >= 100 ? 'solid' : 'tint', opacity, blur: 0 });
+}
+
+/** The window in words ("Tinted, 85 %", "Acrylic, 90 %", "Solid"). */
+function windowWords(opacity: number | undefined, effect: WindowEffect): string {
+  const o = clampOpacity(opacity);
+  if (effect !== 'none') return `${EFFECT_LABEL[effect] ?? effect}, ${o} %`;
+  return o >= 100 ? 'Solid' : `Tinted, ${o} %`;
+}
+
+/** The window's look as one set of values (a draft of the theme's suggestions, or what applies). */
+interface WinValues {
+  opacity: number;
+  effect: WindowEffect;
+  chromeMaterial: ChromeMaterialKind;
+  chromeOpacity: number;
+  chromeBlur: number;
+}
+
+function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
+  return {
+    opacity: clampOpacity(look.opacity),
+    effect: look.effect,
+    chromeMaterial: look.chromeMaterial,
+    chromeOpacity: look.chromeOpacity ?? DEFAULT_CHROME_OPACITY,
+    chromeBlur: look.chromeBlur ?? DEFAULT_CHROME_BLUR,
+  };
+}
+
+const EDITING_HINT = "Editing the theme's suggestion: saved into the theme's file with Save to the theme, above.";
+
+const FIT_LABEL: Record<string, string> = { cover: 'Cover', contain: 'Contain', tile: 'Tile', center: 'Centre' };
 
 function ThemeSelect({
   id,
@@ -357,28 +346,96 @@ export function TerminalThemePage() {
   const followsThemeLook = (value.themeWindowLook ?? 'theme') === 'theme';
   const look = effectiveWindowLook(value, currentTheme);
   const opacity = clampOpacity(look.opacity);
-  const effect: WindowEffect = look.effect;
   /**
-   * A window setting you change yourself: yours from then on. While the
-   * theme's suggestions applied, the other ones it suggested are kept, now
-   * as your settings — you override one value, not the whole look.
+   * While the theme's suggestions apply, what the theme suggests is locked:
+   * changing it would have to switch to your settings and rewrite them, so
+   * nothing of yours is touched behind your back. The values it does not
+   * suggest stay yours and editable. "My settings" unlocks everything.
    */
-  const patchWindow = (change: Partial<TerminalConfig>) => {
-    if (followsThemeLook && suggestions.length > 0) {
-      patch({ ...windowValues(look), themeWindowLook: 'settings', ...change });
-    } else patch(change);
+  const locked = {
+    opacity: followsThemeLook && suggested?.opacity != null,
+    effect: followsThemeLook && !!suggested?.effect,
+    chrome:
+      followsThemeLook && (suggested?.chromeMaterial != null || suggested?.chromeOpacity != null || suggested?.chromeBlur != null),
   };
-  /** The theme's suggestions copied into your settings, to start from them. */
-  const adoptSuggestions = () => patch({ ...windowValues(look), themeWindowLook: 'settings' });
-  const effectHint = EFFECT_OPTIONS.find((o) => o.value === effect)?.hint;
-  const chromeMaterial = readMaterial({
-    kind: look.chromeMaterial,
-    opacity: look.chromeOpacity ?? DEFAULT_CHROME_OPACITY,
-    blur: look.chromeBlur ?? DEFAULT_CHROME_BLUR,
-  });
+  const LOCKED_HINT = 'Suggested by the theme, locked while Window look follows it — choose My settings to change it.';
+  const patchWindow = (change: Partial<TerminalConfig>) => patch(change);
+  /** The theme's suggestions copied into your settings (undo in the toast). */
+  const adoptSuggestions = () => {
+    const undo: Partial<TerminalConfig> = {
+      windowOpacity: value.windowOpacity,
+      windowEffect: value.windowEffect,
+      chromeMaterial: value.chromeMaterial,
+      chromeOpacity: value.chromeOpacity,
+      chromeBlur: value.chromeBlur,
+      themeWindowLook: value.themeWindowLook,
+    };
+    patch({ ...windowValues(effectiveWindowLook({ ...value, themeWindowLook: 'theme' }, currentTheme)), themeWindowLook: 'settings' });
+    toast.success("The theme's window suggestions copied into your settings", {
+      action: { label: 'Undo', onClick: () => patch(undo) },
+    });
+  };
+  // The wallpaper: the theme's values or yours (Wallpaper look), locked
+  // like the window's while the theme's apply.
+  const wallpaper = effectiveWallpaper(value, currentTheme);
+  const wallpaperFollows = wallpaperFollowsTheme(value);
+  const themeImage = currentTheme?.background_image;
+  const theirWallpaper = [
+    themeImage?.opacity != null ? `${themeImage.opacity} % opacity` : null,
+    currentTheme?.cortx?.blur != null ? `${currentTheme.cortx.blur} px blur` : null,
+    currentTheme?.cortx?.imageFit ? `${FIT_LABEL[currentTheme.cortx.imageFit].toLowerCase()} fit` : null,
+  ].filter((x): x is string => !!x);
+  const wallpaperLocked = {
+    opacity: wallpaperFollows && themeImage?.opacity != null,
+    blur: wallpaperFollows && currentTheme?.cortx?.blur != null,
+    fit: wallpaperFollows && !!currentTheme?.cortx?.imageFit,
+  };
+  // Editing the theme's wallpaper values (from "Theme's suggestions" only).
+  const [wpDraft, setWpDraft] = useState<{ key: string; opacity: number; blur: number; fit: WallpaperFit } | null>(null);
+  const editingWp = wallpaperFollows && !!wpDraft && wpDraft.key === currentTheme?.key;
+  const shownWp = editingWp && wpDraft ? wpDraft : wallpaper;
+  const WALLPAPER_LOCKED = 'Set by the theme, locked while Wallpaper look follows it — choose My settings to change it.';
+  const adoptWallpaper = () => {
+    const undo: Partial<TerminalConfig> = {
+      wallpaperOpacity: value.wallpaperOpacity,
+      wallpaperBlur: value.wallpaperBlur,
+      wallpaperFit: value.wallpaperFit,
+      themeWallpaperLook: value.themeWallpaperLook,
+    };
+    patch({
+      ...(themeImage?.opacity != null ? { wallpaperOpacity: themeImage.opacity } : {}),
+      ...(currentTheme?.cortx?.blur != null ? { wallpaperBlur: currentTheme.cortx.blur } : {}),
+      ...(currentTheme?.cortx?.imageFit ? { wallpaperFit: currentTheme.cortx.imageFit } : {}),
+      themeWallpaperLook: 'settings',
+    });
+    toast.success("The theme's wallpaper values copied into your settings", { action: { label: 'Undo', onClick: () => patch(undo) } });
+  };
+  // Editing the theme's window suggestions (from "Theme's suggestions"
+  // only): a draft shown in the controls, written to the theme on Save.
+  const [winDraft, setWinDraft] = useState<(WinValues & { key: string }) | null>(null);
+  const editingWin = followsThemeLook && !!winDraft && winDraft.key === currentTheme?.key;
+  const shownWin: WinValues = editingWin && winDraft ? winDraft : shownWinOf(look);
+  const shownChrome = readMaterial({ kind: shownWin.chromeMaterial, opacity: shownWin.chromeOpacity, blur: shownWin.chromeBlur });
+  const applyWin = (change: Partial<TerminalConfig>) => {
+    if (editingWin) {
+      setWinDraft((d: (WinValues & { key: string }) | null) =>
+        d
+          ? {
+              ...d,
+              opacity: change.windowOpacity ?? d.opacity,
+              effect: change.windowEffect ?? d.effect,
+              chromeMaterial: change.chromeMaterial ?? d.chromeMaterial,
+              chromeOpacity: change.chromeOpacity ?? d.chromeOpacity,
+              chromeBlur: change.chromeBlur ?? d.chromeBlur,
+            }
+          : d
+      );
+    } else patchWindow(change);
+  };
   const previewKey =
     follows && !dark ? value.themeLight?.trim() || DEFAULT_THEME_LIGHT : value.themeDark?.trim() || DEFAULT_THEME_DARK;
-  const previewTheme = useMemo(() => themes.find((t) => t.key === previewKey) ?? null, [themes, previewKey]);
+  // A lookup in a short list: no memo (the React compiler keeps this component).
+  const previewTheme = themes.find((t) => t.key === previewKey) ?? null;
 
   return (
     <>
@@ -533,7 +590,7 @@ export function TerminalThemePage() {
               <>
                 {currentTheme?.name ?? 'This theme'} suggests: {suggestions.join(', ')}.{' '}
                 {followsThemeLook
-                  ? 'They apply below; change one and it becomes yours, the others kept. Only the window: the agent view has its own choice (Settings › Agents).'
+                  ? 'Applied, and locked below; what it does not suggest stays yours. Choose My settings to change them — your own values are kept there.'
                   : 'Your settings apply below.'}
               </>
             ) : (
@@ -541,62 +598,171 @@ export function TerminalThemePage() {
             )
           }
         >
-          <div className={cn('flex flex-wrap items-center gap-2', off && 'pointer-events-none opacity-50')}>
-            <Segmented<'theme' | 'settings'>
-              size="sm"
-              value={followsThemeLook ? 'theme' : 'settings'}
-              onChange={(v) => patch({ themeWindowLook: v })}
-              options={[
-                { value: 'theme', label: "Theme's suggestions" },
-                { value: 'settings', label: 'My settings' },
-              ]}
-            />
-            {suggestions.length > 0 && !followsThemeLook && (
-              <Button variant="ghost" size="xs" onClick={adoptSuggestions} title="Copy the theme's suggestions into your settings">
-                Use the theme's values
-              </Button>
-            )}
-          </div>
+          <LookChoice
+            what="the window"
+            follows={followsThemeLook}
+            disabled={off}
+            onFollow={(v) => patch({ themeWindowLook: v ? 'theme' : 'settings' })}
+            switchChanges={(toTheme) => {
+              const now = look;
+              const next = effectiveWindowLook({ ...value, themeWindowLook: toTheme ? 'theme' : 'settings' }, currentTheme);
+              return lookChanges([
+                { label: 'Window', from: windowWords(now.opacity, now.effect), to: windowWords(next.opacity, next.effect) },
+                {
+                  label: 'Title bar and rail',
+                  from: chromeWords(now.chromeMaterial, now.chromeOpacity, now.chromeBlur),
+                  to: chromeWords(next.chromeMaterial, next.chromeOpacity, next.chromeBlur),
+                },
+              ]);
+            }}
+            adopt={
+              suggestions.length > 0 && !followsThemeLook
+                ? {
+                    changes: () => {
+                      const theirs = effectiveWindowLook({ ...value, themeWindowLook: 'theme' }, currentTheme);
+                      return lookChanges([
+                        {
+                          label: 'Window',
+                          from: windowWords(value.windowOpacity, value.windowEffect ?? 'none'),
+                          to: windowWords(theirs.opacity, theirs.effect),
+                        },
+                        {
+                          label: 'Title bar and rail',
+                          from: chromeWords(value.chromeMaterial, value.chromeOpacity, value.chromeBlur),
+                          to: chromeWords(theirs.chromeMaterial, theirs.chromeOpacity, theirs.chromeBlur),
+                        },
+                      ]);
+                    },
+                    run: adoptSuggestions,
+                  }
+                : null
+            }
+            suggestions={
+              currentTheme
+                ? {
+                    theme: currentTheme.name,
+                    editing: editingWin,
+                    start: () => setWinDraft({ key: currentTheme.key, ...shownWinOf(look) }),
+                    cancel: () => setWinDraft(null),
+                    changes: () => {
+                      if (!winDraft) return [];
+                      return lookChanges([
+                        {
+                          label: 'Window',
+                          from:
+                            suggested?.opacity != null || suggested?.effect
+                              ? windowWords(suggested?.opacity ?? 100, suggested?.effect ?? 'none')
+                              : 'Not suggested',
+                          to: windowWords(winDraft.opacity, winDraft.effect),
+                        },
+                        {
+                          label: 'Title bar and rail',
+                          from:
+                            suggested && (suggested.chromeMaterial || suggested.chromeOpacity != null || suggested.chromeBlur != null)
+                              ? chromeWords(suggested.chromeMaterial, suggested.chromeOpacity, suggested.chromeBlur)
+                              : 'Not suggested',
+                          to: chromeWords(winDraft.chromeMaterial, winDraft.chromeOpacity, winDraft.chromeBlur),
+                        },
+                      ]);
+                    },
+                    save: async () => {
+                      if (!winDraft) return;
+                      const d = winDraft;
+                      await saveThemeSuggestions(currentTheme.key, (t) => ({
+                        ...t,
+                        cortx: {
+                          ...(t.cortx ?? {}),
+                          window: {
+                            opacity: clampOpacity(d.opacity),
+                            effect: d.effect,
+                            chromeMaterial: d.chromeMaterial,
+                            chromeOpacity: d.chromeOpacity,
+                            chromeBlur: d.chromeBlur,
+                          },
+                        },
+                      }));
+                      setWinDraft(null);
+                    },
+                  }
+                : null
+            }
+          />
         </SettingField>
-        {suggestions.length > 0 && <WindowLookTable suggested={suggested} mine={value} applied={look} />}
-        <SliderField
-          k="windowOpacity"
-          id="terminal-window-opacity"
-          label="Window opacity"
-          hint="Below 100 % the desktop shows through the theme colour."
-          value={opacity}
-          min={20}
-          max={100}
-          unit="%"
-          onChange={(v) => patchWindow({ windowOpacity: clampOpacity(v) })}
-          disabled={off}
-        />
-        <SettingField k="windowEffect" label="Backdrop effect" htmlFor="terminal-window-effect" hint={effectHint}>
-          <Select value={effect} onValueChange={(v) => patchWindow({ windowEffect: v as WindowEffect })} disabled={off}>
-            <SelectTrigger id="terminal-window-effect" className={CONTROL_WIDTH}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EFFECT_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-              {!EFFECT_OPTIONS.some((o) => o.value === effect) && (
-                <SelectItem value={effect}>
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <Minus className="size-3" /> {effect} (other platform)
-                  </span>
-                </SelectItem>
-              )}
-            </SelectContent>
-          </Select>
+        <SettingField
+          k={['windowOpacity', 'windowEffect']}
+          label="Window"
+          wide
+          hint={
+            editingWin
+              ? EDITING_HINT
+              : locked.opacity || locked.effect
+                ? LOCKED_HINT
+                : 'What the window itself is made of, over the desktop. Its blur is the system\'s (no slider): Transparent is not offered, a window cannot vanish.'
+          }
+        >
+          <div className="flex w-full items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <MaterialPicker
+                label="Window"
+                kinds={WINDOW_KINDS}
+                hints={WINDOW_HINTS}
+                colorable={false}
+                blurControl={false}
+                minOpacity={20}
+                value={windowMaterial(shownWin.opacity, shownWin.effect)}
+                onChange={(m) => {
+                  const soft = (o: number) => clampOpacity(o >= 100 ? 85 : o);
+                  if (m.kind === 'solid') applyWin({ windowOpacity: 100, windowEffect: 'none' });
+                  else if (m.kind === 'tint') applyWin({ windowOpacity: soft(m.opacity), windowEffect: 'none' });
+                  else
+                    applyWin({
+                      windowOpacity: shownWin.effect === 'none' ? soft(m.opacity) : clampOpacity(m.opacity),
+                      windowEffect: shownWin.effect !== 'none' ? shownWin.effect : (SYSTEM_BLUR ?? 'none'),
+                    });
+                }}
+                disabled={off || ((locked.opacity || locked.effect) && !editingWin)}
+              >
+                {shownWin.effect !== 'none' && EFFECT_OPTIONS.length > 2 && (
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="w-14 shrink-0 text-muted-foreground">Effect</span>
+                    <Select value={shownWin.effect} onValueChange={(v) => applyWin({ windowEffect: v as WindowEffect })}>
+                      <SelectTrigger className="h-7 w-40 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {EFFECT_OPTIONS.filter((o) => o.value !== 'none').map((o) => (
+                          <SelectItem key={o.value} value={o.value}>
+                            {o.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {shownWin.effect !== 'none' && !EFFECT_OPTIONS.some((o) => o.value === shownWin.effect) && (
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Minus className="size-3" /> {shownWin.effect}: an effect of another platform, none here.
+                  </p>
+                )}
+              </MaterialPicker>
+            </div>
+            <MaterialPreview
+              material={windowMaterial(shownWin.opacity, shownWin.effect)}
+              base="var(--terminal-window-solid, var(--card))"
+            />
+          </div>
         </SettingField>
         <SettingField
           k={['chromeMaterial', 'chromeOpacity', 'chromeBlur']}
           label="Title bar and rail"
           wide
-          hint="What the title bar and the sessions rail are made of, in the theme's chrome colour (Theme Studio › More colours)."
+          hint={
+            editingWin
+              ? EDITING_HINT
+              : locked.chrome
+                ? LOCKED_HINT
+                : "What the title bar and the sessions rail are made of, in the theme's chrome colour (Theme Studio › More colours)."
+          }
         >
           <div className="flex w-full items-start gap-3">
             <div className="min-w-0 flex-1">
@@ -604,48 +770,128 @@ export function TerminalThemePage() {
                 label="Title bar and rail"
                 kinds={CHROME_KINDS}
                 colorable={false}
-                value={chromeMaterial}
-                onChange={(m) =>
-                  patchWindow({ chromeMaterial: m.kind as ChromeMaterialKind, chromeOpacity: m.opacity, chromeBlur: m.blur })
-                }
-                disabled={off}
+                value={shownChrome}
+                onChange={(m) => applyWin({ chromeMaterial: m.kind as ChromeMaterialKind, chromeOpacity: m.opacity, chromeBlur: m.blur })}
+                disabled={off || (locked.chrome && !editingWin)}
               />
             </div>
-            <MaterialPreview material={chromeMaterial} base="var(--card)" />
+            <MaterialPreview material={shownChrome} base="var(--card)" />
           </div>
         </SettingField>
       </Group>
 
       <Group group="wallpaper">
+        <SettingField
+          k="themeWallpaperLook"
+          label="Wallpaper look"
+          hint={
+            !currentTheme?.background_image
+              ? `${currentTheme?.name ?? 'This theme'} has no wallpaper: these settings wait for one that has.`
+              : theirWallpaper.length > 0
+                ? `${currentTheme.name} sets: ${theirWallpaper.join(', ')}. ${
+                    wallpaperFollows
+                      ? 'Applied, and locked below; the dimming stays yours. Choose My settings to change them — your own values are kept there.'
+                      : 'Your settings apply below; what you have not set takes the theme\'s.'
+                  }`
+                : `${currentTheme.name} sets no wallpaper values: yours apply.`
+          }
+        >
+          <LookChoice
+            what="the wallpaper"
+            follows={wallpaperFollows}
+            disabled={off}
+            onFollow={(v) => patch({ themeWallpaperLook: v ? 'theme' : 'settings' })}
+            switchChanges={(toTheme) => {
+              const next = effectiveWallpaper({ ...value, themeWallpaperLook: toTheme ? 'theme' : 'settings' }, currentTheme);
+              return lookChanges([
+                { label: 'Opacity', from: `${wallpaper.opacity} %`, to: `${next.opacity} %` },
+                { label: 'Blur', from: `${wallpaper.blur} px`, to: `${next.blur} px` },
+                { label: 'Fit', from: FIT_LABEL[wallpaper.fit], to: FIT_LABEL[next.fit] },
+              ]);
+            }}
+            adopt={
+              theirWallpaper.length > 0 && !wallpaperFollows
+                ? {
+                    changes: () => {
+                      const theirs = effectiveWallpaper({ ...value, themeWallpaperLook: 'theme' }, currentTheme);
+                      return lookChanges([
+                        { label: 'Opacity', from: `${wallpaper.opacity} %`, to: `${theirs.opacity} %` },
+                        { label: 'Blur', from: `${wallpaper.blur} px`, to: `${theirs.blur} px` },
+                        { label: 'Fit', from: FIT_LABEL[wallpaper.fit], to: FIT_LABEL[theirs.fit] },
+                      ]);
+                    },
+                    run: adoptWallpaper,
+                  }
+                : null
+            }
+            suggestions={
+              currentTheme?.background_image
+                ? {
+                    theme: currentTheme.name,
+                    editing: editingWp,
+                    start: () => setWpDraft({ key: currentTheme.key, opacity: wallpaper.opacity, blur: wallpaper.blur, fit: wallpaper.fit }),
+                    cancel: () => setWpDraft(null),
+                    changes: () => {
+                      if (!wpDraft) return [];
+                      const img = currentTheme.background_image;
+                      return lookChanges([
+                        { label: 'Opacity', from: img?.opacity != null ? `${img.opacity} %` : 'Not set', to: `${wpDraft.opacity} %` },
+                        {
+                          label: 'Blur',
+                          from: currentTheme.cortx?.blur != null ? `${currentTheme.cortx.blur} px` : 'Not set',
+                          to: `${wpDraft.blur} px`,
+                        },
+                        {
+                          label: 'Fit',
+                          from: currentTheme.cortx?.imageFit ? FIT_LABEL[currentTheme.cortx.imageFit] : 'Not set',
+                          to: FIT_LABEL[wpDraft.fit],
+                        },
+                      ]);
+                    },
+                    save: async () => {
+                      if (!wpDraft) return;
+                      const d = wpDraft;
+                      await saveThemeSuggestions(currentTheme.key, (t) => ({
+                        ...t,
+                        background_image: t.background_image ? { ...t.background_image, opacity: d.opacity } : t.background_image,
+                        cortx: { ...(t.cortx ?? {}), blur: d.blur, imageFit: d.fit },
+                      }));
+                      setWpDraft(null);
+                    },
+                  }
+                : null
+            }
+          />
+        </SettingField>
         <SliderField
           k="wallpaperOpacity"
           id="terminal-wallpaper-opacity"
           label="Opacity"
-          hint={themeValueHint(value.wallpaperOpacity)}
-          value={value.wallpaperOpacity ?? 100}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.opacity ? WALLPAPER_LOCKED : themeValueHint(value.wallpaperOpacity)}
+          value={shownWp.opacity}
           min={0}
           max={100}
           unit="%"
-          onChange={(v) => patch({ wallpaperOpacity: v })}
-          disabled={off}
+          onChange={(v) => (editingWp ? setWpDraft((d) => (d ? { ...d, opacity: v } : d)) : patch({ wallpaperOpacity: v }))}
+          disabled={off || (wallpaperLocked.opacity && !editingWp)}
         />
         <SliderField
           k="wallpaperBlur"
           id="terminal-wallpaper-blur"
           label="Blur"
-          hint={themeValueHint(value.wallpaperBlur)}
-          value={value.wallpaperBlur ?? 0}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.blur ? WALLPAPER_LOCKED : themeValueHint(value.wallpaperBlur)}
+          value={shownWp.blur}
           min={0}
           max={40}
           unit="px"
-          onChange={(v) => patch({ wallpaperBlur: v })}
-          disabled={off}
+          onChange={(v) => (editingWp ? setWpDraft((d) => (d ? { ...d, blur: v } : d)) : patch({ wallpaperBlur: v }))}
+          disabled={off || (wallpaperLocked.blur && !editingWp)}
         />
         <SliderField
           k="wallpaperDim"
           id="terminal-wallpaper-dim"
           label="Dimming"
-          hint="Tones the picture down with the theme colour."
+          hint="Tones the picture down with the theme colour. Always yours: no theme sets it."
           value={value.wallpaperDim ?? 0}
           min={0}
           max={90}
@@ -657,16 +903,21 @@ export function TerminalThemePage() {
           k="wallpaperFit"
           id="terminal-wallpaper-fit"
           label="Fit"
-          value={(value.wallpaperFit as WallpaperFit | undefined) ?? 'theme'}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.fit ? WALLPAPER_LOCKED : undefined}
+          value={editingWp ? shownWp.fit : wallpaperLocked.fit ? wallpaper.fit : ((value.wallpaperFit as WallpaperFit | undefined) ?? 'theme')}
           options={[
-            { value: 'theme', label: "The theme's (default)" },
+            { value: 'theme', label: `The theme's (${FIT_LABEL[currentTheme?.cortx?.imageFit ?? 'cover']})` },
             { value: 'cover', label: 'Cover' },
             { value: 'contain', label: 'Contain' },
             { value: 'tile', label: 'Tile' },
             { value: 'center', label: 'Centre' },
           ]}
-          onChange={(v) => patch({ wallpaperFit: v === 'theme' ? undefined : v })}
-          disabled={off}
+          onChange={(v) =>
+            editingWp
+              ? setWpDraft((d) => (d ? { ...d, fit: v === 'theme' ? (currentTheme?.cortx?.imageFit ?? 'cover') : v } : d))
+              : patch({ wallpaperFit: v === 'theme' ? undefined : v })
+          }
+          disabled={off || (wallpaperLocked.fit && !editingWp)}
         />
       </Group>
 

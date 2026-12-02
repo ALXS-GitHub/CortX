@@ -476,6 +476,13 @@ pub struct TerminalConfig {
     /// behind. None = 100. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub toast_opacity: Option<u8>,
+    /// What toasts are made of (`tint`, `blur`, `frosted`, `solid`; see
+    /// `lib/materials.ts`). None = `blur`, as before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toast_material: Option<String>,
+    /// Blur behind toasts, px (Blurred / Frosted). None = 12. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toast_blur: Option<u8>,
     /// What "New agent" types in the new terminal (`claude`, an alias such as
     /// `cc`, `codex`…). Typed as you would, then Enter — nothing else is sent.
     #[serde(default = "default_agent_launch_command")]
@@ -497,6 +504,13 @@ pub struct TerminalConfig {
     /// reads this.
     #[serde(default = "default_agent_prompt_opacity")]
     pub agent_prompt_opacity: u8,
+    /// What the agent prompt's bubble is made of (`tint`, `blur`, `frosted`,
+    /// `solid`). None = `blur`, as before. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_prompt_material: Option<String>,
+    /// Blur behind the agent prompt's bubble, px. None = 8. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_prompt_blur: Option<u8>,
     /// GUI mode of an agent pane (ticket CORT-62): the command CortX starts
     /// Claude Code with, before its stream-json flags (`claude`, or an alias
     /// shim such as `cc`). None = `claude`. Only the frontend reads this.
@@ -786,6 +800,11 @@ pub struct TerminalConfig {
     /// the window look. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme_agent_view_look: Option<String>,
+    /// Wallpaper look: `theme` uses the theme's own wallpaper values
+    /// (opacity, blur, fit) where it has them; `settings` yours. None: `theme`
+    /// unless you set one of them before this choice existed. Frontend only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_wallpaper_look: Option<String>,
     /// Ghost-text completions from the command history (→ to accept). When
     /// on, `cortx init` turns PSReadLine's own prediction off so only one
     /// suggestion shows.
@@ -1543,11 +1562,15 @@ impl Default for TerminalConfig {
             agent_notify_only_when_hidden: true,
             agent_notify_position: ToastPosition::default(),
             toast_opacity: None,
+            toast_material: None,
+            toast_blur: None,
             agent_launch_command: default_agent_launch_command(),
             agent_prompt_bar: true,
             agent_status_bar: true,
             agent_prompt_color: None,
             agent_prompt_opacity: default_agent_prompt_opacity(),
+            agent_prompt_material: None,
+            agent_prompt_blur: None,
             agent_gui_command: None,
             agent_default_mode: None,
             agent_view_background: None,
@@ -1613,6 +1636,7 @@ impl Default for TerminalConfig {
             padding: default_terminal_padding(),
             theme_window_look: None,
             theme_agent_view_look: None,
+            theme_wallpaper_look: None,
             window_opacity: default_window_opacity(),
             interface_size: None,
             window_effect: WindowEffect::default(),

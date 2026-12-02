@@ -8,7 +8,7 @@
  * Used for the agent view's surfaces and the Terminal window's title bar and
  * rail; any other see-through surface should take it too.
  */
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Input } from '@/components/ui/input';
 import { ColorField } from '@/components/ui/ColorField';
 import { MATERIAL_KINDS, materialCss, materialKind, type Material, type MaterialKind } from '@/lib/materials';
@@ -123,6 +123,10 @@ export function MaterialPicker({
   disabled,
   label,
   hideKinds = false,
+  minOpacity = 0,
+  blurControl = true,
+  hints,
+  children,
 }: {
   value: Material;
   onChange: (m: Material) => void;
@@ -136,6 +140,14 @@ export function MaterialPicker({
   label: string;
   /** Only the values (the material is chosen elsewhere). */
   hideKinds?: boolean;
+  /** The lowest opacity allowed (a window cannot vanish: 20). */
+  minOpacity?: number;
+  /** A blur slider for Blurred / Frosted (false: the blur is the system's). */
+  blurControl?: boolean;
+  /** What a material means here, when it differs from the general hint. */
+  hints?: Partial<Record<MaterialKind, string>>;
+  /** More controls under the values (a system effect to pick…). */
+  children?: ReactNode;
 }) {
   const offered = MATERIAL_KINDS.filter((k) => !kinds || kinds.includes(k.kind));
   const kind = materialKind(value.kind);
@@ -156,7 +168,7 @@ export function MaterialPicker({
                   type="button"
                   role="radio"
                   aria-checked={active}
-                  title={k.hint}
+                  title={hints?.[k.kind] ?? k.hint}
                   onClick={() => set({ kind: k.kind })}
                   className={cn(
                     'h-7 truncate rounded-[calc(var(--rad-sm)-2px)] px-1.5 font-medium transition-colors',
@@ -170,10 +182,10 @@ export function MaterialPicker({
               );
             })}
           </div>
-          <p className="text-xs text-muted-foreground">{kind.hint}</p>
+          <p className="text-xs text-muted-foreground">{hints?.[kind.kind] ?? kind.hint}</p>
         </>
       )}
-      {(showColor || kind.opacity || kind.blur) && (
+      {(showColor || kind.opacity || (kind.blur && blurControl) || children) && (
         <div className="space-y-1.5">
           {showColor && (
             <div className="flex items-center gap-2 text-xs">
@@ -189,9 +201,19 @@ export function MaterialPicker({
             </div>
           )}
           {kind.opacity && (
-            <MiniSlider label="Opacity" value={value.opacity} min={0} max={100} unit="%" onChange={(v) => set({ opacity: v })} />
+            <MiniSlider
+              label="Opacity"
+              value={Math.max(minOpacity, value.opacity)}
+              min={minOpacity}
+              max={100}
+              unit="%"
+              onChange={(v) => set({ opacity: v })}
+            />
           )}
-          {kind.blur && <MiniSlider label="Blur" value={value.blur} min={0} max={maxBlur} unit="px" onChange={(v) => set({ blur: v })} />}
+          {kind.blur && blurControl && (
+            <MiniSlider label="Blur" value={value.blur} min={0} max={maxBlur} unit="px" onChange={(v) => set({ blur: v })} />
+          )}
+          {children}
         </div>
       )}
     </div>
