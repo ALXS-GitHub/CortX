@@ -254,6 +254,21 @@ test('a cancelled queued prompt leaves; a result lists the prompts its turn read
   assert.equal([s.queue, s.messages.map((m) => m.uuid)], [[], ['b']]);
 });
 
+test('send now: renamed before the cancel, the cancel report spares it, its start shows it', () => {
+  // What Claude Code sends (checked on the real CLI): the cancel's report
+  // comes before its answer, then the resent prompt is queued and started.
+  const q = { uuid: 'fresh', text: '2+2?', images: [], content: [] };
+  let s = withQueuedPrompt(withUserPrompt(initialState(), 'story', [], 0, 'u0'), q);
+  s = fold(s, { type: 'command_lifecycle', command_uuid: 'old', state: 'cancelled' });
+  assert.equal(s.queue.map((x) => x.uuid), ['fresh']);
+  s = fold(s, { type: 'command_lifecycle', command_uuid: 'fresh', state: 'queued' });
+  s = fold(s, { type: 'command_lifecycle', command_uuid: 'fresh', state: 'started' });
+  assert.equal([s.messages.map((m) => m.uuid), s.queue], [['u0', 'fresh'], []]);
+  // Its echo then is not shown twice.
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'fresh', message: { role: 'user', content: [{ type: 'text', text: '2+2?' }] } });
+  assert.equal(s.messages.filter((m) => m.role === 'user').length, 2);
+});
+
 test('a prompt says who typed it, and how urgent it is', () => {
   assert.equal(userMessage([{ type: 'text', text: 'hi' }], 's', { uuid: 'u', priority: 'now' }), {
     type: 'user',

@@ -527,18 +527,35 @@ export async function takeBackQueued(key: string, uuid: string): Promise<string 
   return queued.text;
 }
 
-/** Send a queued prompt now: taken out of the queue, sent again with priority `now`. */
+/**
+ * Send a queued prompt now: taken out of Claude Code's queue, sent again with
+ * priority `now`, which ends the running turn and starts one for it.
+ *
+ * The entry takes its new uuid *before* the cancel: Claude Code reports the
+ * cancel (`command_lifecycle: cancelled`) ahead of its answer to it, and that
+ * report removes a queued prompt — under its old uuid, it took the prompt
+ * with it, and the resent one then matched nothing: the message vanished.
+ * Under the new uuid it stays shown as queued until the agent starts it.
+ */
 export async function sendQueuedNow(key: string, uuid: string) {
   const pane = useAgentGuiStore.getState().panes[key];
   const queued = pane?.state.queue.find((q) => q.uuid === uuid);
   if (!pane || !queued) return;
-  const answer = await sendControl(key, 'cancel_async_message', { message_uuid: uuid });
-  if ((answer.response as { cancelled?: unknown } | undefined)?.cancelled !== true) return; // already read
   const fresh = crypto.randomUUID();
-  patchState(key, (s) => ({ ...s, queue: s.queue.map((q) => (q.uuid === uuid ? { ...q, uuid: fresh } : q)) }));
-  await agentGuiSend(key, userMessage(queued.content, pane.state.sessionId, { uuid: fresh, priority: 'now' })).catch((error) =>
-    toast.error('The prompt could not be sent', { description: String(error) })
-  );
+  const rename = (from: string, to: string) =>
+    patchState(key, (s) => ({ ...s, queue: s.queue.map((q) => (q.uuid === from ? { ...q, uuid: to } : q)) }));
+  rename(uuid, fresh);
+  const answer = await sendControl(key, 'cancel_async_message', { message_uuid: uuid });
+  if ((answer.response as { cancelled?: unknown } | undefined)?.cancelled !== true) {
+    // Too late: the agent read it already, under its first uuid.
+    rename(fresh, uuid);
+    return;
+  }
+  const sessionId = useAgentGuiStore.getState().panes[key]?.state.sessionId ?? pane.state.sessionId;
+  await agentGuiSend(key, userMessage(queued.content, sessionId, { uuid: fresh, priority: 'now' })).catch((error) => {
+    patchState(key, (s) => ({ ...s, queue: s.queue.filter((q) => q.uuid !== fresh) }));
+    toast.error('The prompt could not be sent', { description: String(error) });
+  });
 }
 
 /** Files matching what follows an `@` (Claude Code's own fuzzy search, as its TUI shows). */
