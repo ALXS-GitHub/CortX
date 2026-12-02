@@ -74,9 +74,11 @@ export function AgentSurfacesSettings() {
         hint={
           suggested.length > 0 ? (
             <>
-              {themeName} suggests:{' '}
-              {suggested.map(({ s, m }) => `${s.label.toLowerCase()} ${describeMaterial(m).toLowerCase()}`).join('; ')}.{' '}
-              {follows ? 'Applied below; change one and it becomes yours, the others kept.' : 'Not applied: your settings below.'}
+              {themeName} suggests a look for{' '}
+              {suggested.length === SURFACES.length ? 'every surface' : suggested.map(({ s }) => s.label.toLowerCase()).join(', ')}.{' '}
+              {follows
+                ? 'Applied: those cards say “from the theme”. Change one and it becomes yours, the others kept.'
+                : 'Not applied: your settings below.'}
             </>
           ) : (
             `${themeName} suggests nothing for the agent view: your settings apply. Separate from the window look.`
@@ -113,14 +115,28 @@ export function AgentSurfacesSettings() {
             <div key={s.id} className="rounded-lg border border-border bg-surface-subtle p-3">
               <div className="mb-2.5 flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-sm font-medium">
-                    <MarkedLabel k={keysOf(s)}>{s.label}</MarkedLabel>
-                    {from === 'theme' && (
-                      <span className="rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium text-accent-text">
-                        from the theme
-                      </span>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium">
+                    {/* Applied from the theme, your own values for it are not
+                        used: their marker and reset would point at nothing
+                        you can see, so the badge stands alone. */}
+                    {from === 'theme' ? (
+                      <>
+                        <span className="whitespace-nowrap">{s.label}</span>
+                        <span
+                          className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-accent-text"
+                          title="The theme suggests this look and Agent view look follows the theme. Change it to make it yours."
+                        >
+                          from the theme
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="whitespace-nowrap">
+                          <MarkedLabel k={keysOf(s)}>{s.label}</MarkedLabel>
+                        </span>
+                        <ResetSetting k={keysOf(s)} />
+                      </>
                     )}
-                    <ResetSetting k={keysOf(s)} className="ml-auto" />
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{s.hint}</p>
                   <p className="mt-1 text-[11px] text-faint">

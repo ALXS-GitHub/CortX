@@ -11,7 +11,6 @@
 import type { CSSProperties } from 'react';
 import { Input } from '@/components/ui/input';
 import { ColorField } from '@/components/ui/ColorField';
-import { Segmented } from '@/components/ui/Segmented';
 import { MATERIAL_KINDS, materialCss, materialKind, type Material, type MaterialKind } from '@/lib/materials';
 import { cn } from '@/lib/utils';
 
@@ -146,17 +145,31 @@ export function MaterialPicker({
     <div className={cn('space-y-2', disabled && 'pointer-events-none opacity-50')}>
       {!hideKinds && (
         <>
-          <Segmented<MaterialKind>
-            size="sm"
-            className="flex-wrap"
-            value={value.kind}
-            onChange={(k) => set({ kind: k })}
-            options={offered.map((k) => ({
-              value: k.kind,
-              label: k.label,
-              title: k.hint,
-            }))}
-          />
+          {/* A regular grid, not a wrapping pill row: six choices in
+              two even rows read as one control at any card width. */}
+          <div role="radiogroup" aria-label={`${label} material`} className="grid grid-cols-3 gap-1 rounded-sm bg-muted p-1 text-xs">
+            {offered.map((k) => {
+              const active = k.kind === value.kind;
+              return (
+                <button
+                  key={k.kind}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  title={k.hint}
+                  onClick={() => set({ kind: k.kind })}
+                  className={cn(
+                    'h-7 truncate rounded-[calc(var(--rad-sm)-2px)] px-1.5 font-medium transition-colors',
+                    active
+                      ? 'bg-[var(--tab-active-bg)] text-[var(--tab-active-fg)] shadow-[var(--tab-active-shadow)]'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {k.label}
+                </button>
+              );
+            })}
+          </div>
           <p className="text-xs text-muted-foreground">{kind.hint}</p>
         </>
       )}
