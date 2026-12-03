@@ -70,6 +70,7 @@ import { attachLinkHover } from './agentLinkHover';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
+import { McpAppsContext } from './turnActions';
 import { AgentSideArea } from './AgentSideArea';
 import { toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
@@ -276,6 +277,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useEffect(() => {
     if (active) composerRef.current?.focus();
   }, [active]);
+  // MCP tools with their own interface (MCP Apps), drawn under their steps.
+  const mcpApps = state?.mcpApps;
+  const mcpAppsValue = useMemo(() => ({ paneKey: terminalId, apps: mcpApps ?? {} }), [terminalId, mcpApps]);
   // Find in the conversation (Ctrl+F in a GUI pane: `openFindInActiveTerminal`).
   const [finding, setFinding] = useState(false);
   useEffect(() => {
@@ -563,7 +567,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   )}
                   <TurnActionsContext.Provider value={turnActions}>
                     <RunningTasksContext.Provider value={runningByTool}>
-                      <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                      <McpAppsContext.Provider value={mcpAppsValue}>
+                        <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                      </McpAppsContext.Provider>
                     </RunningTasksContext.Provider>
                   </TurnActionsContext.Provider>
                   {(state?.queue ?? []).map((q) => (

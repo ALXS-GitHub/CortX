@@ -1409,7 +1409,16 @@ export type AgentPart =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string }
   | { type: 'tool-call'; toolId: string; name: string; input: unknown }
-  | { type: 'tool-result'; toolId: string; name?: string; output: string; isError: boolean; images?: AgentImage[] }
+  | {
+      type: 'tool-result';
+      toolId: string;
+      name?: string;
+      output: string;
+      isError: boolean;
+      images?: AgentImage[];
+      /** An MCP tool's `structuredContent` (live sessions only), for its MCP App. */
+      structured?: unknown;
+    }
   | { type: 'attachment'; description: string }
   | { type: 'image'; mediaType: string; data: string };
 

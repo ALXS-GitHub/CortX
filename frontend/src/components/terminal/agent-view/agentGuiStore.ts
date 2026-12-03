@@ -56,6 +56,7 @@ import {
   type PermissionRequest,
 } from './streamJson';
 import { knownModels, rememberModels } from './modelCache';
+import { mcpAppsOf } from './mcpApps';
 
 export type PaneAgentStatus = 'idle' | 'starting' | 'running' | 'exited';
 
@@ -337,6 +338,8 @@ export async function startPaneAgent(key: string): Promise<boolean> {
     const running = after?.status === 'running';
     if (after?.state.initialized) rememberModels(after.state.models);
     if (running) void refreshPaneStatus(key);
+    // Which MCP tools bring their own interface (MCP Apps).
+    if (running) void loadPaneMcp(key).catch(() => {});
     return running;
   } catch (error) {
     store.patch(key, (p) => ({ ...p, status: 'exited', generation: null, error: String(error) }));
@@ -792,7 +795,13 @@ export async function loadPaneMcp(key: string): Promise<McpServerInfo[]> {
   if (!(await ensureRunning(key))) return [];
   const answer = await sendControl(key, 'mcp_status', {});
   const servers = parseMcpStatus(answer.response);
-  patchState(key, (s) => ({ ...s, info: { ...s.info, mcpServers: servers.map((m) => ({ name: m.name, status: m.status })) } }));
+  // The tools with their own interface (MCP Apps), from the same answer.
+  const mcpApps = mcpAppsOf(answer.response);
+  patchState(key, (s) => ({
+    ...s,
+    mcpApps,
+    info: { ...s.info, mcpServers: servers.map((m) => ({ name: m.name, status: m.status })) },
+  }));
   return servers;
 }
 

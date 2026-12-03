@@ -27,6 +27,7 @@
  * and a resumed one's history the same way.
  */
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
+import type { McpApp } from './mcpApps.ts';
 
 type Json = Record<string, unknown>;
 
@@ -64,6 +65,8 @@ export interface StreamingMessage {
 }
 
 export interface GuiAgentState {
+  /** MCP tools with their own interface (MCP Apps), by full tool name (`mcpApps.ts`). */
+  mcpApps: Record<string, McpApp>;
   sessionId: string | null;
   model: string | null;
   permissionMode: string | null;
@@ -480,6 +483,7 @@ export interface SessionInfo {
 
 export function initialState(): GuiAgentState {
   return {
+    mcpApps: {},
     sessionId: null,
     model: null,
     permissionMode: null,
@@ -796,7 +800,13 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       // filled a bubble, and took the uuid of the prompt under way.)
       const synthetic = message.isSynthetic === true;
       // Their images stay (one Claude Code attached, an `@image.png` you named).
-      const parts = partsOf(msg.content, 'user').filter((p) => !synthetic || p.type === 'tool-result' || p.type === 'image');
+      let parts = partsOf(msg.content, 'user').filter((p) => !synthetic || p.type === 'tool-result' || p.type === 'image');
+      // An MCP tool's structured result rides beside its text
+      // (`tool_use_result.structuredContent`): kept for its MCP App.
+      const structured = obj(message.tool_use_result)?.structuredContent;
+      if (structured !== undefined && parts.filter((p) => p.type === 'tool-result').length === 1) {
+        parts = parts.map((p) => (p.type === 'tool-result' ? { ...p, structured } : p));
+      }
       if (parent) return state;
       if (parts.length === 0) return state;
       // A tool result ends the sub-agent it belonged to.

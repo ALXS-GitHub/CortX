@@ -6,6 +6,7 @@
 import { createContext } from 'react';
 import type { BackgroundTask } from './streamJson';
 import type { RewindMode } from './rewind';
+import type { McpApp } from './mcpApps';
 
 export interface TurnActions {
   copy: (text: string) => void;
@@ -44,3 +45,9 @@ export const SubagentOpenerContext = createContext<((ref: SubagentRef) => void) 
 export function agentIdOf(output: string | undefined): string | null {
   return output ? (/agentId:\s*([\w-]+)/.exec(output)?.[1] ?? null) : null;
 }
+
+/**
+ * The MCP tools of this pane that bring their own interface (MCP Apps,
+ * `mcpApps.ts`), by full tool name, and the pane they run in.
+ */
+export const McpAppsContext = createContext<{ paneKey: string; apps: Record<string, McpApp> } | null>(null);

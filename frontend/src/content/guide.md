@@ -568,6 +568,8 @@ The GUI mode is a conversation view of a Claude Code session: your messages in b
 
 It uses the same `claude` program as the terminal, signed in with your account: see the *FAQ*.
 
+**MCP Apps**: an MCP tool that brings its own interface (a chart, a form, a map…) shows it under its step, in a sandboxed frame (no access to CortX; no network but what the app declares). When the app wants to run one of its tools or open a link, CortX asks you first; a message it wants to send goes into the composer for you to send or not. In a resumed conversation, **Show … app** loads it (this starts the session).
+
 **Export**: the view options (the sliders button of the header) **Copy as Markdown** or **Save as Markdown…** the conversation — your prompts and the answers in full, each step in one line.
 
 **Find** (`Ctrl+F`, as in a terminal): a bar over the conversation highlights every match and the current one; `Enter` / `Shift+Enter` go through them, `Esc` closes.

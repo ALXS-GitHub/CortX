@@ -51,7 +51,10 @@ import { useAppStore } from '@/stores/appStore';
 import { resolveLinkPath } from './agentLinkHover';
 import { openPageLink } from '@/lib/terminalLinks';
 import { toast } from 'sonner';
-import { agentIdOf, RunningTasksContext, SubagentOpenerContext, TurnActionsContext } from './turnActions';
+import { agentIdOf, McpAppsContext, RunningTasksContext, SubagentOpenerContext, TurnActionsContext } from './turnActions';
+import { McpAppFrame } from './McpAppFrame';
+import type { McpApp } from './mcpApps';
+import { useAgentGuiStore } from './agentGuiStore';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -684,6 +687,9 @@ function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step;
   const Icon = CATEGORY_ICON[label.category];
   const stats = editStats(step.call);
   const error = step.result?.isError ?? false;
+  // An MCP tool with its own interface (MCP App).
+  const mcp = useContext(McpAppsContext);
+  const mcpApp = mcp?.apps[step.call.name];
   return (
     <div className="text-sm">
       <button
@@ -722,9 +728,33 @@ function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step;
           className="mt-1.5 mb-1 ml-5"
         />
       )}
+      {mcpApp && mcp && <McpAppStep paneKey={mcp.paneKey} app={mcpApp} step={step} />}
       {open && <StepDetail step={step} />}
     </div>
   );
+}
+
+/**
+ * A step whose MCP tool brings its own interface: drawn under it. Only a
+ * running session loads it (reading the resource asks Claude Code); in a
+ * resumed transcript the app waits for a click, which starts the session.
+ */
+function McpAppStep({ paneKey, app, step }: { paneKey: string; app: McpApp; step: Step }) {
+  const running = useAgentGuiStore((s) => s.panes[paneKey]?.status === 'running');
+  const [wanted, setWanted] = useState(false);
+  if (!running && !wanted) {
+    return (
+      <button
+        type="button"
+        onClick={() => setWanted(true)}
+        className="mt-1 ml-5 inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+        title="Its interface (MCP App) — this starts the session"
+      >
+        Show {app.tool}'s app
+      </button>
+    );
+  }
+  return <McpAppFrame paneKey={paneKey} app={app} call={step.call} result={step.result} />;
 }
 
 function StepDetail({ step }: { step: Step }) {

@@ -4,6 +4,7 @@
 
 ### New
 
+- Agent view: **MCP Apps** — an MCP tool's own interface (SEP-1865) shows under its step, sandboxed; its tool calls and links are asked first, its messages go into the composer.
 - CLI: **`cortx theme`** — `list`, `get`, `set` (`--mode dark|light|both`), `import` (a file or a folder) and `path`; in `cortx docs` too.
 - Agent view: **export the conversation** as Markdown (view options › Copy as Markdown / Save as Markdown…): your prompts and the answers in full, each step in one line.
 - Agent view: **find in the conversation** with `Ctrl+F` — every match highlighted, the count, `Enter` / `Shift+Enter`, `Esc`.
