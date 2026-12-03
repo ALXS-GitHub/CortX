@@ -5,12 +5,13 @@
  * them and locks what they set, "My settings" uses yours — as for the window
  * and the agent view.
  */
-import { X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
 import { SectionNote } from '@/components/settings/SettingsPrimitives';
-import { describeMaterial, type Material } from '@/lib/materials';
+import { describeMaterial, readMaterial, type Material } from '@/lib/materials';
 import { TAB_COLORS } from '@/lib/theme';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import type { TerminalConfig } from '@/types';
@@ -21,11 +22,44 @@ import { LookChoice } from './LookChoice';
 import { lookChanges } from './lookChanges';
 import type { TerminalSettingKey } from './terminalDefaults';
 import { useTerminalSettings } from './useTerminalSettings';
+import { saveThemeSuggestions } from './themeSuggestions';
+import type { TabSurfaceId } from '../tabSurfaces';
 
 function words(m: Material): string {
   if (m.kind === 'theme') return 'Default';
   const w = describeMaterial(m);
   return m.color && m.kind !== 'clear' ? `${w}, ${m.color}` : w;
+}
+
+/** A + that adds a colour picked with the system's picker (on its `change`). */
+function AddColor({ onAdd }: { onAdd: (hex: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const addRef = useRef(onAdd);
+  useEffect(() => {
+    addRef.current = onAdd;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onChange = () => addRef.current(el.value.toLowerCase());
+    el.addEventListener('change', onChange);
+    return () => el.removeEventListener('change', onChange);
+  }, []);
+  return (
+    <label
+      className="grid size-5 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-faint hover:text-foreground"
+      title="Add a colour"
+    >
+      <Plus className="size-3" />
+      <input ref={ref} type="color" className="sr-only" defaultValue="#0d9488" aria-label="Add a tab colour" />
+    </label>
+  );
+}
+
+interface TabsDraft {
+  key: string;
+  surfaces: Record<TabSurfaceId, Material>;
+  palette: string[];
 }
 
 export function TabLookSettings() {
@@ -40,6 +74,11 @@ export function TabLookSettings() {
   const suggested = TAB_SURFACES.filter((s) => suggestedMaterial(suggestions, s));
   const themeName = theme?.name ?? 'This theme';
   const suggestsAnything = suggested.length > 0 || (themePalette?.length ?? 0) > 0;
+
+  // Editing the theme's tab suggestions (from "Theme's suggestions" only):
+  // a draft, written into the theme's file on Save.
+  const [draft, setDraft] = useState<TabsDraft | null>(null);
+  const editing = follows && !!draft && draft.key === theme?.key;
 
   const asLook = (toTheme: boolean) => ({ ...cfg, [TABS_LOOK_KEY]: toTheme ? 'theme' : 'settings' });
   const removeCustom = (c: string) => patch({ tabCustomColors: custom.filter((x) => x !== c) });
@@ -104,19 +143,78 @@ export function TabLookSettings() {
                 }
               : null
           }
+          suggestions={
+            theme
+              ? {
+                  theme: theme.name,
+                  editing,
+                  start: () =>
+                    setDraft({
+                      key: theme.key,
+                      surfaces: Object.fromEntries(
+                        TAB_SURFACES.map((sf) => [sf.id, suggestedMaterial(suggestions, sf) ?? readMaterial({ kind: 'theme' }, { opacity: sf.defaultOpacity })])
+                      ) as Record<TabSurfaceId, Material>,
+                      palette: [...(themePalette ?? [])],
+                    }),
+                  cancel: () => setDraft(null),
+                  changes: () =>
+                    draft
+                      ? lookChanges([
+                          ...TAB_SURFACES.map((sf) => {
+                            const sug = suggestedMaterial(suggestions, sf);
+                            const next = draft.surfaces[sf.id];
+                            return {
+                              label: sf.label,
+                              from: sug && sug.kind !== 'theme' ? words(sug) : 'Not suggested',
+                              to: next.kind === 'theme' ? 'Not suggested' : words(next),
+                            };
+                          }),
+                          {
+                            label: 'Tab colours',
+                            from: themePalette?.length ? themePalette.join(' ') : "CortX's",
+                            to: draft.palette.length ? draft.palette.join(' ') : "CortX's",
+                          },
+                        ])
+                      : [],
+                  save: async () => {
+                    if (!draft) return;
+                    const d = draft;
+                    const surface = (m: Material) =>
+                      m.kind === 'theme' ? null : { material: m.kind, color: m.color, opacity: m.opacity, blur: m.blur };
+                    await saveThemeSuggestions(theme.key, (t) => ({
+                      ...t,
+                      cortx: {
+                        ...(t.cortx ?? {}),
+                        tabs: { current: surface(d.surfaces.current), other: surface(d.surfaces.other), palette: d.palette },
+                      },
+                    }));
+                    setDraft(null);
+                  },
+                }
+              : null
+          }
         />
       </SettingField>
 
       <div className="grid gap-3 px-1 py-2 lg:grid-cols-2">
         {TAB_SURFACES.map((s) => {
-          const { material, from } = effectiveSurface(cfg, s, suggestions, TABS_LOOK_KEY);
+          const applied = effectiveSurface(cfg, s, suggestions, TABS_LOOK_KEY);
+          const material = editing && draft ? draft.surfaces[s.id] : applied.material;
+          const from = editing ? 'editing' : applied.from;
           const keys = [s.materialKey, s.colorKey, s.opacityKey, s.blurKey] as TerminalSettingKey[];
           return (
             <div key={s.id} className="rounded-lg border border-border bg-surface-subtle p-3">
               <div className="mb-2.5 flex items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm font-medium">
-                    {from === 'theme' ? (
+                    {from === 'editing' ? (
+                      <>
+                        <span className="whitespace-nowrap">{s.label}</span>
+                        <span className="shrink-0 rounded-full bg-st-progress/15 px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-st-progress">
+                          theme's suggestion · editing
+                        </span>
+                      </>
+                    ) : from === 'theme' ? (
                       <>
                         <span className="whitespace-nowrap">{s.label}</span>
                         <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-accent-text">
@@ -142,7 +240,11 @@ export function TabLookSettings() {
               <MaterialPicker
                 label={s.label}
                 value={material}
-                onChange={(m) => patch(surfacePatch(s, m) as Partial<TerminalConfig>)}
+                onChange={(m) =>
+                  editing
+                    ? setDraft((d) => (d ? { ...d, surfaces: { ...d.surfaces, [s.id]: m } } : d))
+                    : patch(surfacePatch(s, m) as Partial<TerminalConfig>)
+                }
                 disabled={off || from === 'theme'}
               />
             </div>
@@ -158,6 +260,24 @@ export function TabLookSettings() {
           fromTheme ? `${themeName}'s palette` : "CortX's palette"
         }, then the colours you added there with +.`}
       >
+        {editing && draft ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs text-st-progress">The theme's palette, editing:</span>
+            {draft.palette.map((c, i) => (
+              <button
+                key={`${c}-${i}`}
+                type="button"
+                onClick={() => setDraft((d) => (d ? { ...d, palette: d.palette.filter((_, j) => j !== i) } : d))}
+                className="size-5 rounded-full border border-border"
+                style={{ backgroundColor: c }}
+                title={`${c} — click to remove`}
+                aria-label={`Remove ${c}`}
+              />
+            ))}
+            <AddColor onAdd={(hex) => setDraft((d) => (d ? { ...d, palette: [...d.palette, hex] } : d))} />
+            {draft.palette.length === 0 && <span className="text-xs text-faint">Empty: CortX's palette.</span>}
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center gap-1.5">
           {colors.map((c) => {
             const mine = custom.includes(c.value);
@@ -188,6 +308,7 @@ export function TabLookSettings() {
             </Button>
           )}
         </div>
+        )}
       </SettingField>
       <SectionNote>
         A tab you coloured keeps its colour, whatever the materials. A theme sets its palette under{' '}
