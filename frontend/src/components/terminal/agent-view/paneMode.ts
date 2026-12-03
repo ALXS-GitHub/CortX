@@ -181,3 +181,6 @@ export const AGENT_VIEW_FOCUS_EVENT = 'cortx:agent-view-focus';
 export function focusAgentView(terminalId: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_FOCUS_EVENT, { detail: { terminalId } }));
 }
+
+/** Event the agent view of one terminal answers (`detail.terminalId`): open its find bar. */
+export const AGENT_VIEW_FIND_EVENT = 'cortx:agent-view-find';

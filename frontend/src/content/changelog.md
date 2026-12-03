@@ -4,6 +4,9 @@
 
 ### New
 
+- Agent view: **find in the conversation** with `Ctrl+F` — every match highlighted, the count, `Enter` / `Shift+Enter`, `Esc`.
+- Composer: what CortX writes itself (a suggestion taken, a recalled prompt, a command, a mention, an image pill erased, dictated words) is undone and redone with `Ctrl+Z` / `Ctrl+Y` like typing.
+- Tab look: **Edit the suggestions**, as for the window and the agent view.
 - **Tab look** (Settings › Tabs): what the current tab and the other tabs are made of, each a material with its colour, opacity and blur; a theme can suggest them (`cortx.tabs`, Theme Studio › Tabs), applied or not with **Tabs look**.
 - Tab colours: a theme can set the palette a tab's menu offers (`cortx.tabs.palette`; else CortX's), and **+** in the menu picks any colour, kept among yours (listed in Tab look).
 - Agent view: **copy on select**, as in the terminal — text selected in the conversation goes to the clipboard on release.

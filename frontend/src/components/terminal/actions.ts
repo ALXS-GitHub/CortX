@@ -17,7 +17,7 @@ import {
 } from '@/lib/terminalSessions';
 import { useTerminalAgentsStore } from './agentsStore';
 import { attachToAgentPrompt, isEditorOpen, toggleAgentPrompt } from './agentPrompt';
-import { focusAgentView, isGuiPane, toggleAgentView } from './agent-view/paneMode';
+import { AGENT_VIEW_FIND_EVENT, focusAgentView, isGuiPane, toggleAgentView } from './agent-view/paneMode';
 import { adjustAgentViewZoom, resetAgentViewZoom } from './agent-view/agentViewZoom';
 import { ensurePaneAgent, startPaneAgent, useAgentGuiStore } from './agent-view/agentGuiStore';
 import { openInExplorer, showMainWindow, writeTerminal } from '@/lib/tauri';
@@ -1114,6 +1114,11 @@ export const useFindStore = create<FindState>((set) => ({
 export function openFindInActiveTerminal(): boolean {
   const terminalId = activeTerminalId();
   if (!terminalId) return false;
+  // A pane in GUI mode searches its conversation, not the shell under it.
+  if (isGuiPane(terminalId)) {
+    window.dispatchEvent(new CustomEvent(AGENT_VIEW_FIND_EVENT, { detail: { terminalId } }));
+    return true;
+  }
   useFindStore.getState().openFind(terminalId);
   return true;
 }

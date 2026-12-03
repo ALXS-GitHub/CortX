@@ -24,7 +24,8 @@ import type { AgentViewLineHeight, AgentViewWidth } from '@/types';
 import { useAppStore } from '@/stores/appStore';
 import { comboLabelFor } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
-import { AGENT_VIEW_FOCUS_EVENT, closeGuiToShell } from './paneMode';
+import { AGENT_VIEW_FIND_EVENT, AGENT_VIEW_FOCUS_EVENT, closeGuiToShell } from './paneMode';
+import { ConversationFind } from './ConversationFind';
 import { AgentViewComposer, type AgentViewComposerHandle } from './AgentViewComposer';
 import { PermissionCard } from './AgentViewPrompt';
 import { ConversationTurns } from './ConversationTurns';
@@ -271,6 +272,15 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useEffect(() => {
     if (active) composerRef.current?.focus();
   }, [active]);
+  // Find in the conversation (Ctrl+F in a GUI pane: `openFindInActiveTerminal`).
+  const [finding, setFinding] = useState(false);
+  useEffect(() => {
+    const onFind = (e: Event) => {
+      if ((e as CustomEvent).detail?.terminalId === terminalId) setFinding(true);
+    };
+    window.addEventListener(AGENT_VIEW_FIND_EVENT, onFind);
+    return () => window.removeEventListener(AGENT_VIEW_FIND_EVENT, onFind);
+  }, [terminalId]);
   // Copy on select, as in the terminal (Settings > Terminal: Copy on
   // select): text selected in the conversation goes to the clipboard when
   // the mouse is released — only for a selection this gesture made (a drag,
@@ -517,6 +527,15 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           </div>
 
           <div className="relative flex min-h-0 flex-1" style={zoom !== 1 ? { zoom } : undefined}>
+            {finding && (
+              <ConversationFind
+                scrollerRef={scrollRef}
+                onClose={() => {
+                  setFinding(false);
+                  composerRef.current?.focus();
+                }}
+              />
+            )}
             <div className="flex min-w-0 flex-1 flex-col">
               <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto">
                 <div className={cn('mx-auto flex w-full flex-col gap-6 px-5 pt-6 pb-4', column)}>

@@ -82,3 +82,13 @@
 .agent-view[data-av-frosted~='panel'] .av-panel {
   box-shadow: var(--av-panel-shadow);
 }
+
+/* Find in the conversation (`agent-view/ConversationFind.tsx`). */
+::highlight(cortx-find) {
+  background-color: color-mix(in srgb, #facc15 38%, transparent);
+  color: inherit;
+}
+::highlight(cortx-find-current) {
+  background-color: #f59e0b;
+  color: #111;
+}
