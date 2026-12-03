@@ -82,6 +82,9 @@ export const SURFACES: readonly SurfaceDef[] = [
   def('panel', 'Panel', 'Side panel', 'The session panel on the right.', 'var(--card)', 40, 'tinted 40 %, lightly blurred'),
 ];
 
+/** The shade inline code starts from (Streamdown's `bg-muted`). */
+export const INLINE_CODE_TOKEN = 'var(--muted)';
+
 /** The one blur every surface shared before materials (px). */
 export const LEGACY_BLUR_KEY = 'agentViewSurfaceBlur';
 
@@ -226,6 +229,14 @@ export function surfaceStyle(cfg: Config, suggestions?: SurfaceSuggestions): Sur
     if (!css) continue;
     vars[`--av-${s.id}-bg`] = css.background;
     vars[`--av-${s.id}-filter`] = css.filter;
+    // Inline code sits on the page, not in a frame: from the frame's colour
+    // (the page's own, about) it would vanish. It keeps its own shade — the
+    // theme's `--muted`, as in the Default look — unless you chose a colour.
+    if (s.id === 'code') {
+      const inline = materialCss(m, INLINE_CODE_TOKEN)!;
+      vars['--av-code-inline-bg'] = inline.background;
+      vars['--av-code-inline-filter'] = inline.filter;
+    }
     on.push(s.id);
     if (m.kind === 'frosted') {
       vars[`--av-${s.id}-shadow`] = css.shadow;

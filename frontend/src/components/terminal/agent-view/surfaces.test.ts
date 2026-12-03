@@ -137,6 +137,16 @@ test('clamped values', () => {
   assert.equal(surfaceMaterial({ agentViewCodeOpacity: 'x' }, code).opacity, 100);
 });
 
+test('inline code keeps its own shade, or the colour you chose', () => {
+  const solid = surfaceStyle({ agentViewCodeMaterial: 'solid' }).vars;
+  assert.equal(solid['--av-code-bg'], 'var(--sidebar)');
+  assert.equal(solid['--av-code-inline-bg'], 'var(--muted)');
+  const coloured = surfaceStyle({ agentViewCodeMaterial: 'solid', agentViewCodeColor: '#123456' }).vars;
+  assert.equal(coloured['--av-code-inline-bg'], '#123456');
+  assert.equal(surfaceStyle({ agentViewCodeMaterial: 'blur', agentViewCodeBlur: 6 }).vars['--av-code-inline-filter'], 'blur(6px)');
+  assert.equal(surfaceStyle({ agentViewBubbleMaterial: 'solid' }).vars['--av-code-inline-bg'], undefined);
+});
+
 if (failures.length > 0) {
   console.error(`${failures.length} failed, ${passed} passed\n\n${failures.join('\n\n')}`);
   throw new Error(`${failures.length} test(s) failed`);

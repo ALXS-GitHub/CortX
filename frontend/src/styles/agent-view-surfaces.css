@@ -23,16 +23,22 @@
   backdrop-filter: var(--av-bubble-filter) !important;
 }
 
-/* Code: the frame of Streamdown's blocks, inline code, and the commands /
-   diffs / outputs of the steps and permission cards. The block's inner body
-   keeps Streamdown's own background (`bg-background`, see-through in the
-   Terminal window), as in the Default look. */
+/* Code: the frame of Streamdown's blocks and the commands / diffs / outputs
+   of the steps and permission cards. The block's inner body keeps
+   Streamdown's own background (`bg-background`, see-through in the Terminal
+   window), as in the Default look. */
 .agent-view[data-av-surfaces~='code'] [data-streamdown='code-block'],
-.agent-view[data-av-surfaces~='code'] [data-streamdown='inline-code'],
 .agent-view[data-av-surfaces~='code'] .av-code {
   background-color: var(--av-code-bg) !important;
   -webkit-backdrop-filter: var(--av-code-filter) !important;
   backdrop-filter: var(--av-code-filter) !important;
+}
+/* Inline code: the same material from its own shade (`--muted`), so it
+   stays visible on the page. */
+.agent-view[data-av-surfaces~='code'] [data-streamdown='inline-code'] {
+  background-color: var(--av-code-inline-bg) !important;
+  -webkit-backdrop-filter: var(--av-code-inline-filter) !important;
+  backdrop-filter: var(--av-code-inline-filter) !important;
 }
 
 /* Tables: the frame. Its header keeps Streamdown's own shade (`bg-muted/80`)
@@ -67,7 +73,7 @@
 .agent-view[data-av-frosted~='bubble'] .av-bubble {
   box-shadow: var(--av-bubble-shadow);
 }
-.agent-view[data-av-frosted~='code'] :is([data-streamdown='code-block'], .av-code) {
+.agent-view[data-av-frosted~='code'] :is([data-streamdown='code-block'], [data-streamdown='inline-code'], .av-code) {
   box-shadow: var(--av-code-shadow);
 }
 .agent-view[data-av-frosted~='table'] [data-streamdown='table-wrapper'] {
