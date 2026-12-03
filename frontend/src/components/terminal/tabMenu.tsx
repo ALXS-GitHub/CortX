@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   AppWindow,
   Check,
   Columns2,
   Copy,
   CopyPlus,
+  Plus,
   ExternalLink,
   FolderMinus,
   FolderOpen,
@@ -37,6 +38,9 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import type { LeafNode, TerminalTab } from '@/lib/terminalLayout';
 import { comboLabelFor } from '@/lib/keybindings';
 import { TAB_COLORS } from '@/lib/theme';
+import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
+import { tabPalette } from './tabSurfaces';
+import { patchTerminalSettings } from './settings/useTerminalSettings';
 import { cn } from '@/lib/utils';
 import { FREE_WORKSPACE_ID } from '@/lib/terminalLayout';
 import {
@@ -65,8 +69,52 @@ import { revealAgentSession } from '@/lib/tauri';
  * `useTabMenu.ts`.
  */
 
-/** Colour swatches of the context menu (theme accent presets, or none). */
+/**
+ * Colour swatches of the context menu: none, the palette (the theme's when it
+ * has one and the tabs look follows it, else CortX's — `tabSurfaces.ts`), the
+ * colours you added, and a + that picks any colour (the system's picker) and
+ * keeps it among yours.
+ */
 export function ColorRow({ current, onPick }: { current: string | null; onPick: (color: string | null) => void }) {
+  const cfg = useAppStore((s) => s.settings?.terminal) as unknown as Record<string, unknown> | undefined;
+  const themePalette = useCurrentTerminalTheme()?.cortx?.tabs?.palette;
+  const { colors, custom } = tabPalette(cfg, themePalette, TAB_COLORS);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  // The picker's `change` (when it closes), not React's onChange, which is
+  // `input` — fired for every colour crossed while dragging.
+  const addRef = useRef<(hex: string) => void>(() => {});
+  useEffect(() => {
+    const el = pickerRef.current;
+    if (!el) return;
+    const onChange = () => addRef.current(el.value);
+    el.addEventListener('change', onChange);
+    return () => el.removeEventListener('change', onChange);
+  }, []);
+  const addCustom = (hex: string) => {
+    const value = hex.toLowerCase();
+    if (!colors.some((c) => c.value.toLowerCase() === value)) {
+      void patchTerminalSettings({ tabCustomColors: [...custom, value].slice(-12) });
+    }
+    onPick(value);
+  };
+  useEffect(() => {
+    addRef.current = addCustom;
+  });
+  const swatch = (value: string, name: string) => (
+    <button
+      key={value}
+      type="button"
+      onClick={() => onPick(value)}
+      title={name}
+      aria-label={name}
+      className={cn(
+        'size-4 rounded-full transition-transform hover:scale-110',
+        current?.toLowerCase() === value.toLowerCase() && 'ring-2 ring-ring/60 ring-offset-1 ring-offset-background'
+      )}
+      style={{ backgroundColor: value }}
+    />
+  );
+  const isCustomCurrent = !!current && !colors.some((c) => c.value.toLowerCase() === current.toLowerCase());
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5">
       <button
@@ -81,20 +129,25 @@ export function ColorRow({ current, onPick }: { current: string | null; onPick: 
       >
         <X className="size-2.5" />
       </button>
-      {TAB_COLORS.map((c) => (
-        <button
-          key={c.value}
-          type="button"
-          onClick={() => onPick(c.value)}
-          title={c.name}
-          aria-label={c.name}
-          className={cn(
-            'size-4 rounded-full transition-transform hover:scale-110',
-            current === c.value && 'ring-2 ring-ring/60 ring-offset-1 ring-offset-background'
-          )}
-          style={{ backgroundColor: c.value }}
-        />
-      ))}
+      {colors.map((c) => swatch(c.value, c.name))}
+      {isCustomCurrent && current && swatch(current, current)}
+      <button
+        type="button"
+        onClick={() => pickerRef.current?.click()}
+        title="Another colour…"
+        aria-label="Pick another colour"
+        className="grid size-4 place-items-center rounded-full border border-dashed border-border-strong text-faint transition-colors hover:border-foreground hover:text-foreground"
+      >
+        <Plus className="size-2.5" />
+      </button>
+      <input
+        ref={pickerRef}
+        type="color"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        defaultValue={current ?? '#0d9488'}
+      />
     </div>
   );
 }

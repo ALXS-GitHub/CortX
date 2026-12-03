@@ -322,6 +322,7 @@ export type GroupId =
   | 'programs'
   // Terminal › Tabs
   | 'tabs'
+  | 'tabLook'
   | 'tabContents'
   // Terminal › History
   | 'scrollback'
@@ -360,6 +361,7 @@ export const GROUP_CARD: Record<GroupId, CardId> = {
   mouse: 'keyboard',
   programs: 'keyboard',
   tabs: 'tabs',
+  tabLook: 'tabs',
   tabContents: 'tabs',
   scrollback: 'history',
   history: 'history',
@@ -526,6 +528,16 @@ export const TERMINAL_SETTINGS = {
   // === Terminal › Tabs =====================================================
   tabsPlacement: { label: 'Terminal window tabs', group: 'tabs', fallback: FROM_RUST },
   followProjectOnCd: { label: 'Tabs follow the working directory', group: 'tabs', fallback: FROM_RUST },
+  themeTabsLook: { label: 'Tabs look', group: 'tabLook', fallback: 'theme' },
+  tabCurrentMaterial: { label: 'Current tab material', group: 'tabLook', fallback: undefined },
+  tabCurrentColor: { label: 'Current tab colour', group: 'tabLook', fallback: undefined },
+  tabCurrentOpacity: { label: 'Current tab opacity', group: 'tabLook', fallback: undefined },
+  tabCurrentBlur: { label: 'Current tab blur', group: 'tabLook', fallback: undefined },
+  tabOtherMaterial: { label: 'Other tabs material', group: 'tabLook', fallback: undefined },
+  tabOtherColor: { label: 'Other tabs colour', group: 'tabLook', fallback: undefined },
+  tabOtherOpacity: { label: 'Other tabs opacity', group: 'tabLook', fallback: undefined },
+  tabOtherBlur: { label: 'Other tabs blur', group: 'tabLook', fallback: undefined },
+  tabCustomColors: { label: 'Your tab colours', group: 'tabLook', fallback: [] },
   'tabDisplay.cwd': tabDisplayMeta('cwd', 'Tab shows the directory'),
   'tabDisplay.command': tabDisplayMeta('command', 'Tab shows the running command'),
   'tabDisplay.status': tabDisplayMeta('status', 'Tab shows the status'),

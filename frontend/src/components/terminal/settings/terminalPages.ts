@@ -96,6 +96,11 @@ export const TERMINAL_GROUPS: Record<GroupId, TerminalGroupMeta> = {
     title: 'Tabs',
     keywords: 'tabs rail tab strip sidebar top project follow cd working directory',
   },
+  tabLook: {
+    title: 'Tab look',
+    description: 'What the current tab and the others are made of, and the colours a tab can take — the theme can suggest them.',
+    keywords: 'tab colour color palette material current active inactive transparent tinted blurred frosted solid custom',
+  },
   tabContents: {
     title: 'What a tab shows',
     description: 'The title is always there; everything around it is up to you.',

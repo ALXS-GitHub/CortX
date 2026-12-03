@@ -228,3 +228,26 @@
     transition: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   What the tabs are made of (Settings > Tabs > Tab look, or the theme's
+   `cortx.tabs`): `components/terminal/tabSurfaces.ts` lists the set ones on
+   `<html data-tab-surfaces>` and writes `--cx-tab-<id>-bg / -filter /
+   -shadow`. Unset, a tab keeps CortX's look. A tab you coloured keeps its
+   colour's tint (`.tt-tint`), whatever its material.
+   --------------------------------------------------------------------------- */
+html[data-tab-surfaces~='current'] .cx-tab[data-current='true']:not(.tt-tint) {
+  background-color: var(--cx-tab-current-bg) !important;
+  -webkit-backdrop-filter: var(--cx-tab-current-filter) !important;
+  backdrop-filter: var(--cx-tab-current-filter) !important;
+  box-shadow: var(--cx-tab-current-shadow) !important;
+}
+html[data-tab-surfaces~='other'] .cx-tab[data-current='false']:not(.tt-tint) {
+  background-color: var(--cx-tab-other-bg) !important;
+  -webkit-backdrop-filter: var(--cx-tab-other-filter) !important;
+  backdrop-filter: var(--cx-tab-other-filter) !important;
+  box-shadow: var(--cx-tab-other-shadow) !important;
+}
+html[data-tab-surfaces~='other'] .cx-tab[data-current='false']:not(.tt-tint):hover {
+  background-color: color-mix(in srgb, var(--cx-tab-other-bg) 88%, var(--foreground)) !important;
+}

@@ -350,6 +350,20 @@ export interface TerminalConfig {
   themeAgentViewLook?: 'theme' | 'settings';
   /** Wallpaper: the theme's own values (`theme`) or yours. Unset: the theme's, unless one of yours was set before. */
   themeWallpaperLook?: 'theme' | 'settings';
+  /** Tabs: the theme's materials and palette (`theme`, default) or yours. */
+  themeTabsLook?: 'theme' | 'settings';
+  /** Tabs: the current tab's material (`lib/materials.ts`). Unset: CortX's look. */
+  tabCurrentMaterial?: MaterialKind;
+  tabCurrentColor?: string;
+  tabCurrentOpacity?: number;
+  tabCurrentBlur?: number;
+  /** Tabs: the other tabs' material. Unset: CortX's look (no background). */
+  tabOtherMaterial?: MaterialKind;
+  tabOtherColor?: string;
+  tabOtherOpacity?: number;
+  tabOtherBlur?: number;
+  /** Tab colours you added (hex), offered after the palette. */
+  tabCustomColors?: string[];
   /** Ghost-text completions from the command history (→ accepts). Default true. */
   inlineSuggestions?: boolean;
   /** Wallpaper overrides; undefined = the theme file's own values. */
@@ -1530,6 +1544,8 @@ export interface TerminalThemeCortxExt {
   window?: TerminalThemeWindow | null;
   /** The agent view materials it suggests (used while "Agent view look" follows the theme). */
   agentView?: TerminalThemeAgentView | null;
+  /** The tabs it suggests: their materials and the colours a tab can take. */
+  tabs?: TerminalThemeTabs | null;
 }
 
 export interface TerminalThemeWindow {
@@ -1550,6 +1566,14 @@ export interface TerminalThemeSurface {
   color?: string | null;
   opacity?: number | null;
   blur?: number | null;
+}
+
+/** A theme's tab suggestions (each part optional). */
+export interface TerminalThemeTabs {
+  current?: TerminalThemeSurface | null;
+  other?: TerminalThemeSurface | null;
+  /** The colours offered for a tab (hex), instead of CortX's own. */
+  palette?: string[] | null;
 }
 
 /** The materials a theme suggests for the agent view (each surface optional). */

@@ -47,6 +47,7 @@ import type { TerminalThemeImageFit } from '@/types';
 import { MaterialPicker } from '@/components/settings/MaterialPicker';
 import { MATERIAL_KINDS, readMaterial, type MaterialKind } from '@/lib/materials';
 import { SURFACES } from '../agent-view/surfaces';
+import { TAB_SURFACES } from '../tabSurfaces';
 import {
   applyGenerated,
   blankDraft,
@@ -111,6 +112,31 @@ function SuggestedNumber({
         />
       </div>
     </Row>
+  );
+}
+
+/** A + that picks a colour with the system's picker and adds it once chosen (its `change`, not every colour crossed). */
+function AddColor({ onAdd }: { onAdd: (hex: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const addRef = useRef(onAdd);
+  useEffect(() => {
+    addRef.current = onAdd;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onChange = () => addRef.current(el.value.toLowerCase());
+    el.addEventListener('change', onChange);
+    return () => el.removeEventListener('change', onChange);
+  }, []);
+  return (
+    <label
+      className="grid size-5 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-xs text-faint hover:text-foreground"
+      title="Add a colour"
+    >
+      +
+      <input ref={ref} type="color" className="sr-only" defaultValue="#0d9488" aria-label="Add a tab colour" />
+    </label>
   );
 }
 
@@ -541,6 +567,71 @@ export function ThemeStudio() {
                     </option>
                   ))}
                 </select>
+              </Row>
+            </Group>
+
+            <Group title="Tabs (suggested)">
+              <p className="mb-2 text-xs leading-snug text-faint">
+                What the tabs are made of, and the colours a tab can be given (else CortX's). Optional; each user
+                applies them or not in Settings › Tabs › Tab look.
+              </p>
+              {TAB_SURFACES.map((sf) => {
+                const sug = draft.tabs[sf.id] ?? null;
+                const m = sug
+                  ? readMaterial(
+                      { kind: sug.material, color: sug.color ?? null, opacity: sug.opacity ?? undefined, blur: sug.blur ?? undefined },
+                      { opacity: sf.defaultOpacity }
+                    )
+                  : null;
+                const set = (next: ReturnType<typeof readMaterial> | null) =>
+                  patch({
+                    tabs: {
+                      ...draft.tabs,
+                      [sf.id]: next ? { material: next.kind, color: next.color, opacity: next.opacity, blur: next.blur } : null,
+                    },
+                  });
+                return (
+                  <div key={sf.id} className="border-t border-border/50 first-of-type:border-t-0">
+                    <Row label={sf.label} hint={sf.hint}>
+                      <select
+                        value={m?.kind ?? ''}
+                        onChange={(e) =>
+                          set(e.target.value ? readMaterial({ ...(m ?? {}), kind: e.target.value as MaterialKind }, { opacity: sf.defaultOpacity }) : null)
+                        }
+                        className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                        aria-label={`Suggested material for ${sf.label}`}
+                      >
+                        <option value="">Not set</option>
+                        {MATERIAL_KINDS.map((k) => (
+                          <option key={k.kind} value={k.kind}>
+                            {k.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Row>
+                    {m && m.kind !== 'theme' && (
+                      <div className="pb-2 pl-2">
+                        <MaterialPicker label={sf.label} value={m} onChange={set} hideKinds />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              <Row label="Tab colours" hint="Empty: CortX's palette.">
+                <div className="flex max-w-56 flex-wrap items-center justify-end gap-1">
+                  {(draft.tabs.palette ?? []).map((c, i) => (
+                    <button
+                      key={`${c}-${i}`}
+                      type="button"
+                      onClick={() => patch({ tabs: { ...draft.tabs, palette: (draft.tabs.palette ?? []).filter((_, j) => j !== i) } })}
+                      className="size-5 rounded-full border border-border"
+                      style={{ backgroundColor: c }}
+                      title={`${c} — click to remove`}
+                      aria-label={`Remove ${c}`}
+                    />
+                  ))}
+                  <AddColor onAdd={(hex) => patch({ tabs: { ...draft.tabs, palette: [...(draft.tabs.palette ?? []), hex] } })} />
+                </div>
               </Row>
             </Group>
 

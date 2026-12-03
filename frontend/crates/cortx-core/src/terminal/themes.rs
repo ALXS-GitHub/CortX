@@ -37,6 +37,10 @@
 //!     chromeOpacity: 60      # title bar and rail, 0–100 %
 //!     chromeBlur: 24         # px
 //!     chromeMaterial: frosted  # clear | tint | blur | frosted | solid
+//!   tabs:                    # the tabs (rail and strip), suggested
+//!     current: { material: frosted, opacity: 60, blur: 16 }
+//!     other: { material: clear }
+//!     palette: ["#ff6b6b", "#4ecdc4"]   # the colours offered for a tab
 //!   agentView:               # the agent view's surfaces, suggested
 //!     card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
 //!     # bubble, code, table, card, composer, panel; material: theme | clear
@@ -277,6 +281,29 @@ pub struct CortxThemeExt {
     /// user's "Agent view look" follows the theme, each surface only when set.
     #[serde(default, alias = "agent_view", skip_serializing_if = "Option::is_none")]
     pub agent_view: Option<ThemeAgentView>,
+    /// The tabs (rail and strip), suggested: what the current tab and the
+    /// others are made of, and the colours offered for a tab (else CortX's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tabs: Option<ThemeTabs>,
+}
+
+/// A theme's suggestions for the tabs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeTabs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<ThemeSurface>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub other: Option<ThemeSurface>,
+    /// The colours a tab can be given (hex), instead of CortX's own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub palette: Vec<String>,
+}
+
+impl ThemeTabs {
+    fn is_empty(&self) -> bool {
+        self.current.is_none() && self.other.is_none() && self.palette.is_empty()
+    }
 }
 
 /// The materials a theme suggests for the agent view's surfaces.
@@ -386,6 +413,7 @@ impl CortxThemeExt {
             && self.image_fit.is_none()
             && self.window.as_ref().map_or(true, ThemeWindow::is_empty)
             && self.agent_view.as_ref().map_or(true, ThemeAgentView::is_empty)
+            && self.tabs.as_ref().map_or(true, ThemeTabs::is_empty)
     }
 }
 
@@ -464,6 +492,28 @@ pub fn is_hex_color(s: &str) -> bool {
         return false;
     };
     matches!(hex.len(), 3 | 4 | 6 | 8) && hex.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// A suggested surface's values, checked (`what` names it in the message).
+fn check_surface(what: &str, sf: &ThemeSurface) -> Result<(), String> {
+    if !["theme", "clear", "tint", "blur", "frosted", "solid"].contains(&sf.material.as_str()) {
+        return Err(format!(
+            "{}.material must be theme, clear, tint, blur, frosted or solid, got '{}'",
+            what, sf.material
+        ));
+    }
+    if let Some(c) = &sf.color {
+        if !is_hex_color(c) {
+            return Err(format!("{}.color must be a hex colour, got '{}'", what, c));
+        }
+    }
+    if sf.opacity.is_some_and(|o| o > 100) {
+        return Err(format!("{}.opacity must be between 0 and 100", what));
+    }
+    if sf.blur.is_some_and(|b| b > 60) {
+        return Err(format!("{}.blur must be at most 60", what));
+    }
+    Ok(())
 }
 
 /// File-name-safe key: lowercase ASCII letters/digits, runs of anything else
@@ -577,23 +627,20 @@ impl TerminalTheme {
             }
             if let Some(av) = &ext.agent_view {
                 for (name, surface) in av.surfaces() {
-                    let Some(sf) = surface else { continue };
-                    if !["theme", "clear", "tint", "blur", "frosted", "solid"].contains(&sf.material.as_str()) {
-                        return Err(format!(
-                            "cortx.agentView.{}.material must be theme, clear, tint, blur, frosted or solid, got '{}'",
-                            name, sf.material
-                        ));
+                    if let Some(sf) = surface {
+                        check_surface(&format!("cortx.agentView.{}", name), sf)?;
                     }
-                    if let Some(c) = &sf.color {
-                        if !is_hex_color(c) {
-                            return Err(format!("cortx.agentView.{}.color must be a hex colour, got '{}'", name, c));
-                        }
+                }
+            }
+            if let Some(tabs) = &ext.tabs {
+                for (name, surface) in [("current", &tabs.current), ("other", &tabs.other)] {
+                    if let Some(sf) = surface {
+                        check_surface(&format!("cortx.tabs.{}", name), sf)?;
                     }
-                    if sf.opacity.is_some_and(|o| o > 100) {
-                        return Err(format!("cortx.agentView.{}.opacity must be between 0 and 100", name));
-                    }
-                    if sf.blur.is_some_and(|b| b > 60) {
-                        return Err(format!("cortx.agentView.{}.blur must be at most 60", name));
+                }
+                for c in &tabs.palette {
+                    if !is_hex_color(c) {
+                        return Err(format!("cortx.tabs.palette: '{}' is not a hex colour", c));
                     }
                 }
             }
@@ -1295,6 +1342,11 @@ terminal_colors:
                 chrome_blur: Some(24),
                 chrome_material: Some("frosted".into()),
             }),
+            tabs: Some(ThemeTabs {
+                current: Some(ThemeSurface { material: "frosted".into(), color: None, opacity: Some(60), blur: Some(16) }),
+                other: None,
+                palette: vec!["#ff6b6b".into(), "#4ecdc4".into()],
+            }),
             agent_view: Some(ThemeAgentView {
                 card: Some(ThemeSurface { material: "blur".into(), color: Some("#1d1f24".into()), opacity: Some(70), blur: Some(14) }),
                 ..Default::default()
@@ -1307,6 +1359,8 @@ terminal_colors:
         assert!(TerminalTheme::from_yaml(&yaml.replace("#1d1f24", "teal"), "aespa_wda").unwrap_err().contains("cortx.surface"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("frosted", "lava"), "aespa_wda").unwrap_err().contains("chromeMaterial"));
         assert!(yaml.contains("agentView:") && yaml.contains("material: blur"), "{yaml}");
+        assert!(yaml.contains("tabs:") && yaml.contains("palette:"), "{yaml}");
+        assert!(TerminalTheme::from_yaml(&yaml.replace("#4ecdc4", "teal"), "aespa_wda").unwrap_err().contains("cortx.tabs.palette"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("material: blur", "material: lava"), "aespa_wda")
             .unwrap_err()
             .contains("agentView.card"));

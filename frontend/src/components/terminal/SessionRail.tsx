@@ -259,6 +259,8 @@ function SessionRow({
       }
       className={cn(
         'group relative flex h-10 w-full cursor-default select-none items-center gap-2 rounded-md px-2 text-left transition-colors',
+        // A tab's surface (Settings > Tabs > Tab look): the standalone row.
+        !grouped && 'cx-tab',
         active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
         // Standalone row: it is its own surface. Group label: the box it
         // now lives in is, so it only gets a hover cue of its own. The
@@ -348,7 +350,7 @@ function SessionRow({
     <div ref={setNodeRef} style={style} className={cn(isDragging && 'z-10 opacity-60')}>
       {grouped ? (
         <div
-          className={cn(groupCardClass(active, 'vertical'), tinted && 'tt-tint')}
+          className={cn(groupCardClass(active, 'vertical'), 'cx-tab', tinted && 'tt-tint')}
           style={tint}
           data-current={active ? 'true' : 'false'}
         >

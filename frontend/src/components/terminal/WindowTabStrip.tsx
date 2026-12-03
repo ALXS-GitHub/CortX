@@ -111,7 +111,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
       style={style}
       data-current={isActive ? 'true' : 'false'}
       className={cn(
-        'group/tab relative flex min-w-0 cursor-grab select-none items-center text-[13px] transition-colors',
+        'cx-tab group/tab relative flex min-w-0 cursor-grab select-none items-center text-[13px] transition-colors',
         isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
         grouped
           ? cn(

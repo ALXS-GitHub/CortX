@@ -26,8 +26,8 @@ import { materialCss, readMaterial, type Material, type MaterialKind } from '../
 
 export type SurfaceId = 'bubble' | 'code' | 'table' | 'card' | 'composer' | 'panel';
 
-export interface SurfaceDef {
-  id: SurfaceId;
+export interface SurfaceDef<Id extends string = SurfaceId> {
+  id: Id;
   label: string;
   hint: string;
   colorKey: string;
@@ -92,7 +92,7 @@ function num(v: unknown): number | undefined {
 }
 
 /** A surface's material as the settings hold it (older settings read in). */
-export function surfaceMaterial(cfg: Config, s: SurfaceDef): Material {
+export function surfaceMaterial(cfg: Config, s: SurfaceDef<string>): Material {
   const rawColor = cfg?.[s.colorKey];
   const color = typeof rawColor === 'string' && rawColor.trim() ? rawColor.trim() : null;
   const opacity = num(cfg?.[s.opacityKey]);
@@ -115,7 +115,7 @@ export function surfaceMaterial(cfg: Config, s: SurfaceDef): Material {
 }
 
 /** The settings that store a material for a surface (the legacy blur left to the caller). */
-export function surfacePatch(s: SurfaceDef, m: Material): Record<string, unknown> {
+export function surfacePatch(s: SurfaceDef<string>, m: Material): Record<string, unknown> {
   return {
     [s.materialKey]: m.kind satisfies MaterialKind,
     [s.colorKey]: m.color ?? undefined,
@@ -140,24 +140,24 @@ export function materializeSurfaces(cfg: Config): Record<string, unknown> {
 }
 
 /** What a theme suggests, per surface (any may be missing). */
-export type SurfaceSuggestions =
-  | Partial<
-      Record<
-        SurfaceId,
-        {
-          material: string;
-          color?: string | null;
-          opacity?: number | null;
-          blur?: number | null;
-        } | null
-      >
-    >
-  | null
-  | undefined;
+/** One surface's material as a theme suggests it. */
+export interface SurfaceSuggestion {
+  material: string;
+  color?: string | null;
+  opacity?: number | null;
+  blur?: number | null;
+}
+
+/**
+ * What a theme suggests, per surface id (any may be missing): an object of
+ * `SurfaceSuggestion`s — the agent view's (`cortx.agentView`), the tabs'
+ * (`cortx.tabs`). Kept as `object` so the theme's typed interfaces fit.
+ */
+export type SurfaceSuggestions = object | null | undefined;
 
 /** The material a theme suggests for a surface, null when none. */
-export function suggestedMaterial(suggestions: SurfaceSuggestions, s: SurfaceDef): Material | null {
-  const sug = suggestions?.[s.id];
+export function suggestedMaterial(suggestions: SurfaceSuggestions, s: SurfaceDef<string>): Material | null {
+  const sug = (suggestions as Record<string, SurfaceSuggestion | null | undefined> | null | undefined)?.[s.id];
   if (!sug || typeof sug.material !== 'string') return null;
   const m = readMaterial(
     {
@@ -173,17 +173,18 @@ export function suggestedMaterial(suggestions: SurfaceSuggestions, s: SurfaceDef
 }
 
 /** Whether the theme's suggestions apply (the setting, default yes). */
-export function followsThemeSurfaces(cfg: Config): boolean {
-  return cfg?.themeAgentViewLook !== 'settings';
+export function followsThemeSurfaces(cfg: Config, lookKey = 'themeAgentViewLook'): boolean {
+  return cfg?.[lookKey] !== 'settings';
 }
 
 /** A surface's material as it applies, and where it comes from. */
 export function effectiveSurface(
   cfg: Config,
-  s: SurfaceDef,
+  s: SurfaceDef<string>,
   suggestions: SurfaceSuggestions,
+  lookKey = 'themeAgentViewLook',
 ): { material: Material; from: 'theme' | 'settings' } {
-  const sug = followsThemeSurfaces(cfg) ? suggestedMaterial(suggestions, s) : null;
+  const sug = followsThemeSurfaces(cfg, lookKey) ? suggestedMaterial(suggestions, s) : null;
   return sug ? { material: sug, from: 'theme' } : { material: surfaceMaterial(cfg, s), from: 'settings' };
 }
 

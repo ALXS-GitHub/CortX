@@ -300,6 +300,10 @@ cortx:                       # all optional: what is left out is worked out from
     chromeMaterial: frosted  # title bar and rail: clear | tint | blur | frosted | solid
     chromeOpacity: 60        # 0–100 %
     chromeBlur: 24           # px
+  tabs:                      # suggestions for the tabs (see Tab look)
+    current: { material: frosted, opacity: 60, blur: 16 }
+    other: { material: clear }
+    palette: ["#ff6b6b", "#4ecdc4", "#ffe66d"]   # the colours a tab can be given
   agentView:                 # suggestions for the agent view (see Agent view look)
     card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
     composer: { material: frosted, opacity: 60, blur: 20 }
@@ -329,6 +333,9 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `themeAgentViewLook` | `theme` (apply the theme's `agentView` suggestions, default; the surfaces it styles are then locked in the app) or `settings` |
 | `agentView<Surface>Material` | `theme` / `clear` / `tint` / `blur` / `frosted` / `solid`, for `Bubble`, `Code`, `Table`, `Card`, `Composer`, `Panel` |
 | `agentView<Surface>Color`, `…Opacity`, `…Blur` | its colour (CSS), opacity (0–100), blur (px) |
+| `themeTabsLook` | `theme` (the theme's tab materials and palette, default) or `settings` |
+| `tabCurrentMaterial`, `tabCurrentColor`, `tabCurrentOpacity`, `tabCurrentBlur` (and `tabOther…`) | what the current tab (and the others) are made of |
+| `tabCustomColors` | the tab colours you added (`["#ff0000"]`) |
 | `themeWallpaperLook` | `theme` (the theme's wallpaper values, default) or `settings` |
 | `wallpaperOpacity`, `wallpaperBlur`, `wallpaperFit`, `wallpaperDim` | your wallpaper values (`wallpaperDim` always applies); fits: `cover` `contain` `stretch` `fit-width` `fit-height` `tile` `center` |
 | `wallpaperScale`, `wallpaperArea` | picture size for tile / center (%, 100 = its own size on screen); `window` (default) or `content` (the panes only) |

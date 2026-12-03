@@ -324,6 +324,7 @@ Bulk closes (**Close others**, **Close all in…**) reach the tabs of the curren
 By default the tabs live in the **sessions rail** on the left (or in a **tab strip** at the top: **Settings > Terminal > Tabs > Terminal window tabs**). `Ctrl+B` collapses or expands the rail.
 
 - Tabs are grouped by **project**, with the tabs of no project under **No project**. Fold a group by its header (a folded header still shows when a tab inside needs you); drag a group header to reorder the groups; drag tabs to reorder them within a group. Pinned tabs come first.
+- Right-click a tab › **Colour**: none, the palette (the theme's or CortX's), the colours you added, and **+** for any colour (kept among yours).
 - Each tab shows its title and, depending on **Settings > Terminal > Tabs > What a tab shows**: the directory, the running command, the status (spinner, finished pill, runtime dot), the detected agent and what it is at, a colour bar, and its number.
 - With **Tabs follow the working directory** on, `cd` into another project's folder moves the tab to that project's group (a tab you placed yourself stays).
 - In the top strip, a middle-click closes a tab.
@@ -484,6 +485,10 @@ cortx:                       # all optional: what is left out is worked out from
     chromeMaterial: frosted  # title bar and rail: clear | tint | blur | frosted | solid
     chromeOpacity: 60        # 0–100 %
     chromeBlur: 24           # px
+  tabs:                      # suggestions for the tabs (see Tab look)
+    current: { material: frosted, opacity: 60, blur: 16 }
+    other: { material: clear }
+    palette: ["#ff6b6b", "#4ecdc4", "#ffe66d"]   # the colours a tab can be given
   agentView:                 # suggestions for the agent view (see Agent view look)
     card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
     composer: { material: frosted, opacity: 60, blur: 20 }
@@ -775,6 +780,7 @@ Commands, Agents, Delivery and Bell: see *Notifications*.
 - **Input & completion**: inline suggestions, suggestions from the last output, confidence, completion menu key, learning a command's flags (runs its `--help` once, only for programs on your PATH that do not read input), completing from the directory, input line position, universal input editor.
 - **Keyboard & mouse**: **Shift+Enter sends**, **⌥ as the Meta key** (macOS), **Ctrl+Tab goes to** (next tab, or recently used like Alt+Tab), copy on select, smooth scrolling, clickable file paths, link tooltips, clipboard access (OSC 52), Kitty graphics.
 - **Tabs**: rail or top strip, tabs follow the working directory, what a tab shows (directory, running command, status, agent, agent activity, colour bar, tab number: never, while Ctrl is held, always).
+- **Tab look**: what the **Current tab** and the **Other tabs** are made of (a material each: Default, Transparent, Tinted, Blurred, Frosted, Solid, with colour, opacity and blur), and the **Tab colours** a tab's menu offers. A theme may suggest both (its palette replaces CortX's); **Tabs look** applies its suggestions (locked) or your settings, as for the window. A tab you coloured keeps its colour whatever the materials.
 - **History**: **Lines kept per terminal** (scrollback, 25,000 by default; also how far back blocks reach), the command history size cap and secret masking.
 - **Shortcuts**: every Terminal window shortcut (see below).
 - **External terminal**: the program a service opens in when launched outside the app: **CortX Terminal** (default), Windows Terminal, PowerShell, Command Prompt, Warp, Terminal.app, iTerm2, or **Custom** (a path and arguments, with the placeholders `{dir}`, `{command}` and `{full_command}`).

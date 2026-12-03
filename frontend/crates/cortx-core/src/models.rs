@@ -827,6 +827,31 @@ pub struct TerminalConfig {
     /// unless you set one of them before this choice existed. Frontend only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme_wallpaper_look: Option<String>,
+    /// Tabs look: `theme` (None, the default) uses the tab materials and
+    /// palette the theme suggests, where it does; `settings` yours.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_tabs_look: Option<String>,
+    /// Tabs: the material of the current tab (`lib/materials.ts`). None = CortX's look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_current_material: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_current_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_current_opacity: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_current_blur: Option<u8>,
+    /// Tabs: the material of the other tabs (`lib/materials.ts`). None = CortX's look.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_other_material: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_other_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_other_opacity: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tab_other_blur: Option<u8>,
+    /// Extra tab colours you added (hex), offered after the palette.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tab_custom_colors: Vec<String>,
     /// Ghost-text completions from the command history (→ to accept). When
     /// on, `cortx init` turns PSReadLine's own prediction off so only one
     /// suggestion shows.
@@ -1675,6 +1700,16 @@ impl Default for TerminalConfig {
             theme_window_look: None,
             theme_agent_view_look: None,
             theme_wallpaper_look: None,
+            theme_tabs_look: None,
+            tab_current_material: None,
+            tab_current_color: None,
+            tab_current_opacity: None,
+            tab_current_blur: None,
+            tab_other_material: None,
+            tab_other_color: None,
+            tab_other_opacity: None,
+            tab_other_blur: None,
+            tab_custom_colors: Vec::new(),
             window_opacity: default_window_opacity(),
             interface_size: None,
             window_effect: WindowEffect::default(),

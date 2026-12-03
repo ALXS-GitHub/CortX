@@ -15,7 +15,7 @@
 import { readFile } from '@tauri-apps/plugin-fs';
 import { isDarkBackground, parseHex } from '@/lib/color';
 import type { AnsiSet, ThemeDraft as Generated } from '@/lib/terminalThemeGen';
-import type { ChromeMaterialKind, TerminalTheme, TerminalThemeAgentView, TerminalThemeImageFit } from '@/types';
+import type { ChromeMaterialKind, TerminalTheme, TerminalThemeAgentView, TerminalThemeImageFit, TerminalThemeTabs } from '@/types';
 
 export interface DraftImage {
   /**
@@ -58,6 +58,8 @@ export interface Draft {
   window: DraftWindow;
   /** The agent view materials it suggests (a surface missing: none for it). */
   agentView: TerminalThemeAgentView;
+  /** The tabs' materials and palette it suggests. */
+  tabs: TerminalThemeTabs;
   image: DraftImage | null;
   normal: AnsiSet;
   bright: AnsiSet;
@@ -126,6 +128,7 @@ export function blankDraft(): Draft {
     extra: emptyExtra(),
     window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null },
     agentView: {},
+    tabs: {},
     image: null,
     normal: { ...DEFAULT_NORMAL },
     bright: { ...DEFAULT_BRIGHT },
@@ -163,6 +166,7 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
       chromeMaterial: theme.cortx?.window?.chromeMaterial ?? null,
     },
     agentView: { ...(theme.cortx?.agentView ?? {}) },
+    tabs: { ...(theme.cortx?.tabs ?? {}) },
     image:
       img && imageUrl
         ? {
@@ -226,6 +230,7 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     imageFit: draft.image ? draft.image.fit : undefined,
     window: Object.values(window).some((v) => v !== undefined) ? window : undefined,
     agentView: Object.keys(agentView).length > 0 ? agentView : undefined,
+    tabs: draft.tabs.current || draft.tabs.other || draft.tabs.palette?.length ? draft.tabs : undefined,
   };
   const hasCortx = Object.values(cortx).some((v) => v !== undefined);
   return {

@@ -15,6 +15,7 @@ import { SplitTree } from '@/components/terminal/SplitTree';
 import { TerminalPalette } from '@/components/terminal/TerminalPalette';
 import { FindBar } from '@/components/terminal/FindBar';
 import { TerminalThemeLayer, TerminalThemeRoot } from '@/components/terminal/theme/TerminalThemeLayer';
+import { useTabSurfaces } from '@/components/terminal/useTabSurfaces';
 import { ThemePicker } from '@/components/terminal/theme/ThemePicker';
 import { ThemeStudio } from '@/components/terminal/theme/ThemeStudio';
 import { TerminalSettingsView } from '@/components/terminal/settings/TerminalSettingsView';
@@ -117,6 +118,8 @@ async function closeThisWindow(): Promise<void> {
 export function TerminalWindow() {
   useAppBootstrap();
   useTerminalWindowShortcuts();
+  // What the tabs are made of (Settings > Tabs > Tab look).
+  useTabSurfaces();
   // The interface's size and zoom (Settings > Appearance; the palette here,
   // Ctrl+= being the terminals' zoom). Terminals and agent views keep theirs.
   useInterfaceScaleSync();

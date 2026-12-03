@@ -58,6 +58,7 @@ import type {
   TerminalOsc52Access,
   TerminalTargetSurface,
 } from '@/types';
+import { TabLookSettings } from './TabLookSettings';
 
 const SHELL_INTEGRATION_NEEDED = 'Needs shell integration (Terminal › Shell & sessions).';
 
@@ -850,6 +851,8 @@ export function TerminalTabsPage() {
           disabled={off}
         />
       </Group>
+
+      <TabLookSettings />
 
       {/* `tabDisplay` is one object in the file, but it is six decisions on
           screen, so `terminalDefaults.ts` addresses each sub-field as a
