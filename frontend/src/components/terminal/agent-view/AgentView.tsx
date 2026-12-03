@@ -347,18 +347,41 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   }, [active]);
 
   // Stick to the bottom while the answer is written, unless you scrolled up.
+  // The content keeps growing after a message lands (the history coming in,
+  // code highlighted, images decoded, the composer growing under it), so
+  // the scroller and its content are watched and brought back down while
+  // stuck. Only a scroll *up* of yours unsticks it: growth alone used to
+  // leave the view a little above the bottom and unstuck.
   const scrollRef = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
+  const lastTop = useRef(0);
   const [showJump, setShowJump] = useState(false);
-  useLayoutEffect(() => {
+  const toBottom = () => {
     const el = scrollRef.current;
-    if (el && stuck.current) el.scrollTop = el.scrollHeight;
-  }, [messages, busy, permissions.length]);
+    if (!el || !stuck.current) return;
+    el.scrollTop = el.scrollHeight;
+    lastTop.current = el.scrollTop;
+  };
+  useLayoutEffect(toBottom, [messages, busy, permissions.length]);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => toBottom());
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
+  // Coming back to this pane (or this mode): at the bottom, as left.
+  useEffect(() => {
+    if (active) requestAnimationFrame(toBottom);
+  }, [active]);
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    stuck.current = atBottom;
+    if (atBottom) stuck.current = true;
+    else if (el.scrollTop < lastTop.current - 2) stuck.current = false;
+    lastTop.current = el.scrollTop;
     setShowJump(!atBottom);
   };
   const jump = () => {

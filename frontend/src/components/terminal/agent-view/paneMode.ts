@@ -17,7 +17,7 @@
 import { ask } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 import { agentSessionHasConversation, writeTerminal } from '@/lib/tauri';
-import { focusTerminal } from '@/lib/terminalSessions';
+import { focusTerminal, scrollTerminalToBottom } from '@/lib/terminalSessions';
 import { collectLeaves, type LeafNode } from '@/lib/terminalLayout';
 import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
@@ -154,6 +154,8 @@ export async function switchToTui(terminalId: string): Promise<boolean> {
     toast.error('Could not start Claude Code in the terminal', { description: String(error) });
   });
   focusTerminal(terminalId);
+  // Back in the terminal: at its bottom, where Claude Code starts again.
+  requestAnimationFrame(() => scrollTerminalToBottom(terminalId));
   return true;
 }
 
