@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Check, Ellipsis, Globe } from 'lucide-react';
+import { Bot, Check, Ellipsis, Globe, Search } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -123,6 +123,29 @@ export function ScopeSwitcher() {
     return () => ro.disconnect();
   }, [pills]);
   const currentHidden = !!currentId && hiddenIds.includes(currentId);
+
+  // The menu: every active project (tabs open, or the current scope), then
+  // the others, both narrowed by the search.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searching = query.trim().length > 0;
+  // Open: the search takes the keys, not the menu's first item (after the
+  // menu has put the focus where it wants).
+  useEffect(() => {
+    if (!menuOpen) return;
+    const frame = requestAnimationFrame(() => searchRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [menuOpen]);
+  const matches = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return (p: { name: string; rootPath: string }) => {
+      const hay = `${p.name} ${p.rootPath}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    };
+  }, [query]);
+  const activeShown = useMemo(() => active.filter(matches), [active, matches]);
+  const othersShown = useMemo(() => projects.filter((p) => !active.some((a) => a.id === p.id) && matches(p)), [projects, active, matches]);
   // Active projects without a visible pill: over the cap, or squeezed out by
   // a narrow window.
   const overflow = useMemo(
@@ -166,7 +189,7 @@ export function ScopeSwitcher() {
           ))}
         </div>
       )}
-      <DropdownMenu>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           className={cn(
             'flex h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded-sm px-1 text-muted-foreground transition-colors hover:text-foreground focus:outline-none aria-expanded:bg-surface aria-expanded:text-foreground',
@@ -182,27 +205,63 @@ export function ScopeSwitcher() {
           <Ellipsis className="size-3.5" />
           {overflow.length > 0 && <span className="text-[11px] tabular-nums">+{overflow.length}</span>}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" className="max-h-[70vh] min-w-52 overflow-y-auto">
-          <DropdownMenuLabel>Scope</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setScope('global')}>
-            <Globe />
-            Global
-            {scope === 'global' && <Check className="ml-auto size-3.5 text-primary" />}
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={agentCount === 0} onClick={() => setScope(AGENTS_SCOPE)}>
-            <Bot />
-            Agents
-            <span className="ml-auto flex items-center gap-2">
-              <span className="text-xs tabular-nums opacity-70">{agentCount}</span>
-              {isAgentsScope(scope) && <Check className="size-3.5 text-primary" />}
-            </span>
-          </DropdownMenuItem>
-          {overflow.length > 0 && (
+        <DropdownMenuContent
+          align="center"
+          className="max-h-[70vh] w-64 overflow-y-auto pt-0"
+          onCloseAutoFocus={() => setQuery('')}
+        >
+          <div className="sticky top-0 z-10 -mx-1.5 mb-1 flex items-center gap-2 border-b border-[var(--panel-border)] bg-popover px-3 py-2">
+            <Search className="size-3.5 shrink-0 text-faint" />
+            <input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') return;
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  e.currentTarget.closest('[role="menu"]')?.querySelector<HTMLElement>('[role="menuitem"]:not([data-disabled])')?.focus();
+                  return;
+                }
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const first = [...activeShown, ...othersShown][0];
+                  if (first) {
+                    setScope({ projectId: first.id });
+                    setMenuOpen(false);
+                  }
+                }
+                // Typed letters are for the search, not the menu's typeahead.
+                e.stopPropagation();
+              }}
+              placeholder="Search projects"
+              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
+            />
+          </div>
+          {!searching && (
             <>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>More active</DropdownMenuLabel>
-              {overflow.map((p) => (
-                <DropdownMenuItem key={`active-${p.id}`} onClick={() => setScope({ projectId: p.id })}>
+              <DropdownMenuLabel>Scope</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => setScope('global')}>
+                <Globe />
+                Global
+                {scope === 'global' && <Check className="ml-auto size-3.5 text-primary" />}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={agentCount === 0} onClick={() => setScope(AGENTS_SCOPE)}>
+                <Bot />
+                Agents
+                <span className="ml-auto flex items-center gap-2">
+                  <span className="text-xs tabular-nums opacity-70">{agentCount}</span>
+                  {isAgentsScope(scope) && <Check className="size-3.5 text-primary" />}
+                </span>
+              </DropdownMenuItem>
+            </>
+          )}
+          {activeShown.length > 0 && (
+            <>
+              {!searching && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>Active</DropdownMenuLabel>
+              {activeShown.map((p) => (
+                <DropdownMenuItem key={`active-${p.id}`} onClick={() => setScope({ projectId: p.id })} title={p.rootPath}>
                   <ProjectDot projectId={p.id} className="ml-1 mr-1" />
                   <span className="truncate">{p.name}</span>
                   <span className="ml-auto flex items-center gap-2">
@@ -213,16 +272,23 @@ export function ScopeSwitcher() {
               ))}
             </>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel>All projects</DropdownMenuLabel>
+          {othersShown.length > 0 && (
+            <>
+              {(!searching || activeShown.length > 0) && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{active.length > 0 ? 'Other projects' : 'Projects'}</DropdownMenuLabel>
+              {othersShown.map((p) => (
+                <DropdownMenuItem key={p.id} onClick={() => setScope({ projectId: p.id })} title={p.rootPath}>
+                  <ProjectDot projectId={p.id} className="ml-1 mr-1" />
+                  <span className="truncate">{p.name}</span>
+                  {currentId === p.id && <Check className="ml-auto size-3.5 text-primary" />}
+                </DropdownMenuItem>
+              ))}
+            </>
+          )}
           {projects.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">No project yet</div>}
-          {projects.map((p) => (
-            <DropdownMenuItem key={p.id} onClick={() => setScope({ projectId: p.id })}>
-              <ProjectDot projectId={p.id} className="ml-1 mr-1" />
-              <span className="truncate">{p.name}</span>
-              {currentId === p.id && <Check className="ml-auto size-3.5 text-primary" />}
-            </DropdownMenuItem>
-          ))}
+          {searching && activeShown.length + othersShown.length === 0 && (
+            <div className="px-2.5 py-3 text-center text-xs text-faint">No project matches “{query.trim()}”</div>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

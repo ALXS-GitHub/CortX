@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Terminal: the scope menu (`…`) has a search field, and lists every active project under **Active** — not only the ones without a pill — then the others.
+- Terminal: closing the last tab of a project's scope goes back to **Global** instead of opening a new shell in that project.
 - Agent view: the image viewer closes on a click beside the image, no need to aim for the cross; a click near the left or right edge goes to the previous or next image when there is one, like the Claude app's viewer.
 
 ## 1.0.14 — 2026-12-03

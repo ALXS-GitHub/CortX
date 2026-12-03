@@ -333,9 +333,9 @@ The **scope switcher** in the title bar decides which tabs the window shows:
 
 - **Global**: every terminal,
 - **Agents** (when an agent runs): only the sessions an agent runs in,
-- one **project**: only its tabs. Projects with open tabs show as pills; the `…` menu lists every project.
+- one **project**: only its tabs. Projects with open tabs show as pills; the `…` menu has a search field (type, then `Enter` for the first match) and lists the **Active** projects (those with tabs, with their count), then the **Other projects**.
 
-New terminals open in the scope's project. `cortx terminal --project <name>` opens the window scoped to a project.
+New terminals open in the scope's project; picking a project that has no tab yet opens a shell in it. Closing the last tab of a project's scope takes the window back to **Global**. `cortx terminal --project <name>` opens the window scoped to a project.
 
 ### The command palette
 

@@ -414,11 +414,22 @@ export function TerminalWindow() {
   // state, so closing the last tab on purpose does not fight the user).
   // A *detached* window that runs out of tabs closes instead — that is what
   // moving its last tab elsewhere means, and it is what a browser does.
+  // A project's scope whose last tab was just closed goes back to Global
+  // rather than opening a shell in that project again; picking a project
+  // that has no tab yet still opens one there.
   const autoOpenedRef = useRef(false);
+  const scopeKey = JSON.stringify(win.scope);
+  const lastScopeRef = useRef<{ scope: string; hadTab: boolean }>({ scope: '', hadTab: false });
   useEffect(() => {
     if (!ready) return;
+    const before = lastScopeRef.current;
+    lastScopeRef.current = { scope: scopeKey, hadTab: !!activeTab };
     if (activeTab) {
       autoOpenedRef.current = false;
+      return;
+    }
+    if (win.scope !== 'global' && before.scope === scopeKey && before.hadTab) {
+      setScope('global');
       return;
     }
     if (!IS_PRIMARY_WINDOW && !hasOwnTabs) {
@@ -429,7 +440,7 @@ export function TerminalWindow() {
     autoOpenedRef.current = true;
     const timer = window.setTimeout(() => void openNewTerminal(), 150);
     return () => window.clearTimeout(timer);
-  }, [ready, activeTab, hasOwnTabs]);
+  }, [ready, activeTab, hasOwnTabs, scopeKey, win.scope, setScope]);
 
   return (
     <TooltipProvider>
