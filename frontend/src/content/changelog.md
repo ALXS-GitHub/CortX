@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Agent view: a session opened again shows its model, effort and context in the status bar at once, before its agent starts (at your first message) — the last answer's model and tokens from its transcript, the effort and context window as CortX last saw them; hover says they are last known.
+- Agent view: an answer shown in full keeps its **Collapse** at the bottom of the view while you read it (collapsing brings you back to its start), and a tool output opened with **Show all** has **Show less**.
 - Info: the guide and the changelog scroll again, and read like documentation — the guide's contents on the left (with the parts of the section you are in), the text at a reading width; the changelog as a timeline, the installed version marked.
 - macOS: the window buttons no longer sit on top of the CortX name and version in the main window's top bar.
 - Agent view surfaces: with a material on **Code** other than Default, inline code no longer vanishes — it keeps its own shade (the theme's muted one, or the colour you chose) in that material, as the code blocks keep theirs. Transparent still leaves it without a background.

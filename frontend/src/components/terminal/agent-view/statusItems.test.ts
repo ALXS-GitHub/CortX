@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/statusItems.test.ts
  */
-import { currentModel, modelName } from './statusItems.ts';
+import { currentModel, modelName, prettyModelId } from './statusItems.ts';
 
 let passed = 0;
 const failures: string[] = [];
@@ -23,6 +23,10 @@ equal('a named model keeps its name', modelName(models[2], models), 'Sonnet 5.5'
 const state = (model: string) => ({ models, model }) as never;
 equal('the resolved id is the named option', currentModel(state('claude-opus-5-5'))?.value, 'opus');
 equal('an alias chosen by name', currentModel(state('default'))?.value, 'default');
+equal('a model id as a name', prettyModelId('claude-opus-5-5'), 'Opus 5.5');
+equal('with its 1M context', prettyModelId('claude-sonnet-5-5[1m]'), 'Sonnet 5.5 (1M)');
+equal('with a date', prettyModelId('claude-haiku-4-5-20251001'), 'Haiku 4.5');
+equal('anything else as it is', prettyModelId('gpt-x'), 'gpt-x');
 
 if (failures.length > 0) throw new Error(failures.join('\n'));
 console.log(`statusItems: ${passed} passed`);

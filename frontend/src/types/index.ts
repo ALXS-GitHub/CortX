@@ -1444,6 +1444,10 @@ export interface AgentTranscriptPage {
   totalMessages: number;
   offset: number;              // index of messages[0] in the full transcript
   hasMore: boolean;            // true if offset > 0 (older messages exist)
+  /** The model of the session's last answer (latest page, Claude Code). */
+  model?: string;
+  /** How full the context was at the last answer, in tokens (latest page, Claude Code). */
+  contextTokens?: number;
 }
 
 export interface AgentProviderHealth {

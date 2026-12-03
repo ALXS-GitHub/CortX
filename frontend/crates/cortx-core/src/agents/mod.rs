@@ -272,6 +272,12 @@ pub struct AgentTranscriptPage {
     pub total_messages: usize,
     pub offset: usize,
     pub has_more: bool,
+    /// The model of the session's last answer (Claude Code sessions).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// How full the context was at the last answer, in tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context_tokens: Option<u64>,
 }
 
 fn default_page_limit() -> usize {
@@ -970,12 +976,24 @@ impl AgentIndex {
         let limit = query.limit.max(1);
         let start = end.saturating_sub(limit);
         let page = messages[start..end].to_vec();
+        // Only with the latest page: what the session is at now.
+        let last = if provider == AgentProvider::ClaudeCode && end == total {
+            claude_code::last_context(&path).ok().flatten()
+        } else {
+            None
+        };
+        let (model, context_tokens) = match last {
+            Some((model, tokens)) => (model, Some(tokens)),
+            None => (None, None),
+        };
         Ok(AgentTranscriptPage {
             session_id: session_id.to_string(),
             messages: page,
             total_messages: total,
             offset: start,
             has_more: start > 0,
+            model,
+            context_tokens,
         })
     }
 

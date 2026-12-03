@@ -56,6 +56,7 @@ import {
   type PermissionRequest,
 } from './streamJson';
 import { knownModels, rememberModels } from './modelCache';
+import { previewStatus, rememberStatus } from './statusMemory';
 import { mcpAppsOf } from './mcpApps';
 
 export type PaneAgentStatus = 'idle' | 'starting' | 'running' | 'exited';
@@ -283,7 +284,17 @@ export function ensurePaneAgent(key: string, cwd: string, sessionId: string | nu
   if (sessionId && pane.historyState === 'none' && pane.state.messages.length === 0) {
     useAgentGuiStore.getState().patch(key, (p) => ({ ...p, historyState: 'loading' }));
     getAgentTranscript(sessionId, { end: null, limit: 400 })
-      .then((page) => useAgentGuiStore.getState().patch(key, (p) => ({ ...p, history: page.messages, historyState: 'loaded' })))
+      .then((page) =>
+        useAgentGuiStore.getState().patch(key, (p) => {
+          const loaded = { ...p, history: page.messages, historyState: 'loaded' as const };
+          // Until its agent starts (at the first prompt), the status bar
+          // shows the session's last known model, effort and context.
+          if (p.status === 'running' || p.state.model || p.state.context) return loaded;
+          const preview = previewStatus(sessionId, page);
+          if (!preview.model && !preview.context && !preview.effort) return loaded;
+          return { ...loaded, state: { ...p.state, ...preview, statusPreview: true } };
+        })
+      )
       .catch(() => useAgentGuiStore.getState().patch(key, (p) => ({ ...p, historyState: 'failed' })));
   }
 }
@@ -749,7 +760,12 @@ export async function refreshPaneStatus(key: string) {
     model: typeof applied?.model === 'string' ? applied.model : s.model,
     effort: typeof applied?.effort === 'string' ? applied.effort : s.effort,
     context: usage ?? s.context,
+    statusPreview: false,
   }));
+  // Kept for when the session is opened again (`statusMemory.ts`).
+  const after = useAgentGuiStore.getState().panes[key];
+  const session = after?.state.sessionId ?? after?.resumeId;
+  if (after && session) rememberStatus(session, { model: after.state.model, effort: after.state.effort, context: after.state.context });
   void refreshPaneLimits(key);
 }
 

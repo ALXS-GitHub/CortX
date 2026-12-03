@@ -152,16 +152,39 @@ function Markdown({ text }: { text: string }) {
       >
         {text}
       </MessageResponse>
-      {(capped || expanded) && (
-        <button
-          type="button"
-          onClick={() => setExpanded((e) => !e)}
-          className="mt-1.5 inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          title={expanded ? 'Back to the scrolling boxes' : 'Show the tables and code of this answer without scrolling'}
-        >
-          {expanded ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}
-          {expanded ? 'Collapse' : 'Show in full'}
-        </button>
+      {expanded ? (
+        // Shown in full, an answer can be screens long: its Collapse stays
+        // at the bottom of the view while any of it is on screen, and
+        // collapsing brings you back to where it starts if that is above.
+        <div className="pointer-events-none sticky bottom-2 z-10 mt-1.5 flex">
+          <button
+            type="button"
+            onClick={() => {
+              setExpanded(false);
+              requestAnimationFrame(() => {
+                const el = ref.current;
+                if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
+              });
+            }}
+            className="pointer-events-auto inline-flex h-7 items-center gap-1 rounded-md border border-border bg-popover px-2 text-xs text-muted-foreground shadow-md transition-colors hover:bg-accent hover:text-foreground"
+            title="Back to the scrolling boxes"
+          >
+            <ChevronsDownUp className="size-3.5" />
+            Collapse
+          </button>
+        </div>
+      ) : (
+        capped && (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="mt-1.5 inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            title="Show the tables and code of this answer without scrolling"
+          >
+            <ChevronsUpDown className="size-3.5" />
+            Show in full
+          </button>
+        )
       )}
     </div>
   );
@@ -831,10 +854,17 @@ function StepDetail({ step }: { step: Step }) {
           >
             {shown || '(no output)'}
           </pre>
-          {shown.length < output.length && (
+          {shown.length < output.length ? (
             <button type="button" onClick={() => setAll(true)} className="mt-1 text-xs text-primary hover:underline">
               Show all ({output.length.toLocaleString()} characters)
             </button>
+          ) : (
+            all &&
+            output.length > OUTPUT_LIMIT && (
+              <button type="button" onClick={() => setAll(false)} className="mt-1 text-xs text-primary hover:underline">
+                Show less
+              </button>
+            )
           )}
         </div>
       )}

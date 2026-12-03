@@ -74,6 +74,17 @@ export function modelName(option: ModelOption, models: readonly ModelOption[]): 
   return option.description.split(' · ')[0]?.trim() || option.resolved || option.displayName;
 }
 
+/**
+ * A model id as a name, when no option of the agent names it (before it
+ * started): `claude-opus-5-5[1m]` → "Opus 5.5 (1M)". Anything else as it is.
+ */
+export function prettyModelId(id: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(\[1m\])?$/i.exec(id.trim());
+  if (!m) return id;
+  const family = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+  return `${family} ${m[2]}${m[3] ? `.${m[3]}` : ''}${m[4] ? ' (1M)' : ''}`;
+}
+
 /** "in 3 h", "in 2 d", "Mon 14:00" — when a usage window starts again. */
 export function resetsIn(iso: string | null, now: number = Date.now()): string | null {
   if (!iso) return null;

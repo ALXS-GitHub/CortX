@@ -14,7 +14,10 @@ import { cn } from '@/lib/utils';
 import { setPaneEffort, setPaneModel, setPanePermissionMode } from './agentGuiStore';
 import type { NativePanel } from './slashCommands';
 import type { GuiAgentState } from './streamJson';
-import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName, MODES, resetsIn, STATUS_ITEMS, type StatusItemId } from './statusItems';
+import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName, MODES, prettyModelId, resetsIn, STATUS_ITEMS, type StatusItemId } from './statusItems';
+
+/** Said on the status bar's items while they are the last known ones (`statusMemory.ts`). */
+const PREVIEW_NOTE = ' — as last time: Claude starts at your first message';
 
 /** A ring that fills with the context used: accent, then amber, then coral. */
 export function ContextRing({ percentage, size = 16, stroke = 2.5 }: { percentage: number; size?: number; stroke?: number }) {
@@ -96,7 +99,11 @@ export function StatusBar({
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
       {has('context') && (
         <Chip
-          title={state.context ? `${formatTokens(state.context.total)} of ${formatTokens(state.context.max)} tokens — details` : 'Context — details'}
+          title={
+            state.context
+              ? `${formatTokens(state.context.total)} of ${formatTokens(state.context.max)} tokens${state.statusPreview ? PREVIEW_NOTE : ' — details'}`
+              : 'Context — details'
+          }
           onClick={() => onPanel('context')}
         >
           <ContextRing percentage={state.context?.percentage ?? 0} />
@@ -107,9 +114,9 @@ export function StatusBar({
       {has('model') && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={chip} title="Model">
+            <button type="button" className={chip} title={state.statusPreview ? `Model${PREVIEW_NOTE}` : 'Model'}>
               <Sparkles className="size-3.5 shrink-0" />
-              <span className="truncate">{model ? modelName(model, state.models) : (state.model ?? 'Model')}</span>
+              <span className="truncate">{model ? modelName(model, state.models) : state.model ? prettyModelId(state.model) : 'Model'}</span>
               <ChevronDown className="size-3 shrink-0" />
             </button>
           </DropdownMenuTrigger>
@@ -135,7 +142,7 @@ export function StatusBar({
       {has('effort') && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <button type="button" className={chip} title="Effort">
+            <button type="button" className={chip} title={state.statusPreview ? `Effort${PREVIEW_NOTE}` : 'Effort'}>
               <Zap className="size-3.5 shrink-0" />
               <span className="capitalize">{state.effort ?? 'Effort'}</span>
               <ChevronDown className="size-3 shrink-0" />

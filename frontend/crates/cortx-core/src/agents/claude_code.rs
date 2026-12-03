@@ -773,6 +773,66 @@ pub(crate) fn value_to_text(v: &serde_json::Value) -> String {
 /// Consecutive assistant entries sharing `message.id` are merged into one
 /// message; user entries carrying tool results become `user` messages with
 /// `tool-result` parts.
+/// The session's model and how full its context was at its last answer: the
+/// last main-thread assistant line with a usage (its input, cache writes and
+/// cache reads are the context the next turn starts from). Shown before the
+/// agent of a resumed session has started, as Claude Code's status line does.
+pub fn last_context(path: &Path) -> std::io::Result<Option<(Option<String>, u64)>> {
+    #[derive(Deserialize)]
+    struct Usage {
+        #[serde(default)]
+        input_tokens: u64,
+        #[serde(default)]
+        cache_creation_input_tokens: u64,
+        #[serde(default)]
+        cache_read_input_tokens: u64,
+    }
+    #[derive(Deserialize)]
+    struct UsageMessage {
+        #[serde(default)]
+        model: Option<String>,
+        #[serde(default)]
+        usage: Option<Usage>,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct UsageLine {
+        #[serde(rename = "type", default)]
+        ty: String,
+        #[serde(default)]
+        is_sidechain: bool,
+        #[serde(default)]
+        message: Option<UsageMessage>,
+    }
+    let mut last: Option<(Option<String>, u64)> = None;
+    jsonl::read_all_lines(path, |line| {
+        if !line.contains("\"usage\"") || !is_wanted(line) {
+            return;
+        }
+        let Ok(entry) = serde_json::from_str::<UsageLine>(line) else {
+            return;
+        };
+        if entry.ty != "assistant" || entry.is_sidechain {
+            return;
+        }
+        let Some(message) = entry.message else {
+            return;
+        };
+        // Claude Code's own stand-in answers (an error, an interruption).
+        if message.model.as_deref() == Some("<synthetic>") {
+            return;
+        }
+        let Some(u) = message.usage else {
+            return;
+        };
+        let tokens = u.input_tokens + u.cache_creation_input_tokens + u.cache_read_input_tokens;
+        if tokens > 0 {
+            last = Some((message.model, tokens));
+        }
+    })?;
+    Ok(last)
+}
+
 pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
     parse_transcript_lines(path, false)
 }
@@ -1255,5 +1315,25 @@ mod tests {
         )
         .unwrap();
         assert!(read_live_registry(dir.path()).is_empty());
+    }
+
+    #[test]
+    fn last_context_is_the_last_main_answer() {
+        let dir = std::env::temp_dir().join(format!("cortx-lastctx-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("s.jsonl");
+        std::fs::write(
+            &path,
+            [
+                r#"{"type":"user","message":{"role":"user","content":"hi"}}"#,
+                r#"{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","usage":{"input_tokens":10,"cache_creation_input_tokens":100,"cache_read_input_tokens":1000,"output_tokens":5}}}"#,
+                r#"{"type":"assistant","isSidechain":true,"message":{"id":"m2","model":"claude-haiku-5-5","usage":{"input_tokens":99999}}}"#,
+                r#"{"type":"assistant","message":{"id":"m3","model":"<synthetic>","usage":{"input_tokens":0}}}"#,
+            ]
+            .join("\n"),
+        )
+        .unwrap();
+        assert_eq!(last_context(&path).unwrap(), Some((Some("claude-opus-5-5".to_string()), 1110)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -103,6 +103,11 @@ export interface GuiAgentState {
   /** How full the context is (`get_context_usage`), null until asked. */
   context: ContextUsage | null;
   /**
+   * Model, effort and context are last known ones (`statusMemory.ts`), not
+   * the agent's: it has not started yet.
+   */
+  statusPreview: boolean;
+  /**
    * Prompts sent while the agent works, that it has not read yet — shown in
    * gray under the conversation, as Claude Code shows them, until it reads
    * them: then they join the conversation where they were read.
@@ -510,6 +515,7 @@ export function initialState(): GuiAgentState {
     agents: [],
     effort: null,
     context: null,
+    statusPreview: false,
     queue: [],
     info: { cwd: null, version: null, outputStyle: null, mcpServers: [], tools: 0, skills: [], plugins: [], account: null },
     usage: null,
