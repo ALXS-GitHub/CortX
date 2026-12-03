@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Agent view: the image viewer closes on a click beside the image, no need to aim for the cross; a click near the left or right edge goes to the previous or next image when there is one, like the Claude app's viewer.
+
 ## 1.0.14 — 2026-12-03
 
 ### Changed

@@ -209,6 +209,9 @@ export function ImageLightbox() {
   );
 }
 
+/** What a click in the viewer does, by where it lands. */
+type Zone = 'image' | 'prev' | 'next' | 'close';
+
 function Stage({
   image,
   index,
@@ -225,6 +228,22 @@ function Stage({
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [zone, setZone] = useState<Zone>('close');
+  /**
+   * What a click there does. On the image: zoom. Beside it, in the outer
+   * fifth of the stage on a side that has another image: go to it. Anywhere
+   * else: close.
+   */
+  const zoneAt = (e: React.MouseEvent<HTMLElement>): Zone => {
+    const r = imgRef.current?.getBoundingClientRect();
+    if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return 'image';
+    const stage = e.currentTarget.getBoundingClientRect();
+    const edge = Math.max(96, stage.width / 5);
+    if (index > 0 && e.clientX < stage.left + edge) return 'prev';
+    if (index < count - 1 && e.clientX > stage.right - edge) return 'next';
+    return 'close';
+  };
   const reset = () => {
     setZoom(1);
     setOffset({ x: 0, y: 0 });
@@ -255,7 +274,13 @@ function Stage({
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="flex h-12 shrink-0 items-center gap-1 px-3 text-white/80">
+      <div
+        className="flex h-12 shrink-0 items-center gap-1 px-3 text-white/80"
+        onMouseDown={(e) => {
+          // The bar, its buttons apart, is "beside the image" too.
+          if (!(e.target as HTMLElement).closest('button')) close();
+        }}
+      >
         <span className="min-w-0 flex-1 truncate text-xs">
           {image.alt}
           {count > 1 && (
@@ -278,34 +303,49 @@ function Stage({
         </ViewerButton>
       </div>
       <div
-        className={cn('relative min-h-0 flex-1 overflow-hidden', zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in')}
+        className={cn(
+          'relative min-h-0 flex-1 overflow-hidden',
+          zone === 'image' ? (zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in') : zone === 'close' ? 'cursor-default' : 'cursor-pointer'
+        )}
         onWheel={(e) => {
           const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
           setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z * factor)));
         }}
         onMouseDown={(e) => {
+          if (e.button !== 0) return;
           if (e.target !== e.currentTarget && (e.target as HTMLElement).tagName !== 'IMG') return;
           drag.current = { x: e.clientX, y: e.clientY, ox: offset.x, oy: offset.y };
         }}
         onMouseMove={(e) => {
           const d = drag.current;
-          if (!d) return;
-          setOffset({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y });
+          if (!d) {
+            setZone(zoneAt(e));
+            return;
+          }
+          // Beside the image too: once zoomed in, it can be dragged from anywhere.
+          if (zoom > 1) setOffset({ x: d.ox + e.clientX - d.x, y: d.oy + e.clientY - d.y });
         }}
         onMouseUp={(e) => {
           const d = drag.current;
           drag.current = null;
-          // A click without a drag: toggle between fit and 2×.
-          if (d && Math.abs(e.clientX - d.x) < 3 && Math.abs(e.clientY - d.y) < 3 && (e.target as HTMLElement).tagName === 'IMG') {
+          if (!d || Math.abs(e.clientX - d.x) >= 3 || Math.abs(e.clientY - d.y) >= 3) return;
+          // A click without a drag. On the image: between fit and 2×. Beside
+          // it: towards a side that has an image, that image; anywhere else,
+          // the viewer closes (as the Claude app's does).
+          const at = zoneAt(e);
+          if (at === 'image') {
             if (zoom === 1) setZoom(2);
             else reset();
-          }
+          } else if (at === 'prev') step(-1);
+          else if (at === 'next') step(1);
+          else close();
         }}
         onMouseLeave={() => {
           drag.current = null;
         }}
       >
         <img
+          ref={imgRef}
           src={image.src}
           alt={image.alt ?? ''}
           draggable={false}
@@ -317,7 +357,10 @@ function Stage({
             <button
               type="button"
               onClick={() => step(-1)}
-              className="absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 hover:bg-black/70"
+              className={cn(
+                'absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 transition-colors hover:bg-black/70',
+                zone === 'prev' && 'bg-black/70 text-white'
+              )}
               aria-label="Previous image"
             >
               <ChevronLeft className="size-5" />
@@ -325,7 +368,10 @@ function Stage({
             <button
               type="button"
               onClick={() => step(1)}
-              className="absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 hover:bg-black/70"
+              className={cn(
+                'absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 transition-colors hover:bg-black/70',
+                zone === 'next' && 'bg-black/70 text-white'
+              )}
               aria-label="Next image"
             >
               <ChevronRight className="size-5" />

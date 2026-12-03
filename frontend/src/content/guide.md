@@ -701,7 +701,7 @@ When Claude needs you, a card appears above the composer (and the composer waits
 
 ### Images and zoom
 
-- Images in the conversation (yours, and those in Claude's answers) show small; click one to open it full size: zoom with the wheel or the buttons, drag to move, `←`/`→` between the images of the same message, **Fit** (`0`).
+- Images in the conversation (yours, and those in Claude's answers) show small; click one to open it full size: zoom with the wheel or the buttons, drag to move, `←`/`→` between the images of the same message, **Fit** (`0`). Click beside the image to close it, or near the left or right edge to go to the previous or next image when there is one; `Esc` closes too.
 - Links in Claude's answers open in your browser.
 - `Ctrl+=` / `Ctrl+-` / `Ctrl+0` and `Ctrl+mouse wheel` zoom this conversation only (also in **View options**). The zoom is remembered per pane.
 - Its base size is **Settings > Agents > Agent view > Size**, for every pane; the zoom is a quick adjustment on top, and `Ctrl+0` brings it back to that size.
