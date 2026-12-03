@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- Agent view: **`/resume`**, as in Claude Code — the earlier conversations of this folder, searchable, to resume one in the pane; **All projects** lists the others, which open in a new tab in their folder.
+
 ### Changed
 
 - Agent view: the image viewer closes on a click beside the image, no need to aim for the cross; a click near the left or right edge goes to the previous or next image when there is one, like the Claude app's viewer.

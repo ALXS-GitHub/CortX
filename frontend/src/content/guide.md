@@ -616,6 +616,7 @@ The commands that are an interactive screen in the TUI open a **panel** of the v
 - `/config`: the settings this session runs with, and the files to change the rest.
 - `/fast`: turn fast mode on or off (faster answers from the same model).
 - `/btw`: a side chat (see below). `/btw <question>` opens it with that question.
+- `/resume`: the earlier conversations of this folder, the latest first; type to search them (`/resume <words>` opens the list already searched), `↑`/`↓` and `Enter` or a click to resume one in this pane. The conversation you leave stays in the history. `Tab` or **All projects** lists every folder's: one of another folder opens in a new tab, in its folder, and one already open in CortX is brought into view rather than run twice.
 
 ### Mentions and shell commands
 

@@ -200,7 +200,11 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const [subagent, setSubagent] = useState<SubagentRef | null>(null);
   // A side chat (`/btw`): open, and the question it opened with.
   const [sideChat, setSideChat] = useState<{ question: string | null } | null>(null);
-  const openPanel = (panel: NativePanel) => (panel === 'btw' ? setSideChat({ question: null }) : setNativePanel(panel));
+  const openPanel = (panel: NativePanel, arg = '') => {
+    if (panel === 'btw') return setSideChat({ question: null });
+    setPanelArg(arg);
+    setNativePanel(panel);
+  };
   const tasks = state?.tasks ?? NO_TASKS;
   // Background tasks by the tool call that started them (a sub-agent whose call returned at once).
   const runningByTool = useMemo(() => {
@@ -232,6 +236,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
 
   // `/mcp`, `/model`, `/context`…: the view's own panels (`NativePanels.tsx`).
   const [nativePanel, setNativePanel] = useState<NativePanel | null>(null);
+  const [panelArg, setPanelArg] = useState('');
   const agentCommands = state?.commands;
   const agentCommandNames = state?.slashCommands;
   const slashItems = useMemo(
@@ -665,6 +670,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   <NativePanelView
                     paneKey={terminalId}
                     panel={nativePanel}
+                    arg={panelArg}
                     state={state}
                     onClose={() => {
                       setNativePanel(null);

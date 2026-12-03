@@ -25,6 +25,7 @@ export type NativePanel =
   | 'hooks'
   | 'config'
   | 'fast'
+  | 'resume'
   | 'btw';
 
 export interface SlashItem {
@@ -52,13 +53,31 @@ export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; descr
   { name: 'config', panel: 'config', description: 'The settings this session runs with' },
   { name: 'fast', panel: 'fast', description: 'Fast mode: faster answers from the same model' },
   { name: 'btw', panel: 'btw', description: 'A side chat: ask something without sending Claude off course' },
+  { name: 'resume', panel: 'resume', description: 'Resume an earlier conversation' },
 ];
+
+/** The panels a typed line may give an argument to (`/resume favorites`): it fills the panel's search. */
+const PANELS_WITH_ARGUMENT: ReadonlySet<NativePanel> = new Set(['resume']);
 
 /** The panel a typed line opens (`/mcp`, `/model ` …), or null when it is sent. */
 export function panelOf(text: string): NativePanel | null {
   const m = /^\/([\w:-]+)\s*$/.exec(text.trim());
   if (!m) return null;
   return NATIVE_COMMANDS.find((c) => c.name === m[1].toLowerCase())?.panel ?? null;
+}
+
+/**
+ * The panel a typed line opens, with what follows the command when that
+ * panel takes it (`/resume favorites` → the resume list, searched); null
+ * when the line is sent.
+ */
+export function panelCommand(text: string): { panel: NativePanel; arg: string } | null {
+  const bare = panelOf(text);
+  if (bare) return { panel: bare, arg: '' };
+  const m = /^\/([\w:-]+)\s+(.+)$/s.exec(text.trim());
+  if (!m) return null;
+  const panel = NATIVE_COMMANDS.find((c) => c.name === m[1].toLowerCase())?.panel;
+  return panel && PANELS_WITH_ARGUMENT.has(panel) ? { panel, arg: m[2].trim() } : null;
 }
 
 /** Every command, the view's panels first, then the agent's (deduplicated). */

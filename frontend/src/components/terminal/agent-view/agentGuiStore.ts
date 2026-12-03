@@ -912,3 +912,24 @@ export function forgetPaneAgent(key: string) {
     return { panes };
   });
 }
+
+/**
+ * `/resume`: the pane leaves its conversation (which stays in the history)
+ * for an earlier one of the same folder, as Claude Code's `/resume` does —
+ * its past is read from the transcript and its agent started on it. The
+ * side chat, a copy of the conversation left, goes with it.
+ */
+export async function resumeInPane(key: string, sessionId: string): Promise<void> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return;
+  const side = sideChatKey(key);
+  if (useAgentGuiStore.getState().panes[side]) {
+    await stopPaneAgent(side);
+    forgetPaneAgent(side);
+  }
+  await stopPaneAgent(key);
+  forgetPaneAgent(key);
+  useTerminalLayoutStore.getState().setLeafView(key, 'agent', sessionId);
+  ensurePaneAgent(key, pane.cwd, sessionId);
+  void startPaneAgent(key);
+}

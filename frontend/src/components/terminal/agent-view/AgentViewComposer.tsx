@@ -30,7 +30,7 @@ import {
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
 import { ImageChip, MarkerPreview } from './AgentImages';
 import { imageFileUrl, useLightbox } from './agentImageStore';
-import { matchCommands, panelOf, type NativePanel, type SlashItem } from './slashCommands';
+import { matchCommands, panelCommand, type NativePanel, type SlashItem } from './slashCommands';
 import { applyMention, mentionAt, mentionItems, type MentionItem } from './mentions';
 import { fileSuggestions, interruptPaneAgent, runPaneShell, sendPanePrompt } from './agentGuiStore';
 
@@ -54,7 +54,7 @@ interface AgentViewComposerProps {
   /** Every slash command (the view's panels, then the agent's): the `/` list. */
   commands: SlashItem[];
   /** Open one of the view's panels (`/mcp`, `/model`…). */
-  onPanel: (panel: NativePanel) => void;
+  onPanel: (panel: NativePanel, arg?: string) => void;
   /** Prompts waiting in the agent's queue (↑ on an empty field takes them back). */
   queued: number;
   /** The agent's sub-agents, for `@agent-…`. */
@@ -234,10 +234,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       return;
     }
     // `/mcp`, `/model`…: the view's own panel, not sent.
-    const panel = value.attachments.length === 0 ? panelOf(value.text) : null;
+    const panel = value.attachments.length === 0 ? panelCommand(value.text) : null;
     if (panel) {
       setDraft({ text: '', attachments: [] });
-      onPanel(panel);
+      onPanel(panel.panel, panel.arg);
       return;
     }
     // `!ls`: a shell command (Claude Code's bash mode), run here, its
