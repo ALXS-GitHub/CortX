@@ -480,7 +480,7 @@ export interface TerminalConfig {
    *  xterm grid; `blocks` lays the pane out as real cards — finished blocks
    *  rendered as page text, only the block in progress on a live xterm — so
    *  spacing, folds, cards and the pinned command work everywhere. Default
-   *  `classic`. */
+   *  `blocks`. */
   blockLayout?: TerminalBlockLayout;
   /** Show a link's target in a tooltip while the pointer is on it, before the
    *  click. Default true. */

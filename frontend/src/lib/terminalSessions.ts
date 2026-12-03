@@ -222,7 +222,7 @@ function toHex([r, g, b]: [number, number, number]): string {
  */
 export function blockLayoutActive(): boolean {
   const terminal = useAppStore.getState().settings?.terminal;
-  return terminal?.blocks !== false && terminal?.blockLayout === 'blocks';
+  return terminal?.blocks !== false && terminal?.blockLayout !== 'classic';
 }
 
 /**

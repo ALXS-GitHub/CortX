@@ -1,0 +1,26 @@
+# Demo theme (README screenshots): dark paper-cut layers, embers and plum.
+name: Ember
+background: "#1b1020"
+foreground: "#f7e7dd"
+accent: "#f0954d"
+details: darker
+background_image:
+  path: ember.jpg
+  opacity: 45
+terminal_colors:
+  normal: { black: "#2a1a2c", red: "#f2626b", green: "#a3d977", yellow: "#f6c35b", blue: "#7aa7f2", magenta: "#e58bd0", cyan: "#6fd6d0", white: "#e9d8cf" }
+  bright: { black: "#6d5463", red: "#ff7c84", green: "#bdee90", yellow: "#ffd77d", blue: "#9cc0ff", magenta: "#f5a6e2", cyan: "#8ff0ea", white: "#fff6f0" }
+cortx:
+  cursor: "#f0954d"
+  blur: 2
+  window: { opacity: 100, chromeMaterial: blur, chromeOpacity: 55, chromeBlur: 24 }
+  tabs:
+    current: { material: blur, color: "#000000", opacity: 45, blur: 18 }
+    other: { material: clear }
+  agentView:
+    bubble: { material: blur, color: "#1b1020", opacity: 65, blur: 16 }
+    code: { material: blur, color: "#120a16", opacity: 70, blur: 14 }
+    table: { material: blur, color: "#120a16", opacity: 70, blur: 14 }
+    card: { material: blur, color: "#1b1020", opacity: 60, blur: 16 }
+    composer: { material: frosted, color: "#1b1020", opacity: 70, blur: 20 }
+    panel: { material: blur, color: "#1b1020", opacity: 55, blur: 22 }

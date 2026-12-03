@@ -1,0 +1,24 @@
+# Demo theme (README screenshots): glowing contour lines on deep navy.
+name: Abyss
+background: "#070d17"
+foreground: "#d8e8f2"
+accent: "#5ef2d6"
+details: darker
+background_image:
+  path: abyss.jpg
+  opacity: 85
+terminal_colors:
+  normal: { black: "#0f1a28", red: "#ff6b81", green: "#5ef2d6", yellow: "#ffd166", blue: "#5aa9ff", magenta: "#c792ea", cyan: "#7fdbff", white: "#cfe0ea" }
+  bright: { black: "#4d6478", red: "#ff8fa0", green: "#8cf7e4", yellow: "#ffe08f", blue: "#86c1ff", magenta: "#dcb2f5", cyan: "#a6e8ff", white: "#f2f9fd" }
+cortx:
+  cursor: "#5ef2d6"
+  selection: "#5ef2d633"
+  window: { opacity: 100, chromeMaterial: tint, chromeOpacity: 55 }
+  tabs:
+    current: { material: tint, color: "#5ef2d6", opacity: 14 }
+    other: { material: clear }
+  agentView:
+    code: { material: tint, color: "#050a12", opacity: 80 }
+    table: { material: tint, color: "#050a12", opacity: 80 }
+    card: { material: blur, color: "#0b1522", opacity: 70, blur: 12 }
+    composer: { material: blur, color: "#0b1522", opacity: 80, blur: 16 }

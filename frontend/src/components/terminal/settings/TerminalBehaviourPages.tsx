@@ -421,7 +421,7 @@ export function TerminalBlocksPage() {
   const shellIntegration = terminal?.shellIntegration ?? true;
   // `blocks` (on / off) and `blockLayout` (how) are one choice on screen:
   // "Block layout" was a select that only meant anything with blocks on.
-  const mode: BlockMode = !(terminal?.blocks ?? true) ? 'off' : terminal?.blockLayout === 'blocks' ? 'layout' : 'overlay';
+  const mode: BlockMode = !(terminal?.blocks ?? true) ? 'off' : terminal?.blockLayout === 'classic' ? 'overlay' : 'layout';
   const off = !terminal || !shellIntegration || mode === 'off';
   const overlayOnly = off || mode !== 'overlay';
   const overlayHint = mode === 'layout' ? ' Overlay mode only.' : '';
@@ -436,8 +436,8 @@ export function TerminalBlocksPage() {
         value={mode}
         options={[
           { value: 'off', label: 'Off' },
-          { value: 'overlay', label: 'Overlay (default)' },
-          { value: 'layout', label: 'Block layout' },
+          { value: 'overlay', label: 'Overlay' },
+          { value: 'layout', label: 'Block layout (default)' },
         ]}
         onChange={(v) =>
           patch(v === 'off' ? { blocks: false } : { blocks: true, blockLayout: v === 'layout' ? 'blocks' : 'classic' })

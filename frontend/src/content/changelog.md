@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Terminal: **Block layout** is now the default way to draw command blocks — each finished command a block of the page, continuous and full width, like Warp. **Overlay** is still in **Settings > Terminal > Blocks**. Settings saved before keep the mode they had.
+
 ### Fixed
 
 - Agent view: a session opened again shows its model, effort and context in the status bar at once, before its agent starts (at your first message) — the last answer's model and tokens from its transcript, the effort and context window as CortX last saw them; hover says they are last known.

@@ -1,3 +1,88 @@
 # Dev README
 
-Deployment note : there is a workflow in .github/workflows/deploy.yml that will deploy the new version of the app in the releases of the repo when a new tag is pushed. The tag will create a new release with the same name as the tag but it will be a draft. The draft will need to be published manually!
+How the repository is laid out, how to check a change, and how a version is released.
+
+## Layout
+
+```
+frontend/
+  src/                  React 19 + TypeScript: the main window, the Terminal window, the agent view
+    content/            guide.md and changelog.md, shipped in the app (Info page)
+  src-tauri/            the Tauri 2 app (commands, windows, PTYs, tray, updater)
+  crates/
+    cortx-core/         models, storage, settings, terminal themes, agent transcripts — shared by everything
+    cortx-tui/          the `cortx` command and its TUI (shipped as a sidecar)
+    cortx-mcp/          CortX's MCP server (`cortx mcp`, sidecar)
+    cortx-shim/         the launcher behind "callable from anywhere" aliases (Windows)
+  scripts/
+    screenshots/        the demo mode and the README's pictures (see below)
+images/                 the README's pictures
+```
+
+The design system, [Zinc](https://github.com/ALXS-GitHub/Zinc), is read from a clone next to this repository (`../Zinc`, see `frontend/vite.config.ts`). Clone it and run `bun install` in it once.
+
+## Running
+
+From `frontend/`:
+
+```bash
+bun install
+bun run tauri:dev
+```
+
+## Checks
+
+CI (`.github/workflows/ci.yml`) runs on every push to every branch. It stays at **0 errors**, and these are the same commands, from `frontend/`:
+
+| What | Command |
+| --- | --- |
+| Lint | `bun run lint` |
+| Types | `npx tsc --noEmit -p tsconfig.app.json` |
+| Frontend tests | `bun run test` (Node's test runner over `src/**/*.test.ts`) |
+| Rust tests | `cargo test --lib` in `crates/cortx-core` |
+| The app compiles | `cargo check` in `src-tauri` |
+
+A few test files run on their own harness rather than `node:test`; they run directly: `node src/components/terminal/agent-view/surfaces.test.ts`.
+
+## Releasing a version
+
+Releases are built by `.github/workflows/release.yml`, for macOS (Apple Silicon and Intel) and Windows.
+
+1. **Bump the version** in the three files that carry it: `frontend/package.json`, `frontend/Cargo.toml` and `frontend/src-tauri/tauri.conf.json`.
+2. **Write the changelog**: in `frontend/src/content/changelog.md`, rename `## Unreleased` to `## <version> — <date>`. The app shows this file on its Info page.
+3. **Push to `main`**.
+4. **Run the Release workflow** (Actions → Release → Run workflow, on `main`). It reads the version from `tauri.conf.json` and creates a **draft** release `CortX v<version>`, or finds the existing one. Every build then uploads its installers into that release, along with the updater's `latest.json`, signed with the `TAURI_SIGNING_PRIVATE_KEY` secret.
+5. **Publish the draft** on GitHub. Publishing pushes the tag `v<version>`, which runs the workflow again; it finds the release already published and builds nothing. Installed copies see the update at their next start.
+
+If a build failed, run the workflow again by hand: a manual run always builds and fills in the release it finds.
+
+Linux is left out of releases but still built by CI. Adding it back is one matrix entry in `release.yml`; the comment there says what it needs.
+
+## README pictures
+
+The README's pictures come from a **demo mode**: the real frontend running in a browser, with Tauri mocked (`@tauri-apps/api/mocks`) and made-up data. Nothing in them comes from a real machine.
+
+```bash
+cd frontend
+node scripts/screenshots/capture.cjs          # every picture, into images/readme/
+node scripts/screenshots/capture.cjs agent    # only the ones whose name contains "agent"
+```
+
+The script starts Vite on port 5199 if nothing answers there. To look at a scene yourself, run `npx vite --port 5199` and open, for example, `http://localhost:5199/scripts/screenshots/demo.html?window=terminal&mode=dark&theme=ember&scene=terminal`.
+
+| File | What it holds |
+| --- | --- |
+| `demo.ts` | The mocked IPC: settings, themes, projects, and which page the main window opens on |
+| `fixtures.ts` | The made-up projects, scripts, tools, apps, aliases and agent sessions |
+| `scenes.ts` | The Terminal window's tabs, the running services, what each terminal prints |
+| `ansi.ts` | That output: prompts, OSC 7 / OSC 133 markers, colours |
+| `conversation.ts` | The Claude Code conversation shown in the agent view |
+| `themes/*.yaml` | Six demo themes (Petal, Lagoon, Dune, Ember, Abyss, Aurora) |
+| `wallpapers.cjs` | Draws their wallpapers in a canvas: `node scripts/screenshots/wallpapers.cjs [names]` |
+| `fixtures.generated.json` | The default settings and every theme, as the Rust side gives them |
+
+After a change to the settings' defaults or to a theme, regenerate `fixtures.generated.json`. From `frontend/crates/cortx-core`:
+
+```bash
+cargo run -q --example demo_fixtures -- ../../scripts/screenshots/themes ../../scripts/screenshots/fixtures.generated.json
+```

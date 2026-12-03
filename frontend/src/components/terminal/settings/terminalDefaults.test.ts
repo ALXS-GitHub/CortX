@@ -123,7 +123,7 @@ const BACKEND_DEFAULTS = {
   blockGutter: true,
   blockJumpToBottom: true,
   blockSpacing: 'comfortable',
-  blockLayout: 'classic',
+  blockLayout: 'blocks',
   blockStickyHeader: true,
   blocks: true,
   chromeBlur: 20,

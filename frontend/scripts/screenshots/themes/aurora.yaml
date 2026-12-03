@@ -1,0 +1,26 @@
+# Demo theme (README screenshots): aurora ribbons over a starry night.
+name: Aurora
+background: "#060816"
+foreground: "#e6ecff"
+accent: { left: "#2ef2b4", right: "#b04bff" }
+details: darker
+background_image:
+  path: aurora.jpg
+  opacity: 80
+terminal_colors:
+  normal: { black: "#151a33", red: "#ff6e9c", green: "#2ef2b4", yellow: "#ffd479", blue: "#5ea8ff", magenta: "#b98bff", cyan: "#4fe3f0", white: "#d6ddf5" }
+  bright: { black: "#545d85", red: "#ff92b5", green: "#7af7cf", yellow: "#ffe3a3", blue: "#8cc3ff", magenta: "#d2b3ff", cyan: "#8aeef7", white: "#f5f7ff" }
+cortx:
+  cursor: "#2ef2b4"
+  blur: 4
+  window: { opacity: 100, chromeMaterial: frosted, chromeOpacity: 30, chromeBlur: 26 }
+  tabs:
+    current: { material: frosted, color: "#ffffff", opacity: 14, blur: 18 }
+    other: { material: clear }
+  agentView:
+    bubble: { material: frosted, color: "#151a33", opacity: 55, blur: 18 }
+    code: { material: frosted, color: "#0a0d20", opacity: 60, blur: 16 }
+    table: { material: frosted, color: "#0a0d20", opacity: 60, blur: 16 }
+    card: { material: frosted, color: "#151a33", opacity: 50, blur: 18 }
+    composer: { material: frosted, color: "#151a33", opacity: 60, blur: 22 }
+    panel: { material: frosted, color: "#151a33", opacity: 45, blur: 26 }

@@ -1,0 +1,1307 @@
+{
+  "settings": {
+    "agents": {
+      "claudeEnabled": true,
+      "codexEnabled": true,
+      "codexLiveThresholdMinutes": 5,
+      "recentDays": 7
+    },
+    "appearance": {
+      "theme": "system"
+    },
+    "scriptsConfig": {
+      "commandTemplates": {
+        "bash": "bash {{SCRIPT_FILE}}",
+        "js": "node {{SCRIPT_FILE}}",
+        "pl": "perl {{SCRIPT_FILE}}",
+        "py": "python {{SCRIPT_FILE}}",
+        "rb": "ruby {{SCRIPT_FILE}}",
+        "sh": "bash {{SCRIPT_FILE}}",
+        "ts": "npx tsx {{SCRIPT_FILE}}",
+        "zsh": "zsh {{SCRIPT_FILE}}"
+      },
+      "ignoredPatterns": [
+        "node_modules",
+        ".git",
+        "target",
+        "__pycache__",
+        ".venv"
+      ],
+      "scanExtensions": [
+        "sh",
+        "bash",
+        "zsh",
+        "ps1",
+        "bat",
+        "cmd",
+        "py",
+        "js",
+        "ts",
+        "rb",
+        "pl"
+      ]
+    },
+    "terminal": {
+      "agentLaunchCommand": "claude",
+      "agentModeHidesTabs": false,
+      "agentNotifyDone": true,
+      "agentNotifyNeedsYou": true,
+      "agentNotifyOnlyWhenHidden": true,
+      "agentNotifyPosition": "top-right",
+      "agentPromptBar": true,
+      "agentPromptOpacity": 95,
+      "agentStatusBar": true,
+      "bell": "visual",
+      "blockActions": true,
+      "blockCards": true,
+      "blockDividers": true,
+      "blockFailedWash": true,
+      "blockGutter": true,
+      "blockJumpToBottom": true,
+      "blockLayout": "blocks",
+      "blockSpacing": "comfortable",
+      "blockStickyHeader": true,
+      "blocks": true,
+      "chromeBlur": 20,
+      "chromeOpacity": 72,
+      "completionContext": true,
+      "completionMenu": "ctrlSpace",
+      "completionSpecs": true,
+      "confirmCloseRunning": true,
+      "copyOnSelect": true,
+      "ctrlTabBehavior": "sequential",
+      "cursorBlink": true,
+      "cursorInactiveStyle": "outline",
+      "cursorStyle": "bar",
+      "customArgs": [],
+      "customPath": "",
+      "filePathLinks": true,
+      "followProjectOnCd": true,
+      "gridTileInfo": [
+        "project",
+        "activity"
+      ],
+      "gridTileTextScale": 60,
+      "gridTilesInteractive": true,
+      "gridTilesKeepSize": true,
+      "historyMaxMb": 10,
+      "inlineSuggestions": true,
+      "inputEditor": false,
+      "inputEditorHandoff": true,
+      "inputPosition": "bottom",
+      "keybindings": {},
+      "kittyGraphics": true,
+      "ligatures": false,
+      "linkTooltip": true,
+      "longCommandSeconds": 10,
+      "macOptionAsMeta": "wordKeys",
+      "minimumContrastRatio": 1.0,
+      "notifyOnlyWhenHidden": true,
+      "openDevSessionsIn": "window",
+      "openProcessesIn": "dock",
+      "osc52": "deny",
+      "padding": 8,
+      "preset": "cortxterminal",
+      "redactSecrets": true,
+      "renderer": "canvas",
+      "restoreScrollback": true,
+      "restoreScrollbackLines": 200,
+      "restoreSessions": true,
+      "screenReaderMode": false,
+      "scrollbackLines": 25000,
+      "shellIntegration": true,
+      "shiftEnter": "escape-enter",
+      "smoothScrollDuration": 100,
+      "suggestionConfidence": "balanced",
+      "suggestionsFromOutput": true,
+      "tabDisplay": {
+        "agent": true,
+        "agentActivity": true,
+        "colorBar": false,
+        "command": true,
+        "cwd": true,
+        "index": "ctrl",
+        "status": true
+      },
+      "tabsPlacement": "sidebar",
+      "themeFollowsApp": true,
+      "wallpaperDim": 0,
+      "windowEffect": "none",
+      "windowOpacity": 100,
+      "windowZoom": 0
+    },
+    "toolboxBaseUrl": ""
+  },
+  "terminalDefaults": {
+    "agentLaunchCommand": "claude",
+    "agentModeHidesTabs": false,
+    "agentNotifyDone": true,
+    "agentNotifyNeedsYou": true,
+    "agentNotifyOnlyWhenHidden": true,
+    "agentNotifyPosition": "top-right",
+    "agentPromptBar": true,
+    "agentPromptOpacity": 95,
+    "agentStatusBar": true,
+    "bell": "visual",
+    "blockActions": true,
+    "blockCards": true,
+    "blockDividers": true,
+    "blockFailedWash": true,
+    "blockGutter": true,
+    "blockJumpToBottom": true,
+    "blockLayout": "blocks",
+    "blockSpacing": "comfortable",
+    "blockStickyHeader": true,
+    "blocks": true,
+    "chromeBlur": 20,
+    "chromeOpacity": 72,
+    "completionContext": true,
+    "completionMenu": "ctrlSpace",
+    "completionSpecs": true,
+    "confirmCloseRunning": true,
+    "copyOnSelect": true,
+    "ctrlTabBehavior": "sequential",
+    "cursorBlink": true,
+    "cursorInactiveStyle": "outline",
+    "cursorStyle": "bar",
+    "customArgs": [],
+    "customPath": "",
+    "filePathLinks": true,
+    "followProjectOnCd": true,
+    "gridTileInfo": [
+      "project",
+      "activity"
+    ],
+    "gridTileTextScale": 60,
+    "gridTilesInteractive": true,
+    "gridTilesKeepSize": true,
+    "historyMaxMb": 10,
+    "inlineSuggestions": true,
+    "inputEditor": false,
+    "inputEditorHandoff": true,
+    "inputPosition": "bottom",
+    "keybindings": {},
+    "kittyGraphics": true,
+    "ligatures": false,
+    "linkTooltip": true,
+    "longCommandSeconds": 10,
+    "macOptionAsMeta": "wordKeys",
+    "minimumContrastRatio": 1.0,
+    "notifyOnlyWhenHidden": true,
+    "openDevSessionsIn": "window",
+    "openProcessesIn": "dock",
+    "osc52": "deny",
+    "padding": 8,
+    "preset": "cortxterminal",
+    "redactSecrets": true,
+    "renderer": "canvas",
+    "restoreScrollback": true,
+    "restoreScrollbackLines": 200,
+    "restoreSessions": true,
+    "screenReaderMode": false,
+    "scrollbackLines": 25000,
+    "shellIntegration": true,
+    "shiftEnter": "escape-enter",
+    "smoothScrollDuration": 100,
+    "suggestionConfidence": "balanced",
+    "suggestionsFromOutput": true,
+    "tabDisplay": {
+      "agent": true,
+      "agentActivity": true,
+      "colorBar": false,
+      "command": true,
+      "cwd": true,
+      "index": "ctrl",
+      "status": true
+    },
+    "tabsPlacement": "sidebar",
+    "themeFollowsApp": true,
+    "wallpaperDim": 0,
+    "windowEffect": "none",
+    "windowOpacity": 100,
+    "windowZoom": 0
+  },
+  "themeList": [
+    {
+      "accent": "#0078d4",
+      "background": "#1f1f1f",
+      "details": "darker",
+      "foreground": "#cccccc",
+      "hasImage": false,
+      "key": "dark-modern",
+      "name": "Dark Modern",
+      "source": "bundled",
+      "swatches": [
+        "#1e1e1e",
+        "#f14c4c",
+        "#23d18b",
+        "#f5f543",
+        "#3b8eea",
+        "#d670d6",
+        "#29b8db",
+        "#e5e5e5"
+      ]
+    },
+    {
+      "accent": "#bd93f9",
+      "background": "#282a36",
+      "details": "darker",
+      "foreground": "#f8f8f2",
+      "hasImage": false,
+      "key": "dracula",
+      "name": "Dracula",
+      "source": "bundled",
+      "swatches": [
+        "#21222c",
+        "#ff5555",
+        "#50fa7b",
+        "#f1fa8c",
+        "#bd93f9",
+        "#ff79c6",
+        "#8be9fd",
+        "#f8f8f2"
+      ]
+    },
+    {
+      "accent": "#fe8019",
+      "background": "#282828",
+      "details": "darker",
+      "foreground": "#ebdbb2",
+      "hasImage": false,
+      "key": "gruvbox-dark",
+      "name": "Gruvbox Dark",
+      "source": "bundled",
+      "swatches": [
+        "#282828",
+        "#cc241d",
+        "#98971a",
+        "#d79921",
+        "#458588",
+        "#b16286",
+        "#689d6a",
+        "#a89984"
+      ]
+    },
+    {
+      "accent": "#2dd4bf",
+      "background": "#0f1b1f",
+      "details": "darker",
+      "foreground": "#e5f1f1",
+      "hasImage": false,
+      "key": "halcyon-dark",
+      "name": "Halcyon Dark",
+      "source": "bundled",
+      "swatches": [
+        "#16262b",
+        "#ff7a88",
+        "#2dd4bf",
+        "#f5b73a",
+        "#48b9f5",
+        "#c792ea",
+        "#5fd7e6",
+        "#c9d8d8"
+      ]
+    },
+    {
+      "accent": "#0d9488",
+      "background": "#eaf4f5",
+      "details": "lighter",
+      "foreground": "#1b3537",
+      "hasImage": false,
+      "key": "halcyon-light",
+      "name": "Halcyon Light",
+      "source": "bundled",
+      "swatches": [
+        "#1b3537",
+        "#d3405a",
+        "#0f8f7f",
+        "#b07a0a",
+        "#1b7fc4",
+        "#9b4dcc",
+        "#0e8aa0",
+        "#8aa3a5"
+      ]
+    },
+    {
+      "accent": "#005fb8",
+      "background": "#ffffff",
+      "details": "lighter",
+      "foreground": "#3b3b3b",
+      "hasImage": false,
+      "key": "light-modern",
+      "name": "Light Modern",
+      "source": "bundled",
+      "swatches": [
+        "#000000",
+        "#cd3131",
+        "#107c10",
+        "#949800",
+        "#0451a5",
+        "#bc05bc",
+        "#0598bc",
+        "#555555"
+      ]
+    },
+    {
+      "accent": "#88c0d0",
+      "background": "#2e3440",
+      "details": "darker",
+      "foreground": "#d8dee9",
+      "hasImage": false,
+      "key": "nord",
+      "name": "Nord",
+      "source": "bundled",
+      "swatches": [
+        "#3b4252",
+        "#bf616a",
+        "#a3be8c",
+        "#ebcb8b",
+        "#81a1c1",
+        "#b48ead",
+        "#88c0d0",
+        "#e5e9f0"
+      ]
+    },
+    {
+      "accent": "#268bd2",
+      "background": "#002b36",
+      "details": "darker",
+      "foreground": "#839496",
+      "hasImage": false,
+      "key": "solarized-dark",
+      "name": "Solarized Dark",
+      "source": "bundled",
+      "swatches": [
+        "#073642",
+        "#dc322f",
+        "#859900",
+        "#b58900",
+        "#268bd2",
+        "#d33682",
+        "#2aa198",
+        "#eee8d5"
+      ]
+    },
+    {
+      "accent": "#5ef2d6",
+      "background": "#070d17",
+      "details": "darker",
+      "foreground": "#d8e8f2",
+      "hasImage": true,
+      "imageOpacity": 85.0,
+      "key": "abyss",
+      "name": "Abyss",
+      "source": "user",
+      "swatches": [
+        "#0f1a28",
+        "#ff6b81",
+        "#5ef2d6",
+        "#ffd166",
+        "#5aa9ff",
+        "#c792ea",
+        "#7fdbff",
+        "#cfe0ea"
+      ]
+    },
+    {
+      "accent": "#6f9ed9",
+      "accentGradient": {
+        "left": "#2ef2b4",
+        "right": "#b04bff"
+      },
+      "background": "#060816",
+      "details": "darker",
+      "foreground": "#e6ecff",
+      "hasImage": true,
+      "imageOpacity": 80.0,
+      "key": "aurora",
+      "name": "Aurora",
+      "source": "user",
+      "swatches": [
+        "#151a33",
+        "#ff6e9c",
+        "#2ef2b4",
+        "#ffd479",
+        "#5ea8ff",
+        "#b98bff",
+        "#4fe3f0",
+        "#d6ddf5"
+      ]
+    },
+    {
+      "accent": "#b85c2e",
+      "background": "#f7e0c4",
+      "details": "lighter",
+      "foreground": "#3a2618",
+      "hasImage": true,
+      "imageOpacity": 100.0,
+      "key": "dune",
+      "name": "Dune",
+      "source": "user",
+      "swatches": [
+        "#3a2618",
+        "#b9402d",
+        "#5f7d2e",
+        "#a9711b",
+        "#3f6a8a",
+        "#94506e",
+        "#3a7d76",
+        "#f3e2cf"
+      ]
+    },
+    {
+      "accent": "#f0954d",
+      "background": "#1b1020",
+      "details": "darker",
+      "foreground": "#f7e7dd",
+      "hasImage": true,
+      "imageOpacity": 45.0,
+      "key": "ember",
+      "name": "Ember",
+      "source": "user",
+      "swatches": [
+        "#2a1a2c",
+        "#f2626b",
+        "#a3d977",
+        "#f6c35b",
+        "#7aa7f2",
+        "#e58bd0",
+        "#6fd6d0",
+        "#e9d8cf"
+      ]
+    },
+    {
+      "accent": "#13857f",
+      "background": "#e2f2ee",
+      "details": "lighter",
+      "foreground": "#163a3a",
+      "hasImage": true,
+      "imageOpacity": 100.0,
+      "key": "lagoon",
+      "name": "Lagoon",
+      "source": "user",
+      "swatches": [
+        "#163a3a",
+        "#c2413b",
+        "#1d8a5c",
+        "#a87412",
+        "#2b6cb0",
+        "#8b4fb3",
+        "#13857f",
+        "#e3f1ee"
+      ]
+    },
+    {
+      "accent": "#c4547a",
+      "background": "#f6e4e0",
+      "details": "lighter",
+      "foreground": "#3a2330",
+      "hasImage": true,
+      "imageOpacity": 100.0,
+      "key": "petal",
+      "name": "Petal",
+      "source": "user",
+      "swatches": [
+        "#3a2330",
+        "#c43d5a",
+        "#3f8f6b",
+        "#b7791f",
+        "#3d6fb0",
+        "#a8457d",
+        "#2f8a8f",
+        "#efe1dc"
+      ]
+    }
+  ],
+  "themes": {
+    "abyss": {
+      "accent": "#5ef2d6",
+      "background": "#070d17",
+      "background_image": {
+        "opacity": 85.0,
+        "path": "abyss.jpg"
+      },
+      "cortx": {
+        "agentView": {
+          "card": {
+            "blur": 12,
+            "color": "#0b1522",
+            "material": "blur",
+            "opacity": 70
+          },
+          "code": {
+            "color": "#050a12",
+            "material": "tint",
+            "opacity": 80
+          },
+          "composer": {
+            "blur": 16,
+            "color": "#0b1522",
+            "material": "blur",
+            "opacity": 80
+          },
+          "table": {
+            "color": "#050a12",
+            "material": "tint",
+            "opacity": 80
+          }
+        },
+        "cursor": "#5ef2d6",
+        "selection": "#5ef2d633",
+        "tabs": {
+          "current": {
+            "color": "#5ef2d6",
+            "material": "tint",
+            "opacity": 14
+          },
+          "other": {
+            "material": "clear"
+          }
+        },
+        "window": {
+          "chromeMaterial": "tint",
+          "chromeOpacity": 55,
+          "opacity": 100
+        }
+      },
+      "details": "darker",
+      "foreground": "#d8e8f2",
+      "key": "abyss",
+      "name": "Abyss",
+      "terminal_colors": {
+        "bright": {
+          "black": "#4d6478",
+          "blue": "#86c1ff",
+          "cyan": "#a6e8ff",
+          "green": "#8cf7e4",
+          "magenta": "#dcb2f5",
+          "red": "#ff8fa0",
+          "white": "#f2f9fd",
+          "yellow": "#ffe08f"
+        },
+        "normal": {
+          "black": "#0f1a28",
+          "blue": "#5aa9ff",
+          "cyan": "#7fdbff",
+          "green": "#5ef2d6",
+          "magenta": "#c792ea",
+          "red": "#ff6b81",
+          "white": "#cfe0ea",
+          "yellow": "#ffd166"
+        }
+      }
+    },
+    "aurora": {
+      "accent": "#6f9ed9",
+      "accent_gradient": {
+        "left": "#2ef2b4",
+        "right": "#b04bff"
+      },
+      "background": "#060816",
+      "background_image": {
+        "opacity": 80.0,
+        "path": "aurora.jpg"
+      },
+      "cortx": {
+        "agentView": {
+          "bubble": {
+            "blur": 18,
+            "color": "#151a33",
+            "material": "frosted",
+            "opacity": 55
+          },
+          "card": {
+            "blur": 18,
+            "color": "#151a33",
+            "material": "frosted",
+            "opacity": 50
+          },
+          "code": {
+            "blur": 16,
+            "color": "#0a0d20",
+            "material": "frosted",
+            "opacity": 60
+          },
+          "composer": {
+            "blur": 22,
+            "color": "#151a33",
+            "material": "frosted",
+            "opacity": 60
+          },
+          "panel": {
+            "blur": 26,
+            "color": "#151a33",
+            "material": "frosted",
+            "opacity": 45
+          },
+          "table": {
+            "blur": 16,
+            "color": "#0a0d20",
+            "material": "frosted",
+            "opacity": 60
+          }
+        },
+        "blur": 4,
+        "cursor": "#2ef2b4",
+        "tabs": {
+          "current": {
+            "blur": 18,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 14
+          },
+          "other": {
+            "material": "clear"
+          }
+        },
+        "window": {
+          "chromeBlur": 26,
+          "chromeMaterial": "frosted",
+          "chromeOpacity": 30,
+          "opacity": 100
+        }
+      },
+      "details": "darker",
+      "foreground": "#e6ecff",
+      "key": "aurora",
+      "name": "Aurora",
+      "terminal_colors": {
+        "bright": {
+          "black": "#545d85",
+          "blue": "#8cc3ff",
+          "cyan": "#8aeef7",
+          "green": "#7af7cf",
+          "magenta": "#d2b3ff",
+          "red": "#ff92b5",
+          "white": "#f5f7ff",
+          "yellow": "#ffe3a3"
+        },
+        "normal": {
+          "black": "#151a33",
+          "blue": "#5ea8ff",
+          "cyan": "#4fe3f0",
+          "green": "#2ef2b4",
+          "magenta": "#b98bff",
+          "red": "#ff6e9c",
+          "white": "#d6ddf5",
+          "yellow": "#ffd479"
+        }
+      }
+    },
+    "dark-modern": {
+      "accent": "#0078d4",
+      "background": "#1f1f1f",
+      "details": "darker",
+      "foreground": "#cccccc",
+      "key": "dark-modern",
+      "name": "Dark Modern",
+      "terminal_colors": {
+        "bright": {
+          "black": "#666666",
+          "blue": "#3b8eea",
+          "cyan": "#29b8db",
+          "green": "#23d18b",
+          "magenta": "#d670d6",
+          "red": "#f14c4c",
+          "white": "#ffffff",
+          "yellow": "#f5f543"
+        },
+        "normal": {
+          "black": "#1e1e1e",
+          "blue": "#3b8eea",
+          "cyan": "#29b8db",
+          "green": "#23d18b",
+          "magenta": "#d670d6",
+          "red": "#f14c4c",
+          "white": "#e5e5e5",
+          "yellow": "#f5f543"
+        }
+      }
+    },
+    "dracula": {
+      "accent": "#bd93f9",
+      "background": "#282a36",
+      "details": "darker",
+      "foreground": "#f8f8f2",
+      "key": "dracula",
+      "name": "Dracula",
+      "terminal_colors": {
+        "bright": {
+          "black": "#6272a4",
+          "blue": "#d6acff",
+          "cyan": "#a4ffff",
+          "green": "#69ff94",
+          "magenta": "#ff92df",
+          "red": "#ff6e6e",
+          "white": "#ffffff",
+          "yellow": "#ffffa5"
+        },
+        "normal": {
+          "black": "#21222c",
+          "blue": "#bd93f9",
+          "cyan": "#8be9fd",
+          "green": "#50fa7b",
+          "magenta": "#ff79c6",
+          "red": "#ff5555",
+          "white": "#f8f8f2",
+          "yellow": "#f1fa8c"
+        }
+      }
+    },
+    "dune": {
+      "accent": "#b85c2e",
+      "background": "#f7e0c4",
+      "background_image": {
+        "opacity": 100.0,
+        "path": "dune.jpg"
+      },
+      "cortx": {
+        "agentView": {
+          "bubble": {
+            "blur": 16,
+            "color": "#fff6ec",
+            "material": "frosted",
+            "opacity": 60
+          },
+          "card": {
+            "blur": 16,
+            "color": "#fff6ec",
+            "material": "frosted",
+            "opacity": 50
+          },
+          "code": {
+            "blur": 14,
+            "color": "#fff6ec",
+            "material": "frosted",
+            "opacity": 55
+          },
+          "composer": {
+            "blur": 20,
+            "color": "#fff6ec",
+            "material": "frosted",
+            "opacity": 65
+          },
+          "panel": {
+            "blur": 22,
+            "color": "#fff6ec",
+            "material": "frosted",
+            "opacity": 45
+          },
+          "table": {
+            "blur": 14,
+            "color": "#fff6ec",
+            "material": "frosted",
+            "opacity": 55
+          }
+        },
+        "cursor": "#b85c2e",
+        "tabs": {
+          "current": {
+            "blur": 14,
+            "material": "frosted",
+            "opacity": 55
+          },
+          "other": {
+            "material": "clear"
+          }
+        },
+        "window": {
+          "chromeBlur": 20,
+          "chromeMaterial": "frosted",
+          "chromeOpacity": 40,
+          "opacity": 100
+        }
+      },
+      "details": "lighter",
+      "foreground": "#3a2618",
+      "key": "dune",
+      "name": "Dune",
+      "terminal_colors": {
+        "bright": {
+          "black": "#7d5f4a",
+          "blue": "#5788ab",
+          "cyan": "#4f9a92",
+          "green": "#7c9c3e",
+          "magenta": "#b06a8a",
+          "red": "#d65a43",
+          "white": "#fff6ec",
+          "yellow": "#c98d2a"
+        },
+        "normal": {
+          "black": "#3a2618",
+          "blue": "#3f6a8a",
+          "cyan": "#3a7d76",
+          "green": "#5f7d2e",
+          "magenta": "#94506e",
+          "red": "#b9402d",
+          "white": "#f3e2cf",
+          "yellow": "#a9711b"
+        }
+      }
+    },
+    "ember": {
+      "accent": "#f0954d",
+      "background": "#1b1020",
+      "background_image": {
+        "opacity": 45.0,
+        "path": "ember.jpg"
+      },
+      "cortx": {
+        "agentView": {
+          "bubble": {
+            "blur": 16,
+            "color": "#1b1020",
+            "material": "blur",
+            "opacity": 65
+          },
+          "card": {
+            "blur": 16,
+            "color": "#1b1020",
+            "material": "blur",
+            "opacity": 60
+          },
+          "code": {
+            "blur": 14,
+            "color": "#120a16",
+            "material": "blur",
+            "opacity": 70
+          },
+          "composer": {
+            "blur": 20,
+            "color": "#1b1020",
+            "material": "frosted",
+            "opacity": 70
+          },
+          "panel": {
+            "blur": 22,
+            "color": "#1b1020",
+            "material": "blur",
+            "opacity": 55
+          },
+          "table": {
+            "blur": 14,
+            "color": "#120a16",
+            "material": "blur",
+            "opacity": 70
+          }
+        },
+        "blur": 2,
+        "cursor": "#f0954d",
+        "tabs": {
+          "current": {
+            "blur": 18,
+            "color": "#000000",
+            "material": "blur",
+            "opacity": 45
+          },
+          "other": {
+            "material": "clear"
+          }
+        },
+        "window": {
+          "chromeBlur": 24,
+          "chromeMaterial": "blur",
+          "chromeOpacity": 55,
+          "opacity": 100
+        }
+      },
+      "details": "darker",
+      "foreground": "#f7e7dd",
+      "key": "ember",
+      "name": "Ember",
+      "terminal_colors": {
+        "bright": {
+          "black": "#6d5463",
+          "blue": "#9cc0ff",
+          "cyan": "#8ff0ea",
+          "green": "#bdee90",
+          "magenta": "#f5a6e2",
+          "red": "#ff7c84",
+          "white": "#fff6f0",
+          "yellow": "#ffd77d"
+        },
+        "normal": {
+          "black": "#2a1a2c",
+          "blue": "#7aa7f2",
+          "cyan": "#6fd6d0",
+          "green": "#a3d977",
+          "magenta": "#e58bd0",
+          "red": "#f2626b",
+          "white": "#e9d8cf",
+          "yellow": "#f6c35b"
+        }
+      }
+    },
+    "gruvbox-dark": {
+      "accent": "#fe8019",
+      "background": "#282828",
+      "details": "darker",
+      "foreground": "#ebdbb2",
+      "key": "gruvbox-dark",
+      "name": "Gruvbox Dark",
+      "terminal_colors": {
+        "bright": {
+          "black": "#928374",
+          "blue": "#83a598",
+          "cyan": "#8ec07c",
+          "green": "#b8bb26",
+          "magenta": "#d3869b",
+          "red": "#fb4934",
+          "white": "#ebdbb2",
+          "yellow": "#fabd2f"
+        },
+        "normal": {
+          "black": "#282828",
+          "blue": "#458588",
+          "cyan": "#689d6a",
+          "green": "#98971a",
+          "magenta": "#b16286",
+          "red": "#cc241d",
+          "white": "#a89984",
+          "yellow": "#d79921"
+        }
+      }
+    },
+    "halcyon-dark": {
+      "accent": "#2dd4bf",
+      "background": "#0f1b1f",
+      "cortx": {
+        "cursor": "#2dd4bf"
+      },
+      "details": "darker",
+      "foreground": "#e5f1f1",
+      "key": "halcyon-dark",
+      "name": "Halcyon Dark",
+      "terminal_colors": {
+        "bright": {
+          "black": "#5c7378",
+          "blue": "#7dd3fc",
+          "cyan": "#a5f3fc",
+          "green": "#5eead4",
+          "magenta": "#d8b4fe",
+          "red": "#ff8aa0",
+          "white": "#f1f8f8",
+          "yellow": "#fcd34d"
+        },
+        "normal": {
+          "black": "#16262b",
+          "blue": "#48b9f5",
+          "cyan": "#5fd7e6",
+          "green": "#2dd4bf",
+          "magenta": "#c792ea",
+          "red": "#ff7a88",
+          "white": "#c9d8d8",
+          "yellow": "#f5b73a"
+        }
+      }
+    },
+    "halcyon-light": {
+      "accent": "#0d9488",
+      "background": "#eaf4f5",
+      "cortx": {
+        "cursor": "#0d9488"
+      },
+      "details": "lighter",
+      "foreground": "#1b3537",
+      "key": "halcyon-light",
+      "name": "Halcyon Light",
+      "terminal_colors": {
+        "bright": {
+          "black": "#5c7378",
+          "blue": "#2aa6f0",
+          "cyan": "#22a9c2",
+          "green": "#1bb89a",
+          "magenta": "#b46ee8",
+          "red": "#fb5d6b",
+          "white": "#f7fbfb",
+          "yellow": "#f0a517"
+        },
+        "normal": {
+          "black": "#1b3537",
+          "blue": "#1b7fc4",
+          "cyan": "#0e8aa0",
+          "green": "#0f8f7f",
+          "magenta": "#9b4dcc",
+          "red": "#d3405a",
+          "white": "#8aa3a5",
+          "yellow": "#b07a0a"
+        }
+      }
+    },
+    "lagoon": {
+      "accent": "#13857f",
+      "background": "#e2f2ee",
+      "background_image": {
+        "opacity": 100.0,
+        "path": "lagoon.jpg"
+      },
+      "cortx": {
+        "agentView": {
+          "bubble": {
+            "blur": 16,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 60
+          },
+          "card": {
+            "blur": 16,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 50
+          },
+          "code": {
+            "blur": 14,
+            "color": "#ffffff",
+            "material": "blur",
+            "opacity": 55
+          },
+          "composer": {
+            "blur": 20,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 65
+          },
+          "panel": {
+            "blur": 22,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 45
+          },
+          "table": {
+            "blur": 14,
+            "color": "#ffffff",
+            "material": "blur",
+            "opacity": 55
+          }
+        },
+        "cursor": "#13857f",
+        "selection": "#13857f30",
+        "tabs": {
+          "current": {
+            "blur": 14,
+            "material": "frosted",
+            "opacity": 60
+          },
+          "other": {
+            "material": "clear"
+          }
+        },
+        "window": {
+          "chromeBlur": 18,
+          "chromeMaterial": "blur",
+          "chromeOpacity": 35,
+          "opacity": 100
+        }
+      },
+      "details": "lighter",
+      "foreground": "#163a3a",
+      "key": "lagoon",
+      "name": "Lagoon",
+      "terminal_colors": {
+        "bright": {
+          "black": "#4f7774",
+          "blue": "#4688cf",
+          "cyan": "#1fa39b",
+          "green": "#2ba774",
+          "magenta": "#a56bce",
+          "red": "#de5a52",
+          "white": "#f6fffc",
+          "yellow": "#c99322"
+        },
+        "normal": {
+          "black": "#163a3a",
+          "blue": "#2b6cb0",
+          "cyan": "#13857f",
+          "green": "#1d8a5c",
+          "magenta": "#8b4fb3",
+          "red": "#c2413b",
+          "white": "#e3f1ee",
+          "yellow": "#a87412"
+        }
+      }
+    },
+    "light-modern": {
+      "accent": "#005fb8",
+      "background": "#ffffff",
+      "details": "lighter",
+      "foreground": "#3b3b3b",
+      "key": "light-modern",
+      "name": "Light Modern",
+      "terminal_colors": {
+        "bright": {
+          "black": "#666666",
+          "blue": "#0451a5",
+          "cyan": "#0598bc",
+          "green": "#14ce14",
+          "magenta": "#bc05bc",
+          "red": "#cd3131",
+          "white": "#a5a5a5",
+          "yellow": "#b5ba00"
+        },
+        "normal": {
+          "black": "#000000",
+          "blue": "#0451a5",
+          "cyan": "#0598bc",
+          "green": "#107c10",
+          "magenta": "#bc05bc",
+          "red": "#cd3131",
+          "white": "#555555",
+          "yellow": "#949800"
+        }
+      }
+    },
+    "nord": {
+      "accent": "#88c0d0",
+      "background": "#2e3440",
+      "details": "darker",
+      "foreground": "#d8dee9",
+      "key": "nord",
+      "name": "Nord",
+      "terminal_colors": {
+        "bright": {
+          "black": "#4c566a",
+          "blue": "#81a1c1",
+          "cyan": "#8fbcbb",
+          "green": "#a3be8c",
+          "magenta": "#b48ead",
+          "red": "#bf616a",
+          "white": "#eceff4",
+          "yellow": "#ebcb8b"
+        },
+        "normal": {
+          "black": "#3b4252",
+          "blue": "#81a1c1",
+          "cyan": "#88c0d0",
+          "green": "#a3be8c",
+          "magenta": "#b48ead",
+          "red": "#bf616a",
+          "white": "#e5e9f0",
+          "yellow": "#ebcb8b"
+        }
+      }
+    },
+    "petal": {
+      "accent": "#c4547a",
+      "background": "#f6e4e0",
+      "background_image": {
+        "opacity": 100.0,
+        "path": "petal.jpg"
+      },
+      "cortx": {
+        "agentView": {
+          "bubble": {
+            "blur": 18,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 55
+          },
+          "card": {
+            "blur": 16,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 45
+          },
+          "code": {
+            "blur": 16,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 45
+          },
+          "composer": {
+            "blur": 22,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 60
+          },
+          "panel": {
+            "blur": 24,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 40
+          },
+          "table": {
+            "blur": 16,
+            "color": "#ffffff",
+            "material": "frosted",
+            "opacity": 45
+          }
+        },
+        "cursor": "#c4547a",
+        "imageFit": "cover",
+        "selection": "#c4547a33",
+        "tabs": {
+          "current": {
+            "blur": 16,
+            "material": "frosted",
+            "opacity": 55
+          },
+          "other": {
+            "material": "clear"
+          }
+        },
+        "window": {
+          "chromeBlur": 20,
+          "chromeMaterial": "frosted",
+          "chromeOpacity": 45,
+          "opacity": 100
+        }
+      },
+      "details": "lighter",
+      "foreground": "#3a2330",
+      "key": "petal",
+      "name": "Petal",
+      "terminal_colors": {
+        "bright": {
+          "black": "#7c5c68",
+          "blue": "#5a8bd0",
+          "cyan": "#3fa9ad",
+          "green": "#4fae84",
+          "magenta": "#c4609b",
+          "red": "#e0567a",
+          "white": "#fff7f4",
+          "yellow": "#d69a32"
+        },
+        "normal": {
+          "black": "#3a2330",
+          "blue": "#3d6fb0",
+          "cyan": "#2f8a8f",
+          "green": "#3f8f6b",
+          "magenta": "#a8457d",
+          "red": "#c43d5a",
+          "white": "#efe1dc",
+          "yellow": "#b7791f"
+        }
+      }
+    },
+    "solarized-dark": {
+      "accent": "#268bd2",
+      "background": "#002b36",
+      "details": "darker",
+      "foreground": "#839496",
+      "key": "solarized-dark",
+      "name": "Solarized Dark",
+      "terminal_colors": {
+        "bright": {
+          "black": "#586e75",
+          "blue": "#839496",
+          "cyan": "#93a1a1",
+          "green": "#586e75",
+          "magenta": "#6c71c4",
+          "red": "#cb4b16",
+          "white": "#fdf6e3",
+          "yellow": "#657b83"
+        },
+        "normal": {
+          "black": "#073642",
+          "blue": "#268bd2",
+          "cyan": "#2aa198",
+          "green": "#859900",
+          "magenta": "#d33682",
+          "red": "#dc322f",
+          "white": "#eee8d5",
+          "yellow": "#b58900"
+        }
+      }
+    }
+  }
+}

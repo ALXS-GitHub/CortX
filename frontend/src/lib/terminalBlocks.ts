@@ -275,7 +275,7 @@ const IS_TERMINAL_WINDOW = (() => {
 export function blocksEnabled(): boolean {
   const terminal = useAppStore.getState().settings?.terminal;
   // The block layout (CORT-57) has blocks of its own: this overlay stands down.
-  return terminal?.blocks !== false && terminal?.blockLayout !== 'blocks';
+  return terminal?.blocks !== false && terminal?.blockLayout === 'classic';
 }
 
 /** The left-hand status bars. Off leaves navigation, copy and folding. */

@@ -1,0 +1,27 @@
+# Demo theme (README screenshots): a pale rose paper-cut wallpaper, frosted glass.
+name: Petal
+background: "#f6e4e0"
+foreground: "#3a2330"
+accent: "#c4547a"
+details: lighter
+background_image:
+  path: petal.jpg
+  opacity: 100
+terminal_colors:
+  normal: { black: "#3a2330", red: "#c43d5a", green: "#3f8f6b", yellow: "#b7791f", blue: "#3d6fb0", magenta: "#a8457d", cyan: "#2f8a8f", white: "#efe1dc" }
+  bright: { black: "#7c5c68", red: "#e0567a", green: "#4fae84", yellow: "#d69a32", blue: "#5a8bd0", magenta: "#c4609b", cyan: "#3fa9ad", white: "#fff7f4" }
+cortx:
+  cursor: "#c4547a"
+  selection: "#c4547a33"
+  imageFit: cover
+  window: { opacity: 100, chromeMaterial: frosted, chromeOpacity: 45, chromeBlur: 20 }
+  tabs:
+    current: { material: frosted, opacity: 55, blur: 16 }
+    other: { material: clear }
+  agentView:
+    bubble: { material: frosted, color: "#ffffff", opacity: 55, blur: 18 }
+    code: { material: frosted, color: "#ffffff", opacity: 45, blur: 16 }
+    table: { material: frosted, color: "#ffffff", opacity: 45, blur: 16 }
+    card: { material: frosted, color: "#ffffff", opacity: 45, blur: 16 }
+    composer: { material: frosted, color: "#ffffff", opacity: 60, blur: 22 }
+    panel: { material: frosted, color: "#ffffff", opacity: 40, blur: 24 }

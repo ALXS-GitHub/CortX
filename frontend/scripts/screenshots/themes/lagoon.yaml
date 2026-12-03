@@ -1,0 +1,26 @@
+# Demo theme (README screenshots): mint paper-cut wallpaper, glassy panes.
+name: Lagoon
+background: "#e2f2ee"
+foreground: "#163a3a"
+accent: "#13857f"
+details: lighter
+background_image:
+  path: lagoon.jpg
+  opacity: 100
+terminal_colors:
+  normal: { black: "#163a3a", red: "#c2413b", green: "#1d8a5c", yellow: "#a87412", blue: "#2b6cb0", magenta: "#8b4fb3", cyan: "#13857f", white: "#e3f1ee" }
+  bright: { black: "#4f7774", red: "#de5a52", green: "#2ba774", yellow: "#c99322", blue: "#4688cf", magenta: "#a56bce", cyan: "#1fa39b", white: "#f6fffc" }
+cortx:
+  cursor: "#13857f"
+  selection: "#13857f30"
+  window: { opacity: 100, chromeMaterial: blur, chromeOpacity: 35, chromeBlur: 18 }
+  tabs:
+    current: { material: frosted, opacity: 60, blur: 14 }
+    other: { material: clear }
+  agentView:
+    bubble: { material: frosted, color: "#ffffff", opacity: 60, blur: 16 }
+    code: { material: blur, color: "#ffffff", opacity: 55, blur: 14 }
+    table: { material: blur, color: "#ffffff", opacity: 55, blur: 14 }
+    card: { material: frosted, color: "#ffffff", opacity: 50, blur: 16 }
+    composer: { material: frosted, color: "#ffffff", opacity: 65, blur: 20 }
+    panel: { material: frosted, color: "#ffffff", opacity: 45, blur: 22 }

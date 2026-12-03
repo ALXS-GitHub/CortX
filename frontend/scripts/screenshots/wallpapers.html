@@ -1,0 +1,166 @@
+<!doctype html>
+<!--
+  The wallpapers of the demo themes, drawn by code (`node wallpapers.mjs`
+  opens this page in Chromium and saves each canvas as a PNG): layered
+  "paper-cut" contours from fractal noise, aurora ribbons, dunes.
+-->
+<html><head><meta charset="utf-8"></head><body style="margin:0;background:#111">
+<script>
+// --- Noise ---------------------------------------------------------------
+function mulberry32(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function makeNoise(seed) {
+  const rnd = mulberry32(seed);
+  const perm = new Uint8Array(512);
+  const p = [...Array(256).keys()];
+  for (let i = 255; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+  const grad = (h, x, y) => { const g = h & 7; const u = g < 4 ? x : y; const v = g < 4 ? y : x; return ((g & 1) ? -u : u) + ((g & 2) ? -2 * v : 2 * v); };
+  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  return (x, y) => {
+    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255;
+    x -= Math.floor(x); y -= Math.floor(y);
+    const u = fade(x), v = fade(y);
+    const a = perm[X] + Y, b = perm[X + 1] + Y;
+    return lerp(lerp(grad(perm[a], x, y), grad(perm[b], x - 1, y), u), lerp(grad(perm[a + 1], x, y - 1), grad(perm[b + 1], x - 1, y - 1), u), v) / 2;
+  };
+}
+function fbm(noise, x, y, oct = 5) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < oct; i++) { s += a * noise(x * f, y * f); f *= 2; a *= 0.5; } return s; }
+
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// --- Paper-cut contours -----------------------------------------------------
+function paperCut(cv, { seed, palette, scale = 0.9, warp = 1.1, shadow = 'rgba(80,20,40,0.35)', blur = 26, tilt = 0, oct = 3 }) {
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const n1 = makeNoise(seed), n2 = makeNoise(seed + 7), n3 = makeNoise(seed + 13);
+  // The field, at half resolution then scaled up smoothly.
+  const w = W / 2 | 0, h = H / 2 | 0;
+  const field = new Float32Array(w * h);
+  let lo = 1e9, hi = -1e9;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = (i / w) * scale * (W / H), y = (j / h) * scale;
+    const qx = fbm(n2, x + 1.7, y + 9.2, 2), qy = fbm(n3, x + 8.3, y + 2.8, 2);
+    let v = fbm(n1, x + warp * qx * 2, y + warp * qy * 2, oct) + tilt * (i / w - 0.3);
+    field[j * w + i] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+  }
+  for (let k = 0; k < field.length; k++) field[k] = (field[k] - lo) / (hi - lo);
+  ctx.fillStyle = palette[0]; ctx.fillRect(0, 0, W, H);
+  const levels = palette.length;
+  const layer = document.createElement('canvas'); layer.width = w; layer.height = h;
+  const lctx = layer.getContext('2d');
+  for (let L = 1; L < levels; L++) {
+    const t = L / levels;
+    const img = lctx.createImageData(w, h);
+    const [r, g, b] = hex(palette[L]);
+    for (let k = 0; k < field.length; k++) {
+      const a = Math.max(0, Math.min(1, (field[k] - t) / 0.004));
+      // A light rim on each layer's edge, darker inside: paper catching light.
+      const depth = Math.min(1, (field[k] - t) / 0.12);
+      const shade = 1 + 0.06 * (1 - depth) - 0.03 * depth;
+      img.data[k * 4] = Math.min(255, r * shade); img.data[k * 4 + 1] = Math.min(255, g * shade); img.data[k * 4 + 2] = Math.min(255, b * shade); img.data[k * 4 + 3] = a * 255;
+    }
+    lctx.putImageData(img, 0, 0);
+    ctx.save();
+    ctx.shadowColor = shadow; ctx.shadowBlur = blur; ctx.shadowOffsetY = blur * 0.35;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(layer, 0, 0, W, H);
+    ctx.restore();
+  }
+  grain(ctx, W, H, 6, seed);
+}
+
+// --- Contour lines on a dark ground ------------------------------------------
+function contourLines(cv, { seed, bg, line, glow, scale = 1.1, count = 16 }) {
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const n1 = makeNoise(seed), n2 = makeNoise(seed + 3);
+  const w = W / 2 | 0, h = H / 2 | 0;
+  const g = ctx.createRadialGradient(W * 0.7, H * 0.25, 0, W * 0.7, H * 0.25, W * 0.9);
+  g.addColorStop(0, bg[1]); g.addColorStop(1, bg[0]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const img = ctx.createImageData(w, h);
+  const [lr, lg, lb] = hex(line), [gr, gg, gb] = hex(glow);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const x = (i / w) * scale * (W / H), y = (j / h) * scale;
+    const v = fbm(n1, x + fbm(n2, x, y, 2) * 1.2, y, 3) * count;
+    const d = Math.abs(v - Math.round(v));
+    const a = Math.max(0, 1 - d / 0.09);
+    const hot = Math.max(0, 1 - Math.hypot(i / w - 0.72, j / h - 0.3) * 1.6);
+    const k = (j * w + i) * 4;
+    img.data[k] = lr + (gr - lr) * hot; img.data[k + 1] = lg + (gg - lg) * hot; img.data[k + 2] = lb + (gb - lb) * hot;
+    img.data[k + 3] = a * (90 + 140 * hot);
+  }
+  const layer = document.createElement('canvas'); layer.width = w; layer.height = h;
+  layer.getContext('2d').putImageData(img, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(layer, 0, 0, W, H);
+  grain(ctx, W, H, 8, seed);
+}
+
+// --- Aurora ribbons --------------------------------------------------------------
+function aurora(cv, { seed, bg, ribbons }) {
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const rnd = mulberry32(seed);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, bg[0]); g.addColorStop(1, bg[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let s = 0; s < 260; s++) { ctx.fillStyle = `rgba(255,255,255,${0.15 + rnd() * 0.5})`; ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H * 0.7, rnd() * 1.4 + 0.3, 0, 7); ctx.fill(); }
+  ctx.globalCompositeOperation = 'screen';
+  ribbons.forEach((col, r) => {
+    for (let pass = 0; pass < 3; pass++) {
+      ctx.filter = `blur(${[60, 28, 10][pass]}px)`;
+      ctx.strokeStyle = col; ctx.globalAlpha = [0.55, 0.45, 0.35][pass];
+      ctx.lineWidth = [220, 120, 40][pass] * (1 - r * 0.15);
+      ctx.beginPath();
+      const y0 = H * (0.25 + r * 0.14), amp = H * 0.12;
+      for (let x = -100; x <= W + 100; x += 20) {
+        const y = y0 + Math.sin(x / W * 5 + r * 1.7 + seed) * amp + Math.sin(x / W * 11 + r) * amp * 0.3;
+        x === -100 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  });
+  ctx.filter = 'none'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  grain(ctx, W, H, 7, seed);
+}
+
+// --- Dunes --------------------------------------------------------------------------
+function dunes(cv, { seed, sky, layers }) {
+  const W = cv.width, H = cv.height, ctx = cv.getContext('2d');
+  const n = makeNoise(seed);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, sky[0]); g.addColorStop(1, sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // The sun.
+  const sun = ctx.createRadialGradient(W * 0.68, H * 0.32, 0, W * 0.68, H * 0.32, H * 0.5);
+  sun.addColorStop(0, 'rgba(255,240,215,0.95)'); sun.addColorStop(0.18, 'rgba(255,225,190,0.55)'); sun.addColorStop(1, 'rgba(255,220,180,0)');
+  ctx.fillStyle = sun; ctx.fillRect(0, 0, W, H);
+  layers.forEach((col, L) => {
+    const base = H * (0.42 + L * 0.11);
+    ctx.save();
+    ctx.shadowColor = 'rgba(60,30,10,0.25)'; ctx.shadowBlur = 30; ctx.shadowOffsetY = -6;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 8) ctx.lineTo(x, base + fbm(n, x / W * 2.2 + L * 3.1, L * 1.3, 4) * H * 0.22 - Math.sin(x / W * 3.1 + L) * H * 0.03);
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  });
+  grain(ctx, W, H, 6, seed);
+}
+
+function grain(ctx, W, H, amount, seed) {
+  const rnd = mulberry32(seed + 99);
+  const img = ctx.getImageData(0, 0, W, H);
+  for (let k = 0; k < img.data.length; k += 4) { const d = (rnd() - 0.5) * amount; img.data[k] += d; img.data[k + 1] += d; img.data[k + 2] += d; }
+  ctx.putImageData(img, 0, 0);
+}
+
+window.WALLPAPERS = {
+  petal: (cv) => paperCut(cv, { seed: 11, palette: ['#f6e3dd', '#f3d4cf', '#eec3c3', '#e6b0b8', '#d99aa9', '#c9879b', '#b77590'], shadow: 'rgba(120,40,70,0.30)' }),
+  lagoon: (cv) => paperCut(cv, { seed: 23, palette: ['#e3f3ef', '#cdebe4', '#b4e0d8', '#97d0c9', '#79bdb8', '#5ea8a6', '#4a9294'], shadow: 'rgba(20,70,70,0.28)', tilt: 0.25 }),
+  ember: (cv) => paperCut(cv, { seed: 5, palette: ['#1b1020', '#2a1428', '#3d1a2e', '#572233', '#7a2e36', '#a3413a', '#d0663f', '#f0954d'], shadow: 'rgba(0,0,0,0.55)', blur: 34, scale: 1.3 }),
+  abyss: (cv) => contourLines(cv, { seed: 41, bg: ['#060b14', '#0e2233'], line: '#2b4f6b', glow: '#5ef2d6' }),
+  aurora: (cv) => aurora(cv, { seed: 3, bg: ['#050713', '#0d1b2a'], ribbons: ['#2ef2b4', '#3aa0ff', '#b04bff'] }),
+  dune: (cv) => dunes(cv, { seed: 17, sky: ['#f9e2c6', '#f3c9a5'], layers: ['#e9b48a', '#dc9d72', '#c8835e', '#a96749', '#87503b'] }),
+};
+</script>
+</body></html>

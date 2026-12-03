@@ -370,8 +370,8 @@ The terminal is a real terminal (colours, progress bars, prompts and full-screen
 
 With shell integration, each command and its output form a **block** (**Settings > Terminal > Blocks**):
 
-- **Overlay** (default) draws blocks over the terminal, so no line moves: a divider at the top of each block, a coloured **gutter** bar per block (green or red by exit code), a light red tint on failed blocks, a plate behind each block (Terminal window only), the command **pinned at the top** while you scroll through its output (click it to go back), and a **jump to the end** button on long output.
-- **Block layout** turns each finished command into a block of the page, with real spacing, folds and native selection, like Warp. A full-screen program still gets the whole pane.
+- **Block layout** (default) turns each finished command into a block of the page, with real spacing, folds and native selection, like Warp. A full-screen program still gets the whole pane.
+- **Overlay** draws blocks over the terminal, so no line moves: a divider at the top of each block, a coloured **gutter** bar per block (green or red by exit code), a light red tint on failed blocks, a plate behind each block (Terminal window only), the command **pinned at the top** while you scroll through its output (click it to go back), and a **jump to the end** button on long output.
 - **Off** keeps plain scrollback.
 
 What you can do with blocks:

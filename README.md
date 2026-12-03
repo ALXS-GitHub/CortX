@@ -1,206 +1,143 @@
-# CortX
+<p align="center">
+  <img src="images/cortx-logo.png" alt="CortX" width="96">
+</p>
 
-One brain for all your builds
+<h1 align="center">CortX</h1>
 
-![CortX Logo](images/cortx-logo.png)
+<p align="center"><b>One brain for all your builds.</b><br>
+Your projects, services, scripts and coding agents in one desktop app, with a real terminal built in.</p>
 
-CortX is a modern desktop application for managing and launching your local development projects. Stop juggling multiple terminal windows, organize all your services in one place and launch them with a single click.
+<p align="center">
+  <a href="https://github.com/ALXS-GitHub/CortX/releases">Download</a> ·
+  <a href="frontend/src/content/guide.md">Guide</a> ·
+  <a href="frontend/src/content/changelog.md">Changelog</a>
+</p>
 
-![Dashboard Overview](images/2025-12-15-20-34-02.png)
+![CortX: the project list](images/readme/projects.jpg)
 
-## Why CortX?
+CortX is a desktop home for local development. It keeps your **projects** (with their services, scripts and env files), your **scripts**, **tools**, **apps** and **shell aliases** in one place, and runs them in real terminals. It also includes a full **Terminal app**, with tabs, splits, command blocks and themes. Coding agents are first-class: CortX sees every Claude Code and Codex session on your machine, and runs Claude Code either in its own terminal interface or as a conversation view.
 
-Modern development often involves running multiple services simultaneously, a frontend dev server, a backend API, a database, maybe some workers. CortX solves the chaos of managing these by providing:
-
-- **One-click project launch** - Start all your services together
-- **Integrated terminal** - View logs from all services in tabbed terminals
-- **Service monitoring** - See at a glance what's running and on which port
-- **Quick actions** - Open projects in VSCode or file explorer instantly
-
-## Platforms
-
-CortX is built with [Tauri](https://tauri.app/), making it lightweight and secure. Builds are produced for:
-
-- **Windows** (x86_64) — `.msi` and `.exe` (NSIS) installers
-- **macOS** (Apple Silicon and Intel) — `.dmg`
-- **Linux** (x86_64) — kept building and checked by CI on every push, but no longer attached to releases: build it from source (`bun run tauri:build` in `frontend/`) for a `.deb` and an `.AppImage`
-
-Pre-built artifacts for Windows and macOS are attached to each [release](https://github.com/ALXS-GitHub/CortX/releases).
-
-## Features
-
-### Project Management
-
-Create projects that group related services together. Each project points to a root directory and contains multiple services that can be started individually or all at once.
-
-![Project View](images/2025-12-15-20-35-44.png)
-
-### Integrated Terminal
-
-Every service, script and shell tab runs in a real terminal (a PTY rendered with xterm.js), not a log viewer. Features include:
-
-- **Real terminal** - Colors, progress bars, interactive prompts and TUIs behave exactly as in a standalone terminal; type into any tab to answer a prompt
-- **Inline images** - Sixel and iTerm2 (`imgcat`-style) images render in place, on Windows too
-- **Shell tabs** - Open a shell in the current project with the `+` button; pick the shell in Settings
-- **Shell integration** - With `cortx init` in your profile, tabs follow the shell's current directory, show a spinner while a command runs and a result pill (ok / exit code) when a command finished while you were looking elsewhere. Long commands that end in a background tab raise a toast, and an OS notification when CortX is not focused. Every finished command is appended to a cross-terminal history
-- **Terminal window** - A dedicated window for real terminal work: sessions grouped by project in a rail, a Global / project scope switcher, tabs with splits (right / down), rename, pin and colour, a status bar with the live directory and command state. Open it from the dock (window icon), move any dock tab into it, send a pane back to the dock, or run `cortx terminal [--project <name>]` from any shell
-- **Session restore** - Quit and come back: the Terminal window reopens with the same tabs and splits, each shell in the directory it was in, with the tail of its previous output above a "restored session" rule. Nothing is re-run. Services and scripts show as ended with a Restart button. Everything lives in `data/terminal/sessions.json`, synced by the git backup
-- **Launch configurations** - Presets that open a set of terminals for a project — tabs, splits, a directory and an optional command for each — from the project page ("Open a dev session"), the Terminal window, the command palette or `cortx terminal --layout <name>`. Save the current window as one, edit them as a form or as YAML in Settings
-- **Shortcuts & productivity** - Warp-like defaults, all rebindable in Settings: new tab in the current directory, splits, pane focus / resize / maximize, Ctrl+1-9, find in terminal, zoom, reopen closed tab… Ghost-text suggestions from your command history (→ to accept), file drop pastes paths, copy path / open in Explorer from any tab
-- **Themes** - Warp's YAML theme format, so the whole Warp themes library imports as is (file or folder), plus 8 bundled themes. The theme covers the entire Terminal window — title bar, rail, panes — with the wallpaper behind everything, window opacity and acrylic / mica effects. Picker with live preview from the palette (Ctrl+K)
-- **Agent panes, TUI or GUI** - Run Claude Code in its own terminal interface, or as a conversation view in the style of the Claude desktop app (CortX drives it over stream-json, the way the Agent SDK does): live answers, folded tool steps with diffs, permission and question cards. Switch a pane with Ctrl+Shift+M — the session is resumed in the other mode
-- **Tabbed interface** - Switch between tabs, split into panes, hide tabs without stopping the process
-- **Clickable URLs** - Links in terminal output open in your browser
-- **Port detection** - Automatically detects and displays running ports
-
-![Terminal Panel](images/2025-12-15-20-36-40.png)
-
-### Service Controls
-
-Full control over your services from the sidebar:
-
-- Start/Stop individual services
-- Start All/Stop All per project
-- Close terminals when done
-- Visual status indicators (running, stopped, starting)
-
-![Sidebar Services](images/2025-12-15-20-37-52.png)
-
-### Quick Actions
-
-- **Open in VSCode** - Launch your project directly in VS Code
-- **Open Folder** - Quick access to file explorer
-- **Copy commands** - Get the launch command to run elsewhere
-
-## Installation
-
-### Download
-
-Download the latest release for your platform from the [Releases](https://github.com/ALXS-GitHub/CortX/releases) page.
-
-### Build from Source
-
-Requirements:
-- [Bun](https://bun.sh/) (recommended) or [Node.js](https://nodejs.org/) 18+
-- [Rust](https://www.rust-lang.org/tools/install) 1.70+
-
-**Using Bun (recommended):**
-
-```bash
-# Clone the repository
-git clone https://github.com/ALXS-GitHub/CortX.git
-cd CortX/frontend
-
-# Install dependencies
-bun install
-
-# Run in development mode
-bun tauri:dev
-
-# Build for production
-bun tauri:build
-```
-
-**Using npm (alternative):**
-
-```bash
-# Clone the repository
-git clone https://github.com/ALXS-GitHub/CortX.git
-cd CortX/frontend
-
-# Install dependencies
-npm install
-
-# Run in development mode
-npm run tauri:dev
-
-# Build for production
-npm run tauri:build
-```
-
-## Usage
-
-### Creating a Project
-
-1. Click the **"New Project"** button on the dashboard
-2. Enter a name and description for your project
-3. Select the root directory (where your project files are located)
-4. Click **Create**
-
-![Create Project](images/2025-12-15-20-40-01.png)
-
-### Adding Services
-
-1. Open a project by clicking on its card
-2. Click **"Add Service"**
-3. Configure the service:
-   - **Name** — A friendly name (e.g., "Frontend", "API Server")
-   - **Command** — The command to run (e.g., `npm run dev`, `python manage.py runserver`)
-   - **Working Directory** — Relative path from project root (optional)
-   - **Environment Variables** — Any env vars needed (optional)
-4. Click **Save**
-
-![Add Service](images/2025-12-15-20-40-33.png)
-
-### Running Services
-
-**Start a single service:**
-- Click the **Play** button next to the service
-
-**Start all services in a project:**
-- Click **"Start All"** in the project view, or
-- Click the **"Start All"** button on the project card
-
-**Stop services:**
-- Click the **Stop** button next to a running service, or
-- Use **"Stop All"** to stop all services in a project
-
-### Viewing Logs
-
-The terminal panel at the bottom shows output from all running services:
-
-- Click a tab to switch between services
-- The panel follows new output; scroll up to read back, scroll down to resume
-- Type in a tab to send keystrokes to the process (answer `y/n` prompts, use `Ctrl+C`)
-- Select text and press `Ctrl+C` (or `Ctrl+Shift+C`) to copy; `Ctrl+V` or right-click to paste
-- Click any URL in the output to open it in your browser
-- Detected ports are shown as badges in the tab
-- Stopping a service sends `Ctrl+C` first so dev servers shut down cleanly, then kills what's left
-
-**Resize the terminal:**
-- Drag the top edge of the terminal panel up or down
-
-**Minimize the terminal:**
-- Click the minimize button to collapse it to a thin bar
-
-### Settings
-
-Access settings from the sidebar to configure:
-
-- **Default terminal** - Choose between integrated or external terminal
-- **Integrated terminal shell** - Command line of the shell used by "new terminal" tabs (auto-detects PowerShell 7 / `$SHELL`)
-- **Shell integration & notifications** - Turn the OSC 7 / OSC 133 block of `cortx init` on or off, and choose whether long commands notify you and from how many seconds
-- **Appearance** - Light / dark / system mode, an accent colour (presets or any colour) and a neutral temperature, built by the Zinc design system
-
-## Tech Stack
-
-- **[Tauri v2](https://tauri.app/)** - Rust-based desktop app framework
-- **[React 19](https://react.dev/)** - UI framework
-- **[TypeScript](https://www.typescriptlang.org/)** - Type safety
-- **[Tailwind CSS](https://tailwindcss.com/)** - Styling
-- **[shadcn/ui](https://ui.shadcn.com/)** - UI components
-- **[Zustand](https://zustand-demo.pmnd.rs/)** - State management
-
-## License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
-## Author
-
-[ALXS-GitHub](https://github.com/ALXS-GitHub)
+Built with [Tauri 2](https://tauri.app/), Rust and React. Available for macOS and Windows.
 
 ---
 
-<p align="center">
-  Made with Tauri + React
-</p>
+## The app
+
+### Projects and services
+
+A project points at a folder and groups everything you run in it: a front-end dev server, an API, a worker, a database. You can start one service or all of them. Each service runs in a real terminal, with its ports detected and its status in the sidebar. From the project page you can also open the project in VS Code, open its folder, or launch a **dev session**: a saved set of terminals with their tabs, splits and commands.
+
+![A project with its services running](images/readme/project.jpg)
+
+- **Services**: a command, a working directory, env files and variables, a colour. Stopping a service sends `Ctrl+C` first so dev servers shut down cleanly.
+- **Environment**: the project's `.env` files, found on their own, with the keys missing from `.env.example`.
+- **Project scripts**: one-off commands such as migrations, seeds or end-to-end runs.
+- **The terminal dock**: the terminals of everything you start, at the bottom of the window.
+
+### Scripts
+
+Scripts are the commands you run everywhere: resize a folder of photos, print the weather, clean up `node_modules`. Each one can take parameters, which CortX turns into a form, and saved presets. Run them from the app, from the command palette (`Ctrl+K`) or from any shell with `cortx run <name>`.
+
+![The script library](images/readme/scripts.jpg)
+
+### Agents
+
+The Agents page lists every Claude Code and Codex session on your machine, grouped by project: which ones are running, which are waiting for you, and what each was about. You can open a transcript, rename or pin a session, or resume it in a terminal.
+
+![Agent sessions, by project](images/readme/agents.jpg)
+
+### The library
+
+- **Tools**: a registry of your command-line tools (where they are installed, their configuration files, their docs). It can scan Scoop, Chocolatey and Homebrew.
+- **Apps**: the desktop apps you use, launchable from the palette.
+- **Shell Config**: aliases, functions and init lines (`zoxide`, `starship`…) generated into PowerShell, Bash, Zsh and Fish by `cortx init`. An alias can also be made callable from anywhere through a shim, so the agents CortX starts can use it too.
+- **Utilities**: small offline tools: case converter, regex tester, text diff, colour converter and palettes, icon sets, image compression and conversion, video to GIF, archives, PDF compression, ID and QR code generators.
+
+---
+
+## The Terminal app
+
+A separate window for real terminal work. Sessions are grouped by project in a rail, and a **Global / project** scope switcher sits at the top. Tabs split right and down, and can be renamed, pinned and coloured. Quit and come back: the window reopens with the same tabs and splits, each shell in the directory it was in.
+
+![The Terminal app: a shell and a service log side by side](images/readme/terminal.jpg)
+
+- **Real terminals**: a PTY rendered with xterm.js, so colours, progress bars, prompts and TUIs behave as they do anywhere else. Sixel and iTerm2 images render in place.
+- **Command blocks**: with shell integration (`cortx init`), each command and its output form a block, like in Warp. You can copy a block, fold it, run it again, or jump from prompt to prompt with `Ctrl+↑` / `Ctrl+↓`. A failed command is easy to spot, and the command stays pinned at the top while you scroll through its output.
+- **Typing help**: ghost-text suggestions from your history, completions, an optional input editor at the prompt, and history search across every terminal.
+- **Launch configurations**: presets of tabs, splits, directories and commands, opened from the project page, the palette, or `cortx terminal --layout <name>`.
+- **Notifications**: a toast, or an OS notification, when a long command ends in a tab you are not looking at.
+- **Shortcuts**: Warp-like defaults, all rebindable.
+
+### Claude Code, as a terminal or as a conversation
+
+An agent pane runs Claude Code either in its own terminal interface or as a **conversation view** in the style of the Claude desktop app. In the conversation view you get live answers, tool steps folded with their diffs, and cards for permissions, questions and plans. A side panel shows the session's context, tasks and changes, and the composer offers slash commands, `@` mentions, `!` shell commands, pasted images and a status bar with the model, effort and context. Switch a pane between the two modes with `Ctrl+Shift+M`; the session carries on.
+
+![The conversation view, on the Petal theme](images/readme/agent-view.jpg)
+
+![The same view on Aurora, in dark mode](images/readme/agent-view-dark.jpg)
+
+### Themes
+
+The Terminal app reads Warp's YAML theme format, so the whole Warp themes library imports as is. Eight themes are bundled. A theme dresses the whole window, from the title bar and rail to the panes, with its wallpaper behind everything. It can also suggest **materials**: clear, tinted, blurred or frosted surfaces for the tabs, the window chrome and the conversation view. Pick one with a live preview from the palette, or from the command line with `cortx theme set`.
+
+![Six themes: Petal, Lagoon, Dune, Ember, Abyss, Aurora](images/readme/themes.jpg)
+
+<sub>The six themes above, their wallpapers and every project in these pictures are made up for this README: they come from the demo mode in [`frontend/scripts/screenshots`](frontend/scripts/screenshots).</sub>
+
+---
+
+## The `cortx` command
+
+CortX ships a `cortx` command that reads and writes the same data as the app; a change shows in the app at once. Every command accepts `--json`.
+
+| Command | What it does |
+| --- | --- |
+| `cortx` | An interactive TUI: projects, scripts, tools, aliases, apps |
+| `cortx run <script> [args]` | Runs a global script (`--preset`, `--detach`) |
+| `cortx terminal [--project P] [--layout L]` | Opens the Terminal window |
+| `cortx init <shell>` | The shell integration and your aliases, for your profile |
+| `cortx agents list` | Claude Code and Codex sessions |
+| `cortx theme list \| set \| import` | Terminal themes |
+| `cortx mcp` | CortX's MCP server, for agents |
+| `cortx docs` | The full reference, written for AI agents |
+
+Add shell integration to your profile to get command blocks, the live directory and your aliases:
+
+```bash
+eval "$(cortx init zsh)"     # ~/.zshrc  (bash: ~/.bashrc)
+```
+
+```powershell
+cortx init powershell | Out-String | Invoke-Expression   # $PROFILE
+```
+
+## Install
+
+Download the latest version from the [Releases](https://github.com/ALXS-GitHub/CortX/releases) page:
+
+- **macOS**: Apple Silicon and Intel (`.dmg`)
+- **Windows**: x86_64 (`.msi` or `.exe` installer)
+
+CortX updates itself: a new version is offered in the app when it is out.
+
+Linux still builds (CI checks it on every push) but is not attached to releases. Build it from source to get a `.deb` and an `.AppImage`.
+
+### Build from source
+
+You need [Bun](https://bun.sh/), [Rust](https://www.rust-lang.org/tools/install) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS. The design system, [Zinc](https://github.com/ALXS-GitHub/Zinc), is read from a clone next to this repository.
+
+```bash
+git clone https://github.com/ALXS-GitHub/Zinc.git
+git clone https://github.com/ALXS-GitHub/CortX.git
+cd Zinc && bun install && cd ..
+cd CortX/frontend
+bun install
+bun run tauri:dev      # run in development
+bun run tauri:build    # build the installers
+```
+
+See [DEV_README.md](DEV_README.md) for the repository's layout, the checks and the release process.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

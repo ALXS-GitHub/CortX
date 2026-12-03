@@ -1043,7 +1043,8 @@ pub struct TerminalConfig {
     /// with the blocks painted over it; `Blocks` lays the pane out as a list of
     /// real cards — finished blocks are rendered as text in the page, only the
     /// block in progress keeps a live xterm — so the space between blocks, a
-    /// fold, the sticky command and the cards work in every surface.
+    /// fold, the sticky command and the cards work in every surface. Default
+    /// `Blocks`.
     #[serde(default)]
     #[serde(deserialize_with = "lenient_enum")]
     pub block_layout: TerminalBlockLayout,
@@ -1189,10 +1190,10 @@ pub enum MacOptionAsMeta {
 #[serde(rename_all = "camelCase")]
 pub enum TerminalBlockLayout {
     /// One xterm grid per pane, blocks drawn over it (DEV-13 #7).
-    #[default]
     Classic,
     /// Warp-style: a list of cards, finished blocks rendered as page text and
-    /// only the block in progress on a live xterm.
+    /// only the block in progress on a live xterm. The default.
+    #[default]
     Blocks,
 }
 

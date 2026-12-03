@@ -1,0 +1,25 @@
+# Demo theme (README screenshots): warm dunes at sunset.
+name: Dune
+background: "#f7e0c4"
+foreground: "#3a2618"
+accent: "#b85c2e"
+details: lighter
+background_image:
+  path: dune.jpg
+  opacity: 100
+terminal_colors:
+  normal: { black: "#3a2618", red: "#b9402d", green: "#5f7d2e", yellow: "#a9711b", blue: "#3f6a8a", magenta: "#94506e", cyan: "#3a7d76", white: "#f3e2cf" }
+  bright: { black: "#7d5f4a", red: "#d65a43", green: "#7c9c3e", yellow: "#c98d2a", blue: "#5788ab", magenta: "#b06a8a", cyan: "#4f9a92", white: "#fff6ec" }
+cortx:
+  cursor: "#b85c2e"
+  window: { opacity: 100, chromeMaterial: frosted, chromeOpacity: 40, chromeBlur: 20 }
+  tabs:
+    current: { material: frosted, opacity: 55, blur: 14 }
+    other: { material: clear }
+  agentView:
+    bubble: { material: frosted, color: "#fff6ec", opacity: 60, blur: 16 }
+    code: { material: frosted, color: "#fff6ec", opacity: 55, blur: 14 }
+    table: { material: frosted, color: "#fff6ec", opacity: 55, blur: 14 }
+    card: { material: frosted, color: "#fff6ec", opacity: 50, blur: 16 }
+    composer: { material: frosted, color: "#fff6ec", opacity: 65, blur: 20 }
+    panel: { material: frosted, color: "#fff6ec", opacity: 45, blur: 22 }
