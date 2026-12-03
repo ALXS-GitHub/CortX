@@ -734,7 +734,7 @@ export function TerminalKeyboardPage() {
           k="copyOnSelect"
           id="terminal-copy-on-select"
           label="Copy on select"
-          hint="A mouse selection is copied straight away, like Warp. Ctrl+C then keeps interrupting the program; Ctrl+Shift+C copies."
+          hint="A mouse selection (a drag, a double or triple click) is copied straight away, like Warp — in the terminals and in the agent view's conversation. Ctrl+C then keeps interrupting the program; Ctrl+Shift+C copies."
           checked={terminal?.copyOnSelect ?? true}
           onChange={(v) => patch({ copyOnSelect: v })}
           disabled={off}

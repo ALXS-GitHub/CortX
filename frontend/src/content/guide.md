@@ -352,7 +352,7 @@ Each entry shows its current shortcut.
 
 The terminal is a real terminal (colours, progress bars, prompts and full-screen programs all work):
 
-- **Copy on select** is on by default: a mouse selection goes to the clipboard as soon as you release the button. `Ctrl+C` then stays the interrupt your programs (and Claude Code) need; `Ctrl+Shift+C` copies. With copy on select off, `Ctrl+C` over a selection copies.
+- **Copy on select** is on by default: a mouse selection (a drag, a double or triple click) goes to the clipboard as soon as you release the button — in the terminals and in the agent view's conversation (not in its composer). A click that only brings the window back copies nothing. `Ctrl+C` then stays the interrupt your programs (and Claude Code) need; `Ctrl+Shift+C` copies. With copy on select off, `Ctrl+C` over a selection copies.
 - `Ctrl+V` or `Ctrl+Shift+V` pastes. **Right-click** copies the selection if there is one, otherwise pastes.
 - Pasting an image with no text hands it to Claude Code (it reads the clipboard itself).
 - **Drop files** on a pane: their paths are typed into that terminal, quoted when needed.

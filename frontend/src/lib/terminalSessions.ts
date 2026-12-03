@@ -1568,6 +1568,7 @@ function createSession(id: string): TerminalSession {
   // Codex, vim…), nor on the click that lands on the universal prompt.
   let mouseSelecting = false;
   let selectionMoved = false;
+  let pressedAt: { x: number; y: number } | null = null;
   session.disposables.push(term.onSelectionChange(() => {
     if (mouseSelecting) selectionMoved = true;
   }));
@@ -1575,6 +1576,7 @@ function createSession(id: string): TerminalSession {
     if (e.button !== 0) return;
     mouseSelecting = true;
     selectionMoved = false;
+    pressedAt = { x: e.clientX, y: e.clientY };
   });
   // On `document`: a drag very often ends with the pointer outside the pane.
   const onMouseUp = (e: MouseEvent) => {
@@ -1583,11 +1585,17 @@ function createSession(id: string): TerminalSession {
       mouseSelecting = false;
       return;
     }
+    // Only a selection this gesture made: a drag, or a double / triple
+    // click. A click that refocuses the window must not copy the selection
+    // left from before (xterm repaints it, which reads as a change).
+    const dragged = pressedAt ? Math.hypot(e.clientX - pressedAt.x, e.clientY - pressedAt.y) > 4 : false;
+    const madeNow = dragged || e.detail >= 2;
+    pressedAt = null;
     // One turn later: xterm settles the selection in its own listener for
     // this very mouseup, and a plain click has cleared it by then.
     window.setTimeout(() => {
       mouseSelecting = false;
-      if (!selectionMoved) return;
+      if (!selectionMoved || !madeNow) return;
       if (!term.hasSelection() || !term.getSelection().trim()) return;
       void copySelection(term, false);
     }, 0);

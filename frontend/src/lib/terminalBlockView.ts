@@ -1309,7 +1309,14 @@ export class BlockView {
     }
     const text = this.selectionText();
     if (text) {
-      if (this.host.copyOnSelect() && text.trim()) this.host.copy(text, 'selection', true);
+      // Copy on select only for a selection *this* gesture made: a press seen
+      // here, then a drag or a double / triple click. A click that brings the
+      // window back often never reaches the page as a press, and the page's
+      // old selection — still there from before the window lost the focus —
+      // was copied again on its release.
+      const dragged = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 : false;
+      const selectedNow = !!down && (dragged || e.detail >= 2);
+      if (selectedNow && this.host.copyOnSelect() && text.trim()) this.host.copy(text, 'selection', true);
       // Focusing xterm's textarea would drop the highlight, so the list keeps
       // the focus and hands every key to xterm (`onScrollerKey`).
       this.scroller?.focus({ preventScroll: true });

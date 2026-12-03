@@ -69,6 +69,7 @@ import { AgentSideArea } from './AgentSideArea';
 import { toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
 import { useInterfaceScale } from '@/lib/interfaceScale';
+import { copyOnSelectEnabled } from '@/lib/terminalKeys';
 
 
 /** The width of an element, followed. */
@@ -270,6 +271,42 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useEffect(() => {
     if (active) composerRef.current?.focus();
   }, [active]);
+  // Copy on select, as in the terminal (Settings > Terminal: Copy on
+  // select): text selected in the conversation goes to the clipboard when
+  // the mouse is released — only for a selection this gesture made (a drag,
+  // a double / triple click), never the one left from before a refocus, and
+  // never a selection in a field (the composer is being edited).
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let pressed: { x: number; y: number } | null = null;
+    const onDown = (e: MouseEvent) => {
+      pressed = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const onUp = (e: MouseEvent) => {
+      const from = pressed;
+      pressed = null;
+      if (e.button !== 0 || !from || !copyOnSelectEnabled()) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('textarea, input, [contenteditable="true"]')) return;
+      const dragged = Math.hypot(e.clientX - from.x, e.clientY - from.y) > 4;
+      if (!dragged && e.detail < 2) return;
+      // A turn later: the selection settles after this mouseup.
+      window.setTimeout(() => {
+        const sel = window.getSelection();
+        const text = sel?.toString() ?? '';
+        if (!text.trim() || !sel?.anchorNode || !root.contains(sel.anchorNode)) return;
+        void writeText(text).catch(() => {});
+      }, 0);
+    };
+    root.addEventListener('mousedown', onDown);
+    document.addEventListener('mouseup', onUp, true);
+    return () => {
+      root.removeEventListener('mousedown', onDown);
+      document.removeEventListener('mouseup', onUp, true);
+    };
+  }, []);
+
   // Typing in the active pane's view while no field has the focus (after a
   // click in the conversation, say) writes into its composer, at its caret.
   useEffect(() => {

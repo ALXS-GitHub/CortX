@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### New
+
+- Agent view: **copy on select**, as in the terminal — text selected in the conversation goes to the clipboard on release.
+
 ### Fixed
 
+- Copy on select no longer copies when you click to bring the window back: only a selection made by that gesture (a drag, a double or triple click) is copied — the one left from before the window lost the focus was copied again.
 - Agent view: typing in a pane's conversation while its field has no focus writes into its composer; and coming back to a pane puts the caret where it was (or at the end), not before the text.
 - Theme picker: no more lag while browsing. The window previews a theme once the pointer rests on its card (not for every card it crosses), going from card to card no longer repaints the saved theme in between, a preview leaves the system's window effect alone, its wallpaper shows at once as a small picture and sharpens when the full one is read, and fewer full wallpapers are kept in memory.
 
