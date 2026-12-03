@@ -248,6 +248,9 @@ html[data-tab-surfaces~='other'] .cx-tab[data-current='false']:not(.tt-tint) {
   backdrop-filter: var(--cx-tab-other-filter) !important;
   box-shadow: var(--cx-tab-other-shadow) !important;
 }
-html[data-tab-surfaces~='other'] .cx-tab[data-current='false']:not(.tt-tint):hover {
+/* The hover cue is a row's, never a whole split group's in the rail (as in
+   CortX's own look): the box keeps its material, its rows light up on their
+   own. In the strip a group is one tab, and hovers like one. */
+html[data-tab-surfaces~='other'] .cx-tab[data-current='false']:not(.tt-tint):not(.tt-group-v):hover {
   background-color: color-mix(in srgb, var(--cx-tab-other-bg) 88%, var(--foreground)) !important;
 }
