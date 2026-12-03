@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Theme picker: no more lag while browsing. The window previews a theme once the pointer rests on its card (not for every card it crosses), going from card to card no longer repaints the saved theme in between, a preview leaves the system's window effect alone, its wallpaper shows at once as a small picture and sharpens when the full one is read, and fewer full wallpapers are kept in memory.
+
 ## 1.0.12 — 2026-12-02
 
 ### New

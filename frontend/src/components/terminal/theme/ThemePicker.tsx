@@ -84,6 +84,9 @@ interface ThemePickerProps {
  * but only while the tab being edited is the one the current mode reads —
  * previewing a light theme over a dark window would say nothing useful.
  */
+/** How long the pointer rests on a card before the window previews it. */
+const PREVIEW_DWELL_MS = 180;
+
 export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerProps) {
   const open_ = useTerminalThemeStore((s) => s.pickerOpen);
   const themes = useTerminalThemeStore((s) => s.themes);
@@ -134,17 +137,29 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
   const bundled = useMemo(() => filtered.filter((t) => t.source === 'bundled'), [filtered]);
   const imported = useMemo(() => filtered.filter((t) => t.source !== 'bundled'), [filtered]);
 
+  // Live preview on a *rest*, not on every card the pointer crosses: a
+  // preview repaints the whole window (every terminal, the chrome, the
+  // wallpaper), and sweeping across the gallery used to queue dozens of them.
+  // Leaving a card for the next one does not go back to the saved theme in
+  // between — only leaving the cards altogether does, after the same pause.
+  const previewTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(previewTimer.current), []);
   const onHover = useCallback(
     (key: string) => {
-      if (previews) void setPreview(key);
+      if (!previews) return;
+      window.clearTimeout(previewTimer.current);
+      previewTimer.current = window.setTimeout(() => void setPreview(key), PREVIEW_DWELL_MS);
     },
     [previews, setPreview]
   );
   const onLeave = useCallback(() => {
-    if (previews) void setPreview(null);
+    if (!previews) return;
+    window.clearTimeout(previewTimer.current);
+    previewTimer.current = window.setTimeout(() => void setPreview(null), PREVIEW_DWELL_MS + 60);
   }, [previews, setPreview]);
 
   const switchTarget = (slot: ThemeSlot) => {
+    window.clearTimeout(previewTimer.current);
     void setPreview(null);
     setTarget(slot);
   };

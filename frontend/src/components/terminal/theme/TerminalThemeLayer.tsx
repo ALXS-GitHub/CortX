@@ -2,7 +2,7 @@ import { effectiveWallpaper, effectiveWindowLook } from '@/lib/terminalTheme';
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
-import { loadThemeImage, useCurrentTerminalTheme, useTerminalThemeStore } from '@/stores/terminalThemeStore';
+import { loadThemeImage, loadThemeThumbnail, useCurrentTerminalTheme, useTerminalThemeStore } from '@/stores/terminalThemeStore';
 
 import type { TerminalThemeImageFit } from '@/types';
 
@@ -50,19 +50,26 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
   const assetVersion = useTerminalThemeStore((s) => s.assetVersion);
   const key = theme?.key;
   const imagePath = theme?.background_image?.path;
-  const [src, setSrc] = useState<{ key: string; url: string } | null>(null);
+  // `thumb`: the small picture shown while the full one is read (a preview
+  // or a theme just chosen paints at once instead of after a 24 MB read).
+  const [src, setSrc] = useState<{ key: string; url: string; thumb?: boolean } | null>(null);
 
   useEffect(() => {
     if (!key || !imagePath) return;
     let cancelled = false;
     let retry: number | null = null;
     let attempt = 0;
+    let full = false;
+    void loadThemeThumbnail(key).then((url) => {
+      if (!cancelled && !full && url) setSrc((cur) => (cur?.key === key && !cur.thumb ? cur : { key, url, thumb: true }));
+    });
     const load = () => {
       retry = null;
       loadThemeImage(key).then((url) => {
         if (cancelled) return;
         if (url) {
           attempt = 0;
+          full = true;
           setSrc({ key, url });
           return;
         }
@@ -117,6 +124,9 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
   // (this layer is mounted in both places; the other one draws nothing).
   if (wallpaper.area !== area) return null;
   const fit: Fit = wallpaper.fit;
+  // Tile and centre are sized from the picture's own pixels: the thumbnail's
+  // would be wrong, so they wait for the full one.
+  if (src.thumb && (fit === 'tile' || fit === 'center')) return null;
   const blur = wallpaper.blur;
   const dim = wallpaper.dim / 100;
   const style: CSSProperties = {

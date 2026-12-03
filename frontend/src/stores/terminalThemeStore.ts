@@ -135,9 +135,22 @@ function fetchTheme(key: string): Promise<TerminalTheme | null> {
 }
 
 /** The theme's wallpaper as a data URL (cached per key; `null` = none). */
+/** Full wallpapers kept in memory (each can be tens of MB as a data URL). */
+const IMAGE_CACHE_MAX = 3;
+
 export function loadThemeImage(key: string): Promise<string | null> {
   let p = imageCache.get(key);
+  if (p) {
+    // Most recently used last, so the oldest go first.
+    imageCache.delete(key);
+    imageCache.set(key, p);
+  }
   if (!p) {
+    while (imageCache.size >= IMAGE_CACHE_MAX) {
+      const oldest = imageCache.keys().next().value;
+      if (oldest === undefined) break;
+      imageCache.delete(oldest);
+    }
     p = api.readTerminalThemeImage(key).catch((err) => {
       console.warn(`Wallpaper of terminal theme "${key}" could not be read:`, err);
       return null;
@@ -255,7 +268,17 @@ const internals: { apply: () => void; resolveActive: (force?: boolean) => Promis
 };
 
 export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => {
+  // Applies are coalesced to one per frame: several state changes in a row
+  // (a preview, then its wallpaper) repaint the window once.
+  let applyFrame: number | null = null;
   const apply = () => {
+    if (applyFrame !== null) return;
+    applyFrame = requestAnimationFrame(() => {
+      applyFrame = null;
+      applyNow();
+    });
+  };
+  const applyNow = () => {
     const { activeTheme, previewTheme } = get();
     const theme = previewTheme ?? activeTheme;
     const settings = currentSettings();
@@ -279,7 +302,10 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
           selectionColor: settings?.terminal.selectionColor,
         },
       });
-      syncWindowEffect(theme, settings?.terminal);
+      // The system's window effect is a native call (slow on Windows, it
+      // re-composites the window): a preview leaves it as it is, the theme
+      // you choose sets it.
+      if (!previewTheme) syncWindowEffect(theme, settings?.terminal);
     }
     applyThemeToAll();
   };
