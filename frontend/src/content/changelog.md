@@ -4,6 +4,7 @@
 
 ### New
 
+- CLI: **`cortx theme`** — `list`, `get`, `set` (`--mode dark|light|both`), `import` (a file or a folder) and `path`; in `cortx docs` too.
 - Agent view: **export the conversation** as Markdown (view options › Copy as Markdown / Save as Markdown…): your prompts and the answers in full, each step in one line.
 - Agent view: **find in the conversation** with `Ctrl+F` — every match highlighted, the count, `Enter` / `Shift+Enter`, `Esc`.
 - Composer: what CortX writes itself (a suggestion taken, a recalled prompt, a command, a mention, an image pill erased, dictated words) is undone and redone with `Ctrl+Z` / `Ctrl+Y` like typing.

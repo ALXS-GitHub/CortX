@@ -75,6 +75,7 @@ CortX manages ten types of entities:
 | `cortx export [--file PATH]` | Export all data as JSON. Default: cortx-export.json in cwd. |
 | `cortx import <file> [--all]` | Import from export file. `--all` imports every category without prompting. |
 | `cortx backup` | Git-backup all data files to the configured `backupRepoPath` (add + commit + push). |
+| `cortx theme <list\|get\|set\|import\|path>` | Terminal themes (see `cortx theme`). |
 | `cortx docs [--guide]` | Print this documentation to stdout. `--guide`: the app's complete user guide instead. |
 | `cortx agents list [--all] [--json]` | List coding-agent sessions (Claude Code, Codex) discovered from `~/.claude` / `~/.codex` — beta. `--all` includes old and hidden sessions. `cortx agents show <id> [--limit N]` prints the end of a transcript. |
 
@@ -199,6 +200,16 @@ Only `function` aliases are shimmable (`script`/`init` inject shell state and ca
 
 Same shape as tag. `create/update/delete` with `--color` and `--order`.
 
+### `cortx theme` — terminal themes
+
+| Command | What it does |
+|---|---|
+| `theme list [--json]` | The themes: key, name, light or dark, bundled or yours, and which mode uses it |
+| `theme get <key> [--json]` | Print a theme's YAML (or JSON) |
+| `theme set <key> [--mode dark\|light\|both]` | Use a theme (default: both modes) |
+| `theme import <file-or-folder>` | Import a Warp YAML theme, or a whole folder of them |
+| `theme path` | Print the themes folder |
+
 ### `cortx settings` — app settings
 
 | Command | Args / Flags |
@@ -264,7 +275,7 @@ cortx import /tmp/cortx.json --all
 
 ## Terminal themes and the look (for agents writing a theme)
 
-No CLI command manages themes: a theme is a file, so an agent writes it directly. **To make a theme**: write `<key>.yaml` in the themes folder (below), with the wallpaper next to it if any; it appears in the picker at once. **To use it**: `cortx settings set terminal.themeDark <key>` (or `terminal.themeLight`; `terminal.themeFollowsApp false` keeps the dark one all the time).
+A theme is a file. **To make one**: write `<key>.yaml` in the themes folder (`cortx theme path`), with the wallpaper next to it if any — or write it anywhere and `cortx theme import <file>`; it appears in the picker at once. **To check it**: `cortx theme get <key>` (a file that does not parse is refused with the reason). **To use it**: `cortx theme set <key>` (`--mode dark` or `light` for one mode; `cortx settings set terminal.themeFollowsApp false` keeps the dark one all the time).
 
 A theme is one YAML file in the **themes folder** (`terminal/themes/` in CortX's data folder: `~/Library/Application Support/com.cortx.Cortx/terminal/themes` on macOS, `%APPDATA%\cortx\Cortx\data\terminal\themes` on Windows, `~/.local/share/cortx/terminal/themes` on Linux; **Themes folder** opens it). Its **key** is the file name without `.yaml`; a file saved there shows up at once, and its wallpaper sits next to it. The format is Warp's, plus an optional `cortx:` block Warp ignores:
 

@@ -896,6 +896,7 @@ CortX ships a `cortx` command that reads and writes the same data as the app; ch
 | `cortx export [--file PATH]`, `cortx import <file> [--all]` | Exports or imports all data |
 | `cortx backup` | Commits your data to the backup repository |
 | `cortx mcp` | Runs CortX's MCP server on stdio, for agents |
+| `cortx theme list` / `get` / `set` / `import` / `path` | Terminal themes: list them, print one, use one (`--mode dark`, `light` or both), import a file or a folder, find the themes folder |
 | `cortx docs` | Prints the full CLI documentation, written for AI agents (with the theme file format and the look settings) |
 | `cortx docs --guide` | Prints this guide |
 

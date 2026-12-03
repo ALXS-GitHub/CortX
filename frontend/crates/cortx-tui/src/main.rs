@@ -218,6 +218,12 @@ enum Command {
         action: SettingsAction,
     },
 
+    /// Terminal themes: list, show, use, import, find the folder
+    Theme {
+        #[command(subcommand)]
+        action: ThemeAction,
+    },
+
     /// Export all CortX data
     Export {
         /// Output file path (default: stdout)
@@ -1215,6 +1221,32 @@ enum StatusAction {
 // ---------------------------------------------------------------------------
 
 #[derive(Subcommand)]
+enum ThemeAction {
+    /// List the themes (key, name, light or dark, bundled or yours, the mode using it)
+    List,
+    /// Print a theme's YAML (its whole file)
+    Get {
+        /// Theme key (the file name without .yaml)
+        key: String,
+    },
+    /// Use a theme: for dark mode, light mode, or both (default: both)
+    Set {
+        /// Theme key (the file name without .yaml)
+        key: String,
+        /// Which mode uses it: dark, light or both
+        #[arg(long, default_value = "both")]
+        mode: String,
+    },
+    /// Import a theme file (Warp's YAML format) or a whole folder of them
+    Import {
+        /// A .yaml file or a folder
+        path: std::path::PathBuf,
+    },
+    /// Print the themes folder (write a <key>.yaml there to add a theme)
+    Path,
+}
+
+#[derive(Subcommand)]
 enum SettingsAction {
     /// Display all settings
     Get,
@@ -1598,6 +1630,7 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
         },
 
         // Settings
+        Some(Command::Theme { action }) => cmd_theme(&storage, action, json),
         Some(Command::Settings { action }) => match action {
             SettingsAction::Get => cmd_settings_get(&storage, json),
             SettingsAction::Set { key, value } => cmd_settings_set(&storage, &key, &value),
@@ -4526,6 +4559,84 @@ fn cmd_import(storage: &Storage, file: &str, all: bool) -> anyhow::Result<()> {
 fn cmd_backup(storage: &Storage) -> anyhow::Result<()> {
     let result = storage.backup_to_git().map_err(|e| anyhow::anyhow!("{}", e))?;
     println!("{}", result);
+    Ok(())
+}
+
+/// `cortx theme …`: the terminal themes, through the same store as the app.
+fn cmd_theme(storage: &Storage, action: ThemeAction, json: bool) -> anyhow::Result<()> {
+    let store = cortx_core::terminal::ThemeStore::new(&storage.terminal_dir());
+    match action {
+        ThemeAction::Path => {
+            println!("{}", store.dir().display());
+        }
+        ThemeAction::List => {
+            let settings = storage.get_settings();
+            let dark = settings.terminal.theme_dark.clone().unwrap_or_default();
+            let light = settings.terminal.theme_light.clone().unwrap_or_default();
+            let themes = store.list();
+            if json {
+                println!("{}", serde_json::to_string_pretty(&themes)?);
+                return Ok(());
+            }
+            for t in &themes {
+                let mut used = Vec::new();
+                if t.key == dark {
+                    used.push("dark mode");
+                }
+                if t.key == light {
+                    used.push("light mode");
+                }
+                let side = if matches!(t.details, cortx_core::terminal::themes::ThemeDetails::Lighter) { "light" } else { "dark" };
+                let source = format!("{:?}", t.source).to_lowercase();
+                println!(
+                    "{:<28} {:<28} {:<5} {:<8}{}",
+                    t.key,
+                    t.name,
+                    side,
+                    source,
+                    if used.is_empty() { String::new() } else { format!(" ← {}", used.join(", ")) }
+                );
+            }
+        }
+        ThemeAction::Get { key } => {
+            let theme = store.get(&key).ok_or_else(|| anyhow::anyhow!("No theme '{}'. `cortx theme list` shows them.", key))?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&theme)?);
+            } else {
+                print!("{}", theme.to_yaml().map_err(|e| anyhow::anyhow!(e))?);
+            }
+        }
+        ThemeAction::Set { key, mode } => {
+            if store.get(&key).is_none() {
+                anyhow::bail!("No theme '{}'. `cortx theme list` shows them.", key);
+            }
+            let mut settings = storage.get_settings();
+            match mode.to_lowercase().as_str() {
+                "dark" => settings.terminal.theme_dark = Some(key.clone()),
+                "light" => settings.terminal.theme_light = Some(key.clone()),
+                "both" => {
+                    settings.terminal.theme_dark = Some(key.clone());
+                    settings.terminal.theme_light = Some(key.clone());
+                }
+                other => anyhow::bail!("--mode must be dark, light or both, not '{}'", other),
+            }
+            storage.update_settings(settings)?;
+            println!("Theme '{}' set for {} mode{}.", key, mode, if mode == "both" { "s" } else { "" });
+        }
+        ThemeAction::Import { path } => {
+            if path.is_dir() {
+                let report = store.import_folder(&path).map_err(|e| anyhow::anyhow!(e))?;
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&report)?);
+                } else {
+                    println!("Imported {} theme(s), skipped {}: {}", report.imported, report.skipped, report.keys.join(", "));
+                }
+            } else {
+                let theme = store.import_file(&path).map_err(|e| anyhow::anyhow!(e))?;
+                println!("Imported '{}' as {}.", theme.name, theme.key);
+            }
+        }
+    }
     Ok(())
 }
 
