@@ -53,8 +53,15 @@ export function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
       {/* Brand, as wide as the sidebar below it */}
       <div
         data-tauri-drag-region
-        className={cn('flex h-full shrink-0 items-center gap-2', isMac ? 'pl-[76px]' : 'pl-4', sidebarCollapsed && 'justify-center pl-0')}
-        style={{ width: sidebarCollapsed ? RAIL_WIDTH : sidebarWidth }}
+        // macOS draws its window buttons at the left of this strip
+        // (`trafficLightPosition` in tauri.conf.json): the brand starts after
+        // them, collapsed rail or not.
+        className={cn(
+          'flex h-full shrink-0 items-center gap-2',
+          isMac ? 'pl-[80px] pr-2' : 'pl-4',
+          sidebarCollapsed && !isMac && 'justify-center pl-0'
+        )}
+        style={{ width: sidebarCollapsed ? (isMac ? undefined : RAIL_WIDTH) : sidebarWidth }}
       >
         <img src="/cortx-logo.png" alt="" className="size-[18px] shrink-0 rounded-[4px]" draggable={false} />
         {!sidebarCollapsed && (

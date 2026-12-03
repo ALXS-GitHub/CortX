@@ -1,0 +1,175 @@
+/* ============================================================
+   Info (views/InfoView.tsx): the guide and the changelog, Markdown rendered
+   by Streamdown, set as documentation rather than as chat answers.
+   ============================================================ */
+
+.info-prose {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--foreground);
+}
+
+/* The guide's intro, above the first section. */
+.info-lead {
+  font-size: 15px;
+  color: var(--muted-foreground);
+  padding-bottom: 8px;
+}
+.info-lead strong {
+  color: var(--foreground);
+}
+
+/* One `## ` section of the guide. */
+.info-section {
+  scroll-margin-top: 24px;
+  padding-top: 28px;
+}
+.info-section + .info-section,
+.info-lead + .info-section {
+  margin-top: 36px;
+  border-top: 1px solid var(--border);
+}
+.info-h2 {
+  font-family: var(--font-display, inherit);
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  margin: 0 0 16px;
+  color: var(--foreground);
+}
+
+/* `### ` parts of a section. */
+.info-prose [data-streamdown='heading-3'] {
+  scroll-margin-top: 24px;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  margin: 32px 0 8px !important;
+  color: var(--foreground);
+}
+.info-prose [data-streamdown='heading-4'] {
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  margin: 20px 0 6px !important;
+}
+
+.info-prose p {
+  margin: 0 0 12px;
+}
+.info-prose [data-streamdown='unordered-list'],
+.info-prose [data-streamdown='ordered-list'] {
+  margin: 4px 0 14px !important;
+  padding-left: 20px !important;
+}
+.info-prose [data-streamdown='list-item'] {
+  padding: 2px 0 !important;
+  margin: 0 !important;
+}
+.info-prose [data-streamdown='list-item'] > [data-streamdown='unordered-list'],
+.info-prose [data-streamdown='list-item'] > [data-streamdown='ordered-list'] {
+  margin: 2px 0 2px !important;
+}
+.info-prose [data-streamdown='list-item']::marker {
+  color: var(--faint, var(--muted-foreground));
+}
+.info-prose [data-streamdown='inline-code'] {
+  font-size: 0.86em;
+  padding: 1px 5px !important;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.info-prose [data-streamdown='link'] {
+  color: var(--accent-text, var(--primary));
+}
+.info-prose [data-streamdown='blockquote'] {
+  margin: 12px 0 16px !important;
+  padding: 8px 14px !important;
+  border-left: 3px solid var(--primary) !important;
+  border-radius: 0 6px 6px 0;
+  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  font-style: normal !important;
+  color: var(--foreground);
+}
+.info-prose [data-streamdown='table-wrapper'],
+.info-prose [data-streamdown='code-block'] {
+  margin: 12px 0 18px !important;
+}
+
+/* ---------------------------------------------------------------------------
+   The changelog: a timeline, one release per row.
+   --------------------------------------------------------------------------- */
+.info-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.info-release {
+  position: relative;
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  gap: 0 28px;
+  padding-bottom: 36px;
+}
+/* The line of the timeline, through the dots. */
+.info-release::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 14px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.info-release:last-child::before {
+  display: none;
+}
+.info-release-head {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 22px;
+}
+.info-release-dot {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--background, var(--card));
+  border: 2px solid var(--border-strong, var(--muted-foreground));
+}
+.info-release[data-installed] .info-release-dot {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+/* "New", "Fixed"…: labels, not headings. */
+.info-release-body [data-streamdown='heading-3'] {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground) !important;
+  margin: 20px 0 4px !important;
+}
+.info-release-body > div > [data-streamdown='heading-3']:first-child,
+.info-release-body [data-streamdown='heading-3']:first-child {
+  margin-top: 4px !important;
+}
+
+@media (max-width: 720px) {
+  .info-release {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .info-release-head {
+    position: static;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+}

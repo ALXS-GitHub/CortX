@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Info: the guide and the changelog scroll again, and read like documentation — the guide's contents on the left (with the parts of the section you are in), the text at a reading width; the changelog as a timeline, the installed version marked.
+- macOS: the window buttons no longer sit on top of the CortX name and version in the main window's top bar.
 - Tab look: with a material on "Other tabs", hovering a split group in the rail no longer lights the whole group box — only the row under the pointer, as in CortX's own look.
 
 ## 1.0.13 — 2026-12-03
