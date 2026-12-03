@@ -34,7 +34,10 @@ import { applyMention, mentionAt, mentionItems, type MentionItem } from './menti
 import { fileSuggestions, interruptPaneAgent, runPaneShell, sendPanePrompt } from './agentGuiStore';
 
 export interface AgentViewComposerHandle {
+  /** Focus the field, the caret back where it was in this pane (else at the end). */
   focus: () => void;
+  /** A key typed in the view outside the field: focus it and type it there. */
+  typeText: (text: string) => void;
   /** Nothing typed and nothing attached (the keys may go to the agent's menu). */
   isEmpty: () => boolean;
 }
@@ -110,6 +113,12 @@ function isShellLine(text: string): boolean {
   return /^\s*!\S/.test(text);
 }
 
+/**
+ * Each pane's last caret in its composer: coming back to a pane (or typing in
+ * its view outside the field) goes on where you were, not at the start.
+ */
+const lastCaret = new Map<string, number>();
+
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
   { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
   ref,
@@ -136,11 +145,36 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   }, [draft]);
   useImperativeHandle(
     ref,
-    () => ({
-      focus: () => fieldRef.current?.focus(),
-      isEmpty: () => !draftRef.current.text.trim() && draftRef.current.attachments.length === 0,
-    }),
-    [],
+    () => {
+      const focusAtCaret = () => {
+        const field = fieldRef.current;
+        if (!field) return null;
+        if (document.activeElement !== field) {
+          field.focus();
+          const saved = lastCaret.get(terminalId);
+          const at = saved === undefined ? field.value.length : Math.min(saved, field.value.length);
+          field.setSelectionRange(at, at);
+        }
+        return field;
+      };
+      return {
+        focus: () => focusAtCaret(),
+        typeText: (text: string) => {
+          const field = focusAtCaret();
+          if (!field) return;
+          // As if typed in the field: React's onChange runs, and Undo knows it.
+          // (`insertText` is the editing command browsers keep for this.)
+          if (!document.execCommand('insertText', false, text)) {
+            const at = field.selectionStart;
+            const end = field.selectionEnd;
+            pendingCaret.current = at + text.length;
+            setDraft((d) => ({ ...d, text: d.text.slice(0, at) + text + d.text.slice(end) }));
+          }
+        },
+        isEmpty: () => !draftRef.current.text.trim() && draftRef.current.attachments.length === 0,
+      };
+    },
+    [terminalId, setDraft],
   );
 
   const addPaths = useCallback(
@@ -806,7 +840,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             e.preventDefault();
             void imageFileUrl(image.path).then((src) => openViewer([{ src, alt: imageMarker(hit.n).slice(1, -1) }], 0));
           }}
-          onBlur={() => setMention(null)}
+          onBlur={(e) => {
+            setMention(null);
+            lastCaret.set(terminalId, e.currentTarget.selectionStart);
+          }}
           onKeyDown={onKeyDown}
           onPaste={(e) => void onPaste(e)}
           spellCheck={!shellMode}

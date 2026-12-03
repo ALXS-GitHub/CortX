@@ -270,6 +270,26 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useEffect(() => {
     if (active) composerRef.current?.focus();
   }, [active]);
+  // Typing in the active pane's view while no field has the focus (after a
+  // click in the conversation, say) writes into its composer, at its caret.
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+      const el = document.activeElement as HTMLElement | null;
+      const editable = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if (editable) return;
+      // Only from this view, or from nothing focused at all.
+      const root = rootRef.current;
+      if (!root || (el && el !== document.body && !root.contains(el))) return;
+      // A dialog or a menu open over the window keeps its keys.
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return;
+      e.preventDefault();
+      composerRef.current?.typeText(e.key);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
 
   // Stick to the bottom while the answer is written, unless you scrolled up.
   const scrollRef = useRef<HTMLDivElement>(null);
