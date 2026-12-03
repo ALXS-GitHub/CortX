@@ -5,6 +5,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
 import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
 import { freshWords, joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
+import { textEdit } from './fieldEdit';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
 import {
@@ -308,8 +309,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       onPanel(item.panel);
       return;
     }
-    setDraft((d) => ({ ...d, text: `/${item.name} ` }));
-    fieldRef.current?.focus();
+    const text = `/${item.name} `;
+    editField(text, text.length);
   };
 
   const pending = draft.text.trim() !== '' || draft.attachments.length > 0;
@@ -349,7 +350,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const field = fieldRef.current;
     if (!field || !mention) return;
     const { text, caret } = applyMention(field.value, field.selectionStart, mention.start, item);
-    setDraft((d) => ({ ...d, text }));
+    editField(text, caret);
     requestAnimationFrame(() => {
       field.focus();
       field.setSelectionRange(caret, caret);
@@ -362,8 +363,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     // Tab on an empty field takes Claude Code's suggested prompt.
     if (e.key === 'Tab' && !e.shiftKey && suggestion && !draft.text && draft.attachments.length === 0 && !working) {
       e.preventDefault();
-      pendingCaret.current = suggestion.length;
-      setDraft((d) => ({ ...d, text: suggestion }));
+      editField(suggestion, suggestion.length);
       return;
     }
     // A pasted image's marker is one piece, as in the Ctrl+G prompt: erased
@@ -377,8 +377,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         if (erased) {
           e.preventDefault();
           recall.current = -1;
-          pendingCaret.current = erased.caret;
-          setDraft((d) => ({ ...d, text: erased.text }));
+          editField(erased.text, erased.caret);
           return;
         }
       }
@@ -464,13 +463,14 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     if (e.key === 'ArrowUp' && list.length > 0 && (draft.text === '' || (recalled && atStart))) {
       e.preventDefault();
       recall.current = Math.min(list.length - 1, recall.current + 1);
-      setDraft((d) => ({ ...d, text: list[list.length - 1 - recall.current] }));
+      editField(list[list.length - 1 - recall.current], 0);
       return;
     }
     if (e.key === 'ArrowDown' && recalled && field.selectionStart === draft.text.length) {
       e.preventDefault();
       recall.current -= 1;
-      setDraft((d) => ({ ...d, text: recall.current >= 0 ? list[list.length - 1 - recall.current] : '' }));
+      const next = recall.current >= 0 ? list[list.length - 1 - recall.current] : '';
+      editField(next, next.length);
     }
   };
 
@@ -490,6 +490,33 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   };
   // The caret after a pasted image's marker, set once the text is in.
   const pendingCaret = useRef<number | null>(null);
+  /** True while CortX itself edits the field: its onChange is then not yours. */
+  const ownEdit = useRef(false);
+  /**
+   * Write `next` in the field as an edit the browser records (`fieldEdit.ts`),
+   * so Ctrl+Z / Ctrl+Y take it back and redo it like typing; the caret at
+   * `caret` after. Falls back to setting the text when the command is refused.
+   */
+  const editField = (next: string, caret?: number) => {
+    const field = fieldRef.current;
+    if (!field) return;
+    const { start, end, insert } = textEdit(field.value, next);
+    if (start === end && !insert) {
+      if (caret !== undefined) field.setSelectionRange(caret, caret);
+      return;
+    }
+    if (document.activeElement !== field) field.focus();
+    field.setSelectionRange(start, end);
+    ownEdit.current = true;
+    const done = insert ? document.execCommand('insertText', false, insert) : document.execCommand('delete', false);
+    ownEdit.current = false;
+    if (!done) {
+      pendingCaret.current = caret ?? start + insert.length;
+      setDraft((d) => ({ ...d, text: next }));
+      return;
+    }
+    if (caret !== undefined) pendingCaret.current = caret;
+  };
   useLayoutEffect(() => {
     const caret = pendingCaret.current;
     const field = fieldRef.current;
@@ -587,15 +614,16 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   };
   const [listening, setListening] = useState(false);
   useEffect(() => () => dictation.current?.stop(), []);
-  const writeSpoken = (words: string) =>
-    setDraft((d) => {
-      const placed = placeSpoken(d.text, spoken.current.region, words);
-      spoken.current.region = placed.region;
-      spoken.current.caret = placed.caret;
-      spokenWroteAt.current = performance.now();
-      pendingCaret.current = placed.caret;
-      return { ...d, text: placed.text };
-    });
+  const writeSpoken = (words: string) => {
+    const field = fieldRef.current;
+    if (!field) return;
+    const placed = placeSpoken(field.value, spoken.current.region, words);
+    spoken.current.region = placed.region;
+    spoken.current.caret = placed.caret;
+    spokenWroteAt.current = performance.now();
+    // An edit the browser records: Ctrl+Z takes dictated words back too.
+    editField(placed.text, placed.caret);
+  };
   const toggleDictation = async () => {
     if (dictation.current) {
       dictation.current.stop();
@@ -803,9 +831,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           }
           title={!working && !locked && suggestion && !draft.text ? `Suggested: ${suggestion} — Tab to take it` : undefined}
           onChange={(e) => {
-            recall.current = -1;
-            // Edited while dictating: it goes on from here.
-            if (dictation.current) rebaseDictation(e.target.selectionStart);
+            // CortX's own edits (`editField`) are not yours: the recalled
+            // prompt and the dictation keep going.
+            if (!ownEdit.current) {
+              recall.current = -1;
+              // Edited while dictating: it goes on from here.
+              if (dictation.current) rebaseDictation(e.target.selectionStart);
+            }
             setDraft((d) => ({ ...d, text: e.target.value }));
             trackMention(e.target);
           }}
