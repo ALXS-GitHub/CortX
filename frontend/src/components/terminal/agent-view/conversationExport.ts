@@ -1,0 +1,66 @@
+/**
+ * A conversation as Markdown (agent view › Export / Copy the conversation):
+ * your prompts and Claude's answers in full, its steps in one line each
+ * ("Read main.rs", "Ran `npm test`"), its to-do lists and plans; thinking and
+ * tool output are left out — the transcript keeps them.
+ *
+ * Pure, tested in `conversationExport.test.ts`.
+ */
+import { stepLabel, type Turn } from './conversationModel.ts';
+
+function quoteBlock(text: string): string {
+  return text
+    .split('\n')
+    .map((l) => (l ? `> ${l}` : '>'))
+    .join('\n');
+}
+
+function time(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().replace('T', ' ').slice(0, 16);
+}
+
+export function conversationMarkdown(turns: readonly Turn[], title = 'Conversation with Claude'): string {
+  const out: string[] = [`# ${title}`, ''];
+  for (const t of turns) {
+    switch (t.kind) {
+      case 'user': {
+        const when = time(t.timestamp);
+        out.push(`## You${when ? ` · ${when}` : ''}`, '');
+        const pics = t.pictures.length + t.images;
+        if (t.text.trim()) out.push(quoteBlock(t.text.trim()), '');
+        if (pics) out.push(`_${pics === 1 ? 'An image' : `${pics} images`}._`, '');
+        break;
+      }
+      case 'shell':
+        out.push('## You ran', '', '```sh', `$ ${t.command}`, ...(t.output ? [t.output.stdout, t.output.stderr].filter(Boolean) : []), '```', '');
+        break;
+      case 'notice':
+        out.push(`_${t.text}_`, '');
+        break;
+      case 'assistant': {
+        const when = time(t.timestamp);
+        out.push(`## Claude${when ? ` · ${when}` : ''}`, '');
+        for (const b of t.blocks) {
+          if (b.kind === 'text' && b.text.trim()) out.push(b.text.trim(), '');
+          else if (b.kind === 'steps' && b.steps.length) {
+            for (const s of b.steps) {
+              const l = stepLabel(s.call, true);
+              out.push(`- ${l.verb}${l.target ? ` ${l.mono ? `\`${l.target}\`` : l.target}` : ''}`);
+            }
+            out.push('');
+          } else if (b.kind === 'todos' && b.todos.length) {
+            for (const td of b.todos) out.push(`- [${td.status === 'completed' ? 'x' : ' '}] ${td.content}`);
+            out.push('');
+          } else if (b.kind === 'plan' && b.plan.trim()) {
+            out.push('**Plan**', '', b.plan.trim(), '');
+          } else if (b.kind === 'question' && b.questions.length) {
+            out.push(...b.questions.map((q) => `**Question:** ${q}`), ...(b.answer ? [`**Answer:** ${b.answer}`] : []), '');
+          }
+        }
+        break;
+      }
+    }
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trimEnd() + '\n';
+}

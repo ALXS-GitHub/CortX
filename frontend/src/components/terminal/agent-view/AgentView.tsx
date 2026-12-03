@@ -55,7 +55,11 @@ import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
 import { currentModel, modelName, statusItemsOf } from './statusItems';
 import type { RewindMode } from './rewind';
-import { ask } from '@tauri-apps/plugin-dialog';
+import { ask, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { toast } from 'sonner';
+import { writeFile } from '@tauri-apps/plugin-fs';
+import { conversationMarkdown } from './conversationExport';
+import { basename, buildTurns } from './conversationModel';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { runningTaskTools, visibleMessages, type BackgroundTask } from './streamJson';
 import { taskListOf } from './taskList';
@@ -473,6 +477,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               lineHeight={lineHeight}
               mode={mode.value}
               canSetMode={pane?.status === 'running'}
+              exportMarkdown={() => conversationMarkdown(buildTurns(messages), `Claude — ${basename(workDir) || 'conversation'}`)}
+              exportName={`claude-${basename(workDir) || 'conversation'}-${new Date().toISOString().slice(0, 10)}.md`}
             />
             <button
               type="button"
@@ -715,6 +721,8 @@ function ViewOptions({
   lineHeight,
   mode,
   canSetMode,
+  exportMarkdown,
+  exportName,
 }: {
   terminalId: string;
   zoom: number;
@@ -722,6 +730,9 @@ function ViewOptions({
   lineHeight: AgentViewLineHeight;
   mode: string;
   canSetMode: boolean;
+  /** The conversation as Markdown (`conversationExport.ts`). */
+  exportMarkdown: () => string;
+  exportName: string;
 }) {
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const zoomIn = comboLabelFor('terminal.zoomIn', keybindings);
@@ -810,6 +821,41 @@ function ViewOptions({
               </span>
             </button>
           ))}
+        </div>
+        <div className="space-y-1.5 border-t border-border pt-3">
+          <p className="font-medium text-foreground">Conversation</p>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() =>
+                void writeText(exportMarkdown())
+                  .then(() => toast.success('Conversation copied as Markdown'))
+                  .catch((e) => toast.error('Could not copy it', { description: String(e) }))
+              }
+              className="rounded-md border border-border px-2 py-1 hover:bg-accent"
+            >
+              Copy as Markdown
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void (async () => {
+                  const path = await saveDialog({ defaultPath: exportName, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+                  if (!path) return;
+                  try {
+                    await writeFile(path, new TextEncoder().encode(exportMarkdown()));
+                    toast.success('Conversation saved', { description: path });
+                  } catch (e) {
+                    toast.error('Could not save it', { description: String(e) });
+                  }
+                })()
+              }
+              className="rounded-md border border-border px-2 py-1 hover:bg-accent"
+            >
+              Save as Markdown…
+            </button>
+          </div>
+          <p className="text-xs text-faint">Your prompts and the answers in full; each step in one line.</p>
         </div>
       </PopoverContent>
     </Popover>
