@@ -387,9 +387,15 @@ export function TerminalWindow() {
   const hideTabsSetting = useAppStore((s) => s.settings?.terminal.agentModeHidesTabs ?? false);
   const hideTabs = hideTabsSetting && gridMode !== 'off';
   const projects = useAppStore((s) => s.projects);
+  // Agent mode shows the agents: the tabs a Claude Code (or Codex) session
+  // runs in, in the terminal or in GUI mode — not every shell of the scope.
+  const agentIds = useTerminalAgentsStore((s) => s.agents);
   const gridTabs = useMemo(
-    () => (gridMode === 'off' ? [] : visibleTabOrder(win, projects, tabsPlacement)),
-    [gridMode, win, projects, tabsPlacement]
+    () =>
+      gridMode === 'off'
+        ? []
+        : visibleTabOrder(win, projects, tabsPlacement).filter((t) => collectLeaves(t.layout).some((l) => agentIds.has(l.terminalId))),
+    [gridMode, win, projects, tabsPlacement, agentIds]
   );
   const keybindings = useAppStore((s) => s.settings?.terminal.keybindings);
   const gridCombo = comboLabelFor('window.grid', keybindings);
@@ -531,7 +537,7 @@ export function TerminalWindow() {
                   {/* "A sub-shell is running here without shell integration"
                       (ticket #16) — an offer, never an automatic injection. */}
                   <SubshellBanner />
-                  {gridMode === 'grid' && gridTabs.length > 0 ? (
+                  {gridMode === 'grid' ? (
                     <TerminalGrid tabs={gridTabs} items={items} showProject={win.scope === 'global' || isAgentsScope(win.scope)} />
                   ) : activeTab ? (
                     <div className="flex min-h-0 min-w-0 flex-1 flex-col">

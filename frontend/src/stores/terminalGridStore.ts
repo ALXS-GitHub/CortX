@@ -25,8 +25,6 @@ export type TerminalGridSort = 'rail' | 'attention' | 'recent';
 /** How the grid is cut down and laid out (the grid's View menu). */
 export interface TerminalGridView {
   sort: TerminalGridSort;
-  /** Only the tabs an agent runs in. */
-  agentsOnly: boolean;
   /** Leave out agents at rest that you have seen. */
   hideIdle: boolean;
   /** One section per project, with its name. */
@@ -35,7 +33,6 @@ export interface TerminalGridView {
 
 export const DEFAULT_GRID_VIEW: TerminalGridView = {
   sort: 'rail',
-  agentsOnly: false,
   hideIdle: false,
   groupByProject: false,
 };

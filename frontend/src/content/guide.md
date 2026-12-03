@@ -514,12 +514,12 @@ Launch configurations are stored as YAML in CortX's data folder and included in 
 
 ### Agent mode (the grid)
 
-**Agent mode** shows every tab of the scope as a live tile, to keep an eye on several agents at once. Toggle it with the robot button in the title bar or `Ctrl+Shift+G`.
+**Agent mode** shows the agents of the scope as live tiles — every tab Claude Code (or Codex) runs in, in the terminal or in GUI mode; the other shells stay in the rail — to keep an eye on several agents at once. Toggle it with the robot button in the title bar or `Ctrl+Shift+G`.
 
-- Tiles are the real terminals: output keeps streaming. With **Type into grid tiles** on (default), you can type into a tile; click its header to open it full size. A bar above an opened tile (or `Ctrl+Shift+G`) goes back to the grid.
+- Tiles are the real terminals, with no background of their own (the wallpaper shows through): output keeps streaming. With **Type into grid tiles** on (default), you can type into a tile; click its header to open it full size. A bar above an opened tile (or `Ctrl+Shift+G`) goes back to the grid.
 - The **counter** in the title bar ("2 need you · 1 done") opens the **inbox**: the agents **waiting for you** first, then those that finished and you have not looked at, then those working. Click one to open it. `Ctrl+Shift+J` jumps to the next agent that needs you, from anywhere in the window.
-- The **grid view** menu: **Sort** (rail order, needs you first, latest activity first), **Filter** (agents only, hide idle agents), **Tile header** (project, what it is doing, git branch, model, your last prompt, its last reply) and **Group by project**. Pick a project in the scope switcher for that project's grid.
-- **Settings > Agents > Grid**: **Hide the rail in agent mode**, **Tiles keep the session's size** (a tile shows its session scaled down, so the grid never resizes it), **Tile text size** (Whole page, Small, Readable, Large).
+- The **grid view** menu: **Sort** (rail order, needs you first, latest activity first), **Filter** (hide idle agents), **Tile header** (project, what it is doing, git branch, model, your last prompt, its last reply) and **Group by project**. Pick a project in the scope switcher for that project's grid.
+- **Settings > Agents > Grid**: **Hide the rail in agent mode**, **Tiles keep the session's size** (a terminal tile shows its session scaled down, so the grid never resizes it; a GUI tile is shown at its own size, as a conversation reflows to any width), **Tile text size** (Whole page, Small, Readable, Large).
 
 ## Claude Code in the terminal
 

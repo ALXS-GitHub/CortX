@@ -104,7 +104,8 @@ export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]
         lastActivity: agent?.lastActivity ?? 0,
       };
     });
-    return arrangeGrid(facts, view);
+    // Agent mode is for the agents: the tabs come filtered (TerminalWindow).
+    return arrangeGrid(facts, { ...view, agentsOnly: true });
   }, [tabs, projects, view, agents, unseen]);
 
   const total = groups.reduce((n, g) => n + g.tabs.length, 0);
@@ -121,7 +122,7 @@ export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]
       <div ref={ref} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-2">
         {total === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-faint">
-            Nothing to show with these filters.
+            {tabs.length === 0 ? 'No agent in this scope. Start one (New agent), or widen the scope.' : 'Every agent here is idle (Hide idle agents is on).'}
           </div>
         ) : (
           groups.map((group) => (
@@ -200,7 +201,7 @@ export function GridViewMenu() {
     const next = on ? [...info, value] : info.filter((v) => v !== value);
     patchTerminalSettings({ gridTileInfo: GRID_TILE_INFO_OPTIONS.map((o) => o.value).filter((v) => next.includes(v)) });
   };
-  const filtered = view.agentsOnly || view.hideIdle;
+  const filtered = view.hideIdle;
 
   return (
     <DropdownMenu>
@@ -231,9 +232,6 @@ export function GridViewMenu() {
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>Filter{filtered ? ' · on' : ''}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
-            <DropdownMenuCheckboxItem checked={view.agentsOnly} onCheckedChange={(v) => setView({ agentsOnly: !!v })}>
-              Agents only
-            </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem checked={view.hideIdle} onCheckedChange={(v) => setView({ hideIdle: !!v })}>
               Hide idle agents
             </DropdownMenuCheckboxItem>
@@ -423,6 +421,11 @@ function GridTile({
     info.includes('lastReply') && agent?.lastReply ? { key: 'r', label: 'Agent', text: agent.lastReply } : null,
   ].filter((l): l is { key: string; label: string; text: string } => l !== null);
 
+  // A conversation view lays itself out to any width and keeps no narrow
+  // drawing behind: its tile shows it at the tile's own size, not a scaled
+  // full page (that is for terminals, see ScaledBody).
+  const guiOnly = collectLeaves(tab.layout).every((l) => l.view === 'agent');
+
   const open = () => {
     markTerminalSeen(activeLeafOf(tab).terminalId);
     openTile(tab.id);
@@ -431,7 +434,9 @@ function GridTile({
   return (
     <div
       className={cn(
-        'group/tile relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border bg-card transition-colors',
+        // No plate of its own: a tile is a pane, the window's wallpaper shows
+        // through it as it does through the panes of the usual view.
+        'group/tile relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border transition-colors',
         current ? 'border-accent-text/60' : 'border-border hover:border-border-strong',
         // An agent asking for you is what the grid is for: it has to stand out.
         needsYou && 'border-[color:var(--agent-needs-you)] ring-1 ring-[color:color-mix(in_srgb,var(--agent-needs-you)_40%,transparent)]'
@@ -481,7 +486,7 @@ function GridTile({
           ))}
         </div>
       )}
-      {stage ? (
+      {stage && !guiOnly ? (
         <ScaledBody tab={tab} items={items} stage={stage} interactive={interactive} />
       ) : (
         <div className="relative flex min-h-0 flex-1">
