@@ -725,6 +725,8 @@ export interface TerminalAgentInfo {
   lastActivity?: number;
   /** Stopped on you: a question / plan to approve, or a permission prompt. */
   needsInput?: 'question' | 'permission';
+  /** The turn is over, but a background sub-agent, shell or monitor runs on. */
+  backgroundWork?: boolean;
 }
 
 /** One line of `runtime/command-history.jsonl`. */

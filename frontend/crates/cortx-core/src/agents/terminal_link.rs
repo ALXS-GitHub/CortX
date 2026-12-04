@@ -186,6 +186,10 @@ pub struct AgentDetails {
     /// [`mark_needs_input`], which turns it into `needs_input`.
     #[serde(skip)]
     pub waiting_on_user: Option<String>,
+    /// Work still running after the turn ended — a background sub-agent,
+    /// shell or monitor: the agent waits for you, and something goes on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub background_work: bool,
 }
 
 /// Why an agent is waiting on you.

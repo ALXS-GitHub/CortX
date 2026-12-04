@@ -1110,6 +1110,7 @@ impl AgentIndex {
                         .or_else(|| titles.get(id).cloned());
                     let (mut details, turn_ended) = details.remove(id).unwrap_or_default();
                     details.waiting_on_user = entry.waiting_on_user().map(str::to_owned);
+                    details.background_work = entry.background_work(turn_ended);
                     candidates.push(terminal_link::AgentCandidate {
                         provider: AgentProvider::ClaudeCode,
                         pid: entry.pid,
@@ -1272,6 +1273,7 @@ impl AgentIndex {
                         model: s.model.clone().filter(|m| !m.is_empty()),
                         last_activity: s.last_timestamp.map(|t| t.timestamp_millis()),
                         waiting_on_user: None,
+                        background_work: false,
                     },
                     s.turn_ended,
                 ),
@@ -1722,6 +1724,8 @@ mod tests {
         let agent = terminal_claude(r#""status":"busy""#, &[PROMPT, LAUNCH_AGENT, LAUNCHED, ASKS_BACK]);
         assert_eq!(agent.state, AgentState::Waiting);
         assert_eq!(agent.needs_input, None);
+        // …and says something still runs behind it.
+        assert!(agent.details.background_work);
         // Mid-turn (the background agent just launched), it is working.
         let agent = terminal_claude(r#""status":"busy""#, &[PROMPT, LAUNCH_AGENT, LAUNCHED]);
         assert_eq!(agent.state, AgentState::Running);

@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import type { TerminalAgentInfo } from '@/types';
 import type { TabLiveState } from './model';
 import { useAgentPhase } from './agentsStore';
+import { backgroundWorkLabel, useBackgroundWork, type BackgroundWork } from './agent-view/backgroundWork';
 import { AGENT_PHASE_LABEL, type AgentPhase } from './agentPhase';
 import type { CSSProperties } from 'react';
 
@@ -32,19 +33,25 @@ export function AgentPhaseDot({
   provider,
   size = 7,
   className,
+  background,
 }: {
   phase: AgentPhase;
   needsInput?: TerminalAgentInfo['needsInput'];
   provider?: TerminalAgentInfo['provider'];
   size?: number;
   className?: string;
+  /** Work left running after the turn (`agent-view/backgroundWork.ts`): a turning ring around the dot. */
+  background?: BackgroundWork | null;
 }) {
   const label =
     phase === 'needs-you' && needsInput
       ? `${AGENT_PHASE_LABEL[phase]} · ${needsInput === 'question' ? 'a question' : 'a permission'}`
       : AGENT_PHASE_LABEL[phase];
-  const title = provider ? `${PROVIDER_LABEL[provider]} · ${label}` : label;
-  return (
+  const base = provider ? `${PROVIDER_LABEL[provider]} · ${label}` : label;
+  // While it works, its own pulse says enough.
+  const ring = !!background && phase !== 'working';
+  const title = ring ? `${base} · ${backgroundWorkLabel(background)}` : base;
+  const dot = (
     <span
       className={cn(
         'sdot',
@@ -55,9 +62,24 @@ export function AgentPhaseDot({
         className
       )}
       style={{ width: size, height: size, '--sc': PHASE_COLOR[phase] } as CSSProperties}
+      title={ring ? undefined : title}
+      aria-label={ring ? undefined : title}
+    />
+  );
+  if (!ring) return dot;
+  return (
+    <span
+      className={cn('relative inline-grid shrink-0 place-items-center', className)}
+      style={{ width: size + 6, height: size + 6, '--sc': PHASE_COLOR.working } as CSSProperties}
       title={title}
       aria-label={title}
-    />
+    >
+      {dot}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 animate-spin rounded-full border-[1.5px] border-[color:color-mix(in_srgb,var(--sc)_75%,transparent)] border-t-transparent border-r-transparent [animation-duration:1.6s]"
+      />
+    </span>
   );
 }
 
@@ -69,8 +91,9 @@ export function AgentPhaseDot({
  */
 export function TerminalAgentGlyph({ agent, className }: { agent: TerminalAgentInfo; className?: string }) {
   const phase = useAgentPhase(agent.terminalId) ?? 'unknown';
+  const background = useBackgroundWork(agent.terminalId);
   return (
-    <AgentPhaseDot phase={phase} needsInput={agent.needsInput} provider={agent.provider} className={className} />
+    <AgentPhaseDot phase={phase} needsInput={agent.needsInput} provider={agent.provider} className={className} background={background} />
   );
 }
 

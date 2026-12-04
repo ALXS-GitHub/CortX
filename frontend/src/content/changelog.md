@@ -16,6 +16,7 @@
 - Agent mode: the grid shows only the agents (tabs where Claude Code or Codex runs, in the terminal or in GUI mode), no longer every shell of the scope; **Agents only** is gone from its filters. GUI tiles are shown at their own size instead of a scaled-down page, and tiles have no solid background any more: the wallpaper shows through, as in the usual view.
 - Terminal: the scope menu (`…`) has a search field, and lists every active project under **Active** — not only the ones without a pill — then the others.
 - Terminal: closing the last tab of a project's scope goes back to **Global** instead of opening a new shell in that project.
+- Agents: a thin ring turns around an agent's dot while work it left runs in the background after its turn (a sub-agent, a background command) — on the tab, in the sessions list and on its agent-mode tile; the tooltip says how many tasks and which. The agent stays **your turn**: it waits for you all the same.
 - Agent view: the image viewer closes on a click beside the image, no need to aim for the cross; a click near the left or right edge goes to the previous or next image when there is one, like the Claude app's viewer.
 
 ### Fixed

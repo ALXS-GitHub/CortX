@@ -28,6 +28,7 @@ import { AgentPhaseDot, TerminalStatusGlyph } from './TerminalStatusGlyph';
 import { arrangeGrid, gridShape, MIN_TILE_HEIGHT, type GridTabFacts } from './gridLayout';
 import { GRID_TILE_INFO_OPTIONS, resolveGridTileInfo, resolveGridTileTextScale } from './gridTileInfo';
 import { useTerminalAgentsStore } from './agentsStore';
+import { useBackgroundWork } from './agent-view/backgroundWork';
 import { patchTerminalSettings } from './settings/useTerminalSettings';
 import { focusTerminal, onTerminalRender, terminalCursorScreenRect } from '@/lib/terminalSessions';
 import { agentPhase, type AgentPhase } from './agentPhase';
@@ -411,6 +412,7 @@ function GridTile({
   const live = tabLiveState(tab, items);
   const title = tabTitle(tab, items);
   const { phase, agent } = loudestAgent(tab, agents, unseen);
+  const background = useBackgroundWork(agent?.terminalId);
   const project = showProject && info.includes('project') ? tabProject(tab, projects) : undefined;
   // Activity: the agent's own words when one runs here, else the shell's
   // (the command running, or the directory).
@@ -472,7 +474,11 @@ function GridTile({
           <span className="shrink-0 truncate text-[11px] text-faint">{shortModel(agent.model)}</span>
         )}
         <span className="ml-auto flex shrink-0 items-center gap-1.5">
-          {agent && phase ? <AgentPhaseDot phase={phase} needsInput={agent.needsInput} provider={agent.provider} /> : <TerminalStatusGlyph live={live} />}
+          {agent && phase ? (
+            <AgentPhaseDot phase={phase} needsInput={agent.needsInput} provider={agent.provider} background={background} />
+          ) : (
+            <TerminalStatusGlyph live={live} />
+          )}
           <Maximize2 className="size-3 text-faint opacity-0 transition-opacity group-hover/tile:opacity-100" aria-hidden />
         </span>
       </div>

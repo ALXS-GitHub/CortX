@@ -530,6 +530,8 @@ CortX detects **Claude Code** and **Codex** running in any of its terminals. The
 - **done, not seen**: solid once its turn ended, until you look at it,
 - **idle**: a ring, finished and seen, waiting for your next prompt.
 
+When the turn is over but the agent left work running in the background (a sub-agent, a background command), a thin ring turns around its dot, whatever its state; the dot's tooltip says how many tasks and which. The agent is still waiting for you: the ring only says it is not entirely idle.
+
 These colours are only used by agents; change them in **Settings > Agents > Dot colours**.
 
 ### New agent

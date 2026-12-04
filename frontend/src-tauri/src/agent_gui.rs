@@ -271,6 +271,8 @@ impl GuiLive {
                 model: self.model.clone(),
                 last_activity: self.last_activity,
                 waiting_on_user: None,
+                // The view knows its background tasks itself (agent-view/backgroundWork.ts).
+                background_work: false,
             },
             needs_input: self.needs_input(),
         }

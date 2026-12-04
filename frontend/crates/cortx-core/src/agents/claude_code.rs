@@ -505,6 +505,12 @@ impl LiveEntry {
         self.state_with(None)
     }
 
+    /// The turn is over but the registry is still `busy`: a background
+    /// sub-agent, shell or monitor runs on (see [`Self::state_with`]).
+    pub fn background_work(&self, turn_ended: Option<bool>) -> bool {
+        self.status == "busy" && turn_ended == Some(true)
+    }
+
     /// The state, the registry's `status` corrected by what the transcript
     /// says of the main turn (`turn_ended`, see `TranscriptSummary`).
     ///
