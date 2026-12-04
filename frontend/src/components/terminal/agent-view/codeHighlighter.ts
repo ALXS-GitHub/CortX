@@ -133,6 +133,22 @@ function remember(key: string, result: HighlightResult) {
   if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value as string);
 }
 
+/**
+ * The block as plain text, in Streamdown's own shape. Streamdown keeps
+ * showing what it first drew until the plugin answers: a block it got
+ * streamed one piece at a time would stay at its first characters (the
+ * first line of an address, say) if a language without grammar — or one
+ * that failed to load — never answered.
+ */
+export function plainResult(code: string): HighlightResult {
+  const text = code.replace(/\n+$/, '');
+  return {
+    bg: 'transparent',
+    fg: 'inherit',
+    tokens: text.split('\n').map((content) => [{ content, color: 'inherit', bgColor: 'transparent', htmlStyle: {}, offset: 0 }]),
+  } as HighlightResult;
+}
+
 function tokenize(hl: HighlighterCore, code: string, lang: string): HighlightResult {
   const result = hl.codeToTokens(code, { lang, themes: { light: THEMES[0], dark: THEMES[1] } });
   return { tokens: result.tokens, bg: 'transparent', fg: 'inherit' } as HighlightResult;
@@ -146,7 +162,7 @@ export const codeHighlighter: CodeHighlighterPlugin = {
   supportsLanguage: (language) => langOf(language) !== null,
   highlight({ code, language }: HighlightOptions, callback?: (result: HighlightResult) => void): HighlightResult | null {
     const lang = langOf(language);
-    if (!lang) return null;
+    if (!lang) return plainResult(code);
     const key = `${lang}\u0000${code}`;
     const hit = cache.get(key);
     if (hit) return hit;
@@ -157,9 +173,8 @@ export const codeHighlighter: CodeHighlighterPlugin = {
         remember(key, result);
         callback?.(result);
       })
-      .catch(() => {
-        /* stays plain text */
-      });
+      // Stays plain text, but this text, not the block's first piece.
+      .catch(() => callback?.(plainResult(code)));
     return null;
   },
 };

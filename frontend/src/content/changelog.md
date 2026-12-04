@@ -14,6 +14,10 @@
 - Terminal: closing the last tab of a project's scope goes back to **Global** instead of opening a new shell in that project.
 - Agent view: the image viewer closes on a click beside the image, no need to aim for the cross; a click near the left or right edge goes to the previous or next image when there is one, like the Claude app's viewer.
 
+### Fixed
+
+- Agent view: a code block without a known language (an address, plain text) streamed in stayed at its first characters until the conversation was opened again; it now shows all of its text.
+
 ## 1.0.14 — 2026-12-03
 
 ### Changed
