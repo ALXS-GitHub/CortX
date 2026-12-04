@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Agent view: with a blurred or frosted **Code** material, a piece of inline code cut over two lines blurred the text of its whole paragraph. Inline code keeps the material's colour, without the blur.
 - Agent view: a code block without a known language (an address, plain text) streamed in stayed at its first characters until the conversation was opened again; it now shows all of its text.
 
 ## 1.0.14 — 2026-12-03

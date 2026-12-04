@@ -143,7 +143,8 @@ test('inline code keeps its own shade, or the colour you chose', () => {
   assert.equal(solid['--av-code-inline-bg'], 'var(--muted)');
   const coloured = surfaceStyle({ agentViewCodeMaterial: 'solid', agentViewCodeColor: '#123456' }).vars;
   assert.equal(coloured['--av-code-inline-bg'], '#123456');
-  assert.equal(surfaceStyle({ agentViewCodeMaterial: 'blur', agentViewCodeBlur: 6 }).vars['--av-code-inline-filter'], 'blur(6px)');
+  // Never blurred: wrapped over two lines, the blur would cover the paragraph.
+  assert.equal(surfaceStyle({ agentViewCodeMaterial: 'blur', agentViewCodeBlur: 6 }).vars['--av-code-inline-filter'], undefined);
   assert.equal(surfaceStyle({ agentViewBubbleMaterial: 'solid' }).vars['--av-code-inline-bg'], undefined);
 });
 

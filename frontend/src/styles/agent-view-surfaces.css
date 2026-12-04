@@ -33,12 +33,14 @@
   -webkit-backdrop-filter: var(--av-code-filter) !important;
   backdrop-filter: var(--av-code-filter) !important;
 }
-/* Inline code: the same material from its own shade (`--muted`), so it
-   stays visible on the page. */
+/* Inline code: the same material's colour from its own shade (`--muted`), so
+   it stays visible on the page — and no backdrop filter, ever: on a piece of
+   code that wraps onto the next line, the filter covers the whole box around
+   both pieces and blurs the paragraph's text under it. */
 .agent-view[data-av-surfaces~='code'] [data-streamdown='inline-code'] {
   background-color: var(--av-code-inline-bg) !important;
-  -webkit-backdrop-filter: var(--av-code-inline-filter) !important;
-  backdrop-filter: var(--av-code-inline-filter) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* Tables: the frame. Its header keeps Streamdown's own shade (`bg-muted/80`)

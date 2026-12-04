@@ -232,10 +232,11 @@ export function surfaceStyle(cfg: Config, suggestions?: SurfaceSuggestions): Sur
     // Inline code sits on the page, not in a frame: from the frame's colour
     // (the page's own, about) it would vanish. It keeps its own shade — the
     // theme's `--muted`, as in the Default look — unless you chose a colour.
+    // Its colour only, never a blur: a backdrop filter on a piece of code
+    // cut over two lines blurs the whole box around both pieces, the text
+    // of the paragraph with it.
     if (s.id === 'code') {
-      const inline = materialCss(m, INLINE_CODE_TOKEN)!;
-      vars['--av-code-inline-bg'] = inline.background;
-      vars['--av-code-inline-filter'] = inline.filter;
+      vars['--av-code-inline-bg'] = materialCss(m, INLINE_CODE_TOKEN)!.background;
     }
     on.push(s.id);
     if (m.kind === 'frosted') {
