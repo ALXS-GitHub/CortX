@@ -635,7 +635,7 @@ pre.code:hover .copy-btn, .copy-btn:focus { opacity: 1; }
       <p class="eyebrow">Bilan <span class="sep">·</span> CortX · voix</p>
       <h1>La dictée locale dans CortX</h1>
       <p class="lead">Un troisième mode de dictée, <b>Local</b>, fait tourner un modèle de reconnaissance vocale sur ta machine, gratuitement, hors ligne et sans limite. Cette page montre ce qui a été construit, ce qui a été vérifié, et ce que ça change à la construction de l'app.</p>
-      <div class="hero-meta"><span><b>Branche</b> claude/determined-heisenberg-jp8nmb</span><span><b>Commit</b> bbc42b5</span><span><b>Statut</b> à tester sur ta machine</span></div>
+      <div class="hero-meta"><span><b>Branche</b> claude/determined-heisenberg-jp8nmb</span><span><b>Commits</b> bbc42b5 → e1e2f9a</span><span><b>Statut</b> à tester sur ta machine</span></div>
     </header>
 
     <div class="metrics">
@@ -762,16 +762,16 @@ pre.code:hover .copy-btn, .copy-btn:focus { opacity: 1; }
       <div class="callout k-amber" data-label="Piège évité">
         <p>whisper.cpp se compile par défaut pour le processeur exact de la machine qui compile. Les releases fixent maintenant <code>GGML_NATIVE=OFF</code>, sans quoi l'app aurait pu planter (« instruction illégale ») sur un PC plus ancien que les machines de GitHub.</p>
       </div>
-      <p>Un nouveau workflow, <code>voice-build.yml</code>, compile l'app sous Windows (avec Vulkan) et macOS (les deux architectures) à chaque changement de ce code, sans rien publier : une release ne découvrira pas qu'elle ne compile plus.</p>
+      <p>Un nouveau workflow, <code>voice-build.yml</code>, compile l'app sous Windows (avec Vulkan) et macOS (les deux architectures) à chaque changement de ce code, sans rien publier : une release ne découvrira pas qu'elle ne compile plus. Il a déjà servi : sous Windows, trois pièges ont été trouvés et corrigés avant toute release (outil Vulkan compilé sans Visual Studio, <code>link</code> de Git devant celui de MSVC, chemins de plus de 260 caractères), d'où Ninja et un dossier de build court <code>C:\t</code>.</p>
     </section>
 
     <section>
       <h2>Ce qui reste à vérifier chez toi</h2>
-      <p class="section-lead">Le conteneur n'a ni micro, ni carte graphique, ni Windows : ces trois points ne peuvent se confirmer que sur ta machine.</p>
+      <p class="section-lead">La compilation est confirmée en CI ; le micro et la carte graphique ne peuvent se confirmer que sur ta machine.</p>
       <table>
         <thead><tr><th>Point</th><th>État</th><th>Comment le vérifier</th></tr></thead>
         <tbody>
-          <tr><td>Compilation Windows (Vulkan) et macOS</td><td><span class="tag k-blue" id="ci-state">en cours</span></td><td>Le workflow <code>Local voice build</code> sur la branche.</td></tr>
+          <tr><td>Compilation Windows (Vulkan) et macOS</td><td><span class="tag k-green" id="ci-state">validé</span></td><td>Le workflow <code>Local voice build</code> passe sur les trois cibles ; la CI (tests Rust et frontend) aussi.</td></tr>
           <tr><td>Capture du micro</td><td><span class="tag k-amber">non testé</span></td><td>Mode Local, Parakeet V3, une phrase au micro dans le composer.</td></tr>
           <tr><td>GPU : DirectML et Vulkan sur ta Radeon</td><td><span class="tag k-amber">non testé</span></td><td>La ligne sous <b>Runs on</b> doit dire « GPU (DirectML) » pour Parakeet et le nom de ta carte pour Whisper.</td></tr>
         </tbody>
