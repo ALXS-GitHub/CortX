@@ -17,7 +17,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { openInExplorer } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
-import { SettingField } from './controls';
+import { SettingField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 
 interface ModelView {
@@ -347,6 +347,16 @@ export function LocalVoiceSettings() {
           </div>
         </div>
       </SettingField>
+
+      <SwitchField
+        k="voiceLocalLive"
+        id="voice-local-live"
+        label="Live text"
+        hint="Write out what you say as you speak: the phrase being said shows and corrects itself, and is final at each pause. Off, all of it comes when you turn the microphone off. The model works while you speak: easy for Parakeet; Whisper wants a GPU for it."
+        checked={terminal?.voiceLocalLive !== false}
+        onChange={(v) => patch({ voiceLocalLive: v ? undefined : false })}
+        indent
+      />
 
       <SettingField k="voiceLocalUnloadMinutes" label="Free the memory after" indent hint="Without a dictation for this long, the model leaves memory; the next dictation loads it again (a second or two).">
         <Select

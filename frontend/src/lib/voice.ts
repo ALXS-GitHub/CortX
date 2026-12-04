@@ -12,13 +12,16 @@
  *   macOS dictation, or Windows voice typing (Win+H) — `src-tauri/src/voice.rs`.
  * - `local`: a model downloaded to this machine (Parakeet, Whisper…) —
  *   `src-tauri/src/voice_local.rs`. The microphone is read while the button
- *   is on; the text comes when it is turned off.
+ *   is on; the phrase being said is written out as you speak and final at
+ *   each pause (`voice-local-partial` / `voice-local-final`), the last one
+ *   when it is turned off. With **Live text** off, all of it then.
  *
  * **Reading answers aloud**: the webview's `speechSynthesis`, i.e. the
  * system's voices (on macOS and Windows alike) — free, offline, no model.
  * The prose only (`speakable.ts`).
  */
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import { speakableText } from './speakable';
 
@@ -132,7 +135,18 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
     throw new Error('No built-in dictation on this system: try the web mode.');
   }
   if (mode === 'local') {
-    await invoke('voice_local_start');
+    // Live text: partial while you speak, final at each pause.
+    const offs = await Promise.all([
+      listen<{ text: string }>('voice-local-partial', (e) => h.onPartial(e.payload.text)),
+      listen<{ text: string }>('voice-local-final', (e) => h.onFinal(e.payload.text)),
+    ]);
+    const unlisten = () => offs.forEach((off) => off());
+    try {
+      await invoke('voice_local_start');
+    } catch (error) {
+      unlisten();
+      throw error;
+    }
     let done = false;
     return {
       typesItself: false,
@@ -142,14 +156,19 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
         h.onTranscribing?.();
         invoke<string>('voice_local_stop')
           .then((text) => {
+            unlisten();
             if (text.trim()) h.onFinal(text.trim());
             h.onEnd();
           })
-          .catch((e) => h.onEnd(String(e)));
+          .catch((e) => {
+            unlisten();
+            h.onEnd(String(e));
+          });
       },
       cancel: () => {
         if (done) return;
         done = true;
+        unlisten();
         void invoke('voice_local_cancel').catch(() => {});
       },
     };

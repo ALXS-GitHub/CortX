@@ -281,6 +281,8 @@ export interface TerminalConfig {
   voiceLocalUnloadMinutes?: number;
   /** Words put right after a local dictation; the right-hand ones are Whisper's vocabulary. */
   voiceLocalReplacements?: { from: string; to: string }[];
+  /** Local dictation: the text written as you speak (default on), or all of it when you stop. */
+  voiceLocalLive?: boolean;
   /** Typed in the terminal "New agent" opens. Default `claude`. */
   agentLaunchCommand?: string;
   /** Ask before closing a terminal — or quitting CortX — while a command is

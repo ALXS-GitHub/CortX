@@ -721,6 +721,7 @@ pre.code:hover .copy-btn, .copy-btn:focus { opacity: 1; }
         <div><span class="who">Whisper Turbo compact · 30 s sur ce CPU</span>Bonjour, je voudrais ajouter un album des <span class="ok">favoris</span> dans l'application et lancer les tests de <span class="ko">la paix</span> avant ce soir.</div>
         <div><span class="who">Whisper Base · 2 s</span>Bonjour, je voudrais ajouter un album des <span class="ko">familles</span> dans l'application et <span class="ko">l'enseigner</span> les tests de la paie à masse soir.</div>
       </div>
+      <p>En direct, avec l'audio envoyé au rythme réel (deux fois la phrase, séparées d'une pause d'1,2 s), sur ce même CPU : le texte provisoire apparaît dès 0,8 s et se complète au fil de la voix, la première phrase est figée 1,4 s après la fin de sa prononciation, et à l'arrêt du micro la dernière arrive 1,2 s plus tard. Sur ta machine, ces délais seront bien plus courts.</p>
       <p>Le découpage des silences a fait disparaître le charabia que Parakeet ajoutait en fin de phrase. « API » est mal compris par tous : c'est exactement ce que la liste <b>Words to correct</b> des réglages règle (<code>la paye</code> → <code>l'API</code>), et Whisper reçoit en plus ces mots comme vocabulaire. Le runtime ONNX a été extrait de son paquet NuGet par requêtes partielles (22 Mo en 1,6 s, empreinte vérifiée).</p>
     </section>
 
@@ -737,7 +738,7 @@ pre.code:hover .copy-btn, .copy-btn:focus { opacity: 1; }
         <details class="xstep"><summary>Les réglages <span class="meta">Settings › Agents › Voice</span></summary>
           <p>Le mode Local à côté de Web et Built-in ; la liste des modèles avec disque, mémoire, langues, progression, Télécharger / Reprendre / Supprimer ; <b>Runs on</b> (Automatic, GPU, CPU) avec la ligne « Parakeet V3 sur GPU (DirectML) · 712 Mo » ; <b>Free the memory after</b> ; <b>Words to correct</b>.</p></details>
         <details class="xstep"><summary>Le composer <span class="meta">AgentViewComposer.tsx</span></summary>
-          <p>Le bouton micro écoute tant qu'il est allumé, avec un halo qui suit le volume ; à l'arrêt, « Writing out what you said… » puis le texte arrive au curseur, comme avec les autres modes.</p></details>
+          <p>Le bouton micro écoute tant qu'il est allumé, avec un halo qui suit le volume, et le texte s'écrit pendant que tu parles : la phrase en cours s'affiche et se corrige (retranscrite toutes les 0,6 s, sans le quart de seconde du mot en train d'être dit), puis se fige à chaque pause de 0,7 s. À l'arrêt, il ne reste que la dernière phrase. Le réglage <b>Live text</b> (activé par défaut) permet de comparer avec l'ancien fonctionnement, tout le texte à l'arrêt.</p></details>
       </div>
     </section>
 

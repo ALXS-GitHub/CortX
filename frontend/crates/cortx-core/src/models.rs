@@ -714,6 +714,10 @@ pub struct TerminalConfig {
     /// right-hand words are also given to Whisper as vocabulary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_local_replacements: Option<Vec<VoiceReplacement>>,
+    /// Write the text out as you speak (each phrase final at a pause) rather
+    /// than once, when the microphone stops. None = on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_local_live: Option<bool>,
     /// Font of every terminal (dock and window). None = bundled default stack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
@@ -1703,6 +1707,7 @@ impl Default for TerminalConfig {
             voice_local_processor: None,
             voice_local_unload_minutes: None,
             voice_local_replacements: None,
+            voice_local_live: None,
             font_family: None,
             font_size: None,
             window_zoom: 0,

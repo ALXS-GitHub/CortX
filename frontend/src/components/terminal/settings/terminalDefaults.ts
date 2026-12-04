@@ -607,6 +607,7 @@ export const TERMINAL_SETTINGS = {
   voiceLocalProcessor: { label: 'Local dictation runs on', group: 'agentVoice', fallback: 'auto' },
   voiceLocalUnloadMinutes: { label: 'Unload the model after', group: 'agentVoice', fallback: 10 },
   voiceLocalReplacements: { label: 'Words to correct', group: 'agentVoice', fallback: undefined },
+  voiceLocalLive: { label: 'Live text', group: 'agentVoice', fallback: true },
 
   agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
   agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },

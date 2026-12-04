@@ -600,6 +600,11 @@ struct Recorder {
     samples: Arc<Mutex<Vec<f32>>>,
     rate: u32,
     thread: std::thread::JoinHandle<()>,
+    /// Live transcription: where the phrase being heard starts (an index in
+    /// `samples`; what is before it is written already), its stop flag, its task.
+    committed: Arc<Mutex<usize>>,
+    live_stop: Arc<AtomicBool>,
+    live: Option<tauri::async_runtime::JoinHandle<()>>,
 }
 
 /// At most this much audio is kept (10 min at 48 kHz): past it, the rest is dropped.
@@ -677,7 +682,15 @@ fn start_recorder(app: AppHandle) -> Result<Recorder, String> {
         }
     });
     let rate = ready_rx.recv_timeout(Duration::from_secs(10)).map_err(|_| "The microphone did not start.".to_string())??;
-    Ok(Recorder { stop: stop_tx, samples, rate, thread })
+    Ok(Recorder {
+        stop: stop_tx,
+        samples,
+        rate,
+        thread,
+        committed: Arc::new(Mutex::new(0)),
+        live_stop: Arc::new(AtomicBool::new(false)),
+        live: None,
+    })
 }
 
 /// Mono samples at `rate` brought to 16 kHz: averaged over each output
@@ -728,6 +741,27 @@ pub(crate) fn trim_silence(samples: &[f32]) -> &[f32] {
     &samples[start..end]
 }
 
+/// A model on the edge of what it heard can trail off into made-up
+/// syllables (Parakeet: "higgun higgellig higg hig…"): three words or more
+/// in a row starting with the same three letters, at the end, are dropped.
+pub(crate) fn drop_babble_tail(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let key = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase().chars().take(3).collect::<String>();
+    let mut start = words.len();
+    while start > 0 {
+        let k = key(words[start - 1]);
+        if k.chars().count() < 3 || words.len() - start > 0 && k != key(words[words.len() - 1]) {
+            break;
+        }
+        start -= 1;
+    }
+    if words.len() - start < 3 {
+        return text.to_string();
+    }
+    let kept = words[..start].join(" ");
+    kept.trim_end_matches([',', ';', ':', ' ']).to_string()
+}
+
 /// Whole-word, any-case replacements (`cortex` → `CortX`).
 pub(crate) fn apply_replacements(text: &str, replacements: &[cortx_core::models::VoiceReplacement]) -> String {
     let mut out = text.to_string();
@@ -746,76 +780,225 @@ pub(crate) fn apply_replacements(text: &str, replacements: &[cortx_core::models:
     out
 }
 
-/// Start listening (the composer's microphone). The chosen model is loaded
-/// meanwhile, so it is ready when you stop.
-#[tauri::command]
-pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<(), String> {
-    let req = load_request(state.storage.app_dir(), &state.storage.get_settings())?;
-    {
-        let mut recorder = voice_state.recorder.lock().unwrap();
-        if recorder.is_none() {
-            *recorder = Some(start_recorder(app.clone())?);
+/// What a dictation is written with: the language Whisper listens for, the
+/// words given to it as vocabulary, the replacements put right after.
+#[derive(Clone)]
+struct DictationSettings {
+    language: String,
+    vocabulary: Vec<String>,
+    replacements: Vec<cortx_core::models::VoiceReplacement>,
+}
+
+fn dictation_settings(settings: &cortx_core::models::AppSettings) -> DictationSettings {
+    let language = settings.terminal.voice_language.clone().unwrap_or_else(|| "fr-FR".into());
+    let replacements = settings.terminal.voice_local_replacements.clone().unwrap_or_default();
+    DictationSettings {
+        language: language.split(['-', '_']).next().unwrap_or("fr").to_lowercase(),
+        vocabulary: replacements.iter().map(|r| r.to.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        replacements,
+    }
+}
+
+/// 16 kHz audio to text with the loaded model (blocking): its silent ends cut,
+/// nothing under a quarter of a second of speech, replacements applied.
+fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &DictationSettings) -> Result<String, String> {
+    let speech = trim_silence(audio16);
+    if speech.len() < 4_000 {
+        return Ok(String::new());
+    }
+    let mut engine = engine.lock().unwrap();
+    let loaded = engine.as_mut().ok_or("The model is not loaded.")?;
+    let result = match &mut loaded.model {
+        Model::Parakeet(m) => m.transcribe(speech, &transcribe_rs::TranscribeOptions::default()),
+        Model::Whisper(m) => m.transcribe_with(
+            speech,
+            &transcribe_rs::whisper_cpp::WhisperInferenceParams {
+                language: Some(d.language.clone()),
+                initial_prompt: (!d.vocabulary.is_empty()).then(|| d.vocabulary.join(", ")),
+                ..Default::default()
+            },
+        ),
+    };
+    let text = result.map(|r| r.text.trim().to_string()).map_err(|e| e.to_string())?;
+    Ok(apply_replacements(&drop_babble_tail(&text), &d.replacements))
+}
+
+/// How long a quiet stretch after speech ends a phrase.
+const PAUSE_MS: usize = 700;
+/// A phrase is written out at the latest after this long, pause or not.
+const MAX_PHRASE_SAMPLES: usize = 16_000 * 25;
+/// How often the phrase being heard is written out again.
+const LIVE_EVERY: Duration = Duration::from_millis(600);
+
+/// Where the first phrase in `audio16` ends, when a pause followed it: the
+/// 16 kHz index just after its last spoken frame (with a little margin). The
+/// pause may be anywhere: the next phrase can have started meanwhile.
+pub(crate) fn pause_point(audio16: &[f32]) -> Option<usize> {
+    const FRAME: usize = 320; // 20 ms
+    if audio16.len() < FRAME * 10 {
+        return None;
+    }
+    let energies: Vec<f32> = audio16.chunks(FRAME).map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt()).collect();
+    let mut sorted = energies.clone();
+    sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let floor = sorted[sorted.len() / 5];
+    let peak = *sorted.last().unwrap();
+    let threshold = (floor * 3.0).max(peak * 0.08).max(0.004);
+    let first = energies.iter().position(|&e| e > threshold)?;
+    let mut quiet = 0;
+    for (i, &e) in energies.iter().enumerate().skip(first) {
+        if e > threshold {
+            quiet = 0;
+            continue;
+        }
+        quiet += 1;
+        if quiet * 20 >= PAUSE_MS {
+            let last_spoken = i + 1 - quiet;
+            return Some(((last_spoken + 10) * FRAME).min(audio16.len()));
         }
     }
-    let app2 = app.clone();
-    tauri::async_runtime::spawn(async move {
-        if let Some(vs) = app2.try_state::<VoiceLocal>() {
-            if let Err(e) = ensure_loaded(&app2, &vs, req).await {
-                let _ = app2.emit("voice-local-error", e);
+    None
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct LiveText {
+    text: String,
+}
+
+/// While the microphone is on: the phrase being heard is written out again
+/// every `LIVE_EVERY` (`voice-local-partial`, replaced as it changes), and
+/// once you pause it is final (`voice-local-final`) and the next one starts.
+/// Parakeet and Whisper are not streaming models: this is how they write as
+/// you speak — the phrase stays short, so each pass is quick.
+#[allow(clippy::too_many_arguments)]
+async fn live_transcription(
+    emit: impl Fn(&'static str, String) + Send,
+    engine: Arc<Mutex<Option<Loaded>>>,
+    samples: Arc<Mutex<Vec<f32>>>,
+    rate: u32,
+    committed: Arc<Mutex<usize>>,
+    stop: Arc<AtomicBool>,
+    last_used: Arc<Mutex<Option<Instant>>>,
+    d: DictationSettings,
+) {
+    let mut shown = String::new();
+    loop {
+        tokio::time::sleep(LIVE_EVERY).await;
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        let start = *committed.lock().unwrap();
+        let phrase: Vec<f32> = samples.lock().unwrap().get(start..).map(<[f32]>::to_vec).unwrap_or_default();
+        let audio = to_16k(&phrase, rate);
+        if audio.len() < 8_000 {
+            continue;
+        }
+        if trim_silence(&audio).is_empty() {
+            // Only quiet so far: let it go, keeping half a second.
+            if audio.len() > 16_000 * 5 {
+                *committed.lock().unwrap() = start + phrase.len().saturating_sub(rate as usize / 2);
+            }
+            continue;
+        }
+        let cut = pause_point(&audio).or_else(|| (audio.len() > MAX_PHRASE_SAMPLES).then_some(audio.len()));
+        // The phrase still being said: without its last quarter of a second,
+        // the word being spoken — cut in the middle, a model makes up words
+        // for it; it shows at the next pass.
+        let part = cut.map_or_else(|| audio[..audio.len().saturating_sub(4_000)].to_vec(), |c| audio[..c].to_vec());
+        let (eng, d2) = (engine.clone(), d.clone());
+        let Ok(Ok(text)) = tauri::async_runtime::spawn_blocking(move || transcribe_blocking(&eng, &part, &d2)).await else { continue };
+        *last_used.lock().unwrap() = Some(Instant::now());
+        match cut {
+            Some(c) => {
+                // The phrase is over: written for good, the next starts after it.
+                *committed.lock().unwrap() = start + (c as u64 * rate as u64 / 16_000) as usize;
+                if !text.is_empty() {
+                    emit("voice-local-final", text);
+                }
+                if !shown.is_empty() {
+                    shown.clear();
+                    emit("voice-local-partial", String::new());
+                }
+            }
+            None if stop.load(Ordering::Relaxed) => break,
+            None => {
+                if text != shown {
+                    shown = text.clone();
+                    emit("voice-local-partial", text);
+                }
             }
         }
-    });
+    }
+}
+
+/// Start listening (the composer's microphone). The chosen model is loaded
+/// meanwhile, then what you say is written out as you speak.
+#[tauri::command]
+pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<(), String> {
+    let settings = state.storage.get_settings();
+    let req = load_request(state.storage.app_dir(), &settings)?;
+    let d = dictation_settings(&settings);
+    // Off: the text comes once, when you stop (to compare).
+    let live = settings.terminal.voice_local_live.unwrap_or(true);
+    let mut recorder = voice_state.recorder.lock().unwrap();
+    if recorder.is_some() {
+        return Ok(());
+    }
+    let mut rec = start_recorder(app.clone())?;
+    let (samples, rate, committed, stop) = (rec.samples.clone(), rec.rate, rec.committed.clone(), rec.live_stop.clone());
+    let (engine, last_used) = (voice_state.engine.clone(), voice_state.last_used.clone());
+    let app2 = app.clone();
+    rec.live = Some(tauri::async_runtime::spawn(async move {
+        let Some(vs) = app2.try_state::<VoiceLocal>() else { return };
+        if let Err(e) = ensure_loaded(&app2, &vs, req).await {
+            let _ = app2.emit("voice-local-error", e);
+            return;
+        }
+        if live {
+            let app3 = app2.clone();
+            let emit = move |event: &'static str, text: String| {
+                let _ = app3.emit(event, LiveText { text });
+            };
+            live_transcription(emit, engine, samples, rate, committed, stop, last_used, d).await;
+        }
+    }));
+    *recorder = Some(rec);
     Ok(())
 }
 
-/// Stop listening and give back the text (empty: nothing was said).
+/// Stop listening; give back what was not written yet (the last phrase).
 #[tauri::command]
 pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<String, String> {
-    let recorder = voice_state.recorder.lock().unwrap().take().ok_or("Not listening.")?;
+    let mut recorder = voice_state.recorder.lock().unwrap().take().ok_or("Not listening.")?;
     let _ = recorder.stop.send(());
     let _ = recorder.thread.join();
-    let audio = std::mem::take(&mut *recorder.samples.lock().unwrap());
+    recorder.live_stop.store(true, Ordering::Relaxed);
+    // A phrase being written out finishes first: what it wrote is not written twice.
+    if let Some(live) = recorder.live.take() {
+        let _ = live.await;
+    }
+    let start = *recorder.committed.lock().unwrap();
+    let rest: Vec<f32> = recorder.samples.lock().unwrap().get(start..).map(<[f32]>::to_vec).unwrap_or_default();
     let rate = recorder.rate;
     let settings = state.storage.get_settings();
     let req = load_request(state.storage.app_dir(), &settings)?;
     ensure_loaded(&app, &voice_state, req).await?;
-    let language = settings.terminal.voice_language.clone().unwrap_or_else(|| "fr-FR".into());
-    let language = language.split(['-', '_']).next().unwrap_or("fr").to_lowercase();
-    let replacements = settings.terminal.voice_local_replacements.clone().unwrap_or_default();
-    let vocabulary: Vec<String> = replacements.iter().map(|r| r.to.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    let d = dictation_settings(&settings);
     let engine = voice_state.engine.clone();
-    let text = tauri::async_runtime::spawn_blocking(move || {
-        let audio16 = to_16k(&audio, rate);
-        let speech = trim_silence(&audio16);
-        // Under a quarter of a second of speech: nothing to write.
-        if speech.len() < 4_000 {
-            return Ok(String::new());
-        }
-        let mut engine = engine.lock().unwrap();
-        let loaded = engine.as_mut().ok_or("The model is not loaded.")?;
-        let result = match &mut loaded.model {
-            Model::Parakeet(m) => m.transcribe(speech, &transcribe_rs::TranscribeOptions::default()),
-            Model::Whisper(m) => m.transcribe_with(
-                speech,
-                &transcribe_rs::whisper_cpp::WhisperInferenceParams {
-                    language: Some(language),
-                    initial_prompt: (!vocabulary.is_empty()).then(|| vocabulary.join(", ")),
-                    ..Default::default()
-                },
-            ),
-        };
-        result.map(|r| r.text.trim().to_string()).map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())??;
+    let text = tauri::async_runtime::spawn_blocking(move || transcribe_blocking(&engine, &to_16k(&rest, rate), &d))
+        .await
+        .map_err(|e| e.to_string())??;
     *voice_state.last_used.lock().unwrap() = Some(Instant::now());
-    Ok(apply_replacements(&text, &replacements))
+    let _ = app.emit("voice-local-partial", LiveText { text: String::new() });
+    Ok(text)
 }
 
 /// Stop listening and drop what was heard.
 #[tauri::command]
 pub fn voice_local_cancel(voice_state: State<'_, VoiceLocal>) {
     if let Some(recorder) = voice_state.recorder.lock().unwrap().take() {
+        recorder.live_stop.store(true, Ordering::Relaxed);
         let _ = recorder.stop.send(());
         let _ = recorder.thread.join();
     }
@@ -851,6 +1034,36 @@ mod tests {
     }
 
     #[test]
+    fn a_pause_ends_the_phrase() {
+        let speech: Vec<f32> = (0..16_000).map(|i| ((i as f32) * 0.3).sin() * 0.3).collect();
+        // Speech, then 0.4 s of quiet: not a pause yet.
+        let mut a = speech.clone();
+        a.extend(vec![0.0005f32; 6_400]);
+        assert_eq!(pause_point(&a), None);
+        // Then 1 s of quiet: the phrase ends 200 ms after the speech.
+        let mut b = speech.clone();
+        b.extend(vec![0.0005f32; 16_000]);
+        let p = pause_point(&b).unwrap();
+        assert!((16_000..=16_000 + 11 * 320).contains(&p), "{p}");
+        assert_eq!(pause_point(&vec![0.0005f32; 32_000]), None);
+        // The pause found even once the next phrase has begun.
+        let mut c = speech.clone();
+        c.extend(vec![0.0005f32; 16_000]);
+        c.extend(speech.iter().copied());
+        let q = pause_point(&c).unwrap();
+        assert!((16_000..=16_000 + 11 * 320).contains(&q), "{q}");
+    }
+
+    #[test]
+    fn made_up_syllables_at_the_end_dropped() {
+        assert_eq!(drop_babble_tail("et lancer les tests avance higgun higgellig higg higg hig highs,"), "et lancer les tests avance");
+        assert_eq!(drop_babble_tail("Bonjour, je voudrais ajouter un album."), "Bonjour, je voudrais ajouter un album.");
+        // Two alike is speech, not babble.
+        assert_eq!(drop_babble_tail("les tests testés"), "les tests testés");
+        assert_eq!(drop_babble_tail(""), "");
+    }
+
+    #[test]
     fn replacements_whole_words_any_case() {
         let r = vec![
             VoiceReplacement { from: "cortex".into(), to: "CortX".into() },
@@ -860,6 +1073,53 @@ mod tests {
         assert_eq!(apply_replacements("le cortexe reste", &r), "le cortexe reste");
         assert_eq!(apply_replacements("lance Cloud Code ici", &r), "lance Claude Code ici");
         assert_eq!(apply_replacements("cortex cortex", &r), "CortX CortX");
+    }
+
+    /// Live transcription with the real model, the audio fed at real speed:
+    /// a phrase, a pause, the phrase again (`CORTX_VOICE_TEST_MODELS` as below,
+    /// ONNX Runtime from the end-to-end test).
+    #[test]
+    #[ignore]
+    fn live_parakeet() {
+        let base = std::path::PathBuf::from(std::env::var("CORTX_VOICE_TEST_MODELS").expect("CORTX_VOICE_TEST_MODELS"));
+        let catalog = cortx_core::voice::parse_catalog(cortx_core::voice::BUILTIN_CATALOG).unwrap();
+        let model = catalog.models.iter().find(|m| m.id == "parakeet-v3").unwrap().clone();
+        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into() };
+        let (model, device) = load_model(&req).unwrap();
+        let engine = Arc::new(Mutex::new(Some(Loaded { id: "parakeet-v3".into(), processor: "cpu".into(), device, ram_mb: None, model })));
+        let phrase = transcribe_rs::audio::read_wav_samples(&base.join("fr16.wav")).unwrap();
+        let mut audio = phrase.clone();
+        audio.extend(vec![0.0f32; 16_000 * 6 / 5]);
+        audio.extend(phrase.iter().copied());
+        let samples = Arc::new(Mutex::new(Vec::new()));
+        let committed = Arc::new(Mutex::new(0usize));
+        let stop = Arc::new(AtomicBool::new(false));
+        let events: Arc<Mutex<Vec<(f32, &'static str, String)>>> = Arc::new(Mutex::new(Vec::new()));
+        let t0 = Instant::now();
+        let ev = events.clone();
+        let emit = move |e: &'static str, text: String| ev.lock().unwrap().push((t0.elapsed().as_secs_f32(), e, text));
+        let d = DictationSettings { language: "fr".into(), vocabulary: vec![], replacements: vec![] };
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), 16_000, committed.clone(), stop.clone(), Arc::new(Mutex::new(None)), d.clone()));
+        // The microphone: 100 ms at a time, in real time.
+        for chunk in audio.chunks(1_600) {
+            samples.lock().unwrap().extend_from_slice(chunk);
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let spoken = t0.elapsed().as_secs_f32();
+        stop.store(true, Ordering::Relaxed);
+        rt.block_on(live).unwrap();
+        let rest: Vec<f32> = samples.lock().unwrap()[*committed.lock().unwrap()..].to_vec();
+        let last = transcribe_blocking(&engine, &rest, &d).unwrap();
+        let done = t0.elapsed().as_secs_f32();
+        for (t, e, text) in events.lock().unwrap().iter() {
+            eprintln!("{t:5.1}s {e:<20} {text}");
+        }
+        eprintln!("{spoken:5.1}s microphone off; {done:5.1}s last phrase: {last}");
+        let ev = events.lock().unwrap();
+        assert!(ev.iter().any(|(_, e, t)| *e == "voice-local-final" && t.to_lowercase().contains("bonjour")), "the first phrase is final at the pause");
+        assert!(ev.iter().any(|(_, e, t)| *e == "voice-local-partial" && !t.is_empty()), "partial text while speaking");
+        assert!(last.to_lowercase().contains("bonjour"));
     }
 
     /// End to end, over the network (`cargo test --lib voice_local -- --ignored`):

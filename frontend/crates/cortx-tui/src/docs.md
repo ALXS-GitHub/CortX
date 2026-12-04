@@ -369,6 +369,7 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `voiceLocalModel` | the local dictation model (`voiceInput: local`), by its catalog id |
 | `voiceLocalProcessor` | where it runs: `auto` (default: the GPU when there is a way to it, else the CPU), `gpu`, `cpu` |
 | `voiceLocalUnloadMinutes` | minutes without dictation before the model leaves memory (default 10, `0` = never) |
+| `voiceLocalLive` | write the text out as you speak, each phrase final at a pause (default `true`); `false`: all of it when the microphone stops |
 | `voiceLocalReplacements` | `[{from, to}]`: words put right after a local dictation (whole words, any case); the `to` words are Whisper's vocabulary |
 
 **Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
