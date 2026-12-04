@@ -114,4 +114,7 @@ jobs:
         env:
           GGML_NATIVE: 'OFF'
           CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
+          # What `tauri build` sets from bundle.macOS.minimumSystemVersion:
+          # whisper.cpp needs 10.15 (std::filesystem), so build as a release does.
+          MACOSX_DEPLOYMENT_TARGET: '10.15'
         run: cargo build -p cortx-app ${{ matrix.target_flag }} ${{ matrix.features }}

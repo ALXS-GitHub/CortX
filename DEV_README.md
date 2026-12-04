@@ -52,7 +52,7 @@ The **Local** voice mode (`src-tauri/src/voice_local.rs`, catalog in `crates/cor
 - **ONNX Runtime** is *not* in the app (`ort`'s `load-dynamic`): it is downloaded at run time from NuGet, one DLL out of the package by range requests, like a model.
 - On Linux, the microphone needs `libasound2-dev`.
 
-Release builds set `GGML_NATIVE=OFF`, or whisper.cpp would target the runner's own processor and crash on older ones. `.github/workflows/voice-build.yml` builds the app for Windows (Vulkan) and macOS (Apple Silicon, and Intel cross-built) whenever this code or its build changes, without publishing anything.
+macOS releases target 10.15 at least (`bundle.macOS.minimumSystemVersion`): whisper.cpp uses `std::filesystem`. Release builds set `GGML_NATIVE=OFF`, or whisper.cpp would target the runner's own processor and crash on older ones. `.github/workflows/voice-build.yml` builds the app for Windows (Vulkan) and macOS (Apple Silicon, and Intel cross-built) whenever this code or its build changes, without publishing anything.
 
 An end-to-end test (network, models on disk) runs with `CORTX_VOICE_TEST_MODELS=<folder with parakeet/, whisper/ and fr16.wav> cargo test --lib voice_local -- --ignored` in `src-tauri`.
 
