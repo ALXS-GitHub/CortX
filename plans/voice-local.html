@@ -642,7 +642,7 @@ pre.code:hover .copy-btn, .copy-btn:focus { opacity: 1; }
       <div><span class="k">Modèles au catalogue</span><span class="v">6</span><span class="d">Parakeet V3, 5 Whisper</span></div>
       <div class="k-green"><span class="k">Ajouté à l'app</span><span class="v">≈ 1,5 Mo</span><span class="d">compressé (3,7 Mo brut), mesuré sous Linux</span></div>
       <div><span class="k">Runtime ONNX</span><span class="v">0 Mo</span><span class="d">dans l'app : 22 à 35 Mo téléchargés à la demande</span></div>
-      <div class="k-amber"><span class="k">Compilation</span><span class="v">+1 min</span><span class="d">whisper.cpp, sur 4 cœurs ; Vulkan en plus sous Windows</span></div>
+      <div class="k-amber"><span class="k">Compilation</span><span class="v">+5 min</span><span class="d">release Windows, à froid (whisper.cpp + shaders Vulkan) ; mis en cache ensuite</span></div>
     </div>
 
     <section>
@@ -763,7 +763,7 @@ pre.code:hover .copy-btn, .copy-btn:focus { opacity: 1; }
       <div class="callout k-amber" data-label="Piège évité">
         <p>whisper.cpp se compile par défaut pour le processeur exact de la machine qui compile. Les releases fixent maintenant <code>GGML_NATIVE=OFF</code>, sans quoi l'app aurait pu planter (« instruction illégale ») sur un PC plus ancien que les machines de GitHub.</p>
       </div>
-      <p>Un nouveau workflow, <code>voice-build.yml</code>, compile l'app sous Windows (avec Vulkan) et macOS (les deux architectures) à chaque changement de ce code, sans rien publier : une release ne découvrira pas qu'elle ne compile plus. Il a déjà servi : sous Windows, trois pièges ont été trouvés et corrigés avant toute release (outil Vulkan compilé sans Visual Studio, <code>link</code> de Git devant celui de MSVC, chemins de plus de 260 caractères), d'où Ninja et un dossier de build court <code>C:\t</code>.</p>
+      <p>Un nouveau workflow, <code>voice-build.yml</code>, compile l'app sous Windows (avec Vulkan) et macOS (les deux architectures) à chaque changement de ce code, sans rien publier : une release ne découvrira pas qu'elle ne compile plus. Il a déjà servi : sous Windows, trois pièges ont été trouvés et corrigés avant toute release (outil Vulkan compilé sans Visual Studio, <code>link</code> de Git devant celui de MSVC, chemins de plus de 260 caractères), d'où Ninja ; la release, compilée sans <code>--target</code>, reste sous la limite des 260 caractères, et le workflow de vérification compile exactement comme elle.</p>
     </section>
 
     <section>
