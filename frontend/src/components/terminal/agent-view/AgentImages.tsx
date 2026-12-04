@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ImageOff, Maximize, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { AgentCwdContext, imageFileUrl, useLightbox, type ViewerImage } from './agentImageStore';
+import { AgentCwdContext, imageFileUrl, useImageRefresh, useLightbox, type ViewerImage } from './agentImageStore';
 import { imagePathsIn } from './imagePaths';
 
 /**
@@ -60,6 +60,7 @@ export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string 
   const raw = typeof src === 'string' ? src : '';
   const [url, setUrl] = useState<string | null>(() => (raw && isRemote(raw) ? raw : null));
   const [failed, setFailed] = useState(false);
+  const tick = useImageRefresh((s) => s.tick);
   useEffect(() => {
     if (!raw || isRemote(raw)) return;
     let alive = true;
@@ -69,7 +70,7 @@ export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string 
     return () => {
       alive = false;
     };
-  }, [raw, cwd]);
+  }, [raw, cwd, tick]);
   if (failed || !raw) {
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
@@ -118,6 +119,7 @@ export function MarkerPreview({ attachment, rect }: { attachment: { path: string
  */
 export function ImageChip({ path, label, onRemove }: { path: string; label: string; onRemove: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
+  const tick = useImageRefresh((s) => s.tick);
   useEffect(() => {
     let alive = true;
     localUrl(path)
@@ -126,7 +128,7 @@ export function ImageChip({ path, label, onRemove }: { path: string; label: stri
     return () => {
       alive = false;
     };
-  }, [path]);
+  }, [path, tick]);
   const openViewer = useLightbox((s) => s.open);
   return (
     <span className="group/chip relative inline-flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-muted/60 py-0.5 pr-0.5 pl-0.5 text-xs text-muted-foreground">
@@ -171,6 +173,7 @@ export function PathImages({ text, className }: { text: string; className?: stri
   const key = `${cwd}\n${paths.join('\n')}`;
   // Tagged with the paths they were read for: a stale list never shows.
   const [loaded, setLoaded] = useState<{ key: string; images: ViewerImage[] }>({ key: '', images: [] });
+  const tick = useImageRefresh((s) => s.tick);
   useEffect(() => {
     if (paths.length === 0) return;
     let alive = true;
@@ -186,7 +189,7 @@ export function PathImages({ text, className }: { text: string; className?: stri
     return () => {
       alive = false;
     };
-  }, [key, paths, cwd]);
+  }, [key, paths, cwd, tick]);
   return <Thumbnails images={loaded.key === key ? loaded.images : []} className={className} />;
 }
 

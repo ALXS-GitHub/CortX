@@ -58,6 +58,7 @@ import {
 import { knownModels, rememberModels } from './modelCache';
 import { previewStatus, rememberStatus } from './statusMemory';
 import { mcpAppsOf } from './mcpApps';
+import { useImageRefresh } from './agentImageStore';
 
 export type PaneAgentStatus = 'idle' | 'starting' | 'running' | 'exited';
 
@@ -206,7 +207,11 @@ function onEvent(payload: AgentGuiEventPayload) {
   const before = pane.state;
   const next = reduce(before, payload.message);
   // A turn ended: the context grew, the model may have changed (/model).
-  if ((payload.message as { type?: unknown }).type === 'result') window.setTimeout(() => void refreshPaneStatus(payload.key), 0);
+  if ((payload.message as { type?: unknown }).type === 'result') {
+    window.setTimeout(() => void refreshPaneStatus(payload.key), 0);
+    // It may have written over an image the conversation shows.
+    useImageRefresh.getState().bump();
+  }
   // A control request the agent refused (a permission mode it cannot take…).
   if (next.controlError && next.controlError !== before.controlError) {
     toast.error('Claude Code refused the change', { description: next.controlError.message });
