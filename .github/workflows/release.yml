@@ -183,10 +183,15 @@ jobs:
         if: matrix.platform == 'windows-latest'
         uses: seanmiddleditch/gha-setup-ninja@v5
 
-      - name: Build whisper.cpp with Ninja — Windows
+      # And a short target folder: the Vulkan shader generator's nested
+      # project lies so deep in it that MSVC hits the 260-character path
+      # limit (C1041, cannot open program database) under frontend/target.
+      - name: Build whisper.cpp with Ninja, in a short folder — Windows
         if: matrix.platform == 'windows-latest'
         shell: bash
-        run: echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+        run: |
+          echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_DIR=C:\\t" >> "$GITHUB_ENV"
 
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
