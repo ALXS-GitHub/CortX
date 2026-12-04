@@ -165,6 +165,20 @@ function formatElapsed(s: number): string {
  * written, tool calls show as they run, permission requests come as cards —
  * and a composer. See `agentView.ts` for the two modes of a pane.
  */
+/** Where a pane's conversation was being read: at its bottom, or a block and its distance from the top. */
+interface SavedScroll {
+  stuck: boolean;
+  /** Index of the first block in sight in the conversation's column. */
+  anchor: number;
+  /** That block's distance from the top of the view (px). */
+  offset: number;
+  /** The raw position, if the block is not there any more. */
+  top: number;
+}
+
+/** Per pane and conversation, for this run of the app: a pane shown again picks up where it was read. */
+const SCROLL_MEMORY = new Map<string, SavedScroll>();
+
 export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, paneActions }: AgentViewProps) {
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const background = useAppStore((s) => s.settings?.terminal?.agentViewBackground ?? 'terminal');
@@ -358,40 +372,101 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   // stuck. Only a scroll *up* of yours unsticks it: growth alone used to
   // leave the view a little above the bottom and unstuck.
   const scrollRef = useRef<HTMLDivElement>(null);
-  const stuck = useRef(true);
+  // Where you were reading in this pane, kept across switching panes and
+  // tabs (the view is mounted again when it comes back): at the bottom,
+  // or scrolled up to a place, which is given back.
+  const scrollKey = `${terminalId}|${sessionId ?? ''}`;
+  const [saved] = useState(() => SCROLL_MEMORY.get(scrollKey) ?? null);
+  const scrollKeyRef = useRef(scrollKey);
+  useEffect(() => {
+    scrollKeyRef.current = scrollKey;
+  }, [scrollKey]);
+  const stuck = useRef(saved ? saved.stuck : true);
   const lastTop = useRef(0);
-  const [showJump, setShowJump] = useState(false);
+  // While set, the place to keep in sight as the content settles (code
+  // highlighted, images decoded…); a scroll of yours drops it.
+  const restoring = useRef<SavedScroll | null>(saved && !saved.stuck ? saved : null);
+  const [showJump, setShowJump] = useState(!!saved && !saved.stuck);
   const toBottom = () => {
     const el = scrollRef.current;
     if (!el || !stuck.current) return;
     el.scrollTop = el.scrollHeight;
     lastTop.current = el.scrollTop;
   };
-  useLayoutEffect(toBottom, [messages, busy, permissions.length]);
+  const toSavedPlace = () => {
+    const el = scrollRef.current;
+    const at = restoring.current;
+    if (!el || !at) return;
+    const block = el.firstElementChild?.children[at.anchor] as HTMLElement | undefined;
+    if (block) el.scrollTop += block.getBoundingClientRect().top - el.getBoundingClientRect().top - at.offset;
+    else el.scrollTop = at.top;
+    lastTop.current = el.scrollTop;
+  };
+  useLayoutEffect(() => {
+    toSavedPlace();
+    toBottom();
+  }, [messages, busy, permissions.length]);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => toBottom());
+    let height = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      // Shown again after being hidden (a hidden view loses its scroll):
+      // back to where it was read.
+      if (height === 0 && el.clientHeight > 0 && !stuck.current) restoring.current = SCROLL_MEMORY.get(scrollKeyRef.current) ?? restoring.current;
+      height = el.clientHeight;
+      toSavedPlace();
+      toBottom();
+    });
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, []);
-  // Coming back to this pane (or this mode): at the bottom, as left.
+  // Coming back to this pane (or this mode): at the bottom if you were, else where you were.
   useEffect(() => {
-    if (active) requestAnimationFrame(toBottom);
+    if (active && !stuck.current) restoring.current = SCROLL_MEMORY.get(scrollKeyRef.current) ?? restoring.current;
+    if (active)
+      requestAnimationFrame(() => {
+        toSavedPlace();
+        toBottom();
+      });
   }, [active]);
+  /** Remember where this pane is read (the first block in sight, and how far it is from the top). */
+  const remember = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (stuck.current) {
+      SCROLL_MEMORY.set(scrollKeyRef.current, { stuck: true, anchor: 0, offset: 0, top: 0 });
+      return;
+    }
+    const top = el.getBoundingClientRect().top;
+    const blocks = Array.from(el.firstElementChild?.children ?? []) as HTMLElement[];
+    const anchor = Math.max(0, blocks.findIndex((b) => b.getBoundingClientRect().bottom > top));
+    const offset = blocks[anchor] ? blocks[anchor].getBoundingClientRect().top - top : 0;
+    SCROLL_MEMORY.set(scrollKeyRef.current, { stuck: false, anchor, offset, top: el.scrollTop });
+  };
+  const rememberFrame = useRef(0);
+  // A scroll of yours: the place to give back is now wherever you go.
+  const userScrolls = () => {
+    restoring.current = null;
+  };
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    if (atBottom) stuck.current = true;
-    else if (el.scrollTop < lastTop.current - 2) stuck.current = false;
+    if (atBottom) {
+      stuck.current = true;
+      restoring.current = null;
+    } else if (el.scrollTop < lastTop.current - 2) stuck.current = false;
     lastTop.current = el.scrollTop;
     setShowJump(!atBottom);
+    cancelAnimationFrame(rememberFrame.current);
+    rememberFrame.current = requestAnimationFrame(remember);
   };
   const jump = () => {
     const el = scrollRef.current;
     if (!el) return;
+    restoring.current = null;
     stuck.current = true;
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   };
@@ -575,7 +650,15 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               />
             )}
             <div className="flex min-w-0 flex-1 flex-col">
-              <div ref={scrollRef} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto">
+              <div
+                ref={scrollRef}
+                onScroll={onScroll}
+                onWheel={userScrolls}
+                onPointerDown={userScrolls}
+                onKeyDown={userScrolls}
+                onTouchStart={userScrolls}
+                className="relative min-h-0 flex-1 overflow-y-auto"
+              >
                 <div className={cn('mx-auto flex w-full flex-col gap-6 px-5 pt-6 pb-4', column)}>
                   {pane?.historyState === 'loading' && (
                     <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
