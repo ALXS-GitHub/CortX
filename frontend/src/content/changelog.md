@@ -4,6 +4,7 @@
 
 ### New
 
+- Agent view: **`/rc`** (`/remote-control`) works in GUI mode — Remote Control turns on and the panel shows the session's link and a QR code for the Claude app, with a **Remote** chip in the status bar while it is on.
 - Agent view: **`/resume`**, as in Claude Code — the earlier conversations of this folder, searchable, to resume one in the pane; **All projects** lists the others, which open in a new tab in their folder.
 
 ### Changed

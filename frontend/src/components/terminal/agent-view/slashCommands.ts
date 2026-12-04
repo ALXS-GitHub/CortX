@@ -26,6 +26,7 @@ export type NativePanel =
   | 'config'
   | 'fast'
   | 'resume'
+  | 'remote'
   | 'btw';
 
 export interface SlashItem {
@@ -54,10 +55,12 @@ export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; descr
   { name: 'fast', panel: 'fast', description: 'Fast mode: faster answers from the same model' },
   { name: 'btw', panel: 'btw', description: 'A side chat: ask something without sending Claude off course' },
   { name: 'resume', panel: 'resume', description: 'Resume an earlier conversation' },
+  { name: 'remote-control', panel: 'remote', description: 'Remote Control: continue this session from claude.ai/code or the Claude app' },
+  { name: 'rc', panel: 'remote', description: 'Remote Control: continue this session from claude.ai/code or the Claude app' },
 ];
 
 /** The panels a typed line may give an argument to (`/resume favorites`): it fills the panel's search. */
-const PANELS_WITH_ARGUMENT: ReadonlySet<NativePanel> = new Set(['resume']);
+const PANELS_WITH_ARGUMENT: ReadonlySet<NativePanel> = new Set(['resume', 'remote']);
 
 /** The panel a typed line opens (`/mcp`, `/model ` …), or null when it is sent. */
 export function panelOf(text: string): NativePanel | null {

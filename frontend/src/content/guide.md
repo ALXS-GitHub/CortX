@@ -616,6 +616,7 @@ The commands that are an interactive screen in the TUI open a **panel** of the v
 - `/config`: the settings this session runs with, and the files to change the rest.
 - `/fast`: turn fast mode on or off (faster answers from the same model).
 - `/btw`: a side chat (see below). `/btw <question>` opens it with that question.
+- `/rc` or `/remote-control`: **Remote Control**, as in Claude Code — this session can be continued from claude.ai/code or the Claude app on your phone. The command turns it on and the panel shows the session's link and a QR code to scan, with **Open**, **Copy link** and **Turn off**; `/rc <name>` names the session there. A **Remote** chip in the status bar says it is on (click it for the panel). It lasts as long as the pane's agent runs, and needs Claude Code signed in with a Claude account.
 - `/resume`: the earlier conversations of this folder, the latest first; type to search them (`/resume <words>` opens the list already searched), `↑`/`↓` and `Enter` or a click to resume one in this pane. The conversation you leave stays in the history. `Tab` or **All projects** lists every folder's: one of another folder opens in a new tab, in its folder, and one already open in CortX is brought into view rather than run twice.
 
 ### Mentions and shell commands

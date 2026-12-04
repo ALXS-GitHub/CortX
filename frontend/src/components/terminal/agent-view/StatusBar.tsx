@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, GitBranch, Settings2, Sparkles, Zap } from 'lucide-react';
+import { Check, ChevronDown, GitBranch, Settings2, Smartphone, Sparkles, Zap } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { agentGuiGitBranch } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
-import { setPaneEffort, setPaneModel, setPanePermissionMode } from './agentGuiStore';
+import { setPaneEffort, setPaneModel, setPanePermissionMode, useAgentGuiStore } from './agentGuiStore';
 import type { NativePanel } from './slashCommands';
 import type { GuiAgentState } from './streamJson';
 import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName, MODES, prettyModelId, resetsIn, STATUS_ITEMS, type StatusItemId } from './statusItems';
@@ -78,6 +78,8 @@ export function StatusBar({
   onPanel: (panel: NativePanel) => void;
 }) {
   const has = (id: StatusItemId) => items.includes(id);
+  // Remote Control on (`/rc`): always said, whatever the items — the session can be driven from elsewhere.
+  const remote = useAgentGuiStore((s) => !!s.panes[paneKey]?.remoteControl);
   const model = currentModel(state);
   const efforts = model && model.efforts.length > 0 ? model.efforts : DEFAULT_EFFORTS;
   const mode = MODES.find((m) => m.value === (state.permissionMode ?? 'default')) ?? MODES[0];
@@ -97,6 +99,12 @@ export function StatusBar({
 
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
+      {remote && (
+        <Chip title="Remote Control is on: this session can be continued from claude.ai/code or the Claude app" onClick={() => onPanel('remote')}>
+          <Smartphone className="size-3.5 shrink-0 text-st-done" />
+          <span>Remote</span>
+        </Chip>
+      )}
       {has('context') && (
         <Chip
           title={

@@ -11,6 +11,7 @@ import {
   Power,
   RefreshCw,
   RotateCw,
+  Smartphone,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { PlanLimitsBars } from './PlanLimits';
 import { ResumePanel } from './ResumePanel';
+import { RemoteControlPanel } from './RemoteControlPanel';
 import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } from './SettingsPanels';
 import { cn } from '@/lib/utils';
 import {
@@ -53,6 +55,7 @@ const TITLES: Record<NativePanel, { title: string; icon: typeof Plug }> = {
   config: { title: 'Settings', icon: Settings2 },
   fast: { title: 'Fast mode', icon: Zap },
   resume: { title: 'Resume a conversation', icon: History },
+  remote: { title: 'Remote Control', icon: Smartphone },
   btw: { title: 'Side chat', icon: Bot },
 };
 
@@ -123,6 +126,7 @@ export function NativePanelView({
         {panel === 'config' && <ConfigPanel paneKey={paneKey} state={state} cwd={cwd} />}
         {panel === 'fast' && <FastModeRow paneKey={paneKey} state={state} />}
         {panel === 'resume' && <ResumePanel paneKey={paneKey} initialQuery={arg} onDone={onClose} />}
+        {panel === 'remote' && <RemoteControlPanel paneKey={paneKey} name={arg} onDone={onClose} />}
       </div>
     </div>
   );

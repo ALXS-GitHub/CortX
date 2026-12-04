@@ -86,6 +86,16 @@ export interface PaneAgent {
   resumeAt: string | null;
   /** Start as a copy of the session (a side chat): its own conversation from there. */
   fork?: boolean;
+  /** Remote Control (`/rc`) while it is on: where to reach the session. Ends with the process. */
+  remoteControl?: RemoteControlInfo | null;
+}
+
+/** What Claude Code answers when Remote Control is turned on. */
+export interface RemoteControlInfo {
+  /** The session on claude.ai/code (and the Claude app). */
+  sessionUrl: string;
+  /** The link that attaches another device to this environment, when given. */
+  connectUrl: string | null;
 }
 
 interface AgentGuiStore {
@@ -182,6 +192,7 @@ function onEvent(payload: AgentGuiEventPayload) {
       generation: null,
       exitCode: payload.exitCode ?? null,
       turnStartedAt: null,
+      remoteControl: null,
       state: { ...p.state, busy: false, streaming: null, permissions: [] },
       error: exitError(p, payload.exitCode ?? null),
     }));
@@ -641,6 +652,7 @@ export async function stopPaneAgent(key: string) {
     status: 'idle',
     generation: null,
     turnStartedAt: null,
+    remoteControl: null,
     state: { ...p.state, busy: false, streaming: null, permissions: [] },
   }));
   await agentGuiStop(key).catch(() => {});
@@ -932,4 +944,24 @@ export async function resumeInPane(key: string, sessionId: string): Promise<void
   useTerminalLayoutStore.getState().setLeafView(key, 'agent', sessionId);
   ensurePaneAgent(key, pane.cwd, sessionId);
   void startPaneAgent(key);
+}
+
+/**
+ * Remote Control (`/rc`, `/remote-control`), as Claude Code's command: the
+ * session can be followed and driven from claude.ai/code or the Claude app
+ * while it runs here. Asked over the control channel, as the Agent SDK does;
+ * on, the answer says where the session is. It ends with the process.
+ */
+export async function setPaneRemoteControl(key: string, enabled: boolean, name?: string): Promise<string | null> {
+  const { response, error } = await askPane(key, 'remote_control', { enabled, ...(name ? { name } : {}) });
+  if (error) return error;
+  if (!enabled) {
+    useAgentGuiStore.getState().patch(key, (p) => ({ ...p, remoteControl: null }));
+    return null;
+  }
+  const sessionUrl = typeof response?.session_url === 'string' ? response.session_url : null;
+  if (!sessionUrl) return 'Claude Code turned Remote Control on but did not say where the session is.';
+  const connectUrl = typeof response?.connect_url === 'string' ? response.connect_url : null;
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, remoteControl: { sessionUrl, connectUrl } }));
+  return null;
 }

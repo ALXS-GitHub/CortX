@@ -34,7 +34,7 @@ const agent = [
 
 test('every command is listed, none cut off; the view panels first, no duplicates', () => {
   const items = allCommands(agent);
-  assert.equal(items.length, 16 + 1 + 1 + 40);
+  assert.equal(items.length, 18 + 1 + 1 + 40);
   assert.equal(items[0].name, 'mcp');
   assert.equal(items.filter((i) => i.name === 'mcp').length, 1);
   assert.equal(matchCommands('', items).length, items.length);
@@ -56,6 +56,8 @@ test('the typed lines that open a panel', () => {
   assert.equal(panelOf('/model sonnet'), null);
   assert.equal(panelOf('hello /mcp'), null);
   assert.equal(panelOf('/resume'), 'resume');
+  assert.equal(panelOf('/rc'), 'remote');
+  assert.equal(panelCommand('/remote-control My laptop'), { panel: 'remote', arg: 'My laptop' });
   // Only /resume takes an argument: it searches the list.
   assert.equal(panelCommand('/resume  favorites album '), { panel: 'resume', arg: 'favorites album' });
   assert.equal(panelCommand('/mcp'), { panel: 'mcp', arg: '' });
