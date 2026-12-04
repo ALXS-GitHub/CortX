@@ -97,9 +97,11 @@ jobs:
             printf '#!/bin/sh\n' > "frontend/src-tauri/binaries/$bin-${{ matrix.target }}${{ matrix.ext }}"
           done
 
+      # PowerShell, not bash: Git's bash puts its own `link` (coreutils)
+      # before MSVC's linker on the PATH.
       - name: Build
         working-directory: frontend
-        shell: bash
+        shell: pwsh
         env:
           GGML_NATIVE: 'OFF'
           CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
