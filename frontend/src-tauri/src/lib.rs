@@ -6,6 +6,8 @@ mod process_manager;
 mod storage;
 mod tauri_emitter;
 mod voice;
+mod voice_download;
+mod voice_local;
 
 use commands::AppState;
 use cortx_core::agents::{terminal_link::TerminalAgent, watcher as agent_watcher, AgentIndex};
@@ -431,6 +433,8 @@ pub fn run() {
 
     builder
         .setup(|app| {
+            // Local dictation: the model leaves memory once idle long enough.
+            voice_local::spawn_idle_unloader(app.handle().clone());
             // Read the user's shell environment (their `~/.zshrc` included)
             // now, off the main thread, so the first agent view started
             // does not wait for it.
@@ -722,6 +726,7 @@ pub fn run() {
             }
         })
         .manage(app_state)
+        .manage(voice_local::VoiceLocal::default())
         .invoke_handler(tauri::generate_handler![
             // Project commands
             commands::get_all_projects,
@@ -915,6 +920,19 @@ pub fn run() {
             voice::voice_native_kind,
             voice::voice_system_dictation,
             voice::voice_windows_typing,
+            // Local dictation (models on this machine)
+            voice_local::voice_local_catalog,
+            voice_local::voice_local_install,
+            voice_local::voice_local_cancel_install,
+            voice_local::voice_local_downloads,
+            voice_local::voice_local_remove,
+            voice_local::voice_local_remove_component,
+            voice_local::voice_local_status,
+            voice_local::voice_local_load,
+            voice_local::voice_local_unload,
+            voice_local::voice_local_start,
+            voice_local::voice_local_stop,
+            voice_local::voice_local_cancel,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,
             commands::resume_agent_session,

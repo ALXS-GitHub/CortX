@@ -13,3 +13,4 @@ pub mod shim;
 pub mod storage;
 pub mod terminal;
 pub mod tool_discovery;
+pub mod voice;

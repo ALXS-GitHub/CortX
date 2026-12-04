@@ -16,6 +16,25 @@ import generated from './fixtures.generated.json';
 import { AGENT_SESSIONS, ALIASES, APPS, GLOBAL_SCRIPTS, PROJECTS, STATUSES, TAGS, TOOLS } from './fixtures';
 import { handleScene, SCENE } from './scenes';
 
+/** Local dictation's catalog, as the app reports it (Settings > Agents > Voice). */
+const MB = 1_048_576;
+const VOICE_CATALOG = {
+  platform: 'windows-x86_64',
+  models: [
+    { id: 'parakeet-v3', name: 'Parakeet V3', engine: 'parakeet', description: "NVIDIA's Parakeet TDT 0.6B v3. Fast, with punctuation; can stumble on a single word.", languages: ['fr', 'en', 'de', 'es', 'it', 'nl', 'pt', 'pl', 'sv', 'da', 'fi', 'cs', 'sk', 'sl', 'hr', 'hu', 'ro', 'bg', 'el', 'et', 'lv', 'lt', 'mt', 'ru', 'uk'], quantization: 'int8', ramMb: 700, wer: 10.7, speed: 118, recommended: true, source: 'builtin', supported: true, unsupportedReason: null, installed: true, diskBytes: 640 * MB, downloadBytes: 640 * MB, component: 'onnxruntime-1.24.4' },
+    { id: 'whisper-large-v3-turbo', name: 'Whisper Large v3 Turbo', engine: 'whisper', description: "OpenAI's Whisper, the turbo large model. The best punctuation, and your vocabulary as a hint; much faster with a GPU.", languages: ['multilingual'], quantization: null, ramMb: 1700, wer: 10.9, speed: 9, recommended: true, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 1549 * MB, component: null },
+    { id: 'whisper-large-v3-turbo-q5', name: 'Whisper Large v3 Turbo (compact)', engine: 'whisper', description: 'The same model, quantized to a third of its size, at a small cost in accuracy.', languages: ['multilingual'], quantization: 'q5_0', ramMb: 600, wer: null, speed: null, recommended: false, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 547 * MB, component: null },
+    { id: 'whisper-small', name: 'Whisper Small', engine: 'whisper', description: 'A middle ground in size and accuracy.', languages: ['multilingual'], quantization: null, ramMb: 850, wer: 15.6, speed: 30, recommended: false, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 465 * MB, component: null },
+  ],
+  components: [{ id: 'onnxruntime-1.24.4', name: 'ONNX Runtime 1.24.4', description: "Microsoft's runtime for the ONNX models (Parakeet). On Windows with DirectML (any DirectX 12 GPU), on macOS with Core ML.", installed: true, diskBytes: 34 * MB, downloadBytes: 34 * MB }],
+  totalBytes: 674 * MB,
+  catalogPath: '/Users/demo/.cortx/voice/models.yaml',
+  modelsDir: '/Users/demo/.local/share/CortX/voice/models',
+  warnings: [],
+  gpuOnnx: 'DirectML',
+  gpuWhisper: 'Vulkan',
+};
+
 const params = new URLSearchParams(location.search);
 const label = params.get('window') ?? 'main';
 const mode = (params.get('mode') ?? 'dark') as 'light' | 'dark';
@@ -70,6 +89,12 @@ mockIPC(
         return settings;
       case 'terminal_default_settings':
         return generated.terminalDefaults;
+      case 'voice_local_catalog':
+        return VOICE_CATALOG;
+      case 'voice_local_status':
+        return { loaded: { id: 'parakeet-v3', device: 'GPU (DirectML)', ramMb: 712 }, recording: false };
+      case 'voice_local_downloads':
+        return [];
       case 'list_agent_sessions':
         return AGENT_SESSIONS;
       case 'get_agents_health':

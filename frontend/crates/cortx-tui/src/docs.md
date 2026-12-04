@@ -210,6 +210,17 @@ Same shape as tag. `create/update/delete` with `--color` and `--order`.
 | `theme import <file-or-folder>` | Import a Warp YAML theme, or a whole folder of them |
 | `theme path` | Print the themes folder |
 
+### `cortx voice models` — local dictation models
+
+| Command | What it does |
+|---|---|
+| `voice models list [--json]` | The models: id, engine, installed or not, download size, memory, in use (`*`), built-in or yours |
+| `voice models add <file.yaml \| ->` | Add models to the user's catalog (one model, a list, or a catalog with `models:` / `components:`); the same id replaces |
+| `voice models remove <id> [--catalog]` | Delete a model's downloaded files; `--catalog` also takes it out of the user's catalog |
+| `voice models path` | The user's catalog file, the models folder, the runtime folder |
+
+Downloading is the app's (Settings › Agents › Voice › Local). See *Local voice models* below for the format.
+
 ### `cortx settings` — app settings
 
 | Command | Args / Flags |
@@ -355,8 +366,54 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `voiceInput` | experimental dictation in the agent composer: `off` (default), `web`, `native` |
 | `voiceLanguage` | its language: `fr-FR` (default) or `en-US` |
 | `voiceOutput`, `voiceOutputVoice`, `voiceOutputRate`, `voiceOutputAuto` | experimental reading of answers: `off` / `system`, a voice name, speed % (50–200), read each answer as it ends |
+| `voiceLocalModel` | the local dictation model (`voiceInput: local`), by its catalog id |
+| `voiceLocalProcessor` | where it runs: `auto` (default: the GPU when there is a way to it, else the CPU), `gpu`, `cpu` |
+| `voiceLocalUnloadMinutes` | minutes without dictation before the model leaves memory (default 10, `0` = never) |
+| `voiceLocalReplacements` | `[{from, to}]`: words put right after a local dictation (whole words, any case); the `to` words are Whisper's vocabulary |
 
 **Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
+
+## Local voice models
+
+The **Local** dictation mode runs a speech model on the machine. CortX ships a
+catalog (Parakeet V3, Whisper Large v3 Turbo and smaller Whispers); the user's
+own catalog, `<data>/voice/models.yaml` (`cortx voice models path`), goes over
+it: an entry with a built-in id replaces it, `hidden: true` takes it out, a new
+id adds a model. Add one by writing that file or with `cortx voice models add`;
+no new version of CortX is needed, as long as its `engine` is one CortX runs:
+
+- `parakeet`: NVIDIA Parakeet TDT, ONNX files (`encoder-model[.int8].onnx`,
+  `decoder_joint-model[.int8].onnx`, `nemo128.onnx`, `vocab.txt`), with
+  `quantization: int8` (or `fp32`). Needs ONNX Runtime, a component CortX
+  downloads with the first such model.
+- `whisper`: a whisper.cpp GGML file (`ggml-*.bin`).
+
+A model of another family (Canary, Moonshine…) needs code in CortX first.
+
+```yaml
+models:
+  - id: whisper-large-v3-turbo-q8        # letters, digits, - _ .
+    name: Whisper Large v3 Turbo (q8)
+    engine: whisper                      # parakeet | whisper
+    description: One line shown under its name.
+    languages: [multilingual]            # or ISO codes: [fr, en, de]
+    quantization: q8_0                   # optional (Parakeet: int8 | fp32)
+    ram_mb: 950                          # memory once loaded (an estimate)
+    wer: 11.0                            # optional, % of words wrong
+    speed: 8                             # optional, × real time
+    recommended: false
+    files:                               # into <models>/<id>/<path>
+      - path: ggml-large-v3-turbo-q8_0.bin
+        url: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin
+        size: 874188075                  # bytes, checked
+        sha256: 317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1
+```
+
+Hugging Face gives a file's size and sha256 (`lfs.oid`) in
+`https://huggingface.co/api/models/<repo>/tree/main`; pin the revision in the
+url (`resolve/<commit>/…`) so the file cannot change under its checksum. A
+file may also come out of a zip archive with `entry: <path in the archive>`
+(only that file is downloaded, by range requests).
 
 ## The app's own guide
 

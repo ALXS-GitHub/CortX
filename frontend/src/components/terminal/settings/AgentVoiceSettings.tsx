@@ -11,12 +11,15 @@ import { DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, speakAnswer, VOICE_LANGUAGES, 
 import { cn } from '@/lib/utils';
 import { Group, SettingField, SliderField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
+import { LocalVoiceSettings } from './LocalVoiceSettings';
 
 const IS_MAC = /Mac/i.test(navigator.userAgent);
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 
-function inputHint(mode: 'off' | 'web' | 'native'): string {
+function inputHint(mode: 'off' | 'web' | 'native' | 'local'): string {
   if (mode === 'off') return 'No microphone in the composer.';
+  if (mode === 'local')
+    return 'A model on this machine (Parakeet, Whisper): free, offline, no limit. Download one below; the text comes when you turn the microphone off.';
   if (mode === 'web') {
     if (!webDictationAvailable()) return 'This window has no web speech recognition (Linux, or an older system): use Built-in, or Off.';
     return IS_MAC
@@ -53,7 +56,7 @@ export function AgentVoiceSettings() {
     <Group group="agentVoice">
       <SettingField k="voiceInput" label="Dictation" hint={inputHint(input)}>
         <div className={cn(off && 'pointer-events-none opacity-50')}>
-          <Segmented<'off' | 'web' | 'native'>
+          <Segmented<'off' | 'web' | 'native' | 'local'>
             size="sm"
             value={input}
             onChange={(v) => patch({ voiceInput: v })}
@@ -63,6 +66,7 @@ export function AgentVoiceSettings() {
               ...(nativeOk
                 ? [{ value: 'native' as const, label: 'Built-in', title: IS_MAC ? 'macOS dictation' : 'Windows voice typing (Win+H)' }]
                 : []),
+              { value: 'local', label: 'Local', title: 'A model on this machine' },
             ]}
           />
         </div>
@@ -72,7 +76,7 @@ export function AgentVoiceSettings() {
         label="Language"
         hint={`The web dictation listens for one language at a time: this one. It is also the reading voice's language.${
           input === 'native' ? ' The built-in dictation uses the system\'s own language setting.' : ''
-        }`}
+        }${input === 'local' ? ' Whisper listens for it; Parakeet finds the language by itself.' : ''}`}
       >
         <Select
           value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE}
@@ -92,6 +96,7 @@ export function AgentVoiceSettings() {
           </SelectContent>
         </Select>
       </SettingField>
+      {input === 'local' && <LocalVoiceSettings />}
 
       <SettingField
         k="voiceOutput"
@@ -179,7 +184,8 @@ export function AgentVoiceSettings() {
       <SectionNote>
         Experimental: what works depends on the system and its settings. Nothing is sent anywhere by CortX itself — the
         web dictation and Windows voice typing use their system's online service; macOS dictation and the voices are
-        Apple's and Microsoft's own.
+        Apple's and Microsoft's own. The Local mode stays on this machine: only its models are downloaded (Hugging
+        Face, NuGet).
       </SectionNote>
     </Group>
   );

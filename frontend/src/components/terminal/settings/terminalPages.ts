@@ -160,7 +160,7 @@ export const TERMINAL_GROUPS: Record<GroupId, TerminalGroupMeta> = {
   agentVoice: {
     title: 'Voice (experimental)',
     description: 'Dictate to an agent, and hear its answers. Off by default; what works depends on the system.',
-    keywords: 'voice dictation speech microphone mic speak read aloud tts text to speech listen whisper',
+    keywords: 'voice dictation speech microphone mic speak read aloud tts text to speech listen whisper parakeet local model offline gpu download',
   },
   agentPrompt: {
     title: 'Agent prompt',

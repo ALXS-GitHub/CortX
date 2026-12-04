@@ -603,6 +603,10 @@ export const TERMINAL_SETTINGS = {
   voiceOutputVoice: { label: 'Reading voice', group: 'agentVoice', fallback: undefined },
   voiceOutputRate: { label: 'Reading speed', group: 'agentVoice', fallback: 100 },
   voiceOutputAuto: { label: 'Read each answer as it ends', group: 'agentVoice', fallback: false },
+  voiceLocalModel: { label: 'Local dictation model', group: 'agentVoice', fallback: undefined },
+  voiceLocalProcessor: { label: 'Local dictation runs on', group: 'agentVoice', fallback: 'auto' },
+  voiceLocalUnloadMinutes: { label: 'Unload the model after', group: 'agentVoice', fallback: 10 },
+  voiceLocalReplacements: { label: 'Words to correct', group: 'agentVoice', fallback: undefined },
 
   agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
   agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },

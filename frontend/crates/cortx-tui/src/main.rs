@@ -224,6 +224,12 @@ enum Command {
         action: ThemeAction,
     },
 
+    /// Local voice dictation: the models (`cortx voice models …`)
+    Voice {
+        #[command(subcommand)]
+        action: VoiceAction,
+    },
+
     /// Export all CortX data
     Export {
         /// Output file path (default: stdout)
@@ -1221,6 +1227,36 @@ enum StatusAction {
 // ---------------------------------------------------------------------------
 
 #[derive(Subcommand)]
+enum VoiceAction {
+    /// The local voice models: list, add to your catalog, remove, find the files
+    Models {
+        #[command(subcommand)]
+        action: VoiceModelsAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum VoiceModelsAction {
+    /// List the models (installed or not, size, memory, engine, where from)
+    List,
+    /// Add models to your catalog from a YAML file (one model, a list, or a
+    /// catalog with `models:` / `components:`); same id = replaced
+    Add {
+        /// The YAML file (`-` reads stdin)
+        file: String,
+    },
+    /// Delete a model's downloaded files; `--catalog` also takes it out of
+    /// your catalog (a built-in one comes back as it was)
+    Remove {
+        id: String,
+        #[arg(long)]
+        catalog: bool,
+    },
+    /// Print your catalog file and the folder the models are downloaded to
+    Path,
+}
+
+#[derive(Subcommand)]
 enum ThemeAction {
     /// List the themes (key, name, light or dark, bundled or yours, the mode using it)
     List,
@@ -1631,6 +1667,7 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
 
         // Settings
         Some(Command::Theme { action }) => cmd_theme(&storage, action, json),
+        Some(Command::Voice { action }) => cmd_voice(&storage, action, json),
         Some(Command::Settings { action }) => match action {
             SettingsAction::Get => cmd_settings_get(&storage, json),
             SettingsAction::Set { key, value } => cmd_settings_set(&storage, &key, &value),
@@ -4559,6 +4596,96 @@ fn cmd_import(storage: &Storage, file: &str, all: bool) -> anyhow::Result<()> {
 fn cmd_backup(storage: &Storage) -> anyhow::Result<()> {
     let result = storage.backup_to_git().map_err(|e| anyhow::anyhow!("{}", e))?;
     println!("{}", result);
+    Ok(())
+}
+
+/// `cortx voice models …`: the local voice catalog (`cortx_core::voice`).
+fn cmd_voice(storage: &Storage, action: VoiceAction, json: bool) -> anyhow::Result<()> {
+    use cortx_core::voice;
+    let VoiceAction::Models { action } = action;
+    let app_dir = storage.app_dir();
+    let root = voice::voice_root();
+    let mb = |b: u64| format!("{:.0} MB", b as f64 / 1_048_576.0);
+    match action {
+        VoiceModelsAction::Path => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({ "catalog": voice::user_catalog_path(app_dir), "models": voice::models_dir(&root), "runtime": root.join("runtime") })
+                );
+            } else {
+                println!("catalog: {}", voice::user_catalog_path(app_dir).display());
+                println!("models:  {}", voice::models_dir(&root).display());
+                println!("runtime: {}", root.join("runtime").display());
+            }
+        }
+        VoiceModelsAction::List => {
+            let (models, _components, warnings) = voice::load_catalog(app_dir);
+            let settings = storage.get_settings();
+            let current = settings.terminal.voice_local_model.clone().unwrap_or_default();
+            let rows: Vec<serde_json::Value> = models
+                .iter()
+                .map(|(m, source)| {
+                    let dir = voice::model_dir(&root, &m.id);
+                    let installed = voice::files_present(&dir, &m.files);
+                    serde_json::json!({
+                        "id": m.id, "name": m.name, "engine": m.engine, "source": source,
+                        "installed": installed, "inUse": m.id == current,
+                        "downloadSize": voice::download_size(&m.files), "ramMb": m.ram_mb,
+                        "supported": voice::engine_supported(&m.engine),
+                    })
+                })
+                .collect();
+            if json {
+                println!("{}", serde_json::json!({ "models": rows, "warnings": warnings }));
+                return Ok(());
+            }
+            for (m, source) in &models {
+                let dir = voice::model_dir(&root, &m.id);
+                let state = if voice::files_present(&dir, &m.files) { "installed" } else { "-" };
+                let size = voice::download_size(&m.files).map(mb).unwrap_or_else(|| "?".into());
+                let ram = m.ram_mb.map(|r| format!("{r} MB RAM")).unwrap_or_default();
+                let mark = if m.id == current { "*" } else { " " };
+                let from = match source {
+                    voice::CatalogSource::Builtin => "",
+                    voice::CatalogSource::User => " (yours)",
+                    voice::CatalogSource::Override => " (yours, over the built-in one)",
+                };
+                println!("{mark} {:<28} {:<9} {:<10} {:>9}  {:<14} {}{from}", m.id, m.engine, state, size, ram, m.name);
+            }
+            for w in warnings {
+                eprintln!("warning: {w}");
+            }
+        }
+        VoiceModelsAction::Add { file } => {
+            let text = if file == "-" {
+                let mut s = String::new();
+                std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)?;
+                s
+            } else {
+                std::fs::read_to_string(&file)?
+            };
+            let ids = voice::add_to_user_catalog(app_dir, &text).map_err(|e| anyhow::anyhow!(e))?;
+            if json {
+                println!("{}", serde_json::json!({ "added": ids }));
+            } else {
+                println!("Added to your catalog: {}", ids.join(", "));
+            }
+        }
+        VoiceModelsAction::Remove { id, catalog } => {
+            let files = voice::remove_model_files(&root, &id)?;
+            let entry = catalog && voice::remove_from_user_catalog(app_dir, &id).map_err(|e| anyhow::anyhow!(e))?;
+            if json {
+                println!("{}", serde_json::json!({ "filesRemoved": files, "catalogEntryRemoved": entry }));
+            } else {
+                println!(
+                    "{}{}",
+                    if files { "Files deleted." } else { "No files were downloaded." },
+                    if catalog { if entry { " Taken out of your catalog." } else { " Not in your catalog." } } else { "" }
+                );
+            }
+        }
+    }
     Ok(())
 }
 

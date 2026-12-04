@@ -1,0 +1,90 @@
+name: 'Local voice build'
+
+# Local dictation brings native code CI's Ubuntu job does not build the way
+# releases do: whisper.cpp with Vulkan on Windows and Metal on macOS (Intel
+# cross-built on Apple Silicon), ONNX Runtime's Core ML / DirectML paths. A
+# release finding out it does not build is a release lost, so this builds
+# the app on those platforms, without bundling or publishing anything,
+# whenever that code or its build changes — and on demand.
+on:
+  push:
+    paths:
+      - 'frontend/src-tauri/Cargo.toml'
+      - 'frontend/src-tauri/build.rs'
+      - 'frontend/src-tauri/src/voice_local.rs'
+      - 'frontend/src-tauri/src/voice_download.rs'
+      - 'frontend/Cargo.lock'
+      - '.github/workflows/voice-build.yml'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: voice-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: 'cortx-app (${{ matrix.target }})'
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: 'windows-latest'
+            target: 'x86_64-pc-windows-msvc'
+            ext: '.exe'
+            features: '--features voice-vulkan'
+            osx_arch: ''
+          - platform: 'macos-latest'
+            target: 'aarch64-apple-darwin'
+            ext: ''
+            features: ''
+            osx_arch: 'arm64'
+          - platform: 'macos-latest'
+            target: 'x86_64-apple-darwin'
+            ext: ''
+            features: ''
+            osx_arch: 'x86_64'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same toolchain as release.yml (see the note there).
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.1'
+          targets: ${{ matrix.target }}
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './frontend -> target'
+          key: voice-${{ matrix.target }}
+
+      - name: Install the Vulkan SDK — Windows
+        if: matrix.platform == 'windows-latest'
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
+      # As in ci.yml: `generate_context!` wants the frontend and the sidecars
+      # at compile time; stand-ins are enough to build.
+      - name: Stand in for the build products
+        shell: bash
+        run: |
+          mkdir -p frontend/dist frontend/src-tauri/binaries
+          echo '<!doctype html><title>ci</title>' > frontend/dist/index.html
+          for bin in cortx cortx-mcp cortx-shim; do
+            printf '#!/bin/sh\n' > "frontend/src-tauri/binaries/$bin-${{ matrix.target }}${{ matrix.ext }}"
+          done
+
+      - name: Build
+        working-directory: frontend
+        shell: bash
+        env:
+          GGML_NATIVE: 'OFF'
+          CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
+        run: cargo build -p cortx-app --target ${{ matrix.target }} ${{ matrix.features }}

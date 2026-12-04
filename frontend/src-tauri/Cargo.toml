@@ -42,10 +42,34 @@ window-vibrancy = "0.6"
 # Size, position and maximized state of every window, kept between launches.
 tauri-plugin-window-state = "2"
 
+# Local voice dictation (`src/voice_local.rs`, `src/voice_download.rs`):
+# Parakeet on ONNX Runtime — loaded at run time from a downloaded library
+# (`load-dynamic`: nothing of it in the app) — and Whisper on whisper.cpp,
+# built in. The GPU paths are per platform, below.
+transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp"] }
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["load-dynamic", "std", "ndarray", "api-24"] }
+cpal = "0.16"
+reqwest = { version = "0.13", default-features = false, features = ["stream", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+futures-util = "0.3"
+sha2 = "0.10"
+flate2 = "1"
+sysinfo = "0.32"
+regex = "1"
+
+[features]
+# Whisper on the GPU through Vulkan (Windows): needs the Vulkan SDK to
+# build, so the release workflow turns it on where it installs the SDK.
+voice-vulkan = ["transcribe-rs/whisper-vulkan"]
+
 # Experimental voice dictation, built-in mode (`src/voice.rs`): macOS sends
-# AppKit's `startDictation:`; Windows opens its voice typing (Win+H).
+# AppKit's `startDictation:`; Windows opens its voice typing (Win+H). Local
+# dictation's GPU paths: Core ML (Parakeet) and Metal (Whisper) on macOS,
+# DirectML (Parakeet) on Windows.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-coreml", "whisper-metal"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-directml"] }

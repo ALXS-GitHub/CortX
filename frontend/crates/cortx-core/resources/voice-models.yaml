@@ -1,0 +1,154 @@
+# CortX's built-in catalog of local voice models (Settings > Agents > Voice,
+# the Local dictation mode). `cortx docs` describes the format.
+#
+# Yours goes in <CortX data>/voice/models.yaml (`cortx voice models path`), with
+# the same format: an entry with the id of one below replaces it, a new id adds
+# a model. Sizes are the files' own, in bytes; sha256 is checked after each
+# download. `ram_mb` is what the model takes in memory once loaded, measured
+# with CortX on a CPU (a GPU moves part of it to video memory). `wer` (words
+# wrong, %) and `speed` (× real time, on an Apple M4) are indicative figures
+# published by Superwhisper, for comparing the models with each other.
+
+models:
+  - id: parakeet-v3
+    name: Parakeet V3
+    engine: parakeet
+    quantization: int8
+    description: NVIDIA's Parakeet TDT 0.6B v3. Fast, with punctuation; can stumble on a single word.
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    ram_mb: 700
+    wer: 10.7
+    speed: 118
+    recommended: true
+    files:
+      - path: encoder-model.int8.onnx
+        url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/encoder-model.int8.onnx
+        size: 652183999
+        sha256: 6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09
+      - path: decoder_joint-model.int8.onnx
+        url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/decoder_joint-model.int8.onnx
+        size: 18202004
+        sha256: eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70
+      - path: nemo128.onnx
+        url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/nemo128.onnx
+        size: 139764
+        sha256: a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f
+      - path: vocab.txt
+        url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/vocab.txt
+        size: 93939
+
+  - id: whisper-large-v3-turbo
+    name: Whisper Large v3 Turbo
+    engine: whisper
+    description: OpenAI's Whisper, the turbo large model. The best punctuation, and your vocabulary as a hint; much faster with a GPU.
+    languages: [multilingual]
+    ram_mb: 1700
+    wer: 10.9
+    speed: 9
+    recommended: true
+    files:
+      - path: ggml-large-v3-turbo.bin
+        url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
+        size: 1624555275
+        sha256: 1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69
+
+  - id: whisper-large-v3-turbo-q5
+    name: Whisper Large v3 Turbo (compact)
+    engine: whisper
+    quantization: q5_0
+    description: The same model, quantized to a third of its size, at a small cost in accuracy.
+    languages: [multilingual]
+    ram_mb: 600
+    files:
+      - path: ggml-large-v3-turbo-q5_0.bin
+        url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin
+        size: 574041195
+        sha256: 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
+
+  - id: whisper-medium
+    name: Whisper Medium
+    engine: whisper
+    description: Older and slower than Turbo, for no better accuracy; kept for comparison.
+    languages: [multilingual]
+    ram_mb: 2100
+    wer: 15.8
+    speed: 11
+    files:
+      - path: ggml-medium.bin
+        url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium.bin
+        size: 1533763059
+        sha256: 6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208
+
+  - id: whisper-small
+    name: Whisper Small
+    engine: whisper
+    description: A middle ground in size and accuracy.
+    languages: [multilingual]
+    ram_mb: 850
+    wer: 15.6
+    speed: 30
+    files:
+      - path: ggml-small.bin
+        url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin
+        size: 487601967
+        sha256: 1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b
+
+  - id: whisper-base
+    name: Whisper Base
+    engine: whisper
+    description: Small and quick, to try the Local mode; makes more mistakes.
+    languages: [multilingual]
+    ram_mb: 390
+    files:
+      - path: ggml-base.bin
+        url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin
+        size: 147951465
+        sha256: 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
+
+# What some engines need besides the model's own files, per platform
+# (<os>-<arch>, as Rust names them). `entry`: the file inside a zip archive
+# (a NuGet package), read from it without downloading the rest.
+components:
+  - id: onnxruntime-1.24.4
+    name: ONNX Runtime 1.24.4
+    description: Microsoft's runtime for the ONNX models (Parakeet). On Windows with DirectML (any DirectX 12 GPU), on macOS with Core ML.
+    engines: [parakeet]
+    platforms:
+      windows-x86_64:
+        - path: onnxruntime.dll
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg
+          entry: runtimes/win-x64/native/onnxruntime.dll
+          size: 17328152
+          sha256: e7eedec6a6f26dc39dc948276a75ef6d2bee3fff944d874ceed0bbd3b97bff40
+        - path: DirectML.dll
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg
+          entry: bin/x64-win/DirectML.dll
+          size: 18527776
+          sha256: 9c9e6d822561c6c41b90e6994b3e8857cf1d66dbfb1e0c4c799c7c89b4e92da1
+      windows-aarch64:
+        - path: onnxruntime.dll
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.24.4/microsoft.ml.onnxruntime.directml.1.24.4.nupkg
+          entry: runtimes/win-arm64/native/onnxruntime.dll
+          size: 17546784
+          sha256: 939fa0be435d253eadd9e394ee94ad6b6ac1878c83b64118bb4bda669eb0e28c
+        - path: DirectML.dll
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ai.directml/1.15.4/microsoft.ai.directml.1.15.4.nupkg
+          entry: bin/arm64-win/DirectML.dll
+      macos-aarch64:
+        - path: libonnxruntime.dylib
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.24.4/microsoft.ml.onnxruntime.1.24.4.nupkg
+          entry: runtimes/osx-arm64/native/libonnxruntime.dylib
+          size: 35451632
+          sha256: 0db33e160224e480c17932799d1dfaea59853b8e722b57bf61932c87e03586f0
+      linux-x86_64:
+        - path: libonnxruntime.so
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.24.4/microsoft.ml.onnxruntime.1.24.4.nupkg
+          entry: runtimes/linux-x64/native/libonnxruntime.so
+          size: 22159232
+          sha256: d132535d051344ff5c64c9c200004150559049a81ed330eb4422c1962fb6b7e4
+      linux-aarch64:
+        - path: libonnxruntime.so
+          url: https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/1.24.4/microsoft.ml.onnxruntime.1.24.4.nupkg
+          entry: runtimes/linux-arm64/native/libonnxruntime.so
+          size: 18625376
+          sha256: 52b2a0e75e79468404284fec38ad5ee1a7a996232274f5e1b84f3e793fb07554

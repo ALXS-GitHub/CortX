@@ -83,14 +83,19 @@ jobs:
             target: 'aarch64-apple-darwin'
             sidecar_ext: ''
             args: '--target aarch64-apple-darwin'
+            osx_arch: 'arm64'
           - platform: 'macos-latest'  # Intel
             target: 'x86_64-apple-darwin'
             sidecar_ext: ''
             args: '--target x86_64-apple-darwin'
+            osx_arch: 'x86_64'
+          # `voice-vulkan`: Whisper (local dictation) on the GPU through
+          # Vulkan, which needs the Vulkan SDK to build (installed below).
           - platform: 'windows-latest'
             target: 'x86_64-pc-windows-msvc'
             sidecar_ext: '.exe'
-            args: ''
+            args: '--features voice-vulkan'
+            osx_arch: ''
 
     runs-on: ${{ matrix.platform }}
 
@@ -158,9 +163,24 @@ jobs:
           Copy-Item "target/release/cortx-mcp.exe" "src-tauri/binaries/cortx-mcp-${{ matrix.target }}.exe"
           Copy-Item "target/release/cortx-shim.exe" "src-tauri/binaries/cortx-shim-${{ matrix.target }}.exe"
 
+      # Whisper on Vulkan (`voice-vulkan`): whisper.cpp builds its Vulkan
+      # backend against the SDK (headers, loader library, shader compiler).
+      - name: Install the Vulkan SDK — Windows
+        if: matrix.platform == 'windows-latest'
+        uses: humbletim/install-vulkan-sdk@v1.2
+        with:
+          version: 1.4.309.0
+          cache: true
+
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
+          # whisper.cpp (local dictation) would otherwise build for the
+          # runner's own processor (`-march=native`): an app that crashes on
+          # an older one. Off, it builds for the common instruction sets.
+          GGML_NATIVE: 'OFF'
+          # The macOS slice whisper.cpp's CMake builds (Intel is built on Apple Silicon).
+          CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

@@ -698,6 +698,22 @@ pub struct TerminalConfig {
     /// Read each answer aloud as its turn ends. None = off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_output_auto: Option<bool>,
+    /// Local dictation (`voice_input: local`): the model used, by its id in
+    /// the voice catalog (`voice.rs`). None = none chosen yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_local_model: Option<String>,
+    /// Where the local model runs: `auto` (None: the GPU when there is one,
+    /// else the CPU), `gpu` or `cpu`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_local_processor: Option<String>,
+    /// Minutes without dictation before the model leaves memory. None = 10,
+    /// 0 = kept until CortX quits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_local_unload_minutes: Option<u32>,
+    /// Words to put right after a local dictation (`cortex` → `CortX`); the
+    /// right-hand words are also given to Whisper as vocabulary.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_local_replacements: Option<Vec<VoiceReplacement>>,
     /// Font of every terminal (dock and window). None = bundled default stack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
@@ -1183,6 +1199,15 @@ pub enum MacOptionAsMeta {
     /// `macOptionIsMeta: true` — every ⌥ chord becomes `ESC` + key. Meta
     /// everywhere, at the price of the ⌥ layer of the keyboard.
     Always,
+}
+
+/// A word to put right after a local dictation, and the vocabulary given to Whisper.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VoiceReplacement {
+    /// What the model writes (any case, whole words).
+    pub from: String,
+    /// What it becomes.
+    pub to: String,
 }
 
 /// How a pane draws its command blocks (CORT-57).
@@ -1674,6 +1699,10 @@ impl Default for TerminalConfig {
             voice_output_voice: None,
             voice_output_rate: None,
             voice_output_auto: None,
+            voice_local_model: None,
+            voice_local_processor: None,
+            voice_local_unload_minutes: None,
+            voice_local_replacements: None,
             font_family: None,
             font_size: None,
             window_zoom: 0,

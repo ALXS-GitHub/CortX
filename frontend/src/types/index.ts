@@ -262,7 +262,7 @@ export interface TerminalConfig {
   /** GUI mode: suggest the next prompt after each turn (default on). */
   agentGuiPromptSuggestions?: boolean;
   /** Experimental: dictation in the agent composer (`off` default, `web`, `native`). */
-  voiceInput?: 'off' | 'web' | 'native';
+  voiceInput?: 'off' | 'web' | 'native' | 'local';
   /** Dictation and reading language: `fr-FR` (default) or `en-US`. */
   voiceLanguage?: string;
   /** Experimental: reading answers aloud (`off` default, `system` voices). */
@@ -273,6 +273,14 @@ export interface TerminalConfig {
   voiceOutputRate?: number;
   /** Read each answer aloud as its turn ends. Default off. */
   voiceOutputAuto?: boolean;
+  /** Local dictation: the model used (its id in the voice catalog). */
+  voiceLocalModel?: string;
+  /** Where the local model runs: `auto` (default), `gpu` or `cpu`. */
+  voiceLocalProcessor?: 'auto' | 'gpu' | 'cpu';
+  /** Minutes without dictation before the model leaves memory (default 10, 0 = never). */
+  voiceLocalUnloadMinutes?: number;
+  /** Words put right after a local dictation; the right-hand ones are Whisper's vocabulary. */
+  voiceLocalReplacements?: { from: string; to: string }[];
   /** Typed in the terminal "New agent" opens. Default `claude`. */
   agentLaunchCommand?: string;
   /** Ask before closing a terminal — or quitting CortX — while a command is

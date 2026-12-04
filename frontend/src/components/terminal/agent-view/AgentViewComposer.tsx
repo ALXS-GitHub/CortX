@@ -3,6 +3,7 @@ import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Mic, Paperclip, Squ
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
+import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
 import { freshWords, joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
 import { textEdit } from './fieldEdit';
@@ -613,7 +614,32 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     spoken.current = { region: { start: caret, length: 0 }, done: '', caret, heard: cur.heard, stale: cur.heard };
   };
   const [listening, setListening] = useState(false);
-  useEffect(() => () => dictation.current?.stop(), []);
+  // Local mode: listening is over, the model is writing it out.
+  const [transcribing, setTranscribing] = useState(false);
+  // Local mode: how loud the microphone is, for the button's ring.
+  const [micLevel, setMicLevel] = useState(0);
+  useEffect(() => {
+    if (!listening || transcribing || voiceMode !== 'local') return;
+    let off: (() => void) | undefined;
+    let alive = true;
+    void listen<number>('voice-local-level', (e) => setMicLevel(Math.min(1, e.payload * 6))).then((u) => {
+      if (alive) off = u;
+      else u();
+    });
+    return () => {
+      alive = false;
+      off?.();
+      setMicLevel(0);
+    };
+  }, [listening, transcribing, voiceMode]);
+  useEffect(
+    () => () => {
+      const d = dictation.current;
+      if (d?.cancel) d.cancel();
+      else d?.stop();
+    },
+    []
+  );
   const writeSpoken = (words: string) => {
     const field = fieldRef.current;
     if (!field) return;
@@ -650,9 +676,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           spoken.current.done = joinSpoken(spoken.current.done, words);
           writeSpoken(spoken.current.done);
         },
+        onTranscribing: () => setTranscribing(true),
         onEnd: (error) => {
           dictation.current = null;
           setListening(false);
+          setTranscribing(false);
           // A phrase still being heard when it stopped: keep only what was finished.
           writeSpoken(spoken.current.done);
           if (error) toast.error('Dictation stopped', { description: error });
@@ -911,12 +939,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           <button
             type="button"
             onClick={() => void toggleDictation()}
-            disabled={locked}
+            disabled={locked || transcribing}
             className={cn(
               'grid size-7 place-items-center rounded-sm transition-colors disabled:opacity-50',
               listening ? 'bg-st-blocked/15 text-st-blocked' : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground'
             )}
-            title={listening ? 'Stop dictating' : 'Dictate (experimental)'}
+            style={micLevel > 0 ? { boxShadow: `0 0 0 ${Math.round(1 + micLevel * 4)}px color-mix(in srgb, var(--st-blocked, #e5484d) 35%, transparent)` } : undefined}
+            title={transcribing ? 'Writing it out…' : listening ? 'Stop dictating' : 'Dictate (experimental)'}
             aria-label={listening ? 'Stop dictating' : 'Dictate'}
             aria-pressed={listening}
           >
@@ -924,7 +953,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           </button>
         )}
         <div className="min-w-0 flex-1 truncate text-xs text-faint">
-          {listening ? <span className="italic">Listening… (the microphone again to stop)</span> : status}
+          {transcribing ? (
+            <span className="italic">Writing out what you said…</span>
+          ) : listening ? (
+            <span className="italic">Listening… (the microphone again to stop)</span>
+          ) : (
+            status
+          )}
         </div>
         {showStop ? (
           <button

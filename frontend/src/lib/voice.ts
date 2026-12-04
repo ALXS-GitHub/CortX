@@ -10,6 +10,9 @@
  *   works at all; not on Linux. Text comes back here, partial then final.
  * - `native`: the system's own dictation, typing into the focused field —
  *   macOS dictation, or Windows voice typing (Win+H) — `src-tauri/src/voice.rs`.
+ * - `local`: a model downloaded to this machine (Parakeet, Whisper…) —
+ *   `src-tauri/src/voice_local.rs`. The microphone is read while the button
+ *   is on; the text comes when it is turned off.
  *
  * **Reading answers aloud**: the webview's `speechSynthesis`, i.e. the
  * system's voices (on macOS and Windows alike) — free, offline, no model.
@@ -19,7 +22,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
 import { speakableText } from './speakable';
 
-export type VoiceInputMode = 'off' | 'web' | 'native';
+export type VoiceInputMode = 'off' | 'web' | 'native' | 'local';
 export type NativeVoiceKind = 'system-dictation' | 'voice-typing' | 'none';
 
 /** The dictation languages offered (one at a time: a recogniser listens for one). */
@@ -67,12 +70,16 @@ export interface DictationHandlers {
   onFinal: (text: string) => void;
   /** Listening ended; `error` says why when it was not you. */
   onEnd: (error?: string) => void;
+  /** Local mode: listening stopped, the text is being worked out. */
+  onTranscribing?: () => void;
 }
 
 /** A running dictation: `stop()` ends it. `typesItself`: the system types into the field (macOS). */
 export interface Dictation {
   stop: () => void;
   typesItself: boolean;
+  /** Drop what was heard (the composer goes away). */
+  cancel?: () => void;
 }
 
 const WEB_ERRORS: Record<string, string> = {
@@ -123,6 +130,29 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
       return { stop: () => {}, typesItself: true };
     }
     throw new Error('No built-in dictation on this system: try the web mode.');
+  }
+  if (mode === 'local') {
+    await invoke('voice_local_start');
+    let done = false;
+    return {
+      typesItself: false,
+      stop: () => {
+        if (done) return;
+        done = true;
+        h.onTranscribing?.();
+        invoke<string>('voice_local_stop')
+          .then((text) => {
+            if (text.trim()) h.onFinal(text.trim());
+            h.onEnd();
+          })
+          .catch((e) => h.onEnd(String(e)));
+      },
+      cancel: () => {
+        if (done) return;
+        done = true;
+        void invoke('voice_local_cancel').catch(() => {});
+      },
+    };
   }
   throw new Error('Dictation is off (Settings > Agents > Voice).');
 }
