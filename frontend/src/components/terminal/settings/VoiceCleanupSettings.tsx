@@ -1,6 +1,6 @@
 /**
  * Settings > Agents > Voice: **Tidy up with Claude** (`src-tauri/src/voice_cleanup.rs`).
- * Once a dictation is over (Web or Local mode), Claude — Haiku by default,
+ * Once a dictation is over (any mode but Built-in), Claude — Haiku by default,
  * through your Claude Code — puts its punctuation, misheard words,
  * hesitations and self-corrections right, with instructions you can change
  * and the context you choose (project, branch, file names, your words).
@@ -28,7 +28,7 @@ const MODELS = [
   { value: 'sonnet', label: 'Sonnet' },
 ];
 
-export function VoiceCleanupSettings() {
+export function VoiceCleanupSettings({ offline }: { offline: boolean }) {
   const { terminal, patch } = useTerminalSettings();
   const on = terminal?.voiceCleanup === true;
   const [defaults, setDefaults] = useState<{ instructions: string; model: string } | null>(null);
@@ -96,6 +96,17 @@ export function VoiceCleanupSettings() {
               }}
             />
           </SettingField>
+          {offline && (
+            <SwitchField
+              k="voiceCleanupPreview"
+              id="voice-cleanup-preview"
+              label="Give Claude the preview"
+              hint="The words the preview heard that the offline model wrote differently go along, marked as a rougher, faster recognizer's — not the text: Claude uses one only where the model seems to have misheard a name or a term. Off, Claude gets the model's text alone."
+              checked={terminal?.voiceCleanupPreview !== false}
+              onChange={(v) => patch({ voiceCleanupPreview: v ? undefined : false })}
+              indent
+            />
+          )}
           <SettingField
             k="voiceContext"
             label="Context given"

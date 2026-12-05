@@ -32,7 +32,11 @@ use transcribe_rs::SpeechModel;
 #[derive(Default)]
 pub struct VoiceLocal {
     downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// The offline model in memory (Parakeet, Whisper, Voxtral Mini).
     engine: Arc<Mutex<Option<Loaded>>>,
+    /// The realtime model in memory (Nemotron, Voxtral Realtime): realtime
+    /// dictation's, or offline dictation's preview — both can be loaded.
+    realtime: Arc<Mutex<Option<Loaded>>>,
     /// One load at a time.
     loading: Arc<tokio::sync::Mutex<()>>,
     recorder: Mutex<Option<Recorder>>,
@@ -318,8 +322,8 @@ pub fn voice_local_downloads(voice_state: State<'_, VoiceLocal>) -> Vec<String> 
 /// Delete a model's files (unloading it first).
 #[tauri::command]
 pub fn voice_local_remove(app: AppHandle, voice_state: State<'_, VoiceLocal>, id: String) -> Result<(), String> {
-    {
-        let mut engine = voice_state.engine.lock().unwrap();
+    for slot in [&voice_state.engine, &voice_state.realtime] {
+        let mut engine = slot.lock().unwrap();
         if engine.as_ref().is_some_and(|l| l.id == id) {
             *engine = None;
             let _ = app.emit("voice-local-model", ());
@@ -526,11 +530,25 @@ fn load_model(req: &LoadRequest) -> Result<(Model, String), String> {
     }
 }
 
-/// The model the settings choose, ready to load (or why not).
-fn load_request(app_dir: &Path, settings: &cortx_core::models::AppSettings) -> Result<LoadRequest, String> {
-    let id = settings.terminal.voice_local_model.clone().filter(|s| !s.is_empty()).ok_or("Choose a model in Settings > Agents > Voice.")?;
+/// The model the settings choose for realtime or offline dictation: theirs,
+/// else the older single choice when it is of that kind.
+fn chosen_model(settings: &cortx_core::models::AppSettings, models: &[VoiceModel], realtime: bool) -> Option<String> {
+    let t = &settings.terminal;
+    let own = if realtime { t.voice_realtime_model.clone() } else { t.voice_offline_model.clone() };
+    own.filter(|s| !s.is_empty())
+        .or_else(|| t.voice_local_model.clone().filter(|id| models.iter().any(|m| &m.id == id && voice::model_realtime(m) == realtime)))
+}
+
+/// The realtime or offline model the settings choose, ready to load (or why not).
+fn load_request_for(app_dir: &Path, settings: &cortx_core::models::AppSettings, realtime: bool) -> Result<LoadRequest, String> {
     let (models, components, _) = catalog(app_dir);
-    let model = models.into_iter().map(|(m, _)| m).find(|m| m.id == id).ok_or_else(|| format!("The model '{id}' is not in the catalog any more."))?;
+    let models: Vec<VoiceModel> = models.into_iter().map(|(m, _)| m).collect();
+    let id = chosen_model(settings, &models, realtime).ok_or(if realtime {
+        "Choose a realtime model in Settings > Agents > Voice."
+    } else {
+        "Choose an offline model in Settings > Agents > Voice."
+    })?;
+    let model = models.into_iter().find(|m| m.id == id).ok_or_else(|| format!("The model '{id}' is not in the catalog any more."))?;
     let root = voice::voice_root();
     let model_dir = voice::model_dir(&root, &model.id);
     if !voice::files_present(&model_dir, &model.files) {
@@ -549,14 +567,16 @@ fn load_request(app_dir: &Path, settings: &cortx_core::models::AppSettings) -> R
 /// processor setting changed).
 async fn ensure_loaded(app: &AppHandle, vs: &VoiceLocal, req: LoadRequest) -> Result<(), String> {
     let _one = vs.loading.lock().await;
+    // A realtime model in its own slot: offline dictation can have both.
+    let slot = if voice::model_realtime(&req.model) { &vs.realtime } else { &vs.engine };
     {
-        let engine = vs.engine.lock().unwrap();
+        let engine = slot.lock().unwrap();
         if engine.as_ref().is_some_and(|l| l.id == req.model.id && l.processor == req.processor) {
             return Ok(());
         }
     }
-    *vs.engine.lock().unwrap() = None;
-    let engine = vs.engine.clone();
+    *slot.lock().unwrap() = None;
+    let engine = slot.clone();
     let id = req.model.id.clone();
     let processor = req.processor.clone();
     let (model, device, ram_mb) = tauri::async_runtime::spawn_blocking(move || {
@@ -585,15 +605,16 @@ pub struct LoadedView {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StatusView {
-    loaded: Option<LoadedView>,
+    /// The models in memory (an offline one and a realtime one can be).
+    loaded: Vec<LoadedView>,
     recording: bool,
 }
 
 #[tauri::command]
 pub fn voice_local_status(voice_state: State<'_, VoiceLocal>) -> StatusView {
-    let engine = voice_state.engine.lock().unwrap();
+    let view = |slot: &Mutex<Option<Loaded>>| slot.lock().unwrap().as_ref().map(|l| LoadedView { id: l.id.clone(), device: l.device.clone(), ram_mb: l.ram_mb });
     StatusView {
-        loaded: engine.as_ref().map(|l| LoadedView { id: l.id.clone(), device: l.device.clone(), ram_mb: l.ram_mb }),
+        loaded: [view(&voice_state.engine), view(&voice_state.realtime)].into_iter().flatten().collect(),
         recording: voice_state.recorder.lock().unwrap().is_some(),
     }
 }
@@ -601,13 +622,24 @@ pub fn voice_local_status(voice_state: State<'_, VoiceLocal>) -> StatusView {
 /// Load the chosen model now (Settings: "Load"), rather than at the first dictation.
 #[tauri::command]
 pub async fn voice_local_load(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<(), String> {
-    let req = load_request(state.storage.app_dir(), &state.storage.get_settings())?;
-    ensure_loaded(&app, &voice_state, req).await
+    let settings = state.storage.get_settings();
+    let app_dir = state.storage.app_dir();
+    if dictation_mode(app_dir, &settings) == "realtime" {
+        return ensure_loaded(&app, &voice_state, load_request_for(app_dir, &settings, true)?).await;
+    }
+    ensure_loaded(&app, &voice_state, load_request_for(app_dir, &settings, false)?).await?;
+    if settings.terminal.voice_preview.as_deref() == Some("local") {
+        if let Ok(req) = load_request_for(app_dir, &settings, true) {
+            ensure_loaded(&app, &voice_state, req).await?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
 pub fn voice_local_unload(app: AppHandle, voice_state: State<'_, VoiceLocal>) {
     *voice_state.engine.lock().unwrap() = None;
+    *voice_state.realtime.lock().unwrap() = None;
     let _ = app.emit("voice-local-model", ());
 }
 
@@ -623,9 +655,10 @@ pub fn spawn_idle_unloader(app: AppHandle) {
             }
             let idle = vs.last_used.lock().unwrap().is_some_and(|t| t.elapsed() >= Duration::from_secs(minutes as u64 * 60));
             if idle && vs.loading.try_lock().is_ok() {
-                let mut engine = vs.engine.lock().unwrap();
-                if engine.is_some() {
+                let (mut engine, mut realtime) = (vs.engine.lock().unwrap(), vs.realtime.lock().unwrap());
+                if engine.is_some() || realtime.is_some() {
                     *engine = None;
+                    *realtime = None;
                     *vs.last_used.lock().unwrap() = None;
                     let _ = app.emit("voice-local-model", ());
                 }
@@ -643,20 +676,9 @@ struct Recorder {
     samples: Arc<Mutex<Vec<f32>>>,
     rate: u32,
     thread: std::thread::JoinHandle<()>,
-    /// Live transcription: where the phrase being heard starts (an index in
-    /// `samples`; what is before it is written already), its stop flag, its task.
-    committed: Arc<Mutex<usize>>,
-    /// Where the text being dictated at the caret starts (an index in
-    /// `samples`): turning the microphone off writes it all out again, from
-    /// there, in one pass; moving the caret starts a new one (`voice_local_mark`).
-    segment: usize,
-    /// Set by `voice_local_mark`: live text starts its text over from there.
-    marked: Arc<AtomicBool>,
-    live_stop: Arc<AtomicBool>,
-    /// Live text's task: the text once the microphone is off — a realtime
-    /// model's, or what live text wrote word by word (`None`: live text off,
-    /// written out by the stop).
-    live: Option<tauri::async_runtime::JoinHandle<Option<String>>>,
+    shared: Arc<Shared>,
+    /// The dictation's tasks: the realtime model's (its text), the background passes, the preview.
+    tasks: Vec<tauri::async_runtime::JoinHandle<Option<String>>>,
 }
 
 /// At most this much audio is kept (10 min at 48 kHz): past it, the rest is dropped.
@@ -739,11 +761,8 @@ fn start_recorder(app: AppHandle) -> Result<Recorder, String> {
         samples,
         rate,
         thread,
-        committed: Arc::new(Mutex::new(0)),
-        segment: 0,
-        marked: Arc::new(AtomicBool::new(false)),
-        live_stop: Arc::new(AtomicBool::new(false)),
-        live: None,
+        shared: Arc::new(Shared::default()),
+        tasks: Vec::new(),
     })
 }
 
@@ -881,98 +900,18 @@ fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dict
 }
 
 // ---------------------------------------------------------------------------
-// Live text
+// Two ways of dictating
 //
-// Parakeet and Whisper are not streaming models: they write out a recording
-// once it is whole. Live text runs them again and again on what is being
-// said, and keeps of each pass only what can be trusted:
-//
-// - a word is written for good once two passes in a row agree on it (and it
-//   is not at the very end of what was heard, where a word may still be
-//   being said) — a model writing out a word cut in the middle makes up
-//   syllables, which the next pass, hearing more, does not repeat;
-// - what is written is cut off the audio between two words (their times come
-//   with them), so a pass stays short; the next pass still hears a second of
-//   it before, so the first new word is not cut either, and keeps its case;
-// - a word heard where the microphone only had silence or room noise is
-//   dropped (a model asked to write something out of noise says "No." or
-//   "Yeah.").
+// - Local realtime: a realtime model (built for streaming) is fed the audio a
+//   tenth of a second at a time and writes out the words as it hears them,
+//   about half a second behind; its text is the text.
+// - Local offline: an offline model writes out the recording once it is
+//   whole — what it is made for, and where it does best. While you speak, a
+//   preview shows (the window's speech recognition, in the frontend, or the
+//   realtime model here), replaced by the model's text in the end. At each
+//   long pause, the phrase before it can be written out already (background
+//   passes), so that little is left when the microphone stops.
 // ---------------------------------------------------------------------------
-
-/// A word and where it was heard, in seconds from the start of the audio.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct Word {
-    pub text: String,
-    pub start: f32,
-    pub end: f32,
-}
-
-fn norm(w: &str) -> String {
-    w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()
-}
-
-fn join_words(words: &[Word]) -> String {
-    words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ")
-}
-
-/// Whisper times its segments, not its words: each word gets its share of
-/// the segment, by its length.
-fn segment_words(text: &str, start: f32, end: f32) -> Vec<Word> {
-    let parts: Vec<&str> = text.split_whitespace().collect();
-    let total: usize = parts.iter().map(|p| p.chars().count() + 1).sum();
-    let span = (end - start).max(0.0);
-    let mut at = 0usize;
-    parts
-        .iter()
-        .map(|p| {
-            let n = p.chars().count() + 1;
-            let w = Word { text: (*p).to_string(), start: start + span * at as f32 / total as f32, end: start + span * (at + n) as f32 / total as f32 };
-            at += n;
-            w
-        })
-        .collect()
-}
-
-/// One pass of the loaded model over 16 kHz audio, as timed words; and
-/// whether each word has its own time (Parakeet), or a share of its segment's (Whisper).
-fn transcribe_words(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &DictationSettings) -> Result<(Vec<Word>, bool), String> {
-    let mut engine = engine.lock().unwrap();
-    let loaded = engine.as_mut().ok_or("The model is not loaded.")?;
-    match &mut loaded.model {
-        Model::Parakeet(m) => {
-            let params = transcribe_rs::onnx::parakeet::ParakeetParams {
-                timestamp_granularity: Some(transcribe_rs::onnx::parakeet::TimestampGranularity::Word),
-                ..Default::default()
-            };
-            let r = m.transcribe_with(audio16, &params).map_err(|e| e.to_string())?;
-            let words = r
-                .segments
-                .unwrap_or_default()
-                .into_iter()
-                .filter(|s| !s.text.trim().is_empty())
-                .map(|s| Word { text: s.text.trim().to_string(), start: s.start.max(0.0), end: s.end.max(s.start) })
-                .collect();
-            Ok((words, true))
-        }
-        Model::Nemotron(m) => {
-            // Realtime models have their own loop; a whole pass, as one segment.
-            let text = nemotron_whole(m, audio16, &d.locale)?;
-            Ok((segment_words(&text, 0.0, audio16.len() as f32 / 16_000.0), false))
-        }
-        Model::Ggml(session) => {
-            let r = ggml_run(session, audio16, d)?;
-            if !r.words.is_empty() {
-                let words = r.words.iter().filter(|w| !w.text.trim().is_empty()).map(|w| Word { text: w.text.trim().to_string(), start: w.t0_ms as f32 / 1000.0, end: w.t1_ms as f32 / 1000.0 }).collect();
-                return Ok((words, true));
-            }
-            if r.segments.iter().any(|s| s.t1_ms > 0) {
-                return Ok((r.segments.iter().flat_map(|s| segment_words(&s.text, s.t0_ms as f32 / 1000.0, s.t1_ms as f32 / 1000.0)).collect(), false));
-            }
-            // No times at all (Voxtral Mini): the text shared out over the audio.
-            Ok((segment_words(&r.text, 0.0, audio16.len() as f32 / 16_000.0), false))
-        }
-    }
-}
 
 /// The GPU path this build has for the GGML models: Vulkan (Windows, with
 /// `voice-vulkan`), Metal (Apple Silicon); none elsewhere.
@@ -1005,7 +944,7 @@ fn ggml_options(session: &transcribe_cpp::Session, d: &DictationSettings, words:
 
 /// One pass of a GGML model; without the language hint if the model refuses it.
 fn ggml_run(session: &mut transcribe_cpp::Session, audio16: &[f32], d: &DictationSettings) -> Result<transcribe_cpp::Transcript, String> {
-    let options = ggml_options(session, d, true);
+    let options = ggml_options(session, d, false);
     match session.run(audio16, &options) {
         Ok(r) => Ok(r),
         Err(e) if options.language.is_some() => {
@@ -1038,105 +977,6 @@ fn speech_threshold(floor: f32) -> f32 {
     (floor * 4.0).max(0.002)
 }
 
-/// Whether something louder than the microphone's quiet was heard around a
-/// word from `start` to `end` (seconds): a little after too, as models time words early.
-fn heard(levels: &[f32], threshold: f32, start: f32, end: f32) -> bool {
-    let a = (((start - 0.1).max(0.0)) * 50.0) as usize;
-    let b = (((end + 0.45) * 50.0).ceil() as usize).min(levels.len());
-    a < b && levels[a..b].iter().any(|&l| l > threshold)
-}
-
-/// Made-up syllables ("higg higgig higbill hig…": three words in a row
-/// sharing their first three letters, not all the same), or a script the
-/// rest is not in: what is from there on is not taken. A word said over and
-/// over ("ok ok ok ok ok") is kept twice.
-pub(crate) fn sane_words(words: Vec<Word>) -> Vec<Word> {
-    let latin = |w: &str| w.chars().filter(|c| c.is_alphabetic()).all(|c| (c as u32) < 0x250);
-    let keys: Vec<String> = words.iter().map(|w| norm(&w.text)).collect();
-    let mut end = words.len();
-    for i in 0..words.len() {
-        if !latin(&words[i].text) {
-            end = i;
-            break;
-        }
-        if i + 2 < words.len() {
-            let k: Vec<String> = keys[i..i + 3].iter().map(|k| k.chars().take(3).collect()).collect();
-            let same_start = k[0].chars().count() == 3 && k[0] == k[1] && k[1] == k[2];
-            let all_same = keys[i] == keys[i + 1] && keys[i + 1] == keys[i + 2];
-            if same_start && !all_same {
-                end = i;
-                break;
-            }
-        }
-    }
-    let mut out: Vec<Word> = Vec::with_capacity(end);
-    for (i, w) in words.into_iter().take(end).enumerate() {
-        let n = out.len();
-        if n >= 2 && keys[i] == norm(&out[n - 1].text) && keys[i] == norm(&out[n - 2].text) {
-            continue;
-        }
-        out.push(w);
-    }
-    out
-}
-
-/// Parakeet v3 finds the language itself, and over a few seconds may take
-/// French for English ("l'utilisation of the system"): a pass with words only
-/// the other language has, more than one, is not used.
-pub(crate) fn wrong_language(words: &[Word], language: &str) -> bool {
-    const EN: &[&str] = &["the", "of", "and", "is", "to", "you", "that", "with", "this", "it's", "are", "was", "what"];
-    const FR: &[&str] = &["le", "la", "les", "des", "est", "et", "une", "pour", "dans", "que", "qui", "pas", "je", "c'est"];
-    let other: &[&str] = match language {
-        "fr" => EN,
-        "en" => FR,
-        _ => return false,
-    };
-    words.iter().filter(|w| other.contains(&norm(&w.text).as_str())).count() >= 2
-}
-
-/// The longest stretch written out in one pass: past it, a model does worse
-/// (Parakeet drifts into another language and drops the end).
-const MAX_PASS_S: f32 = 20.0;
-
-/// A whole recording written out in passes of `MAX_PASS_S` at most, cut
-/// where it is quietest between 12 s and 20 s into each.
-fn transcribe_long(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &DictationSettings) -> Result<String, String> {
-    let levels = frame_levels(audio16);
-    let total = audio16.len() as f32 / 16_000.0;
-    let (mut start, mut parts) = (0.0f32, Vec::new());
-    while total - start > MAX_PASS_S {
-        let cut = quietest(&levels, start + 12.0, start + MAX_PASS_S).max(start + 1.0);
-        parts.push(transcribe_blocking(engine, &audio16[(start * 16_000.0) as usize..(cut * 16_000.0) as usize], d)?);
-        start = cut;
-    }
-    parts.push(transcribe_blocking(engine, &audio16[((start * 16_000.0) as usize).min(audio16.len())..], d)?);
-    Ok(tidy(&parts.join(" ")))
-}
-
-/// How long the end of what was heard is left alone: a word there may still be being said.
-const EDGE_S: f32 = 0.5;
-/// A pause this long after the last word: everything heard is written.
-const PAUSE_S: f32 = 0.6;
-/// How much of what is written the next pass hears again, before the new part.
-const CONTEXT_S: f32 = 1.5;
-/// Past this much not yet written (passes not agreeing word for word), what
-/// is well behind the end is written anyway: a pass stays short.
-const MAX_PENDING_S: f32 = 10.0;
-/// How often the phrase being heard is written out again (after each pass).
-const LIVE_EVERY: Duration = Duration::from_millis(450);
-
-/// What a pass gives: words written for good, where the audio is cut after
-/// them (seconds from the start of the pass), and the words still being heard.
-#[derive(Debug, Default, PartialEq)]
-pub(crate) struct Step {
-    pub written: Option<String>,
-    pub cut: Option<f32>,
-    pub heard: String,
-    /// The pass left out words at its start (a model hearing a word cut in
-    /// the middle may skip what follows): nothing taken from it.
-    pub skipped: bool,
-}
-
 /// The quietest 60 ms between `from` and `to` (seconds), in 20 ms `levels`:
 /// where to cut between two words. `from` when there is nothing to choose from.
 fn quietest(levels: &[f32], from: f32, to: f32) -> f32 {
@@ -1155,259 +995,36 @@ fn quietest(levels: &[f32], from: f32, to: f32) -> f32 {
     best.1 as f32 / 50.0
 }
 
-/// The state of live text between passes.
-#[derive(Default)]
-pub(crate) struct Live {
-    /// The words of the last two passes not written yet, to agree with.
-    prev: Vec<String>,
-    prev2: Vec<String>,
-    /// The last words written, to find them again at the start of the next
-    /// pass (a model's times are not exact enough to cut by them alone).
-    tail: Vec<String>,
-    /// The word after the last one written, as the model wrote it then (its case).
-    next: Option<String>,
-}
-
-impl Live {
-    /// Where the new words start in a pass that heard some of the written
-    /// ones again: just after the last words written, found again (the
-    /// longest run of them first), in the first part of the pass.
-    fn first_new(&self, words: &[Word], offset: f32) -> (usize, bool) {
-        let keys: Vec<String> = words.iter().map(|w| norm(&w.text)).collect();
-        for m in (1..=self.tail.len().min(3)).rev() {
-            // One word alone ("de", "les") is found again only close to the cut.
-            let reach = if m == 1 { offset + 0.4 } else { offset + 1.0 };
-            let window = words.iter().take_while(|w| w.start < reach).count();
-            let want = &self.tail[self.tail.len() - m..];
-            for p in (m - 1..window).rev() {
-                if keys[p + 1 - m..=p] == *want {
-                    return (p + 1, true);
-                }
-            }
-        }
-        // Not found again: by time — words are timed a little early.
-        (words.iter().position(|w| (w.start + w.end) / 2.0 > offset - 0.2).unwrap_or(words.len()), false)
-    }
-
-    /// A pass over the audio from a little before what is not written yet:
-    /// `offset` is where that starts, `len` the audio's length (seconds),
-    /// `levels` its loudness per 20 ms (where to cut), `threshold` the level
-    /// of speech in them (`f32::MAX` when words are not timed one by one: no
-    /// check of left-out words). `all`: the microphone is off, write everything.
-    pub(crate) fn step(&mut self, words: Vec<Word>, levels: &[f32], threshold: f32, offset: f32, len: f32, all: bool) -> Step {
-        let (start, found) = if self.tail.is_empty() && offset == 0.0 { (0, true) } else { self.first_new(&words, offset) };
-        // Speech (a fifth of a second of it) between the cut and the first new
-        // word: the model left words out.
-        if !found && !all {
-            let until = words.get(start).map_or(len - EDGE_S, |w| w.start - 0.2);
-            let (a, b) = (((offset + 0.1) * 50.0) as usize, ((until * 50.0).max(0.0) as usize).min(levels.len()));
-            if a < b && levels[a..b].iter().filter(|&&l| l > threshold).count() >= 10 {
-                return Step { skipped: true, ..Step::default() };
-            }
-        }
-        let mut new: Vec<Word> = words.into_iter().skip(start).collect();
-        // The first word as the model wrote it with what came before (its case).
-        if let (Some(first), Some(next)) = (new.first_mut(), &self.next) {
-            if norm(&first.text) == norm(next) {
-                first.text = next.clone();
-            }
-        }
-        let new = sane_words(new);
-        let keys: Vec<String> = new.iter().map(|w| norm(&w.text)).collect();
-        // Agreeing with either of the last two passes (one may have misheard).
-        let common = |p: &[String]| keys.iter().zip(p).take_while(|(a, b)| a == b).count();
-        let agreed = common(&self.prev).max(common(&self.prev2));
-        let mut k = if all {
-            new.len()
-        } else if agreed > 0 && agreed == new.len() && new[agreed - 1].end < len - PAUSE_S {
-            // Quiet since the last word, and two passes agree: all of it.
-            agreed
-        } else {
-            new[..agreed].iter().take_while(|w| w.end <= len - EDGE_S).count()
-        };
-        if k == 0 && len - offset > MAX_PENDING_S {
-            k = new.iter().take_while(|w| w.end < len - 2.5).count();
-        }
-        let mut step = Step::default();
-        if all {
-            step.cut = Some(len);
-        }
-        if k > 0 {
-            let last = &new[k - 1];
-            // Words are timed early: the true gap after `last` is a little
-            // later than its end; cut where it is quietest there.
-            let to = if new.get(k).is_some() { len - 0.3 } else { len - 0.1 };
-            let cut = if all { len } else { quietest(levels, last.end, (last.end + 0.6).min(to)) };
-            step.written = Some(join_words(&new[..k]));
-            step.cut = Some(cut.clamp(offset, len));
-            self.tail.extend(keys[..k].iter().cloned());
-            let excess = self.tail.len().saturating_sub(5);
-            self.tail.drain(..excess);
-            self.next = new.get(k).map(|w| w.text.clone());
-        }
-        // What the passes before had past the words written now.
-        let shift = |p: &[String]| if p.len() >= k && p[..k] == keys[..k] { p[k..].to_vec() } else { Vec::new() };
-        self.prev2 = if k > 0 { shift(&self.prev) } else { std::mem::take(&mut self.prev) };
-        self.prev = keys[k..].to_vec();
-        if all {
-            return step;
-        }
-        // Being heard: the rest, but a last word not agreed on and right at the end.
-        let mut rest = &new[k..];
-        if let Some(w) = rest.last() {
-            if new.len() > agreed && w.end > len - 0.25 {
-                rest = &rest[..rest.len() - 1];
-            }
-        }
-        step.heard = join_words(rest);
-        step
+/// The longest stretch a model writes out well in one pass (seconds; 0: as
+/// long as you like). Parakeet, as transcribe-rs runs it, drifts into
+/// another language and drops the end past about twenty seconds; Whisper and
+/// Voxtral take long recordings whole (Whisper in windows of its own).
+fn pass_limit(model: &Model) -> f32 {
+    match model {
+        Model::Parakeet(_) => 20.0,
+        Model::Nemotron(_) => 0.0,
+        Model::Ggml(s) => s.model().capabilities().map(|c| c.max_audio_ms as f32 / 1000.0).unwrap_or(0.0),
     }
 }
 
-/// Where a pass starts: about `CONTEXT_S` before what is not written yet
-/// (`committed`), at the quietest moment there — a model hearing a word cut
-/// in the middle at its start may skip the words after it.
-fn quiet_start(samples: &[f32], committed: usize, rate: u32) -> usize {
-    let back = (rate as f32 * (CONTEXT_S + 0.8)) as usize;
-    let from = committed.saturating_sub(back);
-    let audio = to_16k(&samples[from..committed.min(samples.len())], rate);
-    let levels = frame_levels(&audio);
-    let span = audio.len() as f32 / 16_000.0;
-    // Between CONTEXT_S + 0.8 and CONTEXT_S - 0.6 before the cut.
-    let at = quietest(&levels, 0.0, (span - (CONTEXT_S - 0.6)).max(0.0));
-    from + (at * rate as f32) as usize
-}
-
-/// While the microphone is on: what is being said is written out as you
-/// speak (`voice-local-partial`, replaced as it changes; `voice-local-final`
-/// for words written for good — see the section's note): a preview, until
-/// the microphone is turned off and `voice_local_stop` writes it all out in
-/// one pass.
-#[allow(clippy::too_many_arguments)]
-async fn live_transcription(
-    emit: impl Fn(&'static str, String) + Send,
-    engine: Arc<Mutex<Option<Loaded>>>,
-    samples: Arc<Mutex<Vec<f32>>>,
-    rate: u32,
-    committed: Arc<Mutex<usize>>,
-    stop: Arc<AtomicBool>,
-    marked: Arc<AtomicBool>,
-    last_used: Arc<Mutex<Option<Instant>>>,
-    d: DictationSettings,
-) -> Option<String> {
-    let mut live = Live::default();
-    let mut shown = String::new();
-    // What was written for good since the dictation started (or the caret moved).
-    let mut written_all: Vec<String> = Vec::new();
-    let mut floor: Option<f32> = None;
-    // A pass that left words out is run again at once, from the cut itself.
-    let mut retry = false;
-    loop {
-        if !retry && !stop.load(Ordering::Relaxed) {
-            tokio::time::sleep(LIVE_EVERY).await;
-        }
-        if marked.swap(false, Ordering::Relaxed) {
-            written_all.clear();
-        }
-        // The microphone off: one last pass writes out the rest.
-        let done = stop.load(Ordering::Relaxed);
-        let start = *committed.lock().unwrap();
-        let from = if retry { start } else { quiet_start(&samples.lock().unwrap(), start, rate) };
-        retry = false;
-        let raw: Vec<f32> = samples.lock().unwrap().get(from..).map(<[f32]>::to_vec).unwrap_or_default();
-        let audio = to_16k(&raw, rate);
-        let len = audio.len() as f32 / 16_000.0;
-        let offset = (start - from) as f32 / rate as f32;
-        let levels = frame_levels(&audio);
-        // The microphone's quiet: the lowest heard so far (it is there between words).
-        if let Some(q) = quiet_level(&levels) {
-            floor = Some(floor.map_or(q, |f: f32| f.min(q)).max(0.0002));
-        }
-        let threshold = speech_threshold(floor.unwrap_or(0.001));
-        let new_from = (offset * 50.0) as usize;
-        let speech = levels.get(new_from..).is_some_and(|l| l.iter().any(|&x| x > threshold));
-        if !speech || len - offset < 0.3 {
-            if done {
-                // Nothing more said: what was shown as being heard, if anything, is the end.
-                break;
-            }
-            // Nothing said since: let the quiet go, keeping half a second.
-            if len - offset > 3.0 {
-                *committed.lock().unwrap() = from + ((len - 0.5) * rate as f32) as usize;
-            }
-            continue;
-        }
-        let (eng, d2) = (engine.clone(), d.clone());
-        let (words, timed) = match tauri::async_runtime::spawn_blocking(move || transcribe_words(&eng, &audio, &d2)).await {
-            Ok(Ok(words)) => words,
-            _ if done => break,
-            _ => continue,
-        };
-        *last_used.lock().unwrap() = Some(Instant::now());
-        if std::env::var_os("CORTX_VOICE_DEBUG").is_some() {
-            eprintln!("-- offset {offset:.2} len {len:.2}: {}", words.iter().map(|w| format!("{}[{:.2}-{:.2}{}]", w.text, w.start, w.end, if heard(&levels, threshold, w.start, w.end) { "" } else { " X" })).collect::<Vec<_>>().join(" "));
-        }
-        // A word with no sound near it was made up (times are a little early).
-        // Whisper's words are not timed one by one, and it finds silence itself.
-        let words: Vec<Word> = words.into_iter().filter(|w| !timed || heard(&levels, threshold, w.start, w.end)).collect();
-        if wrong_language(&words, &d.language) {
-            if done {
-                break;
-            }
-            continue;
-        }
-        let step = live.step(words, &levels, if timed { threshold } else { f32::MAX }, offset, len, done);
-        if done {
-            shown.clear();
-            if let Some(text) = step.written.map(|t| apply_replacements(&t, &d.replacements)) {
-                written_all.push(text);
-            }
-            break;
-        }
-        if step.skipped {
-            if std::env::var_os("CORTX_VOICE_DEBUG").is_some() {
-                eprintln!("   skipped (retry: {})", offset > 0.0);
-            }
-            retry = offset > 0.0;
-            continue;
-        }
-        if let Some(cut) = step.cut {
-            *committed.lock().unwrap() = from + (cut * rate as f32) as usize;
-        }
-        if let Some(text) = step.written.map(|t| apply_replacements(&t, &d.replacements)) {
-            written_all.push(text.clone());
-            emit("voice-local-final", text);
-        }
-        let heard_now = apply_replacements(&step.heard, &d.replacements);
-        if heard_now != shown {
-            shown = heard_now.clone();
-            emit("voice-local-partial", heard_now);
-        }
+/// A recording written out by a model: whole when it can take it, else in
+/// passes as long as it takes, cut where it is quietest.
+fn transcribe_long(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &DictationSettings) -> Result<String, String> {
+    let limit = engine.lock().unwrap().as_ref().map(|l| pass_limit(&l.model)).unwrap_or(0.0);
+    let total = audio16.len() as f32 / 16_000.0;
+    if limit <= 0.0 || total <= limit {
+        return transcribe_blocking(engine, audio16, d);
     }
-    // A last pass that could not be used (another language, an error): the
-    // words being heard are the end, as they showed.
-    if !shown.is_empty() {
-        written_all.push(std::mem::take(&mut shown));
+    let levels = frame_levels(audio16);
+    let (mut start, mut parts) = (0.0f32, Vec::new());
+    while total - start > limit {
+        let cut = quietest(&levels, start + limit * 0.6, start + limit).max(start + 1.0);
+        parts.push(transcribe_blocking(engine, &audio16[(start * 16_000.0) as usize..(cut * 16_000.0) as usize], d)?);
+        start = cut;
     }
-    emit("voice-local-partial", String::new());
-    Some(tidy(&written_all.join(" ")))
+    parts.push(transcribe_blocking(engine, &audio16[((start * 16_000.0) as usize).min(audio16.len())..], d)?);
+    Ok(tidy(&parts.join(" ")))
 }
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct LiveText {
-    text: String,
-}
-
-// ---------------------------------------------------------------------------
-// Realtime models
-//
-// A realtime (streaming) model is fed the audio as it comes, a tenth of a
-// second at a time, and writes out the words as it hears them, about half a
-// second behind — no pass over and over, no cut to place. What it wrote is
-// the text: the microphone off, it is given a second of silence to write out
-// what it still held, and that is all.
-// ---------------------------------------------------------------------------
 
 /// How often a realtime model is given what the microphone heard since.
 const REALTIME_EVERY: Duration = Duration::from_millis(100);
@@ -1444,260 +1061,429 @@ fn nemotron_whole(m: &mut parakeet_rs::Nemotron, audio16: &[f32], locale: &str) 
     Ok(tidy(&text))
 }
 
-/// While the microphone is on, with a realtime model: what it writes shows
-/// as it comes (`voice-local-partial`, the whole text so far). Turned off,
-/// the text, which `voice_local_stop` gives back; `None` when the model
-/// could not run (the stop writes it all out then).
+/// A quiet stretch this long after speech ends a phrase, for a background pass.
+const PASS_PAUSE_S: f32 = 1.0;
+/// Past this much not yet written without such a pause, a pass anyway, at the quietest moment.
+const PASS_MAX_S: f32 = 45.0;
+/// How often the background passes look for a pause.
+const PASS_EVERY: Duration = Duration::from_millis(300);
+
+/// Where the audio since the last pass can be cut (seconds into it): in the
+/// middle of the first quiet stretch of `PASS_PAUSE_S` after speech; else,
+/// past `PASS_MAX_S`, where it is quietest in its last fifteen seconds.
+pub(crate) fn pass_cut(levels: &[f32], threshold: f32) -> Option<f32> {
+    let first = levels.iter().position(|&l| l > threshold)?;
+    let need = (PASS_PAUSE_S * 50.0) as usize;
+    let mut quiet = 0usize;
+    for (i, &l) in levels.iter().enumerate().skip(first) {
+        if l > threshold {
+            quiet = 0;
+            continue;
+        }
+        quiet += 1;
+        if quiet >= need {
+            return Some((i + 1 - quiet / 2) as f32 / 50.0);
+        }
+    }
+    let len = levels.len() as f32 / 50.0;
+    (len > PASS_MAX_S).then(|| quietest(levels, len - 15.0, len - 1.0))
+}
+
+/// Text for the frontend: what live text shows, and which preview it belongs
+/// to (`gen` grows at each background pass and caret move: a preview of an
+/// older generation is left out).
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct LiveText {
+    text: String,
+    gen: usize,
+    /// A written-out phrase: where it ends, in ms since the microphone opened
+    /// (the web preview drops what it heard before).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    until_ms: Option<u64>,
+}
+
+/// Offline dictation, while the microphone is on: at each long pause, the
+/// phrase before it written out by the offline model (`voice-offline-segment`)
+/// and the preview started over after it.
 #[allow(clippy::too_many_arguments)]
-async fn realtime_transcription(
-    emit: impl Fn(&'static str, String) + Send,
+async fn background_passes(
+    emit: impl Fn(&'static str, LiveText) + Send,
     engine: Arc<Mutex<Option<Loaded>>>,
     samples: Arc<Mutex<Vec<f32>>>,
     rate: u32,
-    stop: Arc<AtomicBool>,
+    shared: Arc<Shared>,
     last_used: Arc<Mutex<Option<Instant>>>,
     d: DictationSettings,
-) -> Option<String> {
-    match engine.lock().unwrap().as_mut().map(|l| &mut l.model) {
-        Some(Model::Nemotron(m)) => nemotron_start(m, &d.locale),
-        _ => return None,
-    }
-    // Whole steps of the microphone's rate down to 16 kHz (3 at 48 kHz): no sample cut in two.
-    let step = if rate % 16_000 == 0 { (rate / 16_000) as usize } else { 1 };
-    let (mut fed, mut text, mut shown) = (0usize, String::new(), String::new());
+) {
+    let mut floor: Option<f32> = None;
     loop {
-        let done = stop.load(Ordering::Relaxed);
-        if !done {
-            tokio::time::sleep(REALTIME_EVERY).await;
+        tokio::time::sleep(PASS_EVERY).await;
+        if shared.stop.load(Ordering::Relaxed) {
+            break;
         }
-        let done = done || stop.load(Ordering::Relaxed);
-        let raw: Vec<f32> = {
-            let s = samples.lock().unwrap();
-            let end = fed + (s.len().saturating_sub(fed) / step) * step;
-            let raw = s.get(fed..end).map(<[f32]>::to_vec).unwrap_or_default();
-            fed = end;
-            raw
+        let start = shared.committed.load(Ordering::Relaxed);
+        let raw: Vec<f32> = samples.lock().unwrap().get(start..).map(<[f32]>::to_vec).unwrap_or_default();
+        let audio = to_16k(&raw, rate);
+        let levels = frame_levels(&audio);
+        if let Some(q) = quiet_level(&levels) {
+            floor = Some(floor.map_or(q, |f: f32| f.min(q)).max(0.0002));
+        }
+        let Some(cut) = pass_cut(&levels, speech_threshold(floor.unwrap_or(0.001))) else { continue };
+        let phrase = audio[..((cut * 16_000.0) as usize).min(audio.len())].to_vec();
+        let cut_at = start + (cut * rate as f32) as usize;
+        let until_ms = Some((cut_at as u64 * 1000) / rate.max(1) as u64);
+        // What comes after the cut is the next phrase, whatever the pass writes.
+        let before = {
+            let _guard = shared.lock.lock().unwrap();
+            if shared.committed.load(Ordering::Relaxed) != start {
+                continue; // the caret moved meanwhile
+            }
+            shared.committed.store(cut_at, Ordering::Relaxed);
+            shared.gen.load(Ordering::Relaxed)
         };
-        let mut audio = to_16k(&raw, rate);
-        if done {
-            audio.extend(std::iter::repeat_n(0.0f32, REALTIME_FLUSH));
+        let (eng, d2) = (engine.clone(), d.clone());
+        let text = tauri::async_runtime::spawn_blocking(move || transcribe_long(&eng, &phrase, &d2)).await;
+        *last_used.lock().unwrap() = Some(Instant::now());
+        let text = match text {
+            Ok(Ok(t)) => t,
+            _ => String::new(),
+        };
+        // The phrase written out, then the preview starts over after it —
+        // unless the caret moved meanwhile: what was said before it stays as
+        // it was shown.
+        let _guard = shared.lock.lock().unwrap();
+        if shared.gen.load(Ordering::Relaxed) != before {
+            continue;
         }
-        if !audio.is_empty() {
-            let eng = engine.clone();
-            let out = tauri::async_runtime::spawn_blocking(move || match eng.lock().unwrap().as_mut().map(|l| &mut l.model) {
-                Some(Model::Nemotron(m)) => m.transcribe_chunk(&audio).map_err(|e| e.to_string()),
-                _ => Err("The model is not loaded.".to_string()),
-            })
-            .await;
-            match out {
-                Ok(Ok(piece)) => text.push_str(&piece),
-                _ if done => return None,
-                _ => continue,
-            }
-            *last_used.lock().unwrap() = Some(Instant::now());
+        let gen = before + 1;
+        shared.gen.store(gen, Ordering::Relaxed);
+        shared.preview_from.store(cut_at, Ordering::Relaxed);
+        if !text.trim().is_empty() {
+            shared.segments.lock().unwrap().push(text.clone());
         }
-        let whole = apply_replacements(&tidy(&text), &d.replacements);
-        if done {
-            if !shown.is_empty() {
-                emit("voice-local-partial", String::new());
-            }
-            return Some(whole);
-        }
-        if whole != shown {
-            shown = whole.clone();
-            emit("voice-local-partial", whole);
-        }
+        emit("voice-offline-segment", LiveText { text, gen, until_ms });
     }
 }
 
-// ---------------------------------------------------------------------------
-// GGML models, live
-//
-// transcribe.cpp streams the models that can: natively the realtime ones
-// (Voxtral Realtime, Nemotron Unified), and others (Voxtral Mini) by running
-// them again over what is being said, committing what stays the same (its
-// stable-prefix policy). Whisper it does not stream: CortX's live text runs it. It gives the text in two parts —
-// committed (never changes again) and tentative — shown together as the
-// preview; when the microphone stops, the stream is finalized and its text is
-// the text.
-// ---------------------------------------------------------------------------
+/// Whole steps of the microphone's rate down to 16 kHz (3 at 48 kHz): no sample cut in two.
+fn take_new(samples: &Mutex<Vec<f32>>, fed: &mut usize, rate: u32) -> Vec<f32> {
+    let step = if rate % 16_000 == 0 { (rate / 16_000) as usize } else { 1 };
+    let s = samples.lock().unwrap();
+    let start = (*fed).min(s.len());
+    let end = start + ((s.len() - start) / step) * step;
+    *fed = end;
+    to_16k(&s[start..end], rate)
+}
 
-/// While the microphone is on, with a GGML model: its stream fed the audio a
-/// tenth of a second at a time. Blocking: run it on a thread of its own. The
-/// model is taken out of `engine` meanwhile (and put back): the dictation has
-/// it to itself. `None` when the stream could not run (the stop writes it all
-/// out then).
-fn ggml_stream_blocking(
-    emit: impl Fn(&'static str, String),
-    engine: &Mutex<Option<Loaded>>,
+/// A realtime model while the microphone is on: fed what it heard a tenth of
+/// a second at a time, what it writes shown as it comes (`voice-local-partial`,
+/// the whole text since it started over). It starts over where `preview_from`
+/// says when `gen` grows (a background pass, a caret move). `preview`: it is
+/// offline dictation's preview, and its text is not kept. Else its text is
+/// the text: the microphone off, given a second of silence (or finalized) to
+/// write out what it still held, and returned. Blocking: run on a thread of
+/// its own; the model is taken out of its slot meanwhile, and put back.
+#[allow(clippy::too_many_arguments)]
+fn realtime_blocking(
+    emit: impl Fn(&'static str, LiveText),
+    slot: &Mutex<Option<Loaded>>,
     samples: &Mutex<Vec<f32>>,
     rate: u32,
-    stop: &AtomicBool,
+    shared: &Shared,
+    preview: bool,
     last_used: &Mutex<Option<Instant>>,
     d: &DictationSettings,
 ) -> Option<String> {
-    let mut loaded = engine.lock().unwrap().take()?;
-    let result = (|| {
-        let Model::Ggml(session) = &mut loaded.model else { return None };
-        let options = ggml_options(session, d, false);
-        let mut stream = match session.stream(&options, &transcribe_cpp::StreamOptions::default()) {
-            Ok(s) => s,
-            Err(e) => {
-                log::warn!("voice: the model's stream did not start ({e})");
-                if std::env::var_os("CORTX_VOICE_DEBUG").is_some() { eprintln!("{e:?}"); }
-                return None;
-            }
-        };
-        let step = if rate % 16_000 == 0 { (rate / 16_000) as usize } else { 1 };
-        let (mut fed, mut shown) = (0usize, String::new());
-        loop {
-            let done = stop.load(Ordering::Relaxed);
-            if !done {
-                std::thread::sleep(REALTIME_EVERY);
-            }
-            let done = done || stop.load(Ordering::Relaxed);
-            let raw: Vec<f32> = {
-                let s = samples.lock().unwrap();
-                let end = fed + (s.len().saturating_sub(fed) / step) * step;
-                let raw = s.get(fed..end).map(<[f32]>::to_vec).unwrap_or_default();
-                fed = end;
-                raw
-            };
-            let audio = to_16k(&raw, rate);
-            if !audio.is_empty() {
-                if let Err(e) = stream.feed(&audio) {
-                    log::warn!("voice: the model's stream failed ({e})");
-                if std::env::var_os("CORTX_VOICE_DEBUG").is_some() { eprintln!("{e:?}"); }
-                    return None;
-                }
-                *last_used.lock().unwrap() = Some(Instant::now());
-            }
-            if done {
-                if let Err(e) = stream.finalize() {
-                    log::warn!("voice: the model's stream did not finish ({e})");
-                if std::env::var_os("CORTX_VOICE_DEBUG").is_some() { eprintln!("{e:?}"); }
-                    return None;
-                }
-                let t = stream.text();
-                let text = if t.full.trim().is_empty() { t.display() } else { t.full };
-                if !shown.is_empty() {
-                    emit("voice-local-partial", String::new());
-                }
-                return Some(apply_replacements(&tidy(&text), &d.replacements));
-            }
-            let now = apply_replacements(&tidy(&stream.text().display()), &d.replacements);
-            if now != shown {
-                shown = now.clone();
-                emit("voice-local-partial", now);
-            }
+    let mut loaded = slot.lock().unwrap().take()?;
+    let show = |text: &str, shown: &mut String, gen: usize| {
+        let now = apply_replacements(&tidy(text), &d.replacements);
+        if now != *shown {
+            *shown = now.clone();
+            emit("voice-local-partial", LiveText { text: now, gen, until_ms: None });
         }
-    })();
-    *engine.lock().unwrap() = Some(loaded);
+    };
+    let result = match &mut loaded.model {
+        Model::Nemotron(m) => (|| {
+            let (mut gen, mut fed) = (shared.gen.load(Ordering::Relaxed), shared.preview_from.load(Ordering::Relaxed));
+            let (mut text, mut shown) = (String::new(), String::new());
+            nemotron_start(m, &d.locale);
+            loop {
+                let done = shared.stop.load(Ordering::Relaxed);
+                if !done {
+                    std::thread::sleep(REALTIME_EVERY);
+                }
+                if shared.gen.load(Ordering::Relaxed) != gen {
+                    // Started over: a background pass wrote the phrase out, or
+                    // the caret moved (what was shown stays where it was).
+                    gen = shared.gen.load(Ordering::Relaxed);
+                    fed = shared.preview_from.load(Ordering::Relaxed);
+                    text.clear();
+                    shown.clear();
+                    nemotron_start(m, &d.locale);
+                }
+                let mut audio = take_new(samples, &mut fed, rate);
+                if done && !preview {
+                    audio.extend(std::iter::repeat_n(0.0f32, REALTIME_FLUSH));
+                }
+                if !audio.is_empty() {
+                    text.push_str(&m.transcribe_chunk(&audio).ok()?);
+                    *last_used.lock().unwrap() = Some(Instant::now());
+                }
+                if done {
+                    return (!preview).then(|| apply_replacements(&tidy(&text), &d.replacements));
+                }
+                show(&text, &mut shown, gen);
+            }
+        })(),
+        Model::Ggml(session) => (|| {
+            let options = ggml_options(session, d, false);
+            let (mut gen, mut fed) = (shared.gen.load(Ordering::Relaxed), shared.preview_from.load(Ordering::Relaxed));
+            let mut shown = String::new();
+            'over: loop {
+                let mut stream = match session.stream(&options, &transcribe_cpp::StreamOptions::default()) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        log::warn!("voice: the model's stream did not start ({e})");
+                        return None;
+                    }
+                };
+                loop {
+                    let done = shared.stop.load(Ordering::Relaxed);
+                    if !done {
+                        std::thread::sleep(REALTIME_EVERY);
+                    }
+                    if shared.gen.load(Ordering::Relaxed) != gen {
+                        gen = shared.gen.load(Ordering::Relaxed);
+                        fed = shared.preview_from.load(Ordering::Relaxed);
+                        shown.clear();
+                        continue 'over;
+                    }
+                    let audio = take_new(samples, &mut fed, rate);
+                    if !audio.is_empty() {
+                        if let Err(e) = stream.feed(&audio) {
+                            log::warn!("voice: the model's stream failed ({e})");
+                            return None;
+                        }
+                        *last_used.lock().unwrap() = Some(Instant::now());
+                    }
+                    if done {
+                        if preview {
+                            return None;
+                        }
+                        stream.finalize().ok()?;
+                        let t = stream.text();
+                        let text = if t.full.trim().is_empty() { t.display() } else { t.full };
+                        return Some(apply_replacements(&tidy(&text), &d.replacements));
+                    }
+                    show(&stream.text().display(), &mut shown, gen);
+                }
+            }
+        })(),
+        Model::Parakeet(_) => None,
+    };
+    *slot.lock().unwrap() = Some(loaded);
+    if preview {
+        emit("voice-local-partial", LiveText { text: String::new(), gen: shared.gen.load(Ordering::Relaxed), until_ms: None });
+    }
     result
 }
 
-/// Start listening (the composer's microphone). The chosen model is loaded
-/// meanwhile, then what you say is written out as you speak.
+/// What a dictation's tasks share with the commands.
+#[derive(Default)]
+struct Shared {
+    /// The microphone is off.
+    stop: AtomicBool,
+    /// Offline: where the audio not written out yet starts (a sample index).
+    committed: std::sync::atomic::AtomicUsize,
+    /// Where the preview starts over from (a sample index).
+    preview_from: std::sync::atomic::AtomicUsize,
+    /// The preview's generation: grows at each background pass and caret move.
+    gen: std::sync::atomic::AtomicUsize,
+    /// Offline: the phrases the background passes wrote out since the start
+    /// (or the caret's last move), for the stop to give the whole text.
+    segments: Mutex<Vec<String>>,
+    /// Held while a pass or a caret move changes the above.
+    lock: Mutex<()>,
+}
+
+/// The way of dictating the settings choose: `realtime` or `offline` (the
+/// older `local`: as its model is).
+fn dictation_mode(app_dir: &Path, settings: &cortx_core::models::AppSettings) -> &'static str {
+    match settings.terminal.voice_input.as_deref() {
+        Some("realtime") => "realtime",
+        Some("offline") => "offline",
+        _ => {
+            let (models, _, _) = catalog(app_dir);
+            let id = settings.terminal.voice_local_model.clone().unwrap_or_default();
+            if models.iter().any(|(m, _)| m.id == id && voice::model_realtime(m)) {
+                "realtime"
+            } else {
+                "offline"
+            }
+        }
+    }
+}
+
+/// At start: settings from before Local realtime / Local offline (`local`,
+/// one model) moved to the mode the chosen model is of, and that model kept
+/// as that mode's.
+pub fn migrate_settings(app: &AppHandle) {
+    let Some(state) = app.try_state::<AppState>() else { return };
+    let mut settings = state.storage.get_settings();
+    if settings.terminal.voice_input.as_deref() != Some("local") {
+        return;
+    }
+    let mode = dictation_mode(state.storage.app_dir(), &settings);
+    let t = &mut settings.terminal;
+    t.voice_input = Some(mode.to_string());
+    if let Some(id) = t.voice_local_model.clone() {
+        if mode == "realtime" {
+            t.voice_realtime_model.get_or_insert(id);
+        } else {
+            t.voice_offline_model.get_or_insert(id);
+        }
+    }
+    if let Err(e) = state.storage.update_settings(settings) {
+        log::warn!("voice: could not move the dictation settings ({e})");
+    }
+}
+
+/// Start listening (the composer's microphone), the way the settings say;
+/// the models are loaded meanwhile.
 #[tauri::command]
 pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<(), String> {
     let settings = state.storage.get_settings();
-    let req = load_request(state.storage.app_dir(), &settings)?;
+    let app_dir = state.storage.app_dir();
     let d = dictation_settings(&settings);
-    // Off: the text comes once, when you stop (to compare). A realtime
-    // model is live whatever the setting: that is what it is for.
-    let realtime = voice::model_realtime(&req.model);
-    // GGML models stream through transcribe.cpp, realtime or not.
-    let ggml = matches!(req.model.engine.as_str(), "whisper" | "gguf");
-    let live = realtime || settings.terminal.voice_local_live.unwrap_or(true);
+    let mode = dictation_mode(app_dir, &settings);
     let mut recorder = voice_state.recorder.lock().unwrap();
     if recorder.is_some() {
         return Ok(());
     }
+    let (realtime_req, offline_req, preview_req) = if mode == "realtime" {
+        (Some(load_request_for(app_dir, &settings, true)?), None, None)
+    } else {
+        let preview_local = settings.terminal.voice_preview.as_deref() == Some("local");
+        (None, Some(load_request_for(app_dir, &settings, false)?), if preview_local { load_request_for(app_dir, &settings, true).ok() } else { None })
+    };
+    let background = settings.terminal.voice_background_passes.unwrap_or(true);
     let mut rec = start_recorder(app.clone())?;
-    let (samples, rate, committed, stop, marked) = (rec.samples.clone(), rec.rate, rec.committed.clone(), rec.live_stop.clone(), rec.marked.clone());
-    let (engine, last_used) = (voice_state.engine.clone(), voice_state.last_used.clone());
-    let app2 = app.clone();
-    rec.live = Some(tauri::async_runtime::spawn(async move {
-        let vs = app2.try_state::<VoiceLocal>()?;
-        if let Err(e) = ensure_loaded(&app2, &vs, req).await {
-            let _ = app2.emit("voice-local-error", e);
-            return None;
+    let emitter = |app: &AppHandle| {
+        let app = app.clone();
+        move |event: &'static str, text: LiveText| {
+            let _ = app.emit(event, text);
         }
-        if !live {
-            return None;
-        }
-        let app3 = app2.clone();
-        let emit = move |event: &'static str, text: String| {
-            let _ = app3.emit(event, LiveText { text });
-        };
-        // A GGML model transcribe.cpp streams (Voxtral, Nemotron Unified):
-        // its own stream. Whisper it does not: CortX's live text below.
-        let streams = ggml
-            && match engine.lock().unwrap().as_ref().map(|l| &l.model) {
-                Some(Model::Ggml(s)) => s.model().capabilities().is_ok_and(|c| c.supports_streaming),
-                _ => false,
-            };
-        if streams {
-            return tauri::async_runtime::spawn_blocking(move || ggml_stream_blocking(emit, &engine, &samples, rate, &stop, &last_used, &d)).await.ok().flatten();
-        }
-        if realtime {
-            return realtime_transcription(emit, engine, samples, rate, stop, last_used, d).await;
-        }
-        live_transcription(emit, engine, samples, rate, committed, stop, marked, last_used, d).await
-    }));
+    };
+    // Realtime: the realtime model, whose text is the text.
+    if let Some(req) = realtime_req {
+        let (app2, samples, shared, last_used, d) = (app.clone(), rec.samples.clone(), rec.shared.clone(), voice_state.last_used.clone(), d.clone());
+        let slot = voice_state.realtime.clone();
+        let rate = rec.rate;
+        rec.tasks.push(tauri::async_runtime::spawn(async move {
+            let vs = app2.try_state::<VoiceLocal>()?;
+            if let Err(e) = ensure_loaded(&app2, &vs, req).await {
+                let _ = app2.emit("voice-local-error", e);
+                return None;
+            }
+            let emit = emitter(&app2);
+            tauri::async_runtime::spawn_blocking(move || realtime_blocking(emit, &slot, &samples, rate, &shared, false, &last_used, &d)).await.ok().flatten()
+        }));
+    }
+    // Offline: the model loaded (and the background passes), the preview beside it.
+    if let Some(req) = offline_req {
+        let (app2, samples, shared, last_used, d) = (app.clone(), rec.samples.clone(), rec.shared.clone(), voice_state.last_used.clone(), d.clone());
+        let slot = voice_state.engine.clone();
+        let rate = rec.rate;
+        rec.tasks.push(tauri::async_runtime::spawn(async move {
+            let vs = app2.try_state::<VoiceLocal>()?;
+            if let Err(e) = ensure_loaded(&app2, &vs, req).await {
+                let _ = app2.emit("voice-local-error", e);
+                return None;
+            }
+            if background {
+                background_passes(emitter(&app2), slot, samples, rate, shared, last_used, d).await;
+            }
+            None
+        }));
+    }
+    if let Some(req) = preview_req {
+        let (app2, samples, shared, last_used, d) = (app.clone(), rec.samples.clone(), rec.shared.clone(), voice_state.last_used.clone(), d.clone());
+        let slot = voice_state.realtime.clone();
+        let rate = rec.rate;
+        rec.tasks.push(tauri::async_runtime::spawn(async move {
+            let vs = app2.try_state::<VoiceLocal>()?;
+            if let Err(e) = ensure_loaded(&app2, &vs, req).await {
+                log::warn!("voice: the preview model did not load ({e})");
+                return None;
+            }
+            let emit = emitter(&app2);
+            tauri::async_runtime::spawn_blocking(move || realtime_blocking(emit, &slot, &samples, rate, &shared, true, &last_used, &d)).await.ok().flatten()
+        }));
+    }
     *recorder = Some(rec);
     Ok(())
 }
 
-/// Stop listening; give back the whole of what was said since the dictation
-/// started (or since the caret moved): live text is only a preview, the text
-/// that stays is written out in one pass over all of it — a model hearing a
-/// whole utterance writes it best.
+/// Stop listening and give back the text: the realtime model's; or, offline,
+/// what the offline model writes of what is left (all of it without
+/// background passes; the phrases before were sent as they were written).
 #[tauri::command]
 pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<String, String> {
     let mut recorder = voice_state.recorder.lock().unwrap().take().ok_or("Not listening.")?;
     let _ = recorder.stop.send(());
     let _ = recorder.thread.join();
-    recorder.live_stop.store(true, Ordering::Relaxed);
-    // Live text's is the text: a realtime model wrote it as it heard it; an
-    // offline one, word by word once two passes agreed, the end by a last pass.
-    // (One pass over a long dictation does worse: Parakeet drifts into
-    // English, and drops the end.)
-    if let Some(live) = recorder.live.take() {
-        if let Ok(Some(text)) = live.await {
-            *voice_state.last_used.lock().unwrap() = Some(Instant::now());
+    recorder.shared.stop.store(true, Ordering::Relaxed);
+    let mut realtime_text = None;
+    for task in recorder.tasks.drain(..) {
+        if let Ok(Some(text)) = task.await {
+            realtime_text = Some(text);
+        }
+    }
+    let settings = state.storage.get_settings();
+    if dictation_mode(state.storage.app_dir(), &settings) == "realtime" {
+        if let Some(text) = realtime_text {
             return Ok(text);
         }
     }
-    let all: Vec<f32> = recorder.samples.lock().unwrap().get(recorder.segment..).map(<[f32]>::to_vec).unwrap_or_default();
+    // Offline (or a realtime model that could not run): the rest, written
+    // out, after the phrases the background passes wrote.
+    let start = recorder.shared.committed.load(Ordering::Relaxed);
+    let segments = std::mem::take(&mut *recorder.shared.segments.lock().unwrap());
+    let rest: Vec<f32> = recorder.samples.lock().unwrap().get(start..).map(<[f32]>::to_vec).unwrap_or_default();
     let rate = recorder.rate;
-    let settings = state.storage.get_settings();
-    let req = load_request(state.storage.app_dir(), &settings)?;
+    let realtime = dictation_mode(state.storage.app_dir(), &settings) == "realtime";
+    let req = load_request_for(state.storage.app_dir(), &settings, realtime)?;
     ensure_loaded(&app, &voice_state, req).await?;
     let d = dictation_settings(&settings);
-    let engine = voice_state.engine.clone();
-    let text = tauri::async_runtime::spawn_blocking(move || transcribe_long(&engine, &to_16k(&all, rate), &d))
+    let slot = if realtime { voice_state.realtime.clone() } else { voice_state.engine.clone() };
+    let text = tauri::async_runtime::spawn_blocking(move || transcribe_long(&slot, &to_16k(&rest, rate), &d))
         .await
         .map_err(|e| e.to_string())??;
     *voice_state.last_used.lock().unwrap() = Some(Instant::now());
-    Ok(text)
+    Ok(segments.iter().chain(std::iter::once(&text)).map(|t| t.trim()).filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" "))
 }
 
-/// The caret moved while dictating: what was said so far stays where it was
-/// written; the text written out when the microphone stops starts here.
+/// The caret moved while dictating: what was said so far stays as it was
+/// written; the text from now on (the offline model's, the preview, the
+/// realtime model's) starts here.
 #[tauri::command]
-pub fn voice_local_mark(voice_state: State<'_, VoiceLocal>) {
-    if let Some(recorder) = voice_state.recorder.lock().unwrap().as_mut() {
-        recorder.segment = recorder.samples.lock().unwrap().len();
-        recorder.marked.store(true, Ordering::Relaxed);
-    }
+pub fn voice_local_mark(voice_state: State<'_, VoiceLocal>) -> usize {
+    let Some(recorder) = voice_state.recorder.lock().unwrap().as_ref().map(|r| (r.samples.clone(), r.shared.clone())) else { return 0 };
+    let (samples, shared) = recorder;
+    let now = samples.lock().unwrap().len();
+    let _guard = shared.lock.lock().unwrap();
+    shared.committed.store(now, Ordering::Relaxed);
+    shared.preview_from.store(now, Ordering::Relaxed);
+    shared.segments.lock().unwrap().clear();
+    shared.gen.fetch_add(1, Ordering::Relaxed) + 1
 }
 
 /// Stop listening and drop what was heard.
 #[tauri::command]
 pub fn voice_local_cancel(voice_state: State<'_, VoiceLocal>) {
     if let Some(recorder) = voice_state.recorder.lock().unwrap().take() {
-        recorder.live_stop.store(true, Ordering::Relaxed);
+        recorder.shared.stop.store(true, Ordering::Relaxed);
         let _ = recorder.stop.send(());
         let _ = recorder.thread.join();
     }
@@ -1732,111 +1518,6 @@ mod tests {
         assert!(trim_silence(&[]).is_empty());
     }
 
-    fn w(text: &str, start: f32, end: f32) -> Word {
-        Word { text: text.into(), start, end }
-    }
-
-    #[test]
-    fn words_written_once_two_passes_agree() {
-        let mut live = Live::default();
-        // First pass: nothing to agree with yet; shown as being heard, but the
-        // word cut at the very end.
-        let s = live.step(vec![w("Il", 0.1, 0.2), w("y", 0.25, 0.3), w("a", 0.35, 0.4), w("higg", 1.9, 2.0)], &[], 0.01, 0.0, 2.0, false);
-        assert_eq!(s, Step { heard: "Il y a".into(), ..Step::default() });
-        // Second pass agrees on the first three, away from the end: written,
-        // cut where it is quietest after "a".
-        let mut levels = vec![0.05f32; 125];
-        levels[27] = 0.001;
-        levels[28] = 0.001;
-        levels[29] = 0.001;
-        let s = live.step(vec![w("Il", 0.1, 0.2), w("y", 0.25, 0.3), w("a", 0.35, 0.4), w("de", 0.6, 0.7), w("nombreuses", 0.8, 2.4)], &levels, 0.01, 0.0, 2.5, false);
-        assert_eq!(s.written.as_deref(), Some("Il y a"));
-        assert!((s.cut.unwrap() - 0.56).abs() < 1e-4, "{:?}", s.cut);
-        assert_eq!(s.heard, "de");
-    }
-
-    #[test]
-    fn a_pause_writes_everything() {
-        let mut live = Live::default();
-        let words = vec![w("bon", 0.1, 0.3), w("alors", 0.4, 0.7), w("attends.", 0.8, 1.2)];
-        live.step(words.clone(), &[], 0.01, 0.0, 1.6, false);
-        let s = live.step(words, &[], 0.01, 0.0, 2.0, false);
-        assert_eq!(s.written.as_deref(), Some("bon alors attends."));
-        assert_eq!(s.heard, "");
-    }
-
-    #[test]
-    fn the_written_words_found_again_not_written_twice() {
-        let mut live = Live::default();
-        let first = vec![w("le", 0.1, 0.2), w("droit", 0.3, 0.5), w("de", 0.6, 0.7), w("Douane", 2.6, 2.7)];
-        live.step(first.clone(), &[], 0.01, 0.0, 3.0, false);
-        let s = live.step(first, &[], 0.01, 0.0, 3.0, false);
-        assert_eq!(s.written.as_deref(), Some("le droit de"));
-        // The next pass hears "droit de" again in its first second and a half,
-        // timed later than the cut: found by the words, not the times. And
-        // "douane" keeps the case it had with what came before.
-        let s = live.step(vec![w("droit", 1.2, 1.4), w("de", 1.45, 1.6), w("douane", 1.7, 2.0), w("entre", 2.1, 2.3), w("x", 2.9, 3.0)], &[], 0.01, 1.5, 3.0, false);
-        assert_eq!(s.written.as_deref(), Some("Douane"));
-        assert_eq!(s.heard, "entre");
-        // Not found again (the model wrote it otherwise): by time. "entre"
-        // agrees with the pass before: written.
-        let s = live.step(vec![w("Doing", 0.2, 0.6), w("entre", 1.4, 1.6), w("les", 1.7, 1.8)], &[], 0.01, 1.5, 3.0, false);
-        assert_eq!(s.written.as_deref(), Some("entre"));
-        assert_eq!(s.heard, "les");
-    }
-
-    #[test]
-    fn a_pass_that_left_words_out_is_not_used() {
-        let mut live = Live::default();
-        let first = vec![w("sur", 0.1, 0.2), w("les", 0.3, 0.4), w("trois", 0.5, 0.7), w("x", 2.8, 3.0)];
-        live.step(first.clone(), &[], 0.01, 0.0, 3.0, false);
-        live.step(first, &[], 0.01, 0.0, 3.0, false);
-        // After the cut: a second of speech, but the pass starts at "Maintenant".
-        let mut levels = vec![0.001f32; 200];
-        for l in &mut levels[80..130] {
-            *l = 0.05;
-        }
-        let s = live.step(vec![w("Maintenant", 2.9, 3.3)], &levels, 0.01, 1.5, 4.0, false);
-        assert!(s.skipped && s.written.is_none());
-        // Quiet there instead: nothing was left out.
-        let s = live.step(vec![w("Maintenant", 2.9, 3.3)], &vec![0.001f32; 200], 0.01, 1.5, 4.0, false);
-        assert!(!s.skipped);
-    }
-
-    #[test]
-    fn the_end_written_when_the_microphone_stops() {
-        let mut live = Live::default();
-        let s = live.step(vec![w("et", 0.1, 0.2), w("voilà", 0.3, 0.9)], &[], 0.01, 0.0, 1.0, true);
-        assert_eq!(s.written.as_deref(), Some("et voilà"));
-        assert_eq!(s.cut, Some(1.0));
-    }
-
-    #[test]
-    fn babble_and_other_scripts_cut() {
-        let words = |t: &str| t.split(' ').enumerate().map(|(i, x)| w(x, i as f32, i as f32 + 0.5)).collect::<Vec<_>>();
-        let texts = |v: Vec<Word>| v.into_iter().map(|w| w.text).collect::<Vec<_>>().join(" ");
-        assert_eq!(texts(sane_words(words("telles que la higg higgig higbill hig"))), "telles que la");
-        assert_eq!(texts(sane_words(words("de la dictée ээ alfig"))), "de la dictée");
-        assert_eq!(texts(sane_words(words("ok ok ok ok ok là"))), "ok ok là");
-        assert_eq!(texts(sane_words(words("les tests testés"))), "les tests testés");
-    }
-
-    #[test]
-    fn english_in_french_dictation_found() {
-        let words = |t: &str| t.split(' ').map(|x| w(x, 0.0, 0.1)).collect::<Vec<_>>();
-        assert!(wrong_language(&words("l'utilisation of the system métrique"), "fr"));
-        assert!(!wrong_language(&words("ça devrait être du real time"), "fr"));
-        assert!(!wrong_language(&words("l'utilisation of the system"), "de"));
-        assert!(wrong_language(&words("the cat est dans le jardin"), "en"));
-    }
-
-    #[test]
-    fn whisper_segments_shared_out_by_length() {
-        let v = segment_words(" Bonjour à tous", 1.0, 3.0);
-        assert_eq!(v.len(), 3);
-        assert!((v[0].start - 1.0).abs() < 1e-4 && (v[2].end - 3.0).abs() < 1e-4);
-        assert!(v[0].end <= v[1].start + 1e-4);
-    }
 
     #[test]
     fn made_up_syllables_at_the_end_dropped() {
@@ -1859,189 +1540,6 @@ mod tests {
         assert_eq!(apply_replacements("cortex cortex", &r), "CortX CortX");
     }
 
-    /// Live transcription with the real model, the audio fed at real speed:
-    /// a phrase, a pause, the phrase again (`CORTX_VOICE_TEST_MODELS` as below,
-    /// ONNX Runtime from the end-to-end test).
-    #[test]
-    #[ignore]
-    fn live_parakeet() {
-        let base = std::path::PathBuf::from(std::env::var("CORTX_VOICE_TEST_MODELS").expect("CORTX_VOICE_TEST_MODELS"));
-        let catalog = cortx_core::voice::parse_catalog(cortx_core::voice::BUILTIN_CATALOG).unwrap();
-        let model = catalog.models.iter().find(|m| m.id == "parakeet-v3").unwrap().clone();
-        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into() };
-        let (model, device) = load_model(&req).unwrap();
-        let engine = Arc::new(Mutex::new(Some(Loaded { id: "parakeet-v3".into(), processor: "cpu".into(), device, ram_mb: None, model })));
-        let phrase = transcribe_rs::audio::read_wav_samples(&base.join("fr16.wav")).unwrap();
-        let mut audio = phrase.clone();
-        audio.extend(vec![0.0f32; 16_000 * 6 / 5]);
-        audio.extend(phrase.iter().copied());
-        let samples = Arc::new(Mutex::new(Vec::new()));
-        let committed = Arc::new(Mutex::new(0usize));
-        let stop = Arc::new(AtomicBool::new(false));
-        let events: Arc<Mutex<Vec<(f32, &'static str, String)>>> = Arc::new(Mutex::new(Vec::new()));
-        let t0 = Instant::now();
-        let ev = events.clone();
-        let emit = move |e: &'static str, text: String| ev.lock().unwrap().push((t0.elapsed().as_secs_f32(), e, text));
-        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
-        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), 16_000, committed.clone(), stop.clone(), Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)), d.clone()));
-        // The microphone: 100 ms at a time, in real time.
-        for chunk in audio.chunks(1_600) {
-            samples.lock().unwrap().extend_from_slice(chunk);
-            std::thread::sleep(Duration::from_millis(100));
-        }
-        let spoken = t0.elapsed().as_secs_f32();
-        stop.store(true, Ordering::Relaxed);
-        let last = rt.block_on(live).unwrap().unwrap_or_default();
-        let done = t0.elapsed().as_secs_f32();
-        for (t, e, text) in events.lock().unwrap().iter() {
-            eprintln!("{t:5.1}s {e:<20} {text}");
-        }
-        eprintln!("{spoken:5.1}s microphone off; {done:5.1}s last phrase: {last}");
-        let ev = events.lock().unwrap();
-        assert!(ev.iter().any(|(_, e, t)| *e == "voice-local-final" && t.to_lowercase().contains("bonjour")), "the first phrase is final at the pause");
-        assert!(ev.iter().any(|(_, e, t)| *e == "voice-local-partial" && !t.is_empty()), "partial text while speaking");
-        assert!(last.to_lowercase().contains("bonjour"));
-    }
-
-    /// A recording replayed as the microphone, in real time, at its own rate
-    /// (`CORTX_VOICE_LIVE_WAV`: 16-bit mono PCM): what live text shows, step
-    /// by step, as the composer would write it.
-    #[test]
-    #[ignore]
-    fn live_replay() {
-        let base = std::path::PathBuf::from(std::env::var("CORTX_VOICE_TEST_MODELS").expect("CORTX_VOICE_TEST_MODELS"));
-        let wav = std::fs::read(std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV")).unwrap();
-        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
-        let audio: Vec<f32> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
-        let catalog = cortx_core::voice::parse_catalog(cortx_core::voice::BUILTIN_CATALOG).unwrap();
-        // CORTX_VOICE_TEST_MODEL=whisper-base: Whisper instead.
-        let id = std::env::var("CORTX_VOICE_TEST_MODEL").unwrap_or_else(|_| "parakeet-v3".into());
-        let model = catalog.models.iter().find(|m| m.id == id).unwrap().clone();
-        let dir = if id.starts_with("whisper") { "whisper" } else { "parakeet" };
-        let req = LoadRequest { model, model_dir: base.join(dir), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into() };
-        let (model, device) = load_model(&req).unwrap();
-        let engine = Arc::new(Mutex::new(Some(Loaded { id, processor: "cpu".into(), device, ram_mb: None, model })));
-        let samples = Arc::new(Mutex::new(Vec::new()));
-        let committed = Arc::new(Mutex::new(0usize));
-        let stop = Arc::new(AtomicBool::new(false));
-        let t0 = Instant::now();
-        let shown = Arc::new(Mutex::new((String::new(), String::new())));
-        let sh = shown.clone();
-        let emit = move |e: &'static str, text: String| {
-            let mut s = sh.lock().unwrap();
-            if e == "voice-local-final" {
-                s.0 = format!("{} {}", s.0, text).trim().to_string();
-            } else {
-                s.1 = text;
-            }
-            eprintln!("{:5.1}s {:<8} {}  ‹{}›", t0.elapsed().as_secs_f32(), if e == "voice-local-final" { "FINAL" } else { "partial" }, s.0, s.1);
-        };
-        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
-        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), rate, committed.clone(), stop.clone(), Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)), d.clone()));
-        for chunk in audio.chunks(rate as usize / 100) {
-            samples.lock().unwrap().extend_from_slice(chunk);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        stop.store(true, Ordering::Relaxed);
-        let end = rt.block_on(live).unwrap().unwrap_or_default();
-        eprintln!("{:5.1}s END: {end}", t0.elapsed().as_secs_f32());
-        let whole = transcribe_blocking(&engine, &to_16k(&audio, rate), &d).unwrap();
-        eprintln!("ONE PASS: {whole}");
-    }
-
-    /// A realtime model (Nemotron 3.5 streaming, `CORTX_VOICE_NEMOTRON`: its
-    /// folder) over a recording (`CORTX_VOICE_LIVE_WAV`) replayed as the
-    /// microphone, in real time, through the realtime loop.
-    #[test]
-    #[ignore]
-    fn nemotron_stream() {
-        let dir = std::path::PathBuf::from(std::env::var("CORTX_VOICE_NEMOTRON").expect("CORTX_VOICE_NEMOTRON"));
-        let wav = std::fs::read(std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV")).unwrap();
-        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
-        let audio: Vec<f32> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
-        ensure_ort(&std::env::temp_dir().join("cortx-voice-runtime")).unwrap();
-        let t = Instant::now();
-        let m = parakeet_rs::Nemotron::from_pretrained(&dir, None).unwrap();
-        eprintln!("loaded in {:?}, mem {:?} MB", t.elapsed(), process_memory_mb());
-        let engine = Arc::new(Mutex::new(Some(Loaded { id: "nemotron".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, model: Model::Nemotron(Box::new(m)) })));
-        let samples = Arc::new(Mutex::new(Vec::new()));
-        let stop = Arc::new(AtomicBool::new(false));
-        let t0 = Instant::now();
-        let last = Arc::new(Mutex::new(String::new()));
-        let l2 = last.clone();
-        let emit = move |_e: &'static str, text: String| {
-            let mut l = l2.lock().unwrap();
-            // Every second or so: what shows.
-            if text.len() > l.len() + 40 || text.is_empty() {
-                eprintln!("{:5.1}s {}", t0.elapsed().as_secs_f32(), text.chars().rev().take(90).collect::<Vec<_>>().into_iter().rev().collect::<String>());
-                *l = text;
-            }
-        };
-        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
-        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        let live = rt.spawn(realtime_transcription(emit, engine.clone(), samples.clone(), rate, stop.clone(), Arc::new(Mutex::new(None)), d));
-        for chunk in audio.chunks(rate as usize / 100) {
-            samples.lock().unwrap().extend_from_slice(chunk);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let spoken = t0.elapsed().as_secs_f32();
-        stop.store(true, Ordering::Relaxed);
-        let text = rt.block_on(live).unwrap().expect("the realtime loop ran");
-        eprintln!("{spoken:5.1}s microphone off; {:5.1}s TEXT: {text}", t0.elapsed().as_secs_f32());
-        assert!(text.to_lowercase().contains("répercussions"));
-    }
-
-    /// A GGML model (`CORTX_VOICE_GGUF`: its `.gguf` or `.bin`) over a
-    /// recording (`CORTX_VOICE_LIVE_WAV`) replayed as the microphone in real
-    /// time, through its stream; then one whole pass.
-    #[test]
-    #[ignore]
-    fn ggml_stream() {
-        let path = std::path::PathBuf::from(std::env::var("CORTX_VOICE_GGUF").expect("CORTX_VOICE_GGUF"));
-        let wav = std::fs::read(std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV")).unwrap();
-        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
-        let audio: Vec<f32> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
-        let t = Instant::now();
-        let model = transcribe_cpp::Model::load_with(&path, &transcribe_cpp::ModelOptions { backend: transcribe_cpp::Backend::Cpu, ..Default::default() }).unwrap();
-        eprintln!("loaded {} ({}) in {:?}, languages {:?}", model.arch(), model.variant(), t.elapsed(), model.capabilities().map(|c| c.languages.len()));
-        let session = model.session().unwrap();
-        let engine = Arc::new(Mutex::new(Some(Loaded { id: "ggml".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, model: Model::Ggml(Box::new(session)) })));
-        let samples = Arc::new(Mutex::new(Vec::new()));
-        let stop = Arc::new(AtomicBool::new(false));
-        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
-        let t0 = Instant::now();
-        let last = Arc::new(Mutex::new(0usize));
-        let (e2, s2, st2, d2) = (engine.clone(), samples.clone(), stop.clone(), d.clone());
-        let handle = std::thread::spawn(move || {
-            ggml_stream_blocking(
-                move |_e, text| {
-                    let mut l = last.lock().unwrap();
-                    if text.len() > *l + 40 {
-                        eprintln!("{:5.1}s …{}", t0.elapsed().as_secs_f32(), text.chars().rev().take(80).collect::<Vec<_>>().into_iter().rev().collect::<String>());
-                        *l = text.len();
-                    }
-                },
-                &e2, &s2, rate, &st2, &Mutex::new(None), &d2,
-            )
-        });
-        for chunk in audio.chunks(rate as usize / 100) {
-            s2_push(&samples, chunk);
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        let spoken = t0.elapsed().as_secs_f32();
-        stop.store(true, Ordering::Relaxed);
-        let text = handle.join().unwrap();
-        eprintln!("{spoken:5.1}s microphone off; {:5.1}s STREAM: {text:?}", t0.elapsed().as_secs_f32());
-        let t = Instant::now();
-        let whole = transcribe_blocking(&engine, &to_16k(&audio, rate), &d).unwrap();
-        eprintln!("ONE PASS ({:?}): {whole}", t.elapsed());
-        fn s2_push(s: &Mutex<Vec<f32>>, c: &[f32]) {
-            s.lock().unwrap().extend_from_slice(c);
-        }
-    }
-
     /// One pass of a GGML model (`CORTX_VOICE_GGUF`) over a 16 kHz clip
     /// (`CORTX_VOICE_CLIP`), on the CPU: does it load, and what it writes.
     #[test]
@@ -2058,6 +1556,111 @@ mod tests {
         let t = Instant::now();
         let r = ggml_run(&mut session, &clip, &d).unwrap();
         eprintln!("{:?} for {:.1}s: {}", t.elapsed(), clip.len() as f32 / 16_000.0, r.text);
+    }
+
+    #[test]
+    fn a_long_pause_ends_a_phrase() {
+        // 20 ms levels: speech, then quiet.
+        let mut levels = vec![0.05f32; 100];
+        levels.extend(vec![0.001f32; 40]);
+        assert_eq!(pass_cut(&levels, 0.004), None, "0.8 s of quiet: not a pause yet");
+        levels.extend(vec![0.001f32; 20]);
+        let cut = pass_cut(&levels, 0.004).unwrap();
+        assert!((2.4..2.6).contains(&cut), "{cut}: in the middle of the pause");
+        assert_eq!(pass_cut(&vec![0.001f32; 500], 0.004), None, "only quiet: nothing to write");
+        // No pause in 50 s: cut anyway, where it is quietest near the end.
+        let mut long = vec![0.05f32; 2500];
+        long[2300] = 0.002;
+        assert!((pass_cut(&long, 0.004).unwrap() - 46.0).abs() < 0.05);
+    }
+
+    fn read_wav(path: &str) -> (Vec<f32>, u32) {
+        let wav = std::fs::read(path).unwrap();
+        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
+        (wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect(), rate)
+    }
+
+    /// Plays a recording into `samples` in real time, as the microphone would.
+    fn play(samples: &Mutex<Vec<f32>>, audio: &[f32], rate: u32) {
+        for chunk in audio.chunks(rate as usize / 100) {
+            samples.lock().unwrap().extend_from_slice(chunk);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// A realtime model (`CORTX_VOICE_REALTIME`: a Nemotron 3.5 ONNX folder
+    /// or a `.gguf`) over a recording (`CORTX_VOICE_LIVE_WAV`) replayed as the
+    /// microphone, through the realtime loop.
+    #[test]
+    #[ignore]
+    fn realtime_stream() {
+        let path = std::path::PathBuf::from(std::env::var("CORTX_VOICE_REALTIME").expect("CORTX_VOICE_REALTIME"));
+        let (audio, rate) = read_wav(&std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV"));
+        let model = if path.is_dir() {
+            ensure_ort(&std::env::temp_dir().join("cortx-voice-runtime")).unwrap();
+            Model::Nemotron(Box::new(parakeet_rs::Nemotron::from_pretrained(&path, None).unwrap()))
+        } else {
+            let m = transcribe_cpp::Model::load_with(&path, &transcribe_cpp::ModelOptions { backend: transcribe_cpp::Backend::Cpu, ..Default::default() }).unwrap();
+            Model::Ggml(Box::new(m.session().unwrap()))
+        };
+        let slot = Arc::new(Mutex::new(Some(Loaded { id: "rt".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, model })));
+        let (samples, shared) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Shared::default()));
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
+        let t0 = Instant::now();
+        let (sl, sa, sh) = (slot.clone(), samples.clone(), shared.clone());
+        let handle = std::thread::spawn(move || {
+            let shown = Mutex::new(0usize);
+            realtime_blocking(
+                |_e, t: LiveText| {
+                    let mut l = shown.lock().unwrap();
+                    if t.text.len() > *l + 60 {
+                        eprintln!("{:5.1}s …{}", t0.elapsed().as_secs_f32(), t.text.chars().rev().take(70).collect::<Vec<_>>().into_iter().rev().collect::<String>());
+                        *l = t.text.len();
+                    }
+                },
+                &sl, &sa, rate, &sh, false, &Mutex::new(None), &d,
+            )
+        });
+        play(&samples, &audio, rate);
+        let spoken = t0.elapsed().as_secs_f32();
+        shared.stop.store(true, Ordering::Relaxed);
+        let text = handle.join().unwrap().expect("the realtime loop ran");
+        eprintln!("{spoken:5.1}s microphone off; {:5.1}s TEXT: {text}", t0.elapsed().as_secs_f32());
+        assert!(slot.lock().unwrap().is_some(), "the model is back in its slot");
+    }
+
+    /// Offline dictation with background passes: Parakeet
+    /// (`CORTX_VOICE_TEST_MODELS`/parakeet) over a recording replayed as the
+    /// microphone; each phrase written at its pause, the rest at the stop.
+    #[test]
+    #[ignore]
+    fn offline_with_background_passes() {
+        let base = std::path::PathBuf::from(std::env::var("CORTX_VOICE_TEST_MODELS").expect("CORTX_VOICE_TEST_MODELS"));
+        let (audio, rate) = read_wav(&std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV"));
+        let catalog = cortx_core::voice::parse_catalog(cortx_core::voice::BUILTIN_CATALOG).unwrap();
+        let model = catalog.models.iter().find(|m| m.id == "parakeet-v3").unwrap().clone();
+        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into() };
+        let (model, device) = load_model(&req).unwrap();
+        let engine = Arc::new(Mutex::new(Some(Loaded { id: "parakeet-v3".into(), processor: "cpu".into(), device, ram_mb: None, model })));
+        let (samples, shared) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Shared::default()));
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
+        let t0 = Instant::now();
+        let segments = Arc::new(Mutex::new(Vec::<String>::new()));
+        let sg = segments.clone();
+        let emit = move |_e: &'static str, t: LiveText| {
+            eprintln!("{:5.1}s PHRASE {}: {}", t0.elapsed().as_secs_f32(), t.gen, t.text);
+            sg.lock().unwrap().push(t.text);
+        };
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let passes = rt.spawn(background_passes(emit, engine.clone(), samples.clone(), rate, shared.clone(), Arc::new(Mutex::new(None)), d.clone()));
+        play(&samples, &audio, rate);
+        shared.stop.store(true, Ordering::Relaxed);
+        rt.block_on(passes).unwrap();
+        let start = shared.committed.load(Ordering::Relaxed);
+        let rest = to_16k(&samples.lock().unwrap()[start..], rate);
+        let last = transcribe_long(&engine, &rest, &d).unwrap();
+        eprintln!("{:5.1}s END: {last}", t0.elapsed().as_secs_f32());
+        assert!(!segments.lock().unwrap().is_empty(), "phrases written at their pauses");
     }
 
     /// End to end, over the network (`cargo test --lib voice_local -- --ignored`):

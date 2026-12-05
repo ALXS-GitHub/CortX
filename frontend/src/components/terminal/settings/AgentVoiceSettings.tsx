@@ -17,10 +17,14 @@ import { VoiceCleanupSettings } from './VoiceCleanupSettings';
 const IS_MAC = /Mac/i.test(navigator.userAgent);
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 
-function inputHint(mode: 'off' | 'web' | 'native' | 'local'): string {
+type InputMode = 'off' | 'web' | 'native' | 'realtime' | 'offline';
+
+function inputHint(mode: InputMode): string {
   if (mode === 'off') return 'No microphone in the composer.';
-  if (mode === 'local')
-    return 'A model on this machine (Parakeet, Whisper, Nemotron, Voxtral): free, offline, no limit. Download one below; what you say shows as you speak, and the text is final when you turn the microphone off.';
+  if (mode === 'realtime')
+    return 'A realtime model on this machine (Nemotron, Voxtral Realtime): free, offline, no limit. What it writes as you speak is the text; it writes out the end when you turn the microphone off.';
+  if (mode === 'offline')
+    return 'An offline model on this machine (Parakeet, Whisper, Voxtral Mini): free, offline, no limit, the best text. It writes out what you said once you stop (or at each long pause); a preview shows it meanwhile, then the model’s text takes its place.';
   if (mode === 'web') {
     if (!webDictationAvailable()) return 'This window has no web speech recognition (Linux, or an older system): use Built-in, or Off.';
     return IS_MAC
@@ -57,7 +61,7 @@ export function AgentVoiceSettings() {
     <Group group="agentVoice">
       <SettingField k="voiceInput" label="Dictation" hint={inputHint(input)}>
         <div className={cn(off && 'pointer-events-none opacity-50')}>
-          <Segmented<'off' | 'web' | 'native' | 'local'>
+          <Segmented<InputMode>
             size="sm"
             value={input}
             onChange={(v) => patch({ voiceInput: v })}
@@ -67,7 +71,8 @@ export function AgentVoiceSettings() {
               ...(nativeOk
                 ? [{ value: 'native' as const, label: 'Built-in', title: IS_MAC ? 'macOS dictation' : 'Windows voice typing (Win+H)' }]
                 : []),
-              { value: 'local', label: 'Local', title: 'A model on this machine' },
+              { value: 'realtime', label: 'Local realtime', title: 'A realtime model on this machine: its text as you speak' },
+              { value: 'offline', label: 'Local offline', title: 'An offline model on this machine: the best text, once you stop' },
             ]}
           />
         </div>
@@ -77,7 +82,7 @@ export function AgentVoiceSettings() {
         label="Language"
         hint={`The web dictation listens for one language at a time: this one. It is also the reading voice's language.${
           input === 'native' ? ' The built-in dictation uses the system\'s own language setting.' : ''
-        }${input === 'local' ? ' Whisper, Voxtral Mini and the Nemotrons are set to it; Parakeet and Voxtral Realtime find the language by themselves.' : ''}`}
+        }${input === 'realtime' || input === 'offline' ? ' Whisper, Voxtral Mini and the Nemotrons are set to it; Parakeet and Voxtral Realtime find the language by themselves.' : ''}`}
       >
         <Select
           value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE}
@@ -97,8 +102,8 @@ export function AgentVoiceSettings() {
           </SelectContent>
         </Select>
       </SettingField>
-      {input === 'local' && <LocalVoiceSettings />}
-      {(input === 'local' || input === 'web') && <VoiceCleanupSettings />}
+      {(input === 'realtime' || input === 'offline') && <LocalVoiceSettings key={input} mode={input} />}
+      {input !== 'off' && input !== 'native' && <VoiceCleanupSettings offline={input === 'offline'} />}
 
       <SettingField
         k="voiceOutput"
@@ -185,9 +190,9 @@ export function AgentVoiceSettings() {
       )}
       <SectionNote>
         Experimental: what works depends on the system and its settings. Nothing is sent anywhere by CortX itself — the
-        web dictation and Windows voice typing use their system's online service; macOS dictation and the voices are
-        Apple's and Microsoft's own. The Local mode stays on this machine: only its models are downloaded (Hugging
-        Face, NuGet).
+        web dictation (and the Local offline mode's web preview) and Windows voice typing use their system's online
+        service; macOS dictation and the voices are Apple's and Microsoft's own. The Local modes stay on this machine:
+        only their models are downloaded (Hugging Face, NuGet). Tidy up with Claude sends the dictated text to Claude.
       </SectionNote>
     </Group>
   );

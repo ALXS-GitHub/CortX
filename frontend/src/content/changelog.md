@@ -2,8 +2,15 @@
 
 ## Unreleased
 
+### New
+
+- Voice: the Local mode is now two — **Local realtime**, a realtime model whose text is the text, and **Local offline**, an offline model that writes out what you said when you stop (the whole of it at once when the model can take it; Parakeet in pieces cut at pauses), the best text. Meanwhile a **preview** shows what you say, dimmed at the caret, and the model's text takes its place: the web dictation (default), a realtime model of yours, or none. **Write phrases out at long pauses** (on by default): at each one-second pause the offline model writes out the phrase before it, so only the last is left when you stop.
+- Voice: the **versions of a dictation** — hover text you dictated and a small button shows after it, with the live preview, what the model wrote and what Claude tidied up; one click puts that one in place (Ctrl+Z takes it back). Nothing shows otherwise, and the field stays yours to edit.
+- Voice, **Tidy up with Claude** works with every mode but Built-in, and with Local offline it can be given the preview (**Give Claude the preview**, on by default): the words the preview heard differently go along, marked as a rougher recognizer's, for the names and terms the model misheard.
+
 ### Changed
 
+- Voice: **Live text** is gone — Local realtime writes as you speak, Local offline shows a preview. Your local model moves to the mode of its kind.
 - Voice, **Local** dictation: the recommended models are now two realtime ones — **Voxtral Mini 4B Realtime** (the most accurate, with a GPU) and **Nemotron Unified** (light, set to your language) — and two offline ones — **Voxtral Mini 3B** (the most accurate in French, with a GPU) and **Parakeet V3** (light, even on a CPU); Whisper Large v3 Turbo is not recommended any more.
 
 ### Fixed

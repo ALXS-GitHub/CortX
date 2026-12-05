@@ -714,10 +714,28 @@ pub struct TerminalConfig {
     /// right-hand words are also given to Whisper as vocabulary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_local_replacements: Option<Vec<VoiceReplacement>>,
-    /// Write the text out as you speak (each phrase final at a pause) rather
-    /// than once, when the microphone stops. None = on.
+    /// No longer used (replaced by the Local realtime / Local offline modes);
+    /// read only so that an older settings file still loads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_local_live: Option<bool>,
+    /// Local realtime dictation's model (also the local preview of offline
+    /// dictation). None = `voice_local_model` when it is a realtime one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_realtime_model: Option<String>,
+    /// Local offline dictation's model. None = `voice_local_model` when it is an offline one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_offline_model: Option<String>,
+    /// Offline dictation: what shows while you speak — `web` (the window's
+    /// speech recognition, the default), `local` (the realtime model), `off`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_preview: Option<String>,
+    /// Offline dictation: write out each phrase at a long pause, while you
+    /// go on speaking. None = on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_background_passes: Option<bool>,
+    /// Tidy up with Claude: give it the preview too, as a hint. None = on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_cleanup_preview: Option<bool>,
     /// Tidy up a dictation with Claude once it is over: punctuation, misheard
     /// words, hesitations, self-corrections (Web and Local modes). None = off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1725,6 +1743,11 @@ impl Default for TerminalConfig {
             voice_local_unload_minutes: None,
             voice_local_replacements: None,
             voice_local_live: None,
+            voice_realtime_model: None,
+            voice_offline_model: None,
+            voice_preview: None,
+            voice_background_passes: None,
+            voice_cleanup_preview: None,
             voice_cleanup: None,
             voice_cleanup_model: None,
             voice_cleanup_instructions: None,

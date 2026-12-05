@@ -6,7 +6,8 @@ import { growField } from '@/lib/growField';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
-import { freshWords, joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
+import { distinctVersions, freshWords, joinSpoken, placeOf, placeSpoken, type DictatedVersion, type DictationRegion } from './dictationText';
+import { DictationVersions } from './DictationVersions';
 import { textEdit } from './fieldEdit';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
@@ -83,28 +84,64 @@ const sentHistory = new Map<string, string[]>();
  * `/` opens the agent's own slash commands.
  */
 
+/** Dictated passages, for the backdrop: where each is, and the hovered one. */
+interface DictatedMarks {
+  ranges: readonly { id: number; start: number; end: number }[];
+  hot: number | null;
+}
+
 /**
  * The draft's text as the field shows it, each image marker a pill: same
  * characters, same width (the brackets drawn transparent), so every glyph
  * sits under its own in the field above. `preview`: the dictation's text
- * still to be written out for good (local dictation), drawn dimmed and
- * dotted-underlined — colour and underline only, the same width.
+ * still to be written out for good (offline dictation, a tidy-up on its
+ * way), drawn dimmed and dotted-underlined. `dictated`: passages you
+ * dictated, found there by the pointer (`data-dictated`), the hovered one
+ * tinted — colour only, the same width.
  */
-function textWithPills(text: string, spans: readonly MarkerSpan[], preview?: { start: number; end: number } | null): React.ReactNode[] {
+function textWithPills(
+  text: string,
+  spans: readonly MarkerSpan[],
+  preview?: { start: number; end: number } | null,
+  dictated?: DictatedMarks,
+): React.ReactNode[] {
   const out: React.ReactNode[] = [];
+  const ranges = dictated?.ranges ?? [];
   const plain = (from: number, to: number) => {
     if (to <= from) return;
-    const a = preview ? Math.max(from, Math.min(to, preview.start)) : to;
-    const b = preview ? Math.max(a, Math.min(to, preview.end)) : to;
-    if (a > from) out.push(text.slice(from, a));
-    if (b > a) {
+    const cuts = new Set([from, to]);
+    const cut = (n: number) => n > from && n < to && cuts.add(n);
+    if (preview) {
+      cut(preview.start);
+      cut(preview.end);
+    }
+    for (const r of ranges) {
+      cut(r.start);
+      cut(r.end);
+    }
+    const points = [...cuts].sort((a, b) => a - b);
+    for (let i = 0; i + 1 < points.length; i++) {
+      const [a, b] = [points[i], points[i + 1]];
+      const dim = !!preview && a >= preview.start && b <= preview.end;
+      const said = ranges.find((r) => a >= r.start && b <= r.end);
+      if (!dim && !said) {
+        out.push(text.slice(a, b));
+        continue;
+      }
       out.push(
-        <span key={`preview-${a}`} data-dictation-preview className="text-muted-foreground underline decoration-dotted decoration-muted-foreground/70 underline-offset-4">
+        <span
+          key={`t-${a}`}
+          data-dictated={said?.id}
+          data-dictation-preview={dim || undefined}
+          className={cn(
+            dim && 'text-muted-foreground underline decoration-dotted decoration-muted-foreground/70 underline-offset-4',
+            said && said.id === dictated?.hot && 'rounded-[2px] bg-accent-text/12',
+          )}
+        >
           {text.slice(a, b)}
         </span>,
       );
     }
-    if (to > b) out.push(text.slice(b, to));
   };
   let last = 0;
   for (const sp of spans) {
@@ -619,6 +656,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   // only what you say next is added, at the caret.
   const voiceMode = useAppStore((s) => s.settings?.terminal?.voiceInput ?? 'off');
   const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage) || DEFAULT_VOICE_LANGUAGE;
+  const voicePreview = useAppStore((s) => s.settings?.terminal?.voicePreview ?? 'web');
+  const localVoice = voiceMode === 'realtime' || voiceMode === 'offline';
   const dictation = useRef<Dictation | null>(null);
   interface Spoken {
     /** The part of the text the dictation writes. */
@@ -636,26 +675,27 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   /** You edited or moved the caret while it listens: go on from your caret, with nothing of before. */
   const rebaseDictation = (caret: number) => {
     const cur = spoken.current;
-    spoken.current = { region: { start: caret, length: 0 }, done: '', caret, heard: cur.heard, stale: cur.heard };
-    // Local dictation: what was said so far stays where it is, as written
-    // live; the text written out at the end starts here.
+    // The local modes keep track of the words themselves (`mark`).
+    const marks = !!dictation.current?.mark;
+    spoken.current = { region: { start: caret, length: 0 }, done: '', caret, heard: marks ? '' : cur.heard, stale: marks ? '' : cur.heard };
+    // What was said so far stays where it is, as it was shown; what comes
+    // next starts here.
     dictation.current?.mark?.();
-    setPreviewRegion(null);
+    setPreviewRange(null);
   };
-  // Local dictation: the text it writes is a preview until the microphone
-  // stops and all of it is written out again in one pass (dimmed meanwhile).
-  const [dictationPreview, setDictationPreview] = useState(false);
-  const [previewRegion, setPreviewRegion] = useState<DictationRegion | null>(null);
+  // Offline dictation: the preview it shows while you speak (dimmed), until
+  // the model's text is in its place.
+  const [previewRange, setPreviewRange] = useState<{ start: number; end: number } | null>(null);
   const [listening, setListening] = useState(false);
-  // Local mode: listening is over, the model is writing it out.
+  // Local modes: listening is over, the model is writing it out.
   const [transcribing, setTranscribing] = useState(false);
   // Claude tidying the dictation up (Settings > Agents > Voice), the text dimmed meanwhile.
-  const [tidying, setTidying] = useState(false);
+  const [tidying, setTidying] = useState<number | null>(null);
   const cleanupOn = useAppStore((s) => s.settings?.terminal?.voiceCleanup === true);
-  // Local mode: how loud the microphone is, for the button's ring.
+  // Local modes: how loud the microphone is, for the button's ring.
   const [micLevel, setMicLevel] = useState(0);
   useEffect(() => {
-    if (!listening || transcribing || voiceMode !== 'local') return;
+    if (!listening || transcribing || !localVoice) return;
     let off: (() => void) | undefined;
     let alive = true;
     void listen<number>('voice-local-level', (e) => setMicLevel(Math.min(1, e.payload * 6))).then((u) => {
@@ -667,7 +707,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       off?.();
       setMicLevel(0);
     };
-  }, [listening, transcribing, voiceMode]);
+  }, [listening, transcribing, localVoice]);
   useEffect(
     () => () => {
       const d = dictation.current;
@@ -681,16 +721,119 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       rebaseDictation(field.selectionStart);
     }
   };
-  const writeSpoken = (words: string) => {
+  /** Write what was said (`done`, final) and what is being heard (`heard`) in the dictation's region. */
+  const writeSpoken = (done: string, heard = '') => {
     const field = fieldRef.current;
     if (!field) return;
-    const placed = placeSpoken(field.value, spoken.current.region, words);
+    const body = joinSpoken(done, heard);
+    const placed = placeSpoken(field.value, spoken.current.region, body);
     spoken.current.region = placed.region;
     spoken.current.caret = placed.caret;
-    setPreviewRegion(placed.region);
+    // Offline: the preview (what is being heard) dimmed, after what the model wrote.
+    if (dictation.current?.preview && heard.trim()) {
+      const from = placed.caret - body.length + (done.trim() ? done.trim().length + 1 : 0);
+      setPreviewRange({ start: from, end: placed.caret });
+    } else setPreviewRange(null);
     // An edit the browser records: Ctrl+Z takes dictated words back too.
     editField(placed.text, placed.caret);
   };
+
+  // Dictated passages and their versions (the live preview, the model's
+  // text, Claude's), offered when the pointer is over one
+  // (`DictationVersions`). Each keeps its place through the edits around it
+  // (`shiftRange`): `base` is the text its place is counted in.
+  interface Dictated {
+    id: number;
+    start: number;
+    end: number;
+    base: string;
+    versions: DictatedVersion[];
+  }
+  const [dictated, setDictated] = useState<Dictated[]>([]);
+  const dictatedSeq = useRef(0);
+  // For the tidy-up's answer, which comes back later.
+  const dictatedRef = useRef(dictated);
+  useEffect(() => {
+    dictatedRef.current = dictated;
+  }, [dictated]);
+  useEffect(() => {
+    setDictated((list) => {
+      if (list.every((r) => r.base === draft.text)) return list;
+      return list.flatMap((r) => {
+        const at = placeOf(r, draft.text);
+        return at ? [{ ...r, start: at.start, end: at.end, base: draft.text }] : [];
+      });
+    });
+  }, [draft.text]);
+  const offered = useMemo(
+    () => dictated.filter((r) => r.base === draft.text && distinctVersions(r.versions).length > 1),
+    [dictated, draft.text],
+  );
+  /** Put `text` in place of the passage (an edit Ctrl+Z takes back). */
+  const replaceDictated = (id: number, text: string) => {
+    const field = fieldRef.current;
+    const r = dictatedRef.current.find((x) => x.id === id);
+    const at = field && r ? placeOf(r, field.value) : null;
+    if (!field || !at) return false;
+    const next = field.value.slice(0, at.start) + text + field.value.slice(at.end);
+    editField(next, at.start + text.length);
+    const moved = (list: Dictated[]) => list.map((x) => (x.id === id ? { ...x, start: at.start, end: at.start + text.length, base: next } : x));
+    dictatedRef.current = moved(dictatedRef.current);
+    setDictated(moved);
+    return true;
+  };
+
+  // The pointer over a passage: its button, which stays while the pointer
+  // goes over empty parts of the field or to the button; over other words,
+  // or out of the composer, it goes after a moment.
+  const [versionsAt, setVersionsAt] = useState<{ id: number; rect: DOMRect; field: DOMRect } | null>(null);
+  const [versionsOpen, setVersionsOpenState] = useState(false);
+  const versionsOpenRef = useRef(false);
+  const setVersionsOpen = useCallback((open: boolean) => {
+    versionsOpenRef.current = open;
+    setVersionsOpenState(open);
+  }, []);
+  const versionsHide = useRef<number | undefined>(undefined);
+  const keepVersions = () => window.clearTimeout(versionsHide.current);
+  const hideVersions = (after: number) => {
+    window.clearTimeout(versionsHide.current);
+    versionsHide.current = window.setTimeout(() => {
+      if (!versionsOpenRef.current) setVersionsAt(null);
+    }, after);
+  };
+  useEffect(() => () => window.clearTimeout(versionsHide.current), []);
+  /** What is under the pointer: a dictated passage (its last line), other words, or nothing. */
+  const textAt = (x: number, y: number): { id: number; rect: DOMRect } | 'text' | null => {
+    const backdrop = backdropRef.current;
+    if (!backdrop) return null;
+    const inside = (r: DOMRect) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    const els = [...backdrop.querySelectorAll<HTMLElement>('[data-dictated]')];
+    for (const el of els) {
+      if (![...el.getClientRects()].some(inside)) continue;
+      const id = Number(el.dataset.dictated);
+      const last = els.filter((e) => Number(e.dataset.dictated) === id).pop() ?? el;
+      const rects = last.getClientRects();
+      return { id, rect: rects[rects.length - 1] ?? el.getBoundingClientRect() };
+    }
+    const range = document.createRange();
+    for (const node of backdrop.childNodes) {
+      range.selectNodeContents(node);
+      if ([...range.getClientRects()].some(inside)) return 'text';
+    }
+    return null;
+  };
+  const pointerOverText = (x: number, y: number) => {
+    if (offered.length === 0 || dictation.current) return;
+    const hit = textAt(x, y);
+    const field = fieldRef.current;
+    if (hit && hit !== 'text' && field && offered.some((r) => r.id === hit.id)) {
+      keepVersions();
+      if (versionsAt?.id !== hit.id) setVersionsOpen(false);
+      setVersionsAt({ ...hit, field: field.getBoundingClientRect() });
+    } else if (hit === 'text' && versionsAt && !versionsOpen) hideVersions(250);
+  };
+  const shownVersions = versionsAt && offered.find((r) => r.id === versionsAt.id);
+
   const toggleDictation = async () => {
     if (dictation.current) {
       dictation.current.stop();
@@ -704,67 +847,89 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     spoken.current = { region: { start, length: Math.max(0, end - start) }, done: '', caret: start, heard: '', stale: '' };
     field?.focus();
     if (!hadCaret && field) field.setSelectionRange(start, start);
+    // Said inside a dictated passage: it is not that passage any more.
+    if (field) setDictated((list) => list.filter((r) => !((placeOf(r, field.value)?.start ?? start) < start && start < (placeOf(r, field.value)?.end ?? 0))));
+    setVersionsAt(null);
+    setVersionsOpen(false);
+    const mode = voiceMode;
+    let session: Dictation | null = null;
     try {
-      const d = await startDictation(voiceMode, voiceLang, {
-        onPartial: (heard) => {
-          spoken.current.heard = heard;
-          writeSpoken(joinSpoken(spoken.current.done, freshWords(heard, spoken.current.stale)));
-        },
-        onFinal: (phrase) => {
-          const words = freshWords(phrase, spoken.current.stale);
-          spoken.current.heard = '';
-          spoken.current.stale = '';
-          spoken.current.done = joinSpoken(spoken.current.done, words);
-          writeSpoken(spoken.current.done);
-        },
-        onTranscribing: () => setTranscribing(true),
-        onComplete: (text) => {
-          // The whole of it, written out in one pass: in place of the preview.
-          // Nothing out of the pass (it heard only silence): the preview stays.
-          const whole = text ? freshWords(text, spoken.current.stale) : joinSpoken(spoken.current.done, freshWords(spoken.current.heard, spoken.current.stale));
-          spoken.current.heard = '';
-          spoken.current.done = whole;
-          spoken.current.stale = '';
-          writeSpoken(spoken.current.done);
-        },
-        onEnd: (error) => {
-          dictation.current = null;
-          setListening(false);
-          setTranscribing(false);
-          // A phrase still being heard when it stopped: keep only what was finished.
-          writeSpoken(spoken.current.done);
-          if (error) toast.error('Dictation stopped', { description: error });
-          const said = spoken.current.done;
-          if (error || !cleanupOn || !said.trim() || (voiceMode !== 'local' && voiceMode !== 'web')) {
-            setDictationPreview(false);
-            return;
-          }
-          // Claude tidies it up; the text stays dimmed until it is back.
-          const region = { ...spoken.current.region };
-          setDictationPreview(true);
-          setPreviewRegion(region);
-          setTidying(true);
-          invoke<string>('voice_cleanup', { text: said, cwd: cwd ?? null, project: null })
-            .then((clean) => {
-              const field = fieldRef.current;
-              // Only over the dictated text, as it was: edited meanwhile, it stays yours.
-              if (!field || !clean.trim() || field.value.slice(region.start, region.start + region.length).trim() !== said.trim()) return;
-              spoken.current.region = region;
-              spoken.current.done = clean;
-              writeSpoken(clean);
-            })
-            .catch((e) => toast.error('Could not tidy the dictation up', { description: String(e) }))
-            .finally(() => {
-              setTidying(false);
-              setDictationPreview(false);
+      const d = await startDictation(
+        mode,
+        voiceLang,
+        {
+          onPartial: (heard) => {
+            spoken.current.heard = heard;
+            writeSpoken(spoken.current.done, freshWords(heard, spoken.current.stale));
+          },
+          onFinal: (phrase) => {
+            const words = freshWords(phrase, spoken.current.stale);
+            spoken.current.heard = '';
+            spoken.current.stale = '';
+            spoken.current.done = joinSpoken(spoken.current.done, words);
+            writeSpoken(spoken.current.done);
+          },
+          onTranscribing: () => setTranscribing(true),
+          onComplete: (text) => {
+            // The whole of it, final: in place of what showed while you spoke.
+            // Nothing out of it (it heard only silence): what showed stays.
+            const whole = text ? freshWords(text, spoken.current.stale) : joinSpoken(spoken.current.done, freshWords(spoken.current.heard, spoken.current.stale));
+            spoken.current.heard = '';
+            spoken.current.done = whole;
+            spoken.current.stale = '';
+            writeSpoken(spoken.current.done);
+          },
+          onEnd: (error) => {
+            dictation.current = null;
+            setListening(false);
+            setTranscribing(false);
+            // A phrase still being heard when it stopped: keep only what was finished.
+            writeSpoken(spoken.current.done);
+            setPreviewRange(null);
+            if (error) toast.error('Dictation stopped', { description: error });
+            const said = spoken.current.done.trim();
+            const field = fieldRef.current;
+            if (error || !said || !field) return;
+            // The passage, with its versions so far.
+            const at = { start: spoken.current.caret - said.length, end: spoken.current.caret };
+            if (field.value.slice(at.start, at.end) !== said) return;
+            const preview = session?.previewText?.().trim() ?? '';
+            const versions: DictatedVersion[] = [];
+            if (preview) versions.push({ kind: 'preview', label: voicePreview === 'local' ? 'Live preview (realtime model)' : 'Live preview (web)', text: preview });
+            versions.push({
+              kind: 'model',
+              label: mode === 'offline' ? 'Written out by the offline model' : mode === 'realtime' ? 'Written by the realtime model' : 'Web dictation',
+              text: said,
             });
+            const id = ++dictatedSeq.current;
+            setDictated((list) => [...list, { id, ...at, base: field.value, versions }]);
+            if (!cleanupOn) return;
+            // Claude tidies it up; the passage stays dimmed until it is back.
+            setTidying(id);
+            invoke<string>('voice_cleanup', { text: said, cwd: cwd ?? null, project: null, preview: preview || null })
+              .then((answer) => {
+                const clean = answer.trim();
+                if (!clean) return;
+                setDictated((list) => list.map((r) => (r.id === id ? { ...r, versions: [...r.versions, { kind: 'tidied', label: 'Tidied up by Claude', text: clean }] } : r)));
+                // Only over the dictated text as it was: edited meanwhile, it
+                // stays yours (Claude's version is in the list).
+                const now = fieldRef.current;
+                const r = dictatedRef.current.find((x) => x.id === id);
+                if (r) dictatedRef.current = dictatedRef.current.map((x) => (x.id === id ? { ...x, versions: [...x.versions, { kind: 'tidied', label: 'Tidied up by Claude', text: clean }] } : x));
+                const place = now && r ? placeOf(r, now.value) : null;
+                if (now && place && now.value.slice(place.start, place.end) === said) replaceDictated(id, clean);
+              })
+              .catch((e) => toast.error('Could not tidy the dictation up', { description: String(e) }))
+              .finally(() => setTidying(null));
+          },
         },
-      });
+        { preview: voicePreview },
+      );
+      session = d;
       // macOS dictation shows its own panel and types into the field.
       if (d.typesItself) return;
       dictation.current = d;
       setListening(true);
-      setDictationPreview(!!d.preview);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       toast.error('Dictation could not start', {
@@ -773,10 +938,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       });
     }
   };
-  const previewRange =
-    dictationPreview && previewRegion && previewRegion.length > 0
-      ? { start: previewRegion.start, end: Math.min(draft.text.length, previewRegion.start + previewRegion.length) }
-      : null;
+  const tidyingRange = tidying !== null ? dictated.find((r) => r.id === tidying && r.base === draft.text) : undefined;
+  const dimmed = tidyingRange ? { start: tidyingRange.start, end: tidyingRange.end } : previewRange && previewRange.end > previewRange.start ? previewRange : null;
+  const dictatedMarks: DictatedMarks | undefined = offered.length > 0 ? { ranges: offered, hot: shownVersions ? shownVersions.id : null } : undefined;
+  const backdropOn = spans.length > 0 || !!dimmed || !!dictatedMarks;
   const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;
@@ -791,6 +956,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             ? 'border-primary/70 focus-within:border-primary'
             : 'border-border-strong focus-within:border-accent-text/50',
       )}
+      // Out of the composer: a dictation's versions button goes, after a moment
+      // (time to reach it, or to come back).
+      onMouseLeave={() => versionsAt && hideVersions(700)}
+      onMouseEnter={() => versionsAt && keepVersions()}
       onMouseDown={(e) => {
         // A click on the frame (not the field or a button) puts the caret in the field.
         const target = e.target as HTMLElement;
@@ -910,7 +1079,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         </div>
       )}
       <div className="relative">
-        {(spans.length > 0 || previewRange) && (
+        {backdropOn && (
           <div
             ref={backdropRef}
             aria-hidden="true"
@@ -919,7 +1088,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               shellMode ? 'pt-1 font-mono' : 'pt-3',
             )}
           >
-            {textWithPills(draft.text, spans, previewRange)}
+            {textWithPills(draft.text, spans, dimmed, dictatedMarks)}
           </div>
         )}
         <textarea
@@ -965,8 +1134,16 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           }}
           onScroll={(e) => {
             if (backdropRef.current) backdropRef.current.scrollTop = e.currentTarget.scrollTop;
+            // The button would stay where the passage was.
+            if (versionsAt) {
+              setVersionsAt(null);
+              setVersionsOpen(false);
+            }
           }}
-          onMouseMove={(e) => setHovered(spans.length > 0 ? markerAt(e.clientX, e.clientY) : null)}
+          onMouseMove={(e) => {
+            setHovered(spans.length > 0 ? markerAt(e.clientX, e.clientY) : null);
+            pointerOverText(e.clientX, e.clientY);
+          }}
           onMouseLeave={() => setHovered(null)}
           onMouseDown={(e) => {
             const hit = spans.length > 0 ? markerAt(e.clientX, e.clientY) : null;
@@ -980,7 +1157,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             setMention(null);
             lastCaret.set(terminalId, e.currentTarget.selectionStart);
           }}
-          onKeyDown={onKeyDown}
+          onKeyDown={(e) => {
+            // Typing: the versions button goes (it would sit over the words).
+            if (versionsAt && !versionsOpen) setVersionsAt(null);
+            onKeyDown(e);
+          }}
           onPaste={(e) => void onPaste(e)}
           spellCheck={!shellMode}
           // Off unless asked: macOS's autocorrect replaced words on a space.
@@ -994,11 +1175,30 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             // With an image in the text, the field keeps the caret and the
             // editing, transparent; the text is drawn under it, the markers
             // as pills (as the Ctrl+G prompt does).
-            spans.length > 0 || previewRange ? 'text-transparent caret-foreground' : 'text-foreground',
+            backdropOn ? 'text-transparent caret-foreground' : 'text-foreground',
             hovered && 'cursor-pointer',
           )}
         />
         {hovered && <MarkerPreview attachment={draft.attachments.find((a) => a.image && a.n === hovered.n)} rect={hovered.rect} />}
+        {versionsAt && shownVersions && (
+          <DictationVersions
+            rect={versionsAt.rect}
+            field={versionsAt.field}
+            versions={distinctVersions(shownVersions.versions)}
+            current={draft.text.slice(shownVersions.start, shownVersions.end)}
+            open={versionsOpen}
+            onOpen={(open) => {
+              setVersionsOpen(open);
+              if (!open) hideVersions(700);
+            }}
+            onChoose={(v) => {
+              replaceDictated(shownVersions.id, v.text);
+              setVersionsOpen(false);
+              setVersionsAt(null);
+            }}
+            onPointer={(inside) => (inside ? keepVersions() : !versionsOpenRef.current && hideVersions(700))}
+          />
+        )}
       </div>
       <div className="flex items-center gap-2 px-2.5 pb-2.5">
         <button
@@ -1017,7 +1217,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             // The field keeps its caret: what is said goes there.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void toggleDictation()}
-            disabled={locked || transcribing || tidying}
+            disabled={locked || transcribing || tidying !== null}
             className={cn(
               'grid size-7 place-items-center rounded-sm transition-colors disabled:opacity-50',
               listening ? 'bg-st-blocked/15 text-st-blocked' : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground'
@@ -1033,7 +1233,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         <div className="min-w-0 flex-1 truncate text-xs text-faint">
           {transcribing ? (
             <span className="italic">Writing out what you said…</span>
-          ) : tidying ? (
+          ) : tidying !== null ? (
             <span className="italic">Claude is tidying it up…</span>
           ) : listening ? (
             <span className="italic">Listening… (the microphone again to stop)</span>

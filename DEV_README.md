@@ -46,7 +46,7 @@ A few test files run on their own harness rather than `node:test`; they run dire
 
 ## Local dictation (native code)
 
-The **Local** voice mode (`src-tauri/src/voice_local.rs`, catalog in `crates/cortx-core/src/voice.rs` and `resources/voice-models.yaml`) builds native code:
+The **Local realtime** and **Local offline** voice modes (`src-tauri/src/voice_local.rs`, catalog in `crates/cortx-core/src/voice.rs` and `resources/voice-models.yaml`) builds native code:
 
 - **transcribe.cpp** (crate `transcribe-cpp`, on ggml) for the GGML models — Whisper's `.bin`, Voxtral and Nemotron Unified's `.gguf` — compiled with CMake: on Apple Silicon with Metal; on Windows with Vulkan behind the `voice-vulkan` feature, which needs the [Vulkan SDK](https://vulkan.lunarg.com/) (`VULKAN_SDK` set); elsewhere on the CPU. Its CMake options come from `TRANSCRIBE_CMAKE_ARGS` (the release sets `-DGGML_NATIVE=OFF`). `vulkan-1.dll` is delay-loaded, so CortX still starts on a machine without it.
 - **ONNX models** (Parakeet through `transcribe-rs`, Nemotron 3.5 Streaming through `parakeet-rs` 0.3.6, both on `ort` 2.0.0-rc.12).

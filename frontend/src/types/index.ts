@@ -261,8 +261,9 @@ export interface TerminalConfig {
   agentGuiTaskList?: boolean;
   /** GUI mode: suggest the next prompt after each turn (default on). */
   agentGuiPromptSuggestions?: boolean;
-  /** Experimental: dictation in the agent composer (`off` default, `web`, `native`). */
-  voiceInput?: 'off' | 'web' | 'native' | 'local';
+  /** Experimental: dictation in the agent composer (`off` default, `web`,
+   *  `native`, `realtime` / `offline` models on this machine). */
+  voiceInput?: 'off' | 'web' | 'native' | 'realtime' | 'offline';
   /** Dictation and reading language: `fr-FR` (default) or `en-US`. */
   voiceLanguage?: string;
   /** Experimental: reading answers aloud (`off` default, `system` voices). */
@@ -273,18 +274,26 @@ export interface TerminalConfig {
   voiceOutputRate?: number;
   /** Read each answer aloud as its turn ends. Default off. */
   voiceOutputAuto?: boolean;
-  /** Local dictation: the model used (its id in the voice catalog). */
+  /** Before 1.0.18, the local model (either kind): read as the realtime or offline one. */
   voiceLocalModel?: string;
+  /** Local realtime dictation (and the local preview): the realtime model. */
+  voiceRealtimeModel?: string;
+  /** Local offline dictation: the offline model. */
+  voiceOfflineModel?: string;
+  /** Local offline: what shows while you speak — `web` (default), `local` (the realtime model) or `off`. */
+  voicePreview?: 'web' | 'local' | 'off';
+  /** Local offline: write each phrase out at a long pause while you speak. Default on. */
+  voiceBackgroundPasses?: boolean;
   /** Where the local model runs: `auto` (default), `gpu` or `cpu`. */
   voiceLocalProcessor?: 'auto' | 'gpu' | 'cpu';
   /** Minutes without dictation before the model leaves memory (default 10, 0 = never). */
   voiceLocalUnloadMinutes?: number;
   /** Words put right after a local dictation; the right-hand ones are Whisper's vocabulary. */
   voiceLocalReplacements?: { from: string; to: string }[];
-  /** Local dictation: the text written as you speak (default on), or all of it when you stop. */
-  voiceLocalLive?: boolean;
-  /** Tidy a dictation up with Claude once it is over (Web and Local modes). Default off. */
+  /** Tidy a dictation up with Claude once it is over (all but Built-in). Default off. */
   voiceCleanup?: boolean;
+  /** Local offline: tell Claude the words the preview heard differently. Default on. */
+  voiceCleanupPreview?: boolean;
   /** The model that tidies up (Claude Code's `--model`). Default `haiku`. */
   voiceCleanupModel?: string;
   /** Its instructions; unset = CortX's. */

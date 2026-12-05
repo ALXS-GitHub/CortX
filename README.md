@@ -72,7 +72,7 @@ A separate window for real terminal work. Sessions are grouped by project in a r
 
 An agent pane runs Claude Code either in its own terminal interface or as a **conversation view** in the style of the Claude desktop app. In the conversation view you get live answers, tool steps folded with their diffs, and cards for permissions, questions and plans. A side panel shows the session's context, tasks and changes, and the composer offers slash commands, `@` mentions, `!` shell commands, pasted images and a status bar with the model, effort and context. Switch a pane between the two modes with `Ctrl+Shift+M`; the session carries on.
 
-You can also dictate your prompts. The **Local** mode runs a speech model on your machine: Parakeet V3, Whisper Large v3 Turbo, or Nemotron 3.5 Streaming, a realtime model that writes as you speak, on the graphics card when it can. It is free, works offline and has no limit. Models are downloaded and deleted from the settings, and you can add your own to the catalog.
+You can also dictate your prompts. The **Local** modes run a speech model on your machine, on the graphics card when it can: a realtime one that writes as you speak (Nemotron, Voxtral Realtime), or an offline one that writes out the best text when you stop (Voxtral Mini, Parakeet, Whisper), with a preview meanwhile. Claude can tidy a dictation up, and each dictated passage keeps its versions. It is free, works offline and has no limit. Models are downloaded and deleted from the settings, and you can add your own to the catalog.
 
 ![The conversation view, on the Petal theme](images/readme/agent-view.jpg)
 

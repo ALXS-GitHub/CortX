@@ -52,3 +52,53 @@ export function freshWords(heard: string, stale: string): string {
   if (!endsWord) while (i > 0 && i < heard.length && !/\s/.test(heard[i - 1])) i--;
   return heard.slice(i).trim();
 }
+
+/**
+ * A dictated range of the text after an edit (`before` → `after`): moved
+ * along by edits before it, grown or shrunk by edits inside it, kept by
+ * edits after it — gone when an edit runs across its edge, or empties it.
+ * Typing right at its start or end is not part of it.
+ */
+export function shiftRange(range: { start: number; end: number }, before: string, after: string): { start: number; end: number } | null {
+  if (before === after) return range;
+  const max = Math.min(before.length, after.length);
+  let p = 0;
+  while (p < max && before[p] === after[p]) p++;
+  let s = 0;
+  while (s < max - p && before[before.length - 1 - s] === after[after.length - 1 - s]) s++;
+  const oldEnd = before.length - s;
+  const delta = after.length - before.length;
+  // Common ends can be found either side of a repeated letter: an insertion
+  // at an edge counts as outside.
+  if (oldEnd <= range.start) return { start: range.start + delta, end: range.end + delta };
+  if (p >= range.end) return range;
+  if (p >= range.start && oldEnd <= range.end) {
+    const end = range.end + delta;
+    return end > range.start ? { start: range.start, end } : null;
+  }
+  return null;
+}
+
+/** A version of a dictated passage: the live preview, the model's text, Claude's. */
+export interface DictatedVersion {
+  kind: 'preview' | 'model' | 'tidied';
+  /** What it is, as the list says it ("Live preview (web)"…). */
+  label: string;
+  text: string;
+}
+
+/** The versions worth offering: one per text, in their order. */
+export function distinctVersions(versions: readonly DictatedVersion[]): DictatedVersion[] {
+  const seen = new Set<string>();
+  return versions.filter((v) => {
+    const key = v.text.trim();
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Where a dictated passage is in `text` now (`base`: the text its place is counted in); null when gone. */
+export function placeOf<R extends { start: number; end: number; base: string }>(r: R, text: string): { start: number; end: number } | null {
+  return r.base === text ? r : shiftRange(r, r.base, text);
+}

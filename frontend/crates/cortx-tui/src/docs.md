@@ -363,20 +363,24 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `wallpaperScale`, `wallpaperArea` | picture size for tile / center (%, 100 = its own size on screen); `window` (default) or `content` (the panes only) |
 | `toastMaterial`, `toastOpacity`, `toastBlur` | toasts: `tint` / `blur` (default) / `frosted` / `solid` |
 | `agentPromptMaterial`, `agentPromptColor`, `agentPromptOpacity`, `agentPromptBlur` | the agent prompt's bubble (Ctrl+G), same materials |
-| `voiceInput` | experimental dictation in the agent composer: `off` (default), `web`, `native` |
+| `voiceInput` | experimental dictation in the agent composer: `off` (default), `web`, `native`, `realtime` (a local realtime model), `offline` (a local offline model) |
 | `voiceLanguage` | its language: `fr-FR` (default) or `en-US` |
 | `voiceOutput`, `voiceOutputVoice`, `voiceOutputRate`, `voiceOutputAuto` | experimental reading of answers: `off` / `system`, a voice name, speed % (50–200), read each answer as it ends |
-| `voiceLocalModel` | the local dictation model (`voiceInput: local`), by its catalog id |
+| `voiceRealtimeModel`, `voiceOfflineModel` | the local realtime / offline model, by its catalog id (`voiceLocalModel`, before 1.0.18, is read as one of them) |
+| `voicePreview` | Local offline: what shows while you speak — `web` (default), `local` (the realtime model), `off` |
+| `voiceBackgroundPasses` | Local offline: write each phrase out at a one-second pause (default `true`) |
 | `voiceLocalProcessor` | where it runs: `auto` (default: the GPU when there is a way to it, else the CPU), `gpu`, `cpu` |
 | `voiceLocalUnloadMinutes` | minutes without dictation before the model leaves memory (default 10, `0` = never) |
-| `voiceLocalLive` | write the text out as you speak, each phrase final at a pause (default `true`); `false`: all of it when the microphone stops |
 | `voiceLocalReplacements` | `[{from, to}]`: words put right after a local dictation (whole words, any case); the `to` words are Whisper's vocabulary |
+| `voiceCleanup`, `voiceCleanupModel`, `voiceCleanupInstructions` | tidy a dictation up with Claude once it is over (default `false`), the model (`haiku` default, `sonnet`), its instructions (unset: CortX's) |
+| `voiceContext`, `voiceVocabulary` | what the tidy-up is told: `project`, `branch`, `files`, `words` (unset: all); your own words |
+| `voiceCleanupPreview` | Local offline: give Claude the words the preview heard differently (default `true`) |
 
 **Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
 
 ## Local voice models
 
-The **Local** dictation mode runs a speech model on the machine. CortX ships a
+The **Local realtime** and **Local offline** dictation modes run a speech model on the machine. CortX ships a
 catalog (Parakeet V3, Whisper Large v3 Turbo and smaller Whispers, Nemotron 3.5
 Streaming); the user's
 own catalog, `<data>/voice/models.yaml` (`cortx voice models path`), goes over
@@ -394,7 +398,7 @@ no new version of CortX is needed, as long as its `engine` is one CortX runs:
   `realtime: true` for one built for streaming. On the GPU through Vulkan
   (Windows) or Metal (Apple Silicon).
 - `nemotron`: NVIDIA Nemotron 3.5 ASR streaming, a **realtime** model (it writes
-  out speech as it comes; live text is always on with it), ONNX files as
+  out speech as it comes: for Local realtime, or the Local offline preview), ONNX files as
   parakeet-rs lays them out (`encoder.onnx`, `encoder.onnx.data`,
   `decoder_joint.onnx`, `tokenizer.model`, `config.json`). Needs ONNX Runtime.
   The language is set from the dictation language.

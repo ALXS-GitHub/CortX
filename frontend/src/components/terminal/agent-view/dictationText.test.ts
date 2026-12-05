@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/dictationText.test.ts
  */
-import { freshWords, joinSpoken, placeSpoken } from './dictationText.ts';
+import { freshWords, joinSpoken, placeSpoken, shiftRange } from './dictationText.ts';
 
 let passed = 0;
 const failures: string[] = [];
@@ -25,6 +25,19 @@ equal('in an empty field', placeSpoken('', { start: 0, length: 0 }, ' hello ').t
 equal('after a space, no second one', placeSpoken('fix ', { start: 4, length: 0 }, 'it').text, 'fix it');
 equal('nothing heard leaves the text', placeSpoken('a b', { start: 1, length: 0 }, '').text, 'a b');
 equal('joined phrases', joinSpoken(' one', '', 'two '), 'one two');
+
+// A dictated range through edits ("Go [fix the bug] now").
+const said = { start: 3, end: 14 };
+const base = 'Go fix the bug now';
+equal('typed before: moved along', shiftRange(said, base, 'Please go fix the bug now'.replace('Please go', 'Go, please,')), { start: 12, end: 23 });
+equal('typed after: kept', shiftRange(said, base, 'Go fix the bug now please'), said);
+equal('typed right after it: not part of it', shiftRange(said, base, 'Go fix the bug!! now'), said);
+equal('typed right before it: not part of it', shiftRange(said, base, 'Go: fix the bug now'), { start: 4, end: 15 });
+equal('edited inside: grows', shiftRange(said, base, 'Go fix the nasty bug now'), { start: 3, end: 20 });
+equal('a word taken out inside: shrinks', shiftRange(said, base, 'Go fix bug now'), { start: 3, end: 10 });
+equal('an edit across its edge: gone', shiftRange(said, base, 'Go fix'), null);
+equal('all of it erased: gone', shiftRange(said, base, 'Go  now'), null);
+equal('no change', shiftRange(said, base, base), said);
 
 equal('nothing stale: all of it', freshWords('fix the bug', ''), 'fix the bug');
 equal('the words after the edit only', freshWords('fix the bug in the parser', 'fix the bug'), 'in the parser');

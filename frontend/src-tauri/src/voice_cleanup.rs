@@ -62,8 +62,10 @@ pub(crate) struct Context {
     pub words: Vec<String>,
 }
 
-/// The message the model gets: the context it may use, then the dictation.
-pub(crate) fn message(context: &Context, text: &str) -> String {
+/// The message the model gets: the context it may use, then the dictation —
+/// and, when given, the preview, presented as what it is (only then: without
+/// it, the message says nothing of one).
+pub(crate) fn message(context: &Context, text: &str, preview: Option<&str>) -> String {
     let mut lines = Vec::new();
     if let Some(p) = &context.project {
         lines.push(format!("Project: {p}"));
@@ -78,7 +80,34 @@ pub(crate) fn message(context: &Context, text: &str) -> String {
         lines.push(format!("Words the speaker uses: {}", context.words.join(", ")));
     }
     let context = if lines.is_empty() { String::new() } else { format!("<context>\n{}\n</context>\n\n", lines.join("\n")) };
-    format!("{context}<dictation>\n{}\n</dictation>", text.trim())
+    let dictation = format!("<dictation>\n{}\n</dictation>", text.trim());
+    // Not the whole preview: given whole, it repeats the hesitations and
+    // self-corrections, and Claude took them as meant. The words it heard
+    // that the dictation does not have are what can help settle a word.
+    let heard: Vec<String> = preview.map(|p| words_only_in(p, text)).unwrap_or_default();
+    if heard.is_empty() {
+        return format!("{context}{dictation}");
+    }
+    format!(
+        "{context}<preview_words>\n{}\n</preview_words>\n\nThese words come from a live preview of the same speech, written by a faster, rougher recognizer: words it heard that the dictation below does not have. They are not the text: use one only where the dictation seems to have misheard that word (a name, a term). Tidy up the <dictation> exactly as your instructions say, and reply with it alone.\n\n{dictation}",
+        heard.join(", ")
+    )
+}
+
+/// The words of `preview` that `text` does not have (any case, punctuation
+/// aside), in order, once each; at most 40.
+pub(crate) fn words_only_in(preview: &str, text: &str) -> Vec<String> {
+    let norm = |w: &str| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
+    let have: std::collections::HashSet<String> = text.split_whitespace().map(norm).collect();
+    let mut out: Vec<String> = Vec::new();
+    for w in preview.split_whitespace() {
+        let n = norm(w);
+        let clean = w.trim_matches(|c: char| !c.is_alphanumeric() && c != '.');
+        if n.chars().count() > 1 && !have.contains(&n) && !out.iter().any(|o| norm(o) == n) && out.len() < 40 {
+            out.push(clean.trim_end_matches('.').to_string());
+        }
+    }
+    out
 }
 
 /// The model's answer, without what it may wrap it in.
@@ -233,7 +262,7 @@ fn run_claude(model: &str, instructions: &str, message: &str) -> Result<String, 
 /// instructions, which context). `cwd`: the agent's folder; `project`: its
 /// CortX project's name, if any.
 #[tauri::command]
-pub async fn voice_cleanup(state: State<'_, AppState>, text: String, cwd: Option<String>, project: Option<String>) -> Result<String, String> {
+pub async fn voice_cleanup(state: State<'_, AppState>, text: String, cwd: Option<String>, project: Option<String>, preview: Option<String>) -> Result<String, String> {
     if text.trim().is_empty() {
         return Ok(text);
     }
@@ -249,10 +278,12 @@ pub async fn voice_cleanup(state: State<'_, AppState>, text: String, cwd: Option
         }
     }
     words.retain(|w| !w.trim().is_empty());
+    // The preview, as a hint, if the settings allow it (they do by default).
+    let preview = preview.filter(|_| t.voice_cleanup_preview.unwrap_or(true));
     tauri::async_runtime::spawn_blocking(move || {
         let cwd = cwd.filter(|c| !c.trim().is_empty()).map(PathBuf::from);
         let context = gather_context(&sources, cwd.as_deref(), project, words);
-        run_claude(&model, &instructions, &message(&context, &text))
+        run_claude(&model, &instructions, &message(&context, &text, preview.as_deref()))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -265,10 +296,15 @@ mod tests {
     #[test]
     fn the_message_carries_what_the_settings_allow() {
         let c = Context { project: Some("CortX".into()), branch: Some("main".into()), files: vec!["voice_local.rs".into()], words: vec!["Zorg".into()] };
-        let m = message(&c, " euh le modèle parakit ");
+        let m = message(&c, " euh le modèle parakit ", None);
         assert!(m.starts_with("<context>\nProject: CortX\nGit branch: main\nFiles: voice_local.rs\nWords the speaker uses: Zorg\n</context>"));
         assert!(m.ends_with("<dictation>\neuh le modèle parakit\n</dictation>"));
-        assert_eq!(message(&Context::default(), "x"), "<dictation>\nx\n</dictation>");
+        assert_eq!(message(&Context::default(), "x", None), "<dictation>\nx\n</dictation>");
+        // The preview, said to be one, only when there is one.
+        let with = message(&Context::default(), "euh le modèle parakit trois point cinq", Some("le modèle Parakeet 3.5"));
+        assert!(with.starts_with("<preview_words>\nParakeet, 3.5\n</preview_words>") && with.contains("not the text") && with.ends_with("<dictation>\neuh le modèle parakit trois point cinq\n</dictation>"));
+        assert!(!message(&Context::default(), "x", Some("  ")).contains("preview"));
+        assert!(!message(&Context::default(), "le modèle", Some("Le modèle.")).contains("preview"), "nothing new: no preview at all");
         let none = gather_context(&[], Some(Path::new(".")), Some("CortX".into()), vec!["Zorg".into()]);
         assert_eq!(none, Context::default());
     }
@@ -285,7 +321,7 @@ mod tests {
     fn tidies_up_for_real() {
         let c = Context { project: Some("CortX".into()), branch: None, files: vec![], words: vec!["Parakeet".into(), "Zorg".into()] };
         let t = Instant::now();
-        let out = run_claude("haiku", DEFAULT_INSTRUCTIONS, &message(&c, "ok donc là je vais essayer euh le modèle parakit pour voir euh non pardon le modèle nemotron trois point cinq en real time")).unwrap();
+        let out = run_claude("haiku", DEFAULT_INSTRUCTIONS, &message(&c, "ok donc là je vais essayer euh le modèle parakit pour voir euh non pardon le modèle nemotron trois point cinq en real time", Some("ok donc là je vais essayer le modèle parakeet pour voir non pardon le modèle nemotron 3.5 en real time"))).unwrap();
         eprintln!("{:?}: {out}", t.elapsed());
         assert!(!out.to_lowercase().contains("euh"));
     }

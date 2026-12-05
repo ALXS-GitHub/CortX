@@ -1,9 +1,11 @@
 /**
- * Settings > Agents > Voice, the **Local** dictation mode: the models that
- * run on this machine (`src-tauri/src/voice_local.rs`, catalog in
- * `cortx_core::voice`). Pick one, download it, delete it; see what each
- * takes on disk and in memory, where it runs (GPU or CPU), and set the
- * words to correct after a dictation.
+ * Settings > Agents > Voice, the **Local realtime** and **Local offline**
+ * dictation modes: the models that run on this machine
+ * (`src-tauri/src/voice_local.rs`, catalog in `cortx_core::voice`). Pick one
+ * of the mode's kind, download it, delete it; see what each takes on disk
+ * and in memory, where it runs (GPU or CPU). Offline: what shows while you
+ * speak (the preview) and the background passes. And the words to correct
+ * after a dictation.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
@@ -60,8 +62,14 @@ interface CatalogView {
   gpuOnnx: string | null;
   gpuWhisper: string | null;
 }
+interface LoadedView {
+  id: string;
+  device: string;
+  ramMb: number | null;
+}
 interface StatusView {
-  loaded: { id: string; device: string; ramMb: number | null } | null;
+  /** The models in memory: an offline one and a realtime one can be. */
+  loaded: LoadedView[];
   recording: boolean;
 }
 interface DownloadEvent {
@@ -100,15 +108,27 @@ function languagesLabel(langs: string[]): string {
   return `${fr}${langs.length} languages`;
 }
 
-export function LocalVoiceSettings() {
+/** The model of a kind the settings choose (the older single setting when it is of that kind). */
+function chosenModel(
+  terminal: { voiceRealtimeModel?: string; voiceOfflineModel?: string; voiceLocalModel?: string } | undefined,
+  models: ModelView[] | undefined,
+  realtime: boolean,
+): string | undefined {
+  const own = realtime ? terminal?.voiceRealtimeModel : terminal?.voiceOfflineModel;
+  if (own) return own;
+  const old = terminal?.voiceLocalModel;
+  return old && models?.some((m) => m.id === old && m.realtime === realtime) ? old : undefined;
+}
+
+export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
   const { terminal, patch } = useTerminalSettings();
   const [catalog, setCatalog] = useState<CatalogView | null>(null);
   const [status, setStatus] = useState<StatusView | null>(null);
   const [progress, setProgress] = useState<Record<string, DownloadEvent>>({});
   const [loading, setLoading] = useState(false);
-  const selected = terminal?.voiceLocalModel;
-  // A realtime model is live whatever the switch says.
-  const selectedRealtime = !!catalog?.models.find((m) => m.id === selected)?.realtime;
+  const realtime = mode === 'realtime';
+  const selected = chosenModel(terminal ?? undefined, catalog?.models, realtime);
+  const preview = terminal?.voicePreview ?? 'web';
   const processor = terminal?.voiceLocalProcessor ?? 'auto';
 
   const refresh = useCallback(() => {
@@ -182,29 +202,21 @@ export function LocalVoiceSettings() {
   };
 
   const current = catalog.models.find((m) => m.id === selected);
-  const loaded = status?.loaded;
+  const loaded = status?.loaded ?? [];
+  const select = (kind: 'realtime' | 'offline', id: string) => patch(kind === 'realtime' ? { voiceRealtimeModel: id } : { voiceOfflineModel: id });
   const gpuNote = [
     catalog.gpuOnnx ? `Parakeet: ${catalog.gpuOnnx}` : 'Parakeet: CPU only here',
     catalog.gpuOnnx === 'DirectML' ? 'Nemotron: DirectML' : 'Nemotron: CPU',
     catalog.gpuWhisper ? `Whisper, Voxtral, Nemotron Unified: ${catalog.gpuWhisper}` : 'Whisper, Voxtral, Nemotron Unified: CPU only here',
   ].join(' · ');
   const replacements = terminal?.voiceLocalReplacements ?? [];
-  const setReplacements = (list: { from: string; to: string }[]) => patch({ voiceLocalReplacements: list.length ? list : undefined });
-
-  return (
-    <>
-      <SettingField
-        k="voiceLocalModel"
-        label="Model"
-        indent
-        wide
-        hint="Downloaded once, then everything stays on this machine. Realtime models are built for streaming and write out what you say as it comes; Offline ones write out a recording once it is whole. The memory is what the model takes while loaded; the error rate and speed are indicative (published by Superwhisper, on an Apple M4)."
-      >
-        <div className="flex w-full flex-col gap-1.5">
-          {catalog.models.map((m) => {
+  const modelCards = (kind: 'realtime' | 'offline', chosen: string | undefined) =>
+    catalog.models
+      .filter((m) => m.realtime === (kind === 'realtime'))
+      .map((m) => {
             const p = progress[m.id];
-            const isSelected = selected === m.id;
-            const isLoaded = loaded?.id === m.id;
+            const isSelected = chosen === m.id;
+            const inMemory = loaded.find((l) => l.id === m.id);
             const pct = p?.total ? Math.min(100, (p.done / p.total) * 100) : null;
             return (
               <div
@@ -219,7 +231,7 @@ export function LocalVoiceSettings() {
                   <button
                     type="button"
                     disabled={!m.installed}
-                    onClick={() => patch({ voiceLocalModel: m.id })}
+                    onClick={() => select(kind, m.id)}
                     className={cn(
                       'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
                       isSelected ? 'border-accent-text bg-accent-text text-background' : 'border-border-strong',
@@ -241,8 +253,8 @@ export function LocalVoiceSettings() {
                         )}
                         title={
                           m.realtime
-                            ? 'Built for streaming: writes out what you say as it comes, about half a second behind. Live text is always on with it.'
-                            : 'Writes out a recording once it is whole: live text runs it again and again on what you are saying, as a preview, and writes it all out when you stop.'
+                            ? 'Built for streaming: writes out what you say as it comes, about half a second behind (Local realtime, or the preview of Local offline).'
+                            : 'Writes out a recording once it is whole (Local offline): better, but only once you stop — or at each long pause.'
                         }
                       >
                         {m.realtime ? 'Realtime' : 'Offline'}
@@ -251,7 +263,7 @@ export function LocalVoiceSettings() {
                       {m.source !== 'builtin' && (
                         <span className="rounded-full bg-surface-muted px-1.5 py-px text-[10px] text-muted-foreground">{m.source === 'user' ? 'Yours' : 'Yours (edited)'}</span>
                       )}
-                      {isLoaded && <span className="rounded-full bg-accent-text/12 px-1.5 py-px text-[10px] text-accent-text">In memory · {loaded?.device}</span>}
+                      {inMemory && <span className="rounded-full bg-accent-text/12 px-1.5 py-px text-[10px] text-accent-text">In memory · {inMemory.device}</span>}
                     </div>
                     {m.description && <p className="mt-0.5 text-xs text-muted-foreground">{m.description}</p>}
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-faint">
@@ -261,7 +273,7 @@ export function LocalVoiceSettings() {
                         <HardDrive className="size-3" /> {formatBytes(m.downloadBytes)}
                       </span>
                       <span className="flex items-center gap-1" title="Memory while loaded">
-                        <MemoryStick className="size-3" /> {isLoaded && loaded?.ramMb ? `${formatMb(loaded.ramMb)} measured` : `≈ ${formatMb(m.ramMb)}`}
+                        <MemoryStick className="size-3" /> {inMemory?.ramMb ? `${formatMb(inMemory.ramMb)} measured` : `≈ ${formatMb(m.ramMb)}`}
                       </span>
                       {m.wer != null && <span title="Words wrong (indicative)">{m.wer}% errors</span>}
                       {m.speed != null && <span title="× real time (indicative)">{m.speed}× real time</span>}
@@ -299,7 +311,21 @@ export function LocalVoiceSettings() {
                 </div>
               </div>
             );
-          })}
+          });
+
+  const setReplacements = (list: { from: string; to: string }[]) => patch({ voiceLocalReplacements: list.length ? list : undefined });
+
+  return (
+    <>
+      <SettingField
+        k="voiceLocalModel"
+        label="Model"
+        indent
+        wide
+        hint={`${realtime ? "Realtime models are built for streaming: what they write as you speak is the text." : "Offline models write out a recording once it is whole — whole when they can take it, Parakeet in pieces of 20 seconds at most cut at pauses."} Downloaded once, then everything stays on this machine. The memory is what the model takes while loaded; the error rate and speed are indicative (published by Superwhisper, on an Apple M4).`}
+      >
+        <div className="flex w-full flex-col gap-1.5">
+          {modelCards(mode, selected)}
           {catalog.components.map((c) => (
             <div key={c.id} className="flex items-center gap-3 rounded-md border border-dashed border-border px-3 py-1.5 text-xs">
               <Cpu className="size-3.5 shrink-0 text-muted-foreground" />
@@ -332,6 +358,48 @@ export function LocalVoiceSettings() {
         </div>
       </SettingField>
 
+      {!realtime && (
+        <>
+          <SettingField
+            k="voicePreview"
+            label="Preview while you speak"
+            indent
+            hint={
+              preview === 'web'
+                ? "The window's speech recognition shows what you say, dimmed, and the offline model's text takes its place. It is only for show; on Windows it is Microsoft's online service, which may fail inside an app — then there is no preview, the dictation goes on."
+                : preview === 'local'
+                  ? 'A realtime model below shows what you say, dimmed, and the offline model’s text takes its place: both stay on this machine, and both are in memory.'
+                  : 'Nothing shows while you speak: the text comes when the offline model has written it out (at each long pause, with the background passes).'
+            }
+          >
+            <Segmented<'web' | 'local' | 'off'>
+              size="sm"
+              value={preview}
+              onChange={(v) => patch({ voicePreview: v === 'web' ? undefined : v })}
+              options={[
+                { value: 'web', label: 'Web', title: "The window's speech recognition" },
+                { value: 'local', label: 'Realtime model', title: 'A realtime model on this machine' },
+                { value: 'off', label: 'Off' },
+              ]}
+            />
+          </SettingField>
+          {preview === 'local' && (
+            <SettingField k="voiceRealtimeModel" label="Preview model" indent wide hint="A realtime model, for the preview only.">
+              <div className="flex w-full flex-col gap-1.5">{modelCards('realtime', chosenModel(terminal ?? undefined, catalog.models, true))}</div>
+            </SettingField>
+          )}
+          <SwitchField
+            k="voiceBackgroundPasses"
+            id="voice-background-passes"
+            label="Write phrases out at long pauses"
+            hint="While you speak, each time you pause for a second the offline model writes out the phrase before it, in place of its preview: when you stop, only the last one is left to write. Off: all of it is written out when you stop."
+            checked={terminal?.voiceBackgroundPasses !== false}
+            onChange={(v) => patch({ voiceBackgroundPasses: v ? undefined : false })}
+            indent
+          />
+        </>
+      )}
+
       <SettingField
         k="voiceLocalProcessor"
         label="Runs on"
@@ -350,11 +418,12 @@ export function LocalVoiceSettings() {
             ]}
           />
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            {loaded ? (
+            {loaded.length > 0 ? (
               <>
                 <span>
-                  {catalog.models.find((m) => m.id === loaded.id)?.name ?? loaded.id} on {loaded.device}
-                  {loaded.ramMb ? ` · ${formatMb(loaded.ramMb)}` : ''}
+                  {loaded
+                    .map((l) => `${catalog.models.find((m) => m.id === l.id)?.name ?? l.id} on ${l.device}${l.ramMb ? ` · ${formatMb(l.ramMb)}` : ''}`)
+                    .join(', ')}
                 </span>
                 <Button variant="ghost" size="xs" onClick={() => void invoke('voice_local_unload').then(refresh)}>
                   Unload
@@ -370,17 +439,6 @@ export function LocalVoiceSettings() {
           </div>
         </div>
       </SettingField>
-
-      <SwitchField
-        k="voiceLocalLive"
-        id="voice-local-live"
-        label="Live text"
-        hint="Show what you say as you speak, dimmed at the caret: a preview. Words are written once the model has heard them twice the same way; when you turn the microphone off, the last ones too, and the text is final in place of the preview. Off, no preview: the text comes when you stop, written out in passes of 20 seconds at most. The preview has the model work while you speak: easy for Parakeet; Whisper wants a GPU for it. Always on with a Realtime model, whose text is written as it comes."
-        checked={selectedRealtime || terminal?.voiceLocalLive !== false}
-        disabled={selectedRealtime}
-        onChange={(v) => patch({ voiceLocalLive: v ? undefined : false })}
-        indent
-      />
 
       <SettingField k="voiceLocalUnloadMinutes" label="Free the memory after" indent hint="Without a dictation for this long, the model leaves memory; the next dictation loads it again (a second or two).">
         <Select
