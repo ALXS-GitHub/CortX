@@ -44,6 +44,8 @@ import {
 } from './conversationModel';
 import { diffLines, toolPreview } from './pendingTool';
 import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
+import { DictatedText } from './DictatedText';
+import { untagDictated } from './dictationText';
 import { codeHighlighter } from './codeHighlighter';
 import { AgentCwdContext, dataUrl } from './agentImageStore';
 import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
@@ -292,7 +294,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
               {turn.images === 1 ? 'Image' : `${turn.images} images`}
             </span>
           )}
-          {turn.text}
+          <DictatedText text={turn.text} />
         </div>
       )}
       {turn.text && <PathImages text={turn.text} className="max-w-[85%] justify-end" />}
@@ -373,6 +375,8 @@ function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
 function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'user' }>; text: string; onEdit: (() => void) | null }) {
   const actions = useContext(TurnActionsContext)!;
   const [copied, setCopied] = useState(false);
+  // Copied as shown: the dictation tags only when they show.
+  const raw = useAppStore((s) => s.settings?.terminal?.voiceTagDisplay === 'raw');
   const button =
     'grid size-6 place-items-center rounded-sm text-faint transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground';
   return (
@@ -387,7 +391,7 @@ function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'us
           title="Copy"
           aria-label="Copy the prompt"
           onClick={() => {
-            actions.copy(text);
+            actions.copy(raw ? text : untagDictated(text).text);
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1200);
           }}

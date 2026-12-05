@@ -240,7 +240,8 @@ impl GuiLive {
             "user" => {
                 self.busy = true;
                 if let Some(prompt) = text_of(message.get("message").and_then(|m| m.get("content"))) {
-                    self.last_prompt = Some(prompt);
+                    // Dictated passages' tags are for the agent, not for the grid.
+                    self.last_prompt = Some(prompt.replace("<dictated>", "").replace("</dictated>", ""));
                 }
                 self.last_activity = Some(now_ms());
                 true

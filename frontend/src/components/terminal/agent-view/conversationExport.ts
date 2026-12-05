@@ -7,6 +7,7 @@
  * Pure, tested in `conversationExport.test.ts`.
  */
 import { stepLabel, type Turn } from './conversationModel.ts';
+import { untagDictated } from './dictationText.ts';
 
 function quoteBlock(text: string): string {
   return text
@@ -28,7 +29,9 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
         const when = time(t.timestamp);
         out.push(`## You${when ? ` · ${when}` : ''}`, '');
         const pics = t.pictures.length + t.images;
-        if (t.text.trim()) out.push(quoteBlock(t.text.trim()), '');
+        // Dictated passages as plain words (the tags are for the agent).
+        const said = untagDictated(t.text).text.trim();
+        if (said) out.push(quoteBlock(said), '');
         if (pics) out.push(`_${pics === 1 ? 'An image' : `${pics} images`}._`, '');
         break;
       }

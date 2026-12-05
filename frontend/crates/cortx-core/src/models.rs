@@ -736,6 +736,18 @@ pub struct TerminalConfig {
     /// Tidy up with Claude: give it the preview too, as a hint. None = on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_cleanup_preview: Option<bool>,
+    /// Dictated passages sent between `<dictated>` tags (no instructions
+    /// with them). None = on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_tag_dictated: Option<bool>,
+    /// How the conversation shows them: `highlight` (default), `mic`,
+    /// `plain` (no sign), `raw` (the tags as written).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_tag_display: Option<String>,
+    /// The composer's versions of a dictated passage (its tint and button
+    /// on hover). None = on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_versions: Option<bool>,
     /// Tidy up a dictation with Claude once it is over: punctuation, misheard
     /// words, hesitations, self-corrections (Web and Local modes). None = off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1748,6 +1760,9 @@ impl Default for TerminalConfig {
             voice_preview: None,
             voice_background_passes: None,
             voice_cleanup_preview: None,
+            voice_tag_dictated: None,
+            voice_tag_display: None,
+            voice_versions: None,
             voice_cleanup: None,
             voice_cleanup_model: None,
             voice_cleanup_instructions: None,

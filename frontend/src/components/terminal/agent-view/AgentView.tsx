@@ -76,6 +76,7 @@ import { toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
 import { useInterfaceScale } from '@/lib/interfaceScale';
 import { copyOnSelectEnabled } from '@/lib/terminalKeys';
+import { DictatedText } from './DictatedText';
 
 
 /** The width of an element, followed. */
@@ -1000,7 +1001,7 @@ function QueuedRow({
     <div className="flex flex-col items-end gap-1">
       <div className="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-border-strong px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-muted-foreground opacity-80">
         {images > 0 && <span className="mb-1 block text-xs text-faint">{images === 1 ? '1 image' : `${images} images`}</span>}
-        {text}
+        <DictatedText text={text} />
       </div>
       <div className="flex items-center gap-1 text-[11px] text-faint">
         <span>Queued</span>

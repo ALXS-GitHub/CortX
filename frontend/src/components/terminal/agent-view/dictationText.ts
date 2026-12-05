@@ -102,3 +102,59 @@ export function distinctVersions(versions: readonly DictatedVersion[]): Dictated
 export function placeOf<R extends { start: number; end: number; base: string }>(r: R, text: string): { start: number; end: number } | null {
   return r.base === text ? r : shiftRange(r, r.base, text);
 }
+
+/**
+ * Dictated text in a prompt, for the agent: each dictated passage between
+ * `<dictated>` tags — no instructions with them (what they mean is in the
+ * guide). The tags travel with the prompt: in the conversation, the queue,
+ * the composer's history; `untagDictated` takes them off again, and gives
+ * where the passages were.
+ */
+export const DICTATED_OPEN = '<dictated>';
+export const DICTATED_CLOSE = '</dictated>';
+
+/** `text` with the passages in `ranges` between tags (empty or out-of-range ones skipped). */
+export function tagDictated(text: string, ranges: readonly { start: number; end: number }[]): string {
+  const sorted = ranges
+    .map((r) => ({ start: Math.max(0, r.start), end: Math.min(text.length, r.end) }))
+    .filter((r) => r.end > r.start && text.slice(r.start, r.end).trim())
+    .sort((a, b) => a.start - b.start);
+  let out = '';
+  let at = 0;
+  for (const r of sorted) {
+    if (r.start < at) continue; // overlapping: the first one wins
+    out += text.slice(at, r.start) + DICTATED_OPEN + text.slice(r.start, r.end) + DICTATED_CLOSE;
+    at = r.end;
+  }
+  return out + text.slice(at);
+}
+
+/** The prompt's text, in pieces: dictated or not, the tags taken off. */
+export function dictatedParts(text: string): { text: string; dictated: boolean }[] {
+  const parts: { text: string; dictated: boolean }[] = [];
+  let at = 0;
+  while (at < text.length) {
+    const open = text.indexOf(DICTATED_OPEN, at);
+    const close = open < 0 ? -1 : text.indexOf(DICTATED_CLOSE, open + DICTATED_OPEN.length);
+    if (open < 0 || close < 0) {
+      parts.push({ text: text.slice(at), dictated: false });
+      break;
+    }
+    if (open > at) parts.push({ text: text.slice(at, open), dictated: false });
+    const inner = text.slice(open + DICTATED_OPEN.length, close);
+    if (inner) parts.push({ text: inner, dictated: true });
+    at = close + DICTATED_CLOSE.length;
+  }
+  return parts;
+}
+
+/** The text without its tags, and where its dictated passages are in it. */
+export function untagDictated(text: string): { text: string; ranges: { start: number; end: number }[] } {
+  let plain = '';
+  const ranges: { start: number; end: number }[] = [];
+  for (const p of dictatedParts(text)) {
+    if (p.dictated) ranges.push({ start: plain.length, end: plain.length + p.text.length });
+    plain += p.text;
+  }
+  return { text: plain, ranges };
+}

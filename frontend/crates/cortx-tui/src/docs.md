@@ -375,6 +375,9 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `voiceCleanup`, `voiceCleanupModel`, `voiceCleanupInstructions` | tidy a dictation up with Claude once it is over (default `false`), the model (`haiku` default, `sonnet`), its instructions (unset: CortX's) |
 | `voiceContext`, `voiceVocabulary` | what the tidy-up is told: `project`, `branch`, `files`, `words` (unset: all); your own words |
 | `voiceCleanupPreview` | Local offline: give Claude the words the preview heard differently (default `true`) |
+| `voiceTagDictated` | send dictated passages between `<dictated>` tags, nothing else added (default `true`; their meaning: `cortx docs --guide`) |
+| `voiceTagDisplay` | how the conversation shows them: `highlight` (default), `mic`, `plain`, `raw` |
+| `voiceVersions` | the composer's versions of a dictated passage, tint and button on hover (default `true`) |
 
 **Materials**: `theme` (shown as **Default**) leaves CortX's own look for the element, in the theme's colours — not the theme's suggestions; `clear` has no background; `tint` is the colour at the opacity, sharp behind; `blur` the same with what is behind blurred; `frosted` a stronger, brighter blur with a light top edge; `solid` the colour, opaque. Opacity counts for tint / blur / frosted, blur for blur / frosted — and a blur only shows over something (a wallpaper, a see-through window).
 

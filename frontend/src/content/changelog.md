@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### New
+
+- Voice: **Tag dictated text** (Settings › Agents › Voice, on by default) — the passages you dictated go to the agent between `<dictated>` tags, so it can tell which words came from your voice and may be misheard. Nothing else is added to your messages: what the tags mean is in the guide. **Dictated text shows** sets how the conversation shows them — tinted (default), after a microphone, as plain text, or with the tags; the history and exports leave them out.
+- Voice: **Versions of a dictation** can be turned off — no tint and no button on hover in the composer.
+
 ### Fixed
 
 - Settings › Agents › Voice, **Runs on**: with two models in memory, their line squeezed the setting's name and hint into a narrow column, a word per line. The models now stack, one per line, beside the choice.

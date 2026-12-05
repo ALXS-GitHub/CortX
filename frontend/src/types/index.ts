@@ -294,6 +294,12 @@ export interface TerminalConfig {
   voiceCleanup?: boolean;
   /** Local offline: tell Claude the words the preview heard differently. Default on. */
   voiceCleanupPreview?: boolean;
+  /** Send dictated passages between `<dictated>` tags (nothing else). Default on. */
+  voiceTagDictated?: boolean;
+  /** How the conversation shows them: `highlight` (default), `mic`, `plain`, `raw`. */
+  voiceTagDisplay?: 'highlight' | 'mic' | 'plain' | 'raw';
+  /** The composer's versions of a dictated passage (tint and button on hover). Default on. */
+  voiceVersions?: boolean;
   /** The model that tidies up (Claude Code's `--model`). Default `haiku`. */
   voiceCleanupModel?: string;
   /** Its instructions; unset = CortX's. */

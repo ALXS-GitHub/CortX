@@ -104,6 +104,46 @@ export function AgentVoiceSettings() {
       </SettingField>
       {(input === 'realtime' || input === 'offline') && <LocalVoiceSettings key={input} mode={input} />}
       {input !== 'off' && input !== 'native' && <VoiceCleanupSettings offline={input === 'offline'} />}
+      {input !== 'off' && input !== 'native' && (
+        <>
+          <SwitchField
+            k="voiceVersions"
+            id="voice-versions"
+            label="Versions of a dictation"
+            hint="Hover text you dictated in the composer: it is tinted, and a button after it lists its versions — the live preview, the model's text, Claude's — to put one in its place. Off: neither, for when you trust the dictation."
+            checked={terminal?.voiceVersions !== false}
+            onChange={(v) => patch({ voiceVersions: v ? undefined : false })}
+          />
+          <SwitchField
+            k="voiceTagDictated"
+            id="voice-tag-dictated"
+            label="Tag dictated text"
+            hint="Each passage you dictated goes to the agent between <dictated> tags, and nothing else: no instructions are added to your messages (what the tags mean is in CortX's guide). The agent can tell which words came from your voice, and may have been misheard."
+            checked={terminal?.voiceTagDictated !== false}
+            onChange={(v) => patch({ voiceTagDictated: v ? undefined : false })}
+          />
+          {terminal?.voiceTagDictated !== false && (
+            <SettingField
+              k="voiceTagDisplay"
+              label="Dictated text shows"
+              indent
+              hint="How your messages show the dictated passages in the conversation; the agent gets the tags whatever you choose."
+            >
+              <Segmented<'highlight' | 'mic' | 'plain' | 'raw'>
+                size="sm"
+                value={terminal?.voiceTagDisplay ?? 'highlight'}
+                onChange={(v) => patch({ voiceTagDisplay: v === 'highlight' ? undefined : v })}
+                options={[
+                  { value: 'highlight', label: 'Tinted', title: 'Tinted, as in the composer' },
+                  { value: 'mic', label: 'Microphone', title: 'After a small microphone' },
+                  { value: 'plain', label: 'Plain', title: 'As any text' },
+                  { value: 'raw', label: 'Tags', title: 'With the tags, as sent' },
+                ]}
+              />
+            </SettingField>
+          )}
+        </>
+      )}
 
       <SettingField
         k="voiceOutput"

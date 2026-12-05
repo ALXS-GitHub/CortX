@@ -6,7 +6,7 @@ import { growField } from '@/lib/growField';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
-import { distinctVersions, freshWords, joinSpoken, placeOf, placeSpoken, type DictatedVersion, type DictationRegion } from './dictationText';
+import { distinctVersions, freshWords, joinSpoken, placeOf, placeSpoken, tagDictated, untagDictated, type DictatedVersion, type DictationRegion } from './dictationText';
 import { DictationVersions } from './DictationVersions';
 import { textEdit } from './fieldEdit';
 import { useAppStore } from '@/stores/appStore';
@@ -249,12 +249,14 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     [setDraft],
   );
 
-  // A rewound prompt comes back here, to be edited and sent again.
+  // A rewound prompt comes back here, to be edited and sent again (its
+  // dictated passages kept: `takeTagged`, defined further down).
+  const takeTaggedRef = useRef<(tagged: string) => string>((t) => t);
   useEffect(() => {
     const onDraft = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.terminalId !== terminalId || typeof detail.text !== 'string') return;
-      setDraft({ text: detail.text, attachments: [] });
+      setDraft({ text: takeTaggedRef.current(detail.text), attachments: [] });
       fieldRef.current?.focus();
     };
     window.addEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
@@ -322,7 +324,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     try {
       // Pasted images stay where their marker is (`[Image #1]`), as in
       // Claude Code's terminal; dropped or picked ones go after the text.
-      const text = value.text.trim();
+      // Dictated passages between tags, for the agent (Settings > Agents > Voice).
+      const passages =
+        override === undefined && tagDictatedOn ? dictatedRef.current.flatMap((r) => placeOf(r, value.text) ?? []) : [];
+      const text = tagDictated(value.text, passages).trim();
       const placed: Record<number, string> = {};
       for (const a of placedImages(value.text, value.attachments)) if (a.n !== undefined) placed[a.n] = a.path;
       const ok = await sendPanePrompt(
@@ -503,7 +508,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     if (e.key === 'ArrowUp' && queued > 0 && draft.text === '' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       void onTakeBackQueue().then((text) => {
-        if (text) setDraft((d) => ({ ...d, text }));
+        if (text) setDraft((d) => ({ ...d, text: takeTagged(text) }));
       });
       return;
     }
@@ -518,17 +523,17 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const list = sentHistory.get(terminalId) ?? [];
     const field = e.currentTarget;
     const atStart = field.selectionStart === 0 && field.selectionEnd === 0;
-    const recalled = recall.current >= 0 && draft.text === list[list.length - 1 - recall.current];
+    const recalled = recall.current >= 0 && draft.text === untagDictated(list[list.length - 1 - recall.current]).text;
     if (e.key === 'ArrowUp' && list.length > 0 && (draft.text === '' || (recalled && atStart))) {
       e.preventDefault();
       recall.current = Math.min(list.length - 1, recall.current + 1);
-      editField(list[list.length - 1 - recall.current], 0);
+      editField(takeTagged(list[list.length - 1 - recall.current]), 0);
       return;
     }
     if (e.key === 'ArrowDown' && recalled && field.selectionStart === draft.text.length) {
       e.preventDefault();
       recall.current -= 1;
-      const next = recall.current >= 0 ? list[list.length - 1 - recall.current] : '';
+      const next = recall.current >= 0 ? takeTagged(list[list.length - 1 - recall.current]) : '';
       editField(next, next.length);
     }
   };
@@ -566,6 +571,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
     if (document.activeElement !== field) field.focus();
     field.setSelectionRange(start, end);
+    // Set before the edit: React may render it while the command runs (the
+    // input event is flushed at once), and a caret left waiting after it
+    // would pull your next keystroke's caret back here.
+    pendingCaret.current = caret ?? null;
     ownEdit.current = true;
     const done = insert ? document.execCommand('insertText', false, insert) : document.execCommand('delete', false);
     ownEdit.current = false;
@@ -574,13 +583,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       setDraft((d) => ({ ...d, text: next }));
       return;
     }
-    if (caret !== undefined) {
-      // At once: the browser leaves the caret after what it replaced — in
-      // the middle, when live dictation revises a word — and waiting for
-      // React's next render to move it showed as the caret lagging behind.
-      field.setSelectionRange(caret, caret);
-      pendingCaret.current = caret;
-    }
+    // At once: the browser leaves the caret after what it replaced — in the
+    // middle, when live dictation revises a word — and waiting for React's
+    // next render to move it showed as the caret lagging behind.
+    if (caret !== undefined) field.setSelectionRange(caret, caret);
   };
   useLayoutEffect(() => {
     const caret = pendingCaret.current;
@@ -675,6 +681,14 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   /** You edited or moved the caret while it listens: go on from your caret, with nothing of before. */
   const rebaseDictation = (caret: number) => {
     const cur = spoken.current;
+    // What was said there stays a dictated passage (tagged when sent).
+    const field = fieldRef.current;
+    const said = joinSpoken(cur.done, cur.heard);
+    if (field && said) {
+      const end = cur.caret;
+      const start = end - said.length;
+      if (start >= 0 && field.value.slice(start, end) === said) keepDictated(field.value, [{ start, end }]);
+    }
     // The local modes keep track of the words themselves (`mark`).
     const marks = !!dictation.current?.mark;
     spoken.current = { region: { start: caret, length: 0 }, done: '', caret, heard: marks ? '' : cur.heard, stale: marks ? '' : cur.heard };
@@ -751,6 +765,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   }
   const [dictated, setDictated] = useState<Dictated[]>([]);
   const dictatedSeq = useRef(0);
+  const tagDictatedOn = useAppStore((s) => s.settings?.terminal?.voiceTagDictated !== false);
+  const versionsOn = useAppStore((s) => s.settings?.terminal?.voiceVersions !== false);
   // For the tidy-up's answer, which comes back later.
   const dictatedRef = useRef(dictated);
   useEffect(() => {
@@ -766,9 +782,30 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     });
   }, [draft.text]);
   const offered = useMemo(
-    () => dictated.filter((r) => r.base === draft.text && distinctVersions(r.versions).length > 1),
-    [dictated, draft.text],
+    () => (versionsOn ? dictated.filter((r) => r.base === draft.text && distinctVersions(r.versions).length > 1) : []),
+    [dictated, draft.text, versionsOn],
   );
+  /** Passages dictated in `text` as plain words: kept, to be tagged when it is sent. */
+  const keepDictated = (text: string, ranges: readonly { start: number; end: number }[]) => {
+    if (ranges.length === 0) return;
+    const added = ranges.map((r) => ({
+      id: ++dictatedSeq.current,
+      ...r,
+      base: text,
+      versions: [{ kind: 'model' as const, label: 'Dictated', text: text.slice(r.start, r.end) }],
+    }));
+    dictatedRef.current = [...dictatedRef.current, ...added];
+    setDictated((list) => [...list, ...added]);
+  };
+  /** A prompt back in the composer (rewound, taken back from the queue, recalled): its tags off, its passages kept. */
+  const takeTagged = (tagged: string) => {
+    const { text, ranges } = untagDictated(tagged);
+    keepDictated(text, ranges);
+    return text;
+  };
+  useEffect(() => {
+    takeTaggedRef.current = takeTagged;
+  });
   /** Put `text` in place of the passage (an edit Ctrl+Z takes back). */
   const replaceDictated = (id: number, text: string) => {
     const field = fieldRef.current;

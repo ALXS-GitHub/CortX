@@ -278,8 +278,11 @@ fn parse_ts(s: &Option<String>) -> Option<DateTime<Utc>> {
         .map(|d| d.with_timezone(&Utc))
 }
 
+/// A prompt as the history shows it: CortX's `<dictated>` tags (around
+/// passages dictated in the agent view) taken off.
 fn keep_prompt(s: &str) -> String {
-    super::truncate_chars(s.trim(), PROMPT_KEEP_CHARS)
+    let plain = s.replace("<dictated>", "").replace("</dictated>", "");
+    super::truncate_chars(plain.trim(), PROMPT_KEEP_CHARS)
 }
 
 /// Slash-command echoes and local command output are not user prompts.
@@ -1038,6 +1041,11 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dictation_tags_left_out_of_the_history() {
+        assert_eq!(super::keep_prompt(" Fix <dictated>the parser</dictated> now "), "Fix the parser now");
+    }
+
     #[test]
     fn an_agent_view_session_shows_in_resume_once_marked() {
         let dir = std::env::temp_dir().join(format!("cortx-mark-{}", std::process::id()));
