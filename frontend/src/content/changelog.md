@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Voice, **Local** dictation: the recommended models are now **Nemotron Unified** (realtime, set to your language) and **Voxtral Mini 3B** (the most accurate in French, with a GPU), in place of Parakeet V3 and Whisper Large v3 Turbo.
+- Voice, **Local** dictation: the recommended models are now two realtime ones — **Voxtral Mini 4B Realtime** (the most accurate, with a GPU) and **Nemotron Unified** (light, set to your language) — and two offline ones — **Voxtral Mini 3B** (the most accurate in French, with a GPU) and **Parakeet V3** (light, even on a CPU); Whisper Large v3 Turbo is not recommended any more.
 
 ### Fixed
 

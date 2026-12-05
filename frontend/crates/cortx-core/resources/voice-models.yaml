@@ -14,11 +14,12 @@ models:
     name: Parakeet V3
     engine: parakeet
     quantization: int8
-    description: NVIDIA's Parakeet TDT 0.6B v3. Fast, with punctuation; can stumble on a single word.
+    description: NVIDIA's Parakeet TDT 0.6B v3. Light and fast, even on a CPU, with punctuation; finds the language itself, so a short phrase can come out in English.
     languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
     ram_mb: 700
     wer: 10.7
     speed: 118
+    recommended: true
     files:
       - path: encoder-model.int8.onnx
         url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/encoder-model.int8.onnx
@@ -195,6 +196,7 @@ models:
   - id: voxtral-mini-4b-realtime
     name: Voxtral Mini 4B Realtime
     engine: gguf
+    recommended: true
     realtime: true
     quantization: Q5_K_M
     description: Mistral's realtime Voxtral (2602), built for streaming, half a second behind; it finds the language itself. Wants a GPU with 4 GB or more.
