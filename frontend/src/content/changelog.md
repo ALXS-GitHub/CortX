@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Windows: a click on a CortX notification now brings CortX to the front, on the terminal or agent it is about; it did nothing before.
+- Agent view: `/compact` (and `/clear`, `/init`) is always in the `/` list — it ran when typed but was not offered, when Claude Code left it out of one of its two lists.
 - Voice, **Local** dictation with **Live text**: made-up syllables ("higg higgig…") no longer flash in or get written, words no longer go missing where a phrase was cut, and no "No." or "Yeah." appears out of silence. Live text now writes a word once the model has heard it twice the same way, cuts between words where it is quietest, and lets each pass hear the end of what is written already. With Parakeet, a pass that turned French into English is dropped.
 - Voice: moving the caret yourself while dictating is told apart from the dictation's own writes more reliably: under load, the dictation could take its own writing for your move and go on at the wrong place.
 - Release: the Windows build of 1.0.15 did not include the agents' background ring (the build stopped on the sidecars); the next version has it.

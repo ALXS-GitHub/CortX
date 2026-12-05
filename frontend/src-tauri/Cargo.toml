@@ -72,4 +72,6 @@ transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-c
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+# A toast with a click handler (the notification plugin's has none on Windows).
+tauri-winrt-notification = "0.7"
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-directml"] }

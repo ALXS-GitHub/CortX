@@ -1038,9 +1038,13 @@ export async function revealAgentSession(sessionId: string): Promise<void> {
   return invoke('reveal_agent_session', { sessionId });
 }
 
-/** OS notification (toast centre). Fire-and-forget. */
-export async function sendOsNotification(title: string, body: string): Promise<void> {
-  return invoke('send_os_notification', { title, body });
+/**
+ * OS notification (toast centre). Fire-and-forget. `terminalId`: what it is
+ * about — clicked (Windows), it brings this window to the front and that
+ * terminal into view (`os-notification-activated`).
+ */
+export async function sendOsNotification(title: string, body: string, terminalId?: string): Promise<void> {
+  return invoke('send_os_notification', { title, body, terminalId: terminalId ?? null });
 }
 
 // ============================================================================

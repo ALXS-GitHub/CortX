@@ -3496,17 +3496,86 @@ pub fn launch_config_to_yaml(config: cortx_core::terminal::LaunchConfig) -> Resu
 }
 
 /// OS-level notification (toast centre). The GUI decides *when*; this only
-/// wraps the plugin so the frontend needs no extra JS dependency.
+/// shows it. `terminal_id`: what it is about — a click on it brings the
+/// window that sent it to the front and that terminal into view
+/// (`os-notification-activated`).
 #[tauri::command]
-pub fn send_os_notification(app_handle: AppHandle, title: String, body: String) -> Result<(), String> {
-    use tauri_plugin_notification::NotificationExt;
-    app_handle
-        .notification()
-        .builder()
-        .title(title)
-        .body(body)
+pub fn send_os_notification(
+    app_handle: AppHandle,
+    window: tauri::WebviewWindow,
+    title: String,
+    body: String,
+    terminal_id: Option<String>,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        windows_toast(app_handle, window.label().to_string(), title, body, terminal_id)
+    }
+    #[cfg(not(windows))]
+    {
+        // macOS brings the app to the front on a click by itself.
+        let _ = (window, terminal_id);
+        use tauri_plugin_notification::NotificationExt;
+        app_handle
+            .notification()
+            .builder()
+            .title(title)
+            .body(body)
+            .show()
+            .map_err(|e| e.to_string())
+    }
+}
+
+/// What a click on a notification brings into view.
+#[cfg(windows)]
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NotificationActivated {
+    window: String,
+    terminal_id: Option<String>,
+}
+
+/// A Windows toast that does something when clicked. The notification
+/// plugin's toast has no click handler on Windows: a click only dismissed it.
+#[cfg(windows)]
+fn windows_toast(app: AppHandle, label: String, title: String, body: String, terminal_id: Option<String>) -> Result<(), String> {
+    use tauri::Manager;
+    use tauri_winrt_notification::Toast;
+    // As the plugin does: the app's own identity once installed; a build run
+    // from target/ has no Start menu entry for Windows to show it under.
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.display().to_string())).unwrap_or_default();
+    let from_target = exe_dir.ends_with("\\target\\debug") || exe_dir.ends_with("\\target\\release");
+    let app_id = if from_target { Toast::POWERSHELL_APP_ID.to_string() } else { app.config().identifier.clone() };
+    let handle = app.clone();
+    Toast::new(&app_id)
+        .title(&title)
+        .text1(&body)
+        .on_activated(move |_| {
+            let app = handle.clone();
+            let (label, terminal_id) = (label.clone(), terminal_id.clone());
+            let main = app.clone();
+            let _ = main.run_on_main_thread(move || {
+                if let Some(w) = app.get_webview_window(&label) {
+                    bring_to_front(&w);
+                }
+                let _ = app.emit("os-notification-activated", NotificationActivated { window: label, terminal_id });
+            });
+            Ok(())
+        })
         .show()
         .map_err(|e| e.to_string())
+}
+
+/// A window shown, restored and focused — and, on Windows, briefly on top:
+/// a window brought forward from a notification may otherwise only flash in
+/// the taskbar.
+#[cfg(windows)]
+fn bring_to_front(w: &tauri::WebviewWindow) {
+    let _ = w.show();
+    let _ = w.unminimize();
+    let _ = w.set_always_on_top(true);
+    let _ = w.set_focus();
+    let _ = w.set_always_on_top(false);
 }
 
 #[tauri::command]

@@ -37,6 +37,7 @@ import { startTerminalSnapshotScheduler, storeTerminalSnapshots } from '@/lib/te
 import { initTerminalThemeStore } from '@/stores/terminalThemeStore';
 import { IS_TERMINAL_WINDOW, TERMINAL_WINDOW_ID } from '@/stores/terminalLayoutStore';
 import { listen } from '@tauri-apps/api/event';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { LogEntry } from '@/types';
 
 /**
@@ -205,10 +206,13 @@ export function useAppBootstrap() {
             action: { label: 'Open', onClick: () => revealTerminal(t.terminalId) },
           });
         }
-        if (decision.system) sendOsNotification(title, body).catch(() => {});
+        if (decision.system) sendOsNotification(title, body, t.terminalId).catch(() => {});
       }
     });
     let unlistenTerminalLayout: (() => void) | undefined;
+    // A click on one of this window's system notifications (Windows): the
+    // window is brought to the front by the backend; the terminal into view here.
+    let unlistenNotificationClick: (() => void) | undefined;
     // Data change listener (file watcher)
     let unlistenDataChanged: (() => void) | undefined;
     let isCancelled = false;
@@ -328,7 +332,12 @@ export function useAppBootstrap() {
           decision.failed ? `failed (exit ${finished.exitCode})` : 'finished'
         } in ${formatDuration(finished.durationMs)}`;
         if (decision.toast) (decision.failed ? toast.error : toast.success)(title, { description: body });
-        if (decision.system) sendOsNotification(title, body).catch(() => {});
+        if (decision.system) sendOsNotification(title, body, payload.terminalId).catch(() => {});
+      });
+
+      unlistenNotificationClick = await listen<{ window: string; terminalId?: string | null }>('os-notification-activated', (e) => {
+        if (isCancelled || e.payload.window !== getCurrentWindow().label || !e.payload.terminalId) return;
+        revealTerminal(e.payload.terminalId);
       });
 
       // Shared terminal layout written by the other window.
@@ -370,6 +379,7 @@ export function useAppBootstrap() {
       unlistenTerminalState?.();
       unlistenAgentTransitions();
       unlistenTerminalLayout?.();
+      unlistenNotificationClick?.();
       unlistenDataChanged?.();
       listenersSetUp.current = false;
     };
