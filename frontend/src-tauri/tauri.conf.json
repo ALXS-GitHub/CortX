@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Cortx",
   "mainBinaryName": "cortx-app",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "identifier": "com.cortx.app",
   "build": {
     "frontendDist": "../dist",
