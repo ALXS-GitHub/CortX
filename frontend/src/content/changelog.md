@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Voice: the caret no longer lags behind the text live dictation writes (it waited for the next render to move after a revised word).
 - Voice, **Tidy up with Claude** on Windows: it failed with "Invalid setting source". Claude Code is now run directly (found on your PATH), not through `cmd`, which turned an empty argument into two quote marks; hooks off and tools denied go in a settings file of its own.
 
 ## 1.0.17 — 2026-12-05

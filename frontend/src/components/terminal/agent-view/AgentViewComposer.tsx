@@ -537,7 +537,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       setDraft((d) => ({ ...d, text: next }));
       return;
     }
-    if (caret !== undefined) pendingCaret.current = caret;
+    if (caret !== undefined) {
+      // At once: the browser leaves the caret after what it replaced — in
+      // the middle, when live dictation revises a word — and waiting for
+      // React's next render to move it showed as the caret lagging behind.
+      field.setSelectionRange(caret, caret);
+      pendingCaret.current = caret;
+    }
   };
   useLayoutEffect(() => {
     const caret = pendingCaret.current;
