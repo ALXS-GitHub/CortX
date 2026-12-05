@@ -449,7 +449,7 @@ pub fn expand_alias(command: &str, lookup: impl Fn(&str) -> Option<String>) -> S
     line
 }
 
-fn shell_command(line: &str) -> Command {
+pub(crate) fn shell_command(line: &str) -> Command {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;

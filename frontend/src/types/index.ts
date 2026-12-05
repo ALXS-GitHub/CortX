@@ -283,6 +283,16 @@ export interface TerminalConfig {
   voiceLocalReplacements?: { from: string; to: string }[];
   /** Local dictation: the text written as you speak (default on), or all of it when you stop. */
   voiceLocalLive?: boolean;
+  /** Tidy a dictation up with Claude once it is over (Web and Local modes). Default off. */
+  voiceCleanup?: boolean;
+  /** The model that tidies up (Claude Code's `--model`). Default `haiku`. */
+  voiceCleanupModel?: string;
+  /** Its instructions; unset = CortX's. */
+  voiceCleanupInstructions?: string;
+  /** What it is told: `project`, `branch`, `files`, `words`. Unset = all. */
+  voiceContext?: string[];
+  /** Your own words (names, tools, jargon), given as context. */
+  voiceVocabulary?: string[];
   /** Typed in the terminal "New agent" opens. Default `claude`. */
   agentLaunchCommand?: string;
   /** Ask before closing a terminal — or quitting CortX — while a command is

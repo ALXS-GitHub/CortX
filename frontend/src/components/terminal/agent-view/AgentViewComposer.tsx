@@ -3,6 +3,7 @@ import { ArrowUp, Bot, FileText, Folder, Image as ImageIcon, Mic, Paperclip, Squ
 import { toast } from 'sonner';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { growField } from '@/lib/growField';
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
 import { freshWords, joinSpoken, placeSpoken, type DictationRegion } from './dictationText';
@@ -642,6 +643,9 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const [listening, setListening] = useState(false);
   // Local mode: listening is over, the model is writing it out.
   const [transcribing, setTranscribing] = useState(false);
+  // Claude tidying the dictation up (Settings > Agents > Voice), the text dimmed meanwhile.
+  const [tidying, setTidying] = useState(false);
+  const cleanupOn = useAppStore((s) => s.settings?.terminal?.voiceCleanup === true);
   // Local mode: how loud the microphone is, for the button's ring.
   const [micLevel, setMicLevel] = useState(0);
   useEffect(() => {
@@ -721,10 +725,33 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           dictation.current = null;
           setListening(false);
           setTranscribing(false);
-          setDictationPreview(false);
           // A phrase still being heard when it stopped: keep only what was finished.
           writeSpoken(spoken.current.done);
           if (error) toast.error('Dictation stopped', { description: error });
+          const said = spoken.current.done;
+          if (error || !cleanupOn || !said.trim() || (voiceMode !== 'local' && voiceMode !== 'web')) {
+            setDictationPreview(false);
+            return;
+          }
+          // Claude tidies it up; the text stays dimmed until it is back.
+          const region = { ...spoken.current.region };
+          setDictationPreview(true);
+          setPreviewRegion(region);
+          setTidying(true);
+          invoke<string>('voice_cleanup', { text: said, cwd: cwd ?? null, project: null })
+            .then((clean) => {
+              const field = fieldRef.current;
+              // Only over the dictated text, as it was: edited meanwhile, it stays yours.
+              if (!field || !clean.trim() || field.value.slice(region.start, region.start + region.length).trim() !== said.trim()) return;
+              spoken.current.region = region;
+              spoken.current.done = clean;
+              writeSpoken(clean);
+            })
+            .catch((e) => toast.error('Could not tidy the dictation up', { description: String(e) }))
+            .finally(() => {
+              setTidying(false);
+              setDictationPreview(false);
+            });
         },
       });
       // macOS dictation shows its own panel and types into the field.
@@ -984,7 +1011,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             // The field keeps its caret: what is said goes there.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => void toggleDictation()}
-            disabled={locked || transcribing}
+            disabled={locked || transcribing || tidying}
             className={cn(
               'grid size-7 place-items-center rounded-sm transition-colors disabled:opacity-50',
               listening ? 'bg-st-blocked/15 text-st-blocked' : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground'
@@ -1000,6 +1027,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         <div className="min-w-0 flex-1 truncate text-xs text-faint">
           {transcribing ? (
             <span className="italic">Writing out what you said…</span>
+          ) : tidying ? (
+            <span className="italic">Claude is tidying it up…</span>
           ) : listening ? (
             <span className="italic">Listening… (the microphone again to stop)</span>
           ) : (

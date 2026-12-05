@@ -8,6 +8,7 @@ mod tauri_emitter;
 mod voice;
 mod voice_download;
 mod voice_local;
+mod voice_cleanup;
 
 use commands::AppState;
 use cortx_core::agents::{terminal_link::TerminalAgent, watcher as agent_watcher, AgentIndex};
@@ -933,6 +934,8 @@ pub fn run() {
             voice_local::voice_local_start,
             voice_local::voice_local_stop,
             voice_local::voice_local_mark,
+            voice_cleanup::voice_cleanup,
+            voice_cleanup::voice_cleanup_defaults,
             voice_local::voice_local_cancel,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,

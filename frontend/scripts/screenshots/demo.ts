@@ -99,6 +99,11 @@ mockIPC(
       // A dictation: what the "microphone" writes out when it stops (set by a script).
       case 'voice_local_stop':
         return (window as any).__demoVoiceFinal ?? '';
+      // Claude tidying a dictation up (set by a script), a moment later.
+      case 'voice_cleanup':
+        return new Promise((resolve) => setTimeout(() => resolve((window as any).__demoCleanup ?? args.text), 500));
+      case 'voice_cleanup_defaults':
+        return { instructions: 'You tidy up dictated text before it is sent as a prompt to a coding agent…', model: 'haiku' };
       case 'list_agent_sessions':
         return AGENT_SESSIONS;
       case 'get_agents_health':

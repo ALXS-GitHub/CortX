@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { Group, SettingField, SliderField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { LocalVoiceSettings } from './LocalVoiceSettings';
+import { VoiceCleanupSettings } from './VoiceCleanupSettings';
 
 const IS_MAC = /Mac/i.test(navigator.userAgent);
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
@@ -97,6 +98,7 @@ export function AgentVoiceSettings() {
         </Select>
       </SettingField>
       {input === 'local' && <LocalVoiceSettings />}
+      {(input === 'local' || input === 'web') && <VoiceCleanupSettings />}
 
       <SettingField
         k="voiceOutput"

@@ -608,6 +608,11 @@ export const TERMINAL_SETTINGS = {
   voiceLocalUnloadMinutes: { label: 'Unload the model after', group: 'agentVoice', fallback: 10 },
   voiceLocalReplacements: { label: 'Words to correct', group: 'agentVoice', fallback: undefined },
   voiceLocalLive: { label: 'Live text', group: 'agentVoice', fallback: true },
+  voiceCleanup: { label: 'Tidy up with Claude', group: 'agentVoice', fallback: false },
+  voiceCleanupModel: { label: 'Tidying model', group: 'agentVoice', fallback: 'haiku' },
+  voiceCleanupInstructions: { label: 'Tidying instructions', group: 'agentVoice', fallback: undefined },
+  voiceContext: { label: 'Dictation context', group: 'agentVoice', fallback: undefined },
+  voiceVocabulary: { label: 'Your words', group: 'agentVoice', fallback: undefined },
 
   agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
   agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },

@@ -718,6 +718,23 @@ pub struct TerminalConfig {
     /// than once, when the microphone stops. None = on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_local_live: Option<bool>,
+    /// Tidy up a dictation with Claude once it is over: punctuation, misheard
+    /// words, hesitations, self-corrections (Web and Local modes). None = off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_cleanup: Option<bool>,
+    /// The model that tidies up (a Claude Code `--model`). None = `haiku`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_cleanup_model: Option<String>,
+    /// Its instructions. None = CortX's (`voice_cleanup::DEFAULT_INSTRUCTIONS`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_cleanup_instructions: Option<String>,
+    /// What it is told about the dictation's context, to spell names right:
+    /// `project`, `branch`, `files`, `words`. None = all of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_context: Option<Vec<String>>,
+    /// Your own words (names, tools, jargon) given as context.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_vocabulary: Option<Vec<String>>,
     /// Font of every terminal (dock and window). None = bundled default stack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
@@ -1708,6 +1725,11 @@ impl Default for TerminalConfig {
             voice_local_unload_minutes: None,
             voice_local_replacements: None,
             voice_local_live: None,
+            voice_cleanup: None,
+            voice_cleanup_model: None,
+            voice_cleanup_instructions: None,
+            voice_context: None,
+            voice_vocabulary: None,
             font_family: None,
             font_size: None,
             window_zoom: 0,
