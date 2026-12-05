@@ -990,7 +990,7 @@ dependencies = [
 
 [[package]]
 name = "cortx-app"
-version = "1.0.15"
+version = "1.0.16"
 dependencies = [
  "chrono",
  "cortx-core",
@@ -1031,7 +1031,7 @@ dependencies = [
 
 [[package]]
 name = "cortx-core"
-version = "1.0.15"
+version = "1.0.16"
 dependencies = [
  "alacritty_terminal",
  "base64 0.22.1",
@@ -1060,7 +1060,7 @@ dependencies = [
 
 [[package]]
 name = "cortx-mcp"
-version = "1.0.15"
+version = "1.0.16"
 dependencies = [
  "anyhow",
  "cortx-core",
@@ -1075,11 +1075,11 @@ dependencies = [
 
 [[package]]
 name = "cortx-shim"
-version = "1.0.15"
+version = "1.0.16"
 
 [[package]]
 name = "cortx-tui"
-version = "1.0.15"
+version = "1.0.16"
 dependencies = [
  "ansi-to-tui",
  "anyhow",
