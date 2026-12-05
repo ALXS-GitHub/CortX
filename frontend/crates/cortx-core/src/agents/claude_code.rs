@@ -62,6 +62,35 @@ pub fn transcript_path_for(projects_dir: &Path, cwd: &str, session_id: &str) -> 
         .join(format!("{}.jsonl", session_id))
 }
 
+/// A session's transcript, under whichever project folder it is.
+pub fn find_transcript(projects_dir: &Path, session_id: &str) -> Option<PathBuf> {
+    let file_name = format!("{}.jsonl", session_id);
+    std::fs::read_dir(projects_dir).ok()?.flatten().map(|d| d.path().join(&file_name)).find(|p| p.is_file())
+}
+
+/// Claude Code's `/resume` (in the terminal) leaves out the sessions whose
+/// transcript says they were started by the SDK (`"entrypoint":"sdk-cli"`,
+/// what `claude -p` with stream-json writes) — so a conversation of an agent
+/// view, which runs Claude Code that way, did not show there. Marked as
+/// started from the terminal (`cli`) instead, it does. Only call it on a
+/// session no Claude Code process has open: it rewrites the file (a copy
+/// renamed over it). Whether anything changed.
+pub fn mark_session_interactive(transcript: &Path) -> std::io::Result<bool> {
+    const SDK: &str = "\"entrypoint\":\"sdk-cli\"";
+    const CLI: &str = "\"entrypoint\":\"cli\"";
+    let text = std::fs::read_to_string(transcript)?;
+    if !text.contains(SDK) {
+        return Ok(false);
+    }
+    let tmp = transcript.with_extension("jsonl.cortx-tmp");
+    std::fs::write(&tmp, text.replace(SDK, CLI))?;
+    if let Err(e) = std::fs::rename(&tmp, transcript) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
+    Ok(true)
+}
+
 /// Does this session hold a conversation Claude Code can `--resume`? A
 /// session gets its id when Claude Code starts, but its transcript is only
 /// written with the first message: resuming a session nobody wrote in yet
@@ -1009,6 +1038,23 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn an_agent_view_session_shows_in_resume_once_marked() {
+        let dir = std::env::temp_dir().join(format!("cortx-mark-{}", std::process::id()));
+        let projects = dir.join("projects");
+        std::fs::create_dir_all(projects.join("-p")).unwrap();
+        let path = projects.join("-p").join("abc.jsonl");
+        std::fs::write(&path, "{\"type\":\"user\",\"entrypoint\":\"sdk-cli\",\"text\":\"sdk-cli\"}\n{\"type\":\"assistant\",\"entrypoint\":\"sdk-cli\"}\n").unwrap();
+        assert_eq!(find_transcript(&projects, "abc").as_deref(), Some(path.as_path()));
+        assert!(mark_session_interactive(&path).unwrap());
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(text.matches("\"entrypoint\":\"cli\"").count(), 2);
+        // Only the entrypoint: the same words elsewhere stay.
+        assert!(text.contains("\"text\":\"sdk-cli\""));
+        assert!(!mark_session_interactive(&path).unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     use super::*;
 
     #[test]

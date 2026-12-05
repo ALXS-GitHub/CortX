@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Agents: the conversations of GUI mode now show in Claude Code's own `/resume`, in the terminal. Claude Code leaves out the sessions it writes as started by its SDK, which is how the agent view runs it; once the agent view has closed them (the pane closed, CortX quit, or at the next start), CortX marks them as started from the terminal. The other way, the agent view's `/resume` already lists the terminal's conversations.
 - Voice, **Local** dictation with an offline model (Parakeet, Whisper) and **Live text**: the text left when the microphone stops is now what live text wrote, word by word, with only the end written out by a last pass — not one pass over the whole dictation, which on a long one could drift into English and drop the end. With **Live text** off, a long dictation is written out in passes of 20 seconds at most, cut in its pauses.
 
 ## 1.0.16 — 2026-12-05

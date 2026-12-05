@@ -710,11 +710,18 @@ pub fn agent_gui_start(
                         Err(_) => (None, Some(line)),
                     };
                     if let Some(message) = &message {
-                        let changed = processes().lock().ok().is_some_and(|mut p| match p.get_mut(&key) {
-                            Some(proc) if proc.generation == generation => proc.live.observe_out(message),
-                            _ => false,
-                        });
+                        let (changed, session) = processes()
+                            .lock()
+                            .ok()
+                            .map(|mut p| match p.get_mut(&key) {
+                                Some(proc) if proc.generation == generation => (proc.live.observe_out(message), proc.live.session_id.clone()),
+                                _ => (false, None),
+                            })
+                            .unwrap_or((false, None));
                         if changed {
+                            if let Some(id) = &session {
+                                remember_gui_session(&app, id);
+                            }
                             crate::refresh_terminal_agents(&app);
                         }
                     }
@@ -732,6 +739,7 @@ pub fn agent_gui_start(
                 let exit_code = taken.and_then(|mut proc| proc.child.wait().ok().and_then(|s| s.code()));
                 emit(&app, AgentGuiEvent { key, generation, message: None, text: None, exited: true, exit_code });
                 crate::refresh_terminal_agents(&app);
+                release_gui_sessions(&app);
             })
             .map_err(|e| e.to_string())?;
     }
@@ -810,6 +818,73 @@ fn stop(key: &str) {
 pub fn agent_gui_stop(app: AppHandle, key: String) {
     stop(&key);
     crate::refresh_terminal_agents(&app);
+    release_gui_sessions(&app);
+}
+
+// ---------------------------------------------------------------------------
+// The agent view's sessions in Claude Code's own `/resume`
+//
+// Claude Code started in stream-json (what an agent view runs) writes its
+// transcript as started by the SDK (`"entrypoint":"sdk-cli"`), and the
+// terminal's `/resume` leaves those out. So the sessions of agent views are
+// remembered (`<app data>/agents/gui-sessions.txt`) and, once no agent view
+// has them open any more — the pane closed, CortX quit, or at the next
+// start — marked as started from the terminal: they show in `/resume`.
+// ---------------------------------------------------------------------------
+
+fn gui_sessions_file(app: &AppHandle) -> Option<std::path::PathBuf> {
+    use tauri::Manager;
+    let state = app.try_state::<crate::AppState>()?;
+    Some(state.storage.app_dir().join("agents").join("gui-sessions.txt"))
+}
+
+fn read_gui_sessions(file: &std::path::Path) -> Vec<String> {
+    std::fs::read_to_string(file).map(|t| t.lines().map(str::trim).filter(|l| valid_session_id(l)).map(String::from).collect()).unwrap_or_default()
+}
+
+/// A session an agent view runs, to mark once it is closed.
+fn remember_gui_session(app: &AppHandle, id: &str) {
+    static SEEN: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    let seen = SEEN.get_or_init(Default::default);
+    if !valid_session_id(id) || !seen.lock().map(|mut s| s.insert(id.to_string())).unwrap_or(false) {
+        return;
+    }
+    let Some(file) = gui_sessions_file(app) else { return };
+    let mut ids = read_gui_sessions(&file);
+    if !ids.iter().any(|x| x == id) {
+        ids.push(id.to_string());
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(&file, ids.join("\n") + "\n");
+    }
+}
+
+/// Mark the remembered sessions no agent view has open any more, and forget them.
+pub fn release_gui_sessions(app: &AppHandle) {
+    use tauri::Manager;
+    let Some(file) = gui_sessions_file(app) else { return };
+    let ids = read_gui_sessions(&file);
+    if ids.is_empty() {
+        return;
+    }
+    let Some(state) = app.try_state::<crate::AppState>() else { return };
+    let projects = state.agents.settings().claude_dir().join("projects");
+    let open: Vec<String> = processes().lock().map(|p| p.values().filter_map(|x| x.live.session_id.clone()).collect()).unwrap_or_default();
+    let mut kept = Vec::new();
+    for id in ids {
+        if open.contains(&id) {
+            kept.push(id);
+            continue;
+        }
+        if let Some(path) = cortx_core::agents::claude_code::find_transcript(&projects, &id) {
+            if let Err(e) = cortx_core::agents::claude_code::mark_session_interactive(&path) {
+                log::warn!("Could not mark session {} for /resume: {}", id, e);
+                kept.push(id);
+            }
+        }
+    }
+    let _ = if kept.is_empty() { std::fs::remove_file(&file) } else { std::fs::write(&file, kept.join("\n") + "\n") };
 }
 
 /// Every agent, at quit.

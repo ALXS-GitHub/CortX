@@ -436,6 +436,8 @@ pub fn run() {
         .setup(|app| {
             // Local dictation: the model leaves memory once idle long enough.
             voice_local::spawn_idle_unloader(app.handle().clone());
+            // The agent views' sessions left from last time, for `/resume` in the terminal.
+            agent_gui::release_gui_sessions(app.handle());
             // Read the user's shell environment (their `~/.zshrc` included)
             // now, off the main thread, so the first agent view started
             // does not wait for it.
@@ -716,6 +718,7 @@ pub fn run() {
                         log::info!("Stopping all services...");
                         state.process_manager.stop_all();
                         agent_gui::stop_all();
+                        agent_gui::release_gui_sessions(&app_handle);
                         log::info!("All services stopped, closing window...");
                     }
                     // While every window still exists: once they are destroyed
