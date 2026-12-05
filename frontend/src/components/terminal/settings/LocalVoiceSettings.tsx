@@ -24,6 +24,8 @@ interface ModelView {
   id: string;
   name: string;
   engine: string;
+  /** Realtime (streaming): writes out speech as it comes; live text always on. */
+  realtime: boolean;
   description: string;
   languages: string[];
   quantization: string | null;
@@ -84,7 +86,11 @@ function formatMb(mb: number | null | undefined): string {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
 }
 
-const ENGINE_LABEL: Record<string, string> = { parakeet: 'Parakeet (ONNX)', whisper: 'Whisper (whisper.cpp)' };
+const ENGINE_LABEL: Record<string, string> = {
+  parakeet: 'Parakeet (ONNX)',
+  whisper: 'Whisper (whisper.cpp)',
+  nemotron: 'Nemotron (ONNX)',
+};
 
 function languagesLabel(langs: string[]): string {
   if (langs.length === 0) return '';
@@ -100,6 +106,8 @@ export function LocalVoiceSettings() {
   const [progress, setProgress] = useState<Record<string, DownloadEvent>>({});
   const [loading, setLoading] = useState(false);
   const selected = terminal?.voiceLocalModel;
+  // A realtime model is live whatever the switch says.
+  const selectedRealtime = !!catalog?.models.find((m) => m.id === selected)?.realtime;
   const processor = terminal?.voiceLocalProcessor ?? 'auto';
 
   const refresh = useCallback(() => {
@@ -176,6 +184,7 @@ export function LocalVoiceSettings() {
   const loaded = status?.loaded;
   const gpuNote = [
     catalog.gpuOnnx ? `Parakeet: ${catalog.gpuOnnx}` : 'Parakeet: CPU only here',
+    catalog.gpuOnnx === 'DirectML' ? 'Nemotron: DirectML' : 'Nemotron: CPU',
     catalog.gpuWhisper ? `Whisper: ${catalog.gpuWhisper}` : 'Whisper: CPU only here',
   ].join(' · ');
   const replacements = terminal?.voiceLocalReplacements ?? [];
@@ -188,7 +197,7 @@ export function LocalVoiceSettings() {
         label="Model"
         indent
         wide
-        hint="Downloaded once, then everything stays on this machine. The memory is what the model takes while loaded; the error rate and speed are indicative (published by Superwhisper, on an Apple M4)."
+        hint="Downloaded once, then everything stays on this machine. Realtime models are built for streaming and write out what you say as it comes; Offline ones write out a recording once it is whole. The memory is what the model takes while loaded; the error rate and speed are indicative (published by Superwhisper, on an Apple M4)."
       >
         <div className="flex w-full flex-col gap-1.5">
           {catalog.models.map((m) => {
@@ -224,6 +233,19 @@ export function LocalVoiceSettings() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span className="text-sm font-medium text-foreground">{m.name}</span>
+                      <span
+                        className={cn(
+                          'rounded-full px-1.5 py-px text-[10px] font-medium',
+                          m.realtime ? 'bg-accent-text/12 text-accent-text' : 'bg-surface-muted text-muted-foreground'
+                        )}
+                        title={
+                          m.realtime
+                            ? 'Built for streaming: writes out what you say as it comes, about half a second behind. Live text is always on with it.'
+                            : 'Writes out a recording once it is whole: live text runs it again and again on what you are saying, as a preview, and writes it all out when you stop.'
+                        }
+                      >
+                        {m.realtime ? 'Realtime' : 'Offline'}
+                      </span>
                       {m.recommended && <span className="rounded-full bg-st-done/15 px-1.5 py-px text-[10px] font-medium text-st-done">Recommended</span>}
                       {m.source !== 'builtin' && (
                         <span className="rounded-full bg-surface-muted px-1.5 py-px text-[10px] text-muted-foreground">{m.source === 'user' ? 'Yours' : 'Yours (edited)'}</span>
@@ -352,8 +374,9 @@ export function LocalVoiceSettings() {
         k="voiceLocalLive"
         id="voice-local-live"
         label="Live text"
-        hint="Show what you say as you speak, dimmed at the caret: a preview. When you turn the microphone off, all of it is written out again in one pass — the most accurate — in its place. Off, no preview: the text comes when you stop. The preview has the model work while you speak: easy for Parakeet; Whisper wants a GPU for it."
-        checked={terminal?.voiceLocalLive !== false}
+        hint="Show what you say as you speak, dimmed at the caret: a preview. When you turn the microphone off, all of it is written out again in one pass — the most accurate — in its place. Off, no preview: the text comes when you stop. The preview has the model work while you speak: easy for Parakeet; Whisper wants a GPU for it. Always on with a Realtime model, whose text is written as it comes."
+        checked={selectedRealtime || terminal?.voiceLocalLive !== false}
+        disabled={selectedRealtime}
         onChange={(v) => patch({ voiceLocalLive: v ? undefined : false })}
         indent
       />

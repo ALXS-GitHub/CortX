@@ -105,14 +105,74 @@ models:
         size: 147951465
         sha256: 60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe
 
+  # Realtime models: built for streaming, they write out what you say as it
+  # comes, about half a second behind, instead of a recording once it is whole.
+  - id: nemotron-3.5-streaming-int8
+    name: Nemotron 3.5 Streaming (compact)
+    engine: nemotron
+    quantization: int8
+    description: NVIDIA's Nemotron 3.5 ASR streaming 0.6B, quantized. Realtime, with punctuation; the language is set from yours.
+    languages: [ar, bg, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, 'no', pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh]
+    ram_mb: 700
+    files:
+      - path: encoder.onnx
+        url: https://huggingface.co/smcleod/nemotron-3.5-asr-streaming-0.6b-int8/resolve/f1f26d22dab5c4eabe6d01b63c906889e7e817d3/encoder.onnx
+        size: 42963073
+        sha256: a6fd0bbedae97047cb444dba928273b66b9cae36249cf697f4bf7b6f0e167c5d
+      - path: encoder.onnx.data
+        url: https://huggingface.co/smcleod/nemotron-3.5-asr-streaming-0.6b-int8/resolve/f1f26d22dab5c4eabe6d01b63c906889e7e817d3/encoder.onnx.data
+        size: 614649600
+        sha256: c2f230b026aa4f29b1b5ce099b2fba853db361773157d478d67127b877f64c42
+      - path: decoder_joint.onnx
+        url: https://huggingface.co/smcleod/nemotron-3.5-asr-streaming-0.6b-int8/resolve/f1f26d22dab5c4eabe6d01b63c906889e7e817d3/decoder_joint.onnx
+        size: 24483962
+        sha256: 7fe1a8c2e247b55bbb8ca917ef64cf60227909c6fe63be2da7ea6fc3858d6a69
+      - path: tokenizer.model
+        url: https://huggingface.co/smcleod/nemotron-3.5-asr-streaming-0.6b-int8/resolve/f1f26d22dab5c4eabe6d01b63c906889e7e817d3/tokenizer.model
+        size: 406554
+        sha256: ce3895e40806f02a26c3a225161b96ef682d6c0054bae32a245dec4258d7d291
+      - path: config.json
+        url: https://huggingface.co/smcleod/nemotron-3.5-asr-streaming-0.6b-int8/resolve/f1f26d22dab5c4eabe6d01b63c906889e7e817d3/config.json
+        size: 2970
+        sha256: 193c4bba0f21a16c53ccdb6f5586b710b9790f1065fbe718dc9b49b955053308
+
+  - id: nemotron-3.5-streaming
+    name: Nemotron 3.5 Streaming
+    engine: nemotron
+    quantization: fp32
+    description: The same model at full precision. Four times the size, for a little more accuracy.
+    languages: [ar, bg, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, 'no', pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh]
+    ram_mb: 2700
+    files:
+      - path: encoder.onnx
+        url: https://huggingface.co/altunenes/parakeet-rs/resolve/26684938ff242cb4f7a65fad712476c6015a4477/nemotron-3.5-asr-streaming-0.6b-onnx/encoder.onnx
+        size: 4161952
+        sha256: 487519292b5b12178442dabc9ad5803f859354680ec929140d4027dceb16a20d
+      - path: encoder.onnx.data
+        url: https://huggingface.co/altunenes/parakeet-rs/resolve/26684938ff242cb4f7a65fad712476c6015a4477/nemotron-3.5-asr-streaming-0.6b-onnx/encoder.onnx.data
+        size: 2495361024
+        sha256: 1cdddec47b0570170183716dff74df8ca827facb41b11302ebdd479616171988
+      - path: decoder_joint.onnx
+        url: https://huggingface.co/altunenes/parakeet-rs/resolve/26684938ff242cb4f7a65fad712476c6015a4477/nemotron-3.5-asr-streaming-0.6b-onnx/decoder_joint.onnx
+        size: 97653235
+        sha256: a4258dfb3a4c5c15ef3ff7e52483bf9b4fcf721ae5a8d2dac777178e8fa39252
+      - path: tokenizer.model
+        url: https://huggingface.co/altunenes/parakeet-rs/resolve/26684938ff242cb4f7a65fad712476c6015a4477/nemotron-3.5-asr-streaming-0.6b-onnx/tokenizer.model
+        size: 406554
+        sha256: ce3895e40806f02a26c3a225161b96ef682d6c0054bae32a245dec4258d7d291
+      - path: config.json
+        url: https://huggingface.co/altunenes/parakeet-rs/resolve/26684938ff242cb4f7a65fad712476c6015a4477/nemotron-3.5-asr-streaming-0.6b-onnx/config.json
+        size: 2995
+        sha256: d538922d70151e2a0bc1153d8e02cdf341d8d059d1e33ab4365cdb1a958c3fcc
+
 # What some engines need besides the model's own files, per platform
 # (<os>-<arch>, as Rust names them). `entry`: the file inside a zip archive
 # (a NuGet package), read from it without downloading the rest.
 components:
   - id: onnxruntime-1.24.4
     name: ONNX Runtime 1.24.4
-    description: Microsoft's runtime for the ONNX models (Parakeet). On Windows with DirectML (any DirectX 12 GPU), on macOS with Core ML.
-    engines: [parakeet]
+    description: Microsoft's runtime for the ONNX models (Parakeet, Nemotron). On Windows with DirectML (any DirectX 12 GPU), on macOS with Core ML.
+    engines: [parakeet, nemotron]
     platforms:
       windows-x86_64:
         - path: onnxruntime.dll

@@ -48,6 +48,9 @@ tauri-plugin-window-state = "2"
 # built in. The GPU paths are per platform, below.
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp"] }
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["load-dynamic", "std", "ndarray", "api-24"] }
+# Realtime (streaming) models: NVIDIA's Nemotron 3.5 streaming and Nemotron
+# Unified, on the same ONNX Runtime (the API of 1.24, as the rest).
+parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic"] }
 cpal = "0.16"
 reqwest = { version = "0.13", default-features = false, features = ["stream", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
@@ -69,9 +72,11 @@ voice-vulkan = ["transcribe-rs/whisper-vulkan"]
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-coreml", "whisper-metal"] }
+parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic", "coreml"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 # A toast with a click handler (the notification plugin's has none on Windows).
 tauri-winrt-notification = "0.7"
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-directml"] }
+parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic", "directml"] }

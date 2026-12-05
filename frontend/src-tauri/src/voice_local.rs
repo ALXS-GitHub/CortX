@@ -50,6 +50,8 @@ struct Loaded {
 enum Model {
     Parakeet(Box<transcribe_rs::onnx::parakeet::ParakeetModel>),
     Whisper(Box<transcribe_rs::whisper_cpp::WhisperEngine>),
+    /// A realtime (streaming) model: fed the audio as it comes (`realtime_transcription`).
+    Nemotron(Box<parakeet_rs::Nemotron>),
 }
 
 // ---------------------------------------------------------------------------
@@ -62,6 +64,8 @@ pub struct ModelView {
     id: String,
     name: String,
     engine: String,
+    /// Realtime (streaming): writes out speech as it comes; live text is always on.
+    realtime: bool,
     description: String,
     languages: Vec<String>,
     quantization: Option<String>,
@@ -161,6 +165,7 @@ pub fn voice_local_catalog(state: State<'_, AppState>) -> CatalogView {
                 id: m.id.clone(),
                 name: m.name.clone(),
                 engine: m.engine.clone(),
+                realtime: voice::engine_realtime(&m.engine),
                 description: m.description.clone(),
                 languages: m.languages.clone(),
                 quantization: m.quantization.clone(),
@@ -479,6 +484,33 @@ fn load_model(req: &LoadRequest) -> Result<(Model, String), String> {
                 Err(e) => Err(e.to_string()),
             }
         }
+        "nemotron" => {
+            ensure_ort(req.runtime_dir.as_deref().ok_or("ONNX Runtime is not downloaded.")?)?;
+            // DirectML on Windows; on macOS Core ML runs these graphs (their
+            // shapes change with each piece of audio) slower than the CPU.
+            let gpu = req.processor != "cpu" && cfg!(windows) && ort_gpu_available();
+            if req.processor == "gpu" && !gpu {
+                return Err("No GPU path for this model here (DirectML on Windows).".into());
+            }
+            let load = |gpu: bool| {
+                let mut config = parakeet_rs::ExecutionConfig::new();
+                #[cfg(windows)]
+                if gpu {
+                    config = config.with_execution_provider(parakeet_rs::ExecutionProvider::DirectML);
+                }
+                #[cfg(not(windows))]
+                let _ = gpu;
+                parakeet_rs::Nemotron::from_pretrained(&req.model_dir, Some(config)).map_err(|e| e.to_string())
+            };
+            match load(gpu) {
+                Ok(m) => Ok((Model::Nemotron(Box::new(m)), if gpu { "GPU (DirectML)".into() } else { "CPU".into() })),
+                Err(e) if gpu && req.processor == "auto" => {
+                    log::warn!("voice: GPU load failed ({e}), on the CPU");
+                    load(false).map(|m| (Model::Nemotron(Box::new(m)), "CPU".into()))
+                }
+                Err(e) => Err(e),
+            }
+        }
         other => Err(format!("CortX does not run '{other}' models.")),
     }
 }
@@ -608,7 +640,9 @@ struct Recorder {
     /// there, in one pass; moving the caret starts a new one (`voice_local_mark`).
     segment: usize,
     live_stop: Arc<AtomicBool>,
-    live: Option<tauri::async_runtime::JoinHandle<()>>,
+    /// Live text's task: with a realtime model, the text once the microphone
+    /// is off (`None`: an offline model, written out by the stop).
+    live: Option<tauri::async_runtime::JoinHandle<Option<String>>>,
 }
 
 /// At most this much audio is kept (10 min at 48 kHz): past it, the rest is dropped.
@@ -790,6 +824,8 @@ pub(crate) fn apply_replacements(text: &str, replacements: &[cortx_core::models:
 #[derive(Clone)]
 struct DictationSettings {
     language: String,
+    /// The language with its region (`fr-FR`), as Nemotron takes it.
+    locale: String,
     vocabulary: Vec<String>,
     replacements: Vec<cortx_core::models::VoiceReplacement>,
 }
@@ -798,6 +834,7 @@ fn dictation_settings(settings: &cortx_core::models::AppSettings) -> DictationSe
     let language = settings.terminal.voice_language.clone().unwrap_or_else(|| "fr-FR".into());
     let replacements = settings.terminal.voice_local_replacements.clone().unwrap_or_default();
     DictationSettings {
+        locale: language.replace('_', "-"),
         language: language.split(['-', '_']).next().unwrap_or("fr").to_lowercase(),
         vocabulary: replacements.iter().map(|r| r.to.trim().to_string()).filter(|s| !s.is_empty()).collect(),
         replacements,
@@ -814,6 +851,10 @@ fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dict
     let mut engine = engine.lock().unwrap();
     let loaded = engine.as_mut().ok_or("The model is not loaded.")?;
     let result = match &mut loaded.model {
+        Model::Nemotron(m) => {
+            let text = nemotron_whole(m, speech, &d.locale)?;
+            return Ok(apply_replacements(&text, &d.replacements));
+        }
         Model::Parakeet(m) => m.transcribe(speech, &transcribe_rs::TranscribeOptions::default()),
         Model::Whisper(m) => m.transcribe_with(
             speech,
@@ -901,6 +942,11 @@ fn transcribe_words(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dictati
                 .map(|s| Word { text: s.text.trim().to_string(), start: s.start.max(0.0), end: s.end.max(s.start) })
                 .collect();
             Ok((words, true))
+        }
+        Model::Nemotron(m) => {
+            // Realtime models have their own loop; a whole pass, as one segment.
+            let text = nemotron_whole(m, audio16, &d.locale)?;
+            Ok((segment_words(&text, 0.0, audio16.len() as f32 / 16_000.0), false))
         }
         Model::Whisper(m) => {
             let r = m
@@ -1257,6 +1303,117 @@ struct LiveText {
     text: String,
 }
 
+// ---------------------------------------------------------------------------
+// Realtime models
+//
+// A realtime (streaming) model is fed the audio as it comes, a tenth of a
+// second at a time, and writes out the words as it hears them, about half a
+// second behind — no pass over and over, no cut to place. What it wrote is
+// the text: the microphone off, it is given a second of silence to write out
+// what it still held, and that is all.
+// ---------------------------------------------------------------------------
+
+/// How often a realtime model is given what the microphone heard since.
+const REALTIME_EVERY: Duration = Duration::from_millis(100);
+/// Silence given after the last words (16 kHz samples): the model writes out what it still held.
+const REALTIME_FLUSH: usize = 16_000;
+
+/// Ready for a new dictation: its state cleared, the language set (`fr-FR`,
+/// else `fr`, else found by the model itself).
+fn nemotron_start(m: &mut parakeet_rs::Nemotron, locale: &str) {
+    m.reset();
+    if m.mode() == parakeet_rs::NemotronMode::Multilingual {
+        let short = locale.split('-').next().unwrap_or_default().to_string();
+        for lang in [locale.to_string(), short, "auto".to_string()] {
+            if m.set_target_lang(&lang).is_ok() {
+                break;
+            }
+        }
+    }
+}
+
+/// Spaces as the model's pieces leave them, put right (two in a row, at the ends).
+fn tidy(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A realtime model over a whole recording (when its live loop could not run).
+fn nemotron_whole(m: &mut parakeet_rs::Nemotron, audio16: &[f32], locale: &str) -> Result<String, String> {
+    nemotron_start(m, locale);
+    let mut text = String::new();
+    for piece in audio16.chunks(8_960) {
+        text.push_str(&m.transcribe_chunk(piece).map_err(|e| e.to_string())?);
+    }
+    text.push_str(&m.transcribe_chunk(&vec![0.0f32; REALTIME_FLUSH]).map_err(|e| e.to_string())?);
+    Ok(tidy(&text))
+}
+
+/// While the microphone is on, with a realtime model: what it writes shows
+/// as it comes (`voice-local-partial`, the whole text so far). Turned off,
+/// the text, which `voice_local_stop` gives back; `None` when the model
+/// could not run (the stop writes it all out then).
+#[allow(clippy::too_many_arguments)]
+async fn realtime_transcription(
+    emit: impl Fn(&'static str, String) + Send,
+    engine: Arc<Mutex<Option<Loaded>>>,
+    samples: Arc<Mutex<Vec<f32>>>,
+    rate: u32,
+    stop: Arc<AtomicBool>,
+    last_used: Arc<Mutex<Option<Instant>>>,
+    d: DictationSettings,
+) -> Option<String> {
+    match engine.lock().unwrap().as_mut().map(|l| &mut l.model) {
+        Some(Model::Nemotron(m)) => nemotron_start(m, &d.locale),
+        _ => return None,
+    }
+    // Whole steps of the microphone's rate down to 16 kHz (3 at 48 kHz): no sample cut in two.
+    let step = if rate % 16_000 == 0 { (rate / 16_000) as usize } else { 1 };
+    let (mut fed, mut text, mut shown) = (0usize, String::new(), String::new());
+    loop {
+        let done = stop.load(Ordering::Relaxed);
+        if !done {
+            tokio::time::sleep(REALTIME_EVERY).await;
+        }
+        let done = done || stop.load(Ordering::Relaxed);
+        let raw: Vec<f32> = {
+            let s = samples.lock().unwrap();
+            let end = fed + (s.len().saturating_sub(fed) / step) * step;
+            let raw = s.get(fed..end).map(<[f32]>::to_vec).unwrap_or_default();
+            fed = end;
+            raw
+        };
+        let mut audio = to_16k(&raw, rate);
+        if done {
+            audio.extend(std::iter::repeat_n(0.0f32, REALTIME_FLUSH));
+        }
+        if !audio.is_empty() {
+            let eng = engine.clone();
+            let out = tauri::async_runtime::spawn_blocking(move || match eng.lock().unwrap().as_mut().map(|l| &mut l.model) {
+                Some(Model::Nemotron(m)) => m.transcribe_chunk(&audio).map_err(|e| e.to_string()),
+                _ => Err("The model is not loaded.".to_string()),
+            })
+            .await;
+            match out {
+                Ok(Ok(piece)) => text.push_str(&piece),
+                _ if done => return None,
+                _ => continue,
+            }
+            *last_used.lock().unwrap() = Some(Instant::now());
+        }
+        let whole = apply_replacements(&tidy(&text), &d.replacements);
+        if done {
+            if !shown.is_empty() {
+                emit("voice-local-partial", String::new());
+            }
+            return Some(whole);
+        }
+        if whole != shown {
+            shown = whole.clone();
+            emit("voice-local-partial", whole);
+        }
+    }
+}
+
 /// Start listening (the composer's microphone). The chosen model is loaded
 /// meanwhile, then what you say is written out as you speak.
 #[tauri::command]
@@ -1264,8 +1421,10 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
     let settings = state.storage.get_settings();
     let req = load_request(state.storage.app_dir(), &settings)?;
     let d = dictation_settings(&settings);
-    // Off: the text comes once, when you stop (to compare).
-    let live = settings.terminal.voice_local_live.unwrap_or(true);
+    // Off: the text comes once, when you stop (to compare). A realtime
+    // model is live whatever the setting: that is what it is for.
+    let realtime = voice::engine_realtime(&req.model.engine);
+    let live = realtime || settings.terminal.voice_local_live.unwrap_or(true);
     let mut recorder = voice_state.recorder.lock().unwrap();
     if recorder.is_some() {
         return Ok(());
@@ -1275,19 +1434,23 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
     let (engine, last_used) = (voice_state.engine.clone(), voice_state.last_used.clone());
     let app2 = app.clone();
     rec.live = Some(tauri::async_runtime::spawn(async move {
-        let Some(vs) = app2.try_state::<VoiceLocal>() else { return };
+        let vs = app2.try_state::<VoiceLocal>()?;
         if let Err(e) = ensure_loaded(&app2, &vs, req).await {
             let _ = app2.emit("voice-local-error", e);
-            return;
+            return None;
         }
         if !live {
-            return;
+            return None;
         }
         let app3 = app2.clone();
         let emit = move |event: &'static str, text: String| {
             let _ = app3.emit(event, LiveText { text });
         };
-        live_transcription(emit, engine, samples, rate, committed, stop, last_used, d).await
+        if realtime {
+            return realtime_transcription(emit, engine, samples, rate, stop, last_used, d).await;
+        }
+        live_transcription(emit, engine, samples, rate, committed, stop, last_used, d).await;
+        None
     }));
     *recorder = Some(rec);
     Ok(())
@@ -1303,8 +1466,12 @@ pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_
     let _ = recorder.stop.send(());
     let _ = recorder.thread.join();
     recorder.live_stop.store(true, Ordering::Relaxed);
+    // A realtime model's text is the text: it wrote it as it heard it.
     if let Some(live) = recorder.live.take() {
-        let _ = live.await;
+        if let Ok(Some(text)) = live.await {
+            *voice_state.last_used.lock().unwrap() = Some(Instant::now());
+            return Ok(text);
+        }
     }
     let all: Vec<f32> = recorder.samples.lock().unwrap().get(recorder.segment..).map(<[f32]>::to_vec).unwrap_or_default();
     let rate = recorder.rate;
@@ -1518,7 +1685,7 @@ mod tests {
         let t0 = Instant::now();
         let ev = events.clone();
         let emit = move |e: &'static str, text: String| ev.lock().unwrap().push((t0.elapsed().as_secs_f32(), e, text));
-        let d = DictationSettings { language: "fr".into(), vocabulary: vec![], replacements: vec![] };
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
         let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), 16_000, committed.clone(), stop.clone(), Arc::new(Mutex::new(None)), d.clone()));
         // The microphone: 100 ms at a time, in real time.
@@ -1575,7 +1742,7 @@ mod tests {
             }
             eprintln!("{:5.1}s {:<8} {}  ‹{}›", t0.elapsed().as_secs_f32(), if e == "voice-local-final" { "FINAL" } else { "partial" }, s.0, s.1);
         };
-        let d = DictationSettings { language: "fr".into(), vocabulary: vec![], replacements: vec![] };
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
         let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), rate, committed.clone(), stop.clone(), Arc::new(Mutex::new(None)), d.clone()));
         for chunk in audio.chunks(rate as usize / 100) {
@@ -1588,6 +1755,48 @@ mod tests {
         eprintln!("{:5.1}s LIVE: {} ‹{}›", t0.elapsed().as_secs_f32(), s.0, s.1);
         let whole = transcribe_blocking(&engine, &to_16k(&audio, rate), &d).unwrap();
         eprintln!("ONE PASS: {whole}");
+    }
+
+    /// A realtime model (Nemotron 3.5 streaming, `CORTX_VOICE_NEMOTRON`: its
+    /// folder) over a recording (`CORTX_VOICE_LIVE_WAV`) replayed as the
+    /// microphone, in real time, through the realtime loop.
+    #[test]
+    #[ignore]
+    fn nemotron_stream() {
+        let dir = std::path::PathBuf::from(std::env::var("CORTX_VOICE_NEMOTRON").expect("CORTX_VOICE_NEMOTRON"));
+        let wav = std::fs::read(std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV")).unwrap();
+        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
+        let audio: Vec<f32> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        ensure_ort(&std::env::temp_dir().join("cortx-voice-runtime")).unwrap();
+        let t = Instant::now();
+        let m = parakeet_rs::Nemotron::from_pretrained(&dir, None).unwrap();
+        eprintln!("loaded in {:?}, mem {:?} MB", t.elapsed(), process_memory_mb());
+        let engine = Arc::new(Mutex::new(Some(Loaded { id: "nemotron".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, model: Model::Nemotron(Box::new(m)) })));
+        let samples = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let t0 = Instant::now();
+        let last = Arc::new(Mutex::new(String::new()));
+        let l2 = last.clone();
+        let emit = move |_e: &'static str, text: String| {
+            let mut l = l2.lock().unwrap();
+            // Every second or so: what shows.
+            if text.len() > l.len() + 40 || text.is_empty() {
+                eprintln!("{:5.1}s {}", t0.elapsed().as_secs_f32(), text.chars().rev().take(90).collect::<Vec<_>>().into_iter().rev().collect::<String>());
+                *l = text;
+            }
+        };
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let live = rt.spawn(realtime_transcription(emit, engine.clone(), samples.clone(), rate, stop.clone(), Arc::new(Mutex::new(None)), d));
+        for chunk in audio.chunks(rate as usize / 100) {
+            samples.lock().unwrap().extend_from_slice(chunk);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let spoken = t0.elapsed().as_secs_f32();
+        stop.store(true, Ordering::Relaxed);
+        let text = rt.block_on(live).unwrap().expect("the realtime loop ran");
+        eprintln!("{spoken:5.1}s microphone off; {:5.1}s TEXT: {text}", t0.elapsed().as_secs_f32());
+        assert!(text.to_lowercase().contains("répercussions"));
     }
 
     /// End to end, over the network (`cargo test --lib voice_local -- --ignored`):

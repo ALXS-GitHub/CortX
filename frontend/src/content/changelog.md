@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### New
+
+- Voice, **Local** dictation: **realtime** models, built for streaming — they write out what you say as it comes, about half a second behind, instead of a recording once it is whole. **Nemotron 3.5 Streaming** (NVIDIA, 35 languages, set to your dictation language), compact (680 MB) or full (2.6 GB), on the GPU with DirectML on Windows. Each model now says whether it is **Realtime** or **Offline**; live text is always on with a realtime one.
+
 ### Changed
 
 - Voice, **Local** dictation: the live text is now a preview, dimmed and dotted-underlined at the caret; when the microphone stops, all of it is written out again in one pass, in its place — a model hearing the whole of it writes it best. Clicking the microphone no longer takes the caret out of the field: the text goes where the caret was.

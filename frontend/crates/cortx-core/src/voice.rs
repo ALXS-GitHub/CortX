@@ -24,7 +24,16 @@ pub const BUILTIN_CATALOG: &str = include_str!("../resources/voice-models.yaml")
 
 /// The engines CortX can run, and the component each one needs. A model of
 /// another engine is listed, but cannot be installed.
-pub const ENGINES: &[(&str, Option<&str>)] = &[("parakeet", Some("onnxruntime")), ("whisper", None)];
+pub const ENGINES: &[(&str, Option<&str>)] = &[("parakeet", Some("onnxruntime")), ("whisper", None), ("nemotron", Some("onnxruntime"))];
+
+/// The engines whose models are realtime: built to write out speech as it
+/// comes (streaming), rather than a recording once it is whole.
+pub const REALTIME_ENGINES: &[&str] = &["nemotron"];
+
+/// Whether an engine's models are realtime (streaming).
+pub fn engine_realtime(engine: &str) -> bool {
+    REALTIME_ENGINES.contains(&engine)
+}
 
 /// One file of a model or a component.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

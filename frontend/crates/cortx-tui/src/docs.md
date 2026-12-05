@@ -377,7 +377,8 @@ Set with `cortx settings set terminal.<key> <value>`:
 ## Local voice models
 
 The **Local** dictation mode runs a speech model on the machine. CortX ships a
-catalog (Parakeet V3, Whisper Large v3 Turbo and smaller Whispers); the user's
+catalog (Parakeet V3, Whisper Large v3 Turbo and smaller Whispers, Nemotron 3.5
+Streaming); the user's
 own catalog, `<data>/voice/models.yaml` (`cortx voice models path`), goes over
 it: an entry with a built-in id replaces it, `hidden: true` takes it out, a new
 id adds a model. Add one by writing that file or with `cortx voice models add`;
@@ -388,6 +389,11 @@ no new version of CortX is needed, as long as its `engine` is one CortX runs:
   `quantization: int8` (or `fp32`). Needs ONNX Runtime, a component CortX
   downloads with the first such model.
 - `whisper`: a whisper.cpp GGML file (`ggml-*.bin`).
+- `nemotron`: NVIDIA Nemotron 3.5 ASR streaming, a **realtime** model (it writes
+  out speech as it comes; live text is always on with it), ONNX files as
+  parakeet-rs lays them out (`encoder.onnx`, `encoder.onnx.data`,
+  `decoder_joint.onnx`, `tokenizer.model`, `config.json`). Needs ONNX Runtime.
+  The language is set from the dictation language.
 
 A model of another family (Canary, Moonshine…) needs code in CortX first.
 
@@ -395,7 +401,7 @@ A model of another family (Canary, Moonshine…) needs code in CortX first.
 models:
   - id: whisper-large-v3-turbo-q8        # letters, digits, - _ .
     name: Whisper Large v3 Turbo (q8)
-    engine: whisper                      # parakeet | whisper
+    engine: whisper                      # parakeet | whisper | nemotron
     description: One line shown under its name.
     languages: [multilingual]            # or ISO codes: [fr, en, de]
     quantization: q8_0                   # optional (Parakeet: int8 | fp32)
