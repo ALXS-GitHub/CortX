@@ -1,5 +1,5 @@
 fn main() {
-  // Whisper on Vulkan (`voice-vulkan`, Windows): vulkan-1.dll comes with the
+  // The GGML models on Vulkan (`voice-vulkan`, Windows): vulkan-1.dll comes with the
   // graphics driver, and a machine without one must still start CortX. The
   // DLL is loaded when Whisper first needs it (`voice_local.rs` checks it is
   // there before), not when the app starts.

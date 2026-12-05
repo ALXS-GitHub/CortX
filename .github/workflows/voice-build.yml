@@ -1,7 +1,7 @@
 name: 'Local voice build'
 
 # Local dictation brings native code CI's Ubuntu job does not build the way
-# releases do: whisper.cpp with Vulkan on Windows and Metal on macOS (Intel
+# releases do: ggml (transcribe.cpp) with Vulkan on Windows and Metal on Apple Silicon (Intel
 # cross-built on Apple Silicon), ONNX Runtime's Core ML / DirectML paths. A
 # release finding out it does not build is a release lost, so this builds
 # the app on those platforms, without bundling or publishing anything,
@@ -81,7 +81,7 @@ jobs:
           version: 1.4.309.0
           cache: true
 
-      # whisper.cpp's Vulkan backend builds a helper (the shader generator) in
+      # ggml's Vulkan backend builds a helper (the shader generator) in
       # a nested CMake project, which does not find MSVC through the Visual
       # Studio generator. With Ninja, in a shell where MSVC is set up, it does.
       - name: MSVC environment — Windows
@@ -92,7 +92,7 @@ jobs:
         if: matrix.platform == 'windows-latest'
         uses: seanmiddleditch/gha-setup-ninja@v5
 
-      - name: Build whisper.cpp with Ninja — Windows
+      - name: Build ggml with Ninja — Windows
         if: matrix.platform == 'windows-latest'
         shell: bash
         run: echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
@@ -115,8 +115,9 @@ jobs:
         shell: pwsh
         env:
           GGML_NATIVE: 'OFF'
+          TRANSCRIBE_CMAKE_ARGS: '-DGGML_NATIVE=OFF'
           CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
           # What `tauri build` sets from bundle.macOS.minimumSystemVersion:
-          # whisper.cpp needs 10.15 (std::filesystem), so build as a release does.
+          # the native code needs 10.15 (std::filesystem), so build as a release does.
           MACOSX_DEPLOYMENT_TARGET: '10.15'
         run: cargo build -p cortx-app ${{ matrix.target_flag }} ${{ matrix.features }}

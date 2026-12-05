@@ -89,8 +89,9 @@ jobs:
             sidecar_ext: ''
             args: '--target x86_64-apple-darwin'
             osx_arch: 'x86_64'
-          # `voice-vulkan`: Whisper (local dictation) on the GPU through
-          # Vulkan, which needs the Vulkan SDK to build (installed below).
+          # `voice-vulkan`: the GGML models of local dictation (Whisper,
+          # Voxtral…) on the GPU through Vulkan, which needs the Vulkan SDK
+          # to build (installed below).
           - platform: 'windows-latest'
             target: 'x86_64-pc-windows-msvc'
             sidecar_ext: '.exe'
@@ -131,7 +132,7 @@ jobs:
           toolchain: '1.99.1'
           targets: ${{ matrix.target }}
 
-      # A short target folder on Windows: whisper.cpp's Vulkan backend builds
+      # A short target folder on Windows: ggml's Vulkan backend builds
       # its shader generator in a nested CMake project so deep under
       # frontend/target/release that MSVC's tools pass the 260-character path
       # limit (rc.exe fails on the manifest, cl.exe on its PDB). D:, the
@@ -178,7 +179,7 @@ jobs:
           Copy-Item "$env:CARGO_TARGET_DIR/release/cortx-mcp.exe" "src-tauri/binaries/cortx-mcp-${{ matrix.target }}.exe"
           Copy-Item "$env:CARGO_TARGET_DIR/release/cortx-shim.exe" "src-tauri/binaries/cortx-shim-${{ matrix.target }}.exe"
 
-      # Whisper on Vulkan (`voice-vulkan`): whisper.cpp builds its Vulkan
+      # The GGML models on Vulkan (`voice-vulkan`): ggml builds its Vulkan
       # backend against the SDK (headers, loader library, shader compiler).
       - name: Install the Vulkan SDK — Windows
         if: matrix.platform == 'windows-latest'
@@ -187,7 +188,7 @@ jobs:
           version: 1.4.309.0
           cache: true
 
-      # whisper.cpp's Vulkan backend builds a helper (the shader generator) in
+      # ggml's Vulkan backend builds a helper (the shader generator) in
       # a nested CMake project, which does not find MSVC through the Visual
       # Studio generator. With Ninja, in a shell where MSVC is set up, it does.
       - name: MSVC environment — Windows
@@ -198,7 +199,7 @@ jobs:
         if: matrix.platform == 'windows-latest'
         uses: seanmiddleditch/gha-setup-ninja@v5
 
-      - name: Build whisper.cpp with Ninja — Windows
+      - name: Build ggml with Ninja — Windows
         if: matrix.platform == 'windows-latest'
         shell: bash
         run: echo "CMAKE_GENERATOR=Ninja" >> "$GITHUB_ENV"
@@ -206,11 +207,13 @@ jobs:
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
-          # whisper.cpp (local dictation) would otherwise build for the
-          # runner's own processor (`-march=native`): an app that crashes on
-          # an older one. Off, it builds for the common instruction sets.
+          # ggml (local dictation, through transcribe.cpp) would otherwise
+          # build for the runner's own processor (`-march=native`): an app that
+          # crashes on an older one. Off, it builds for the common instruction
+          # sets (transcribe-cpp-sys reads its CMake options from here).
           GGML_NATIVE: 'OFF'
-          # The macOS slice whisper.cpp's CMake builds (Intel is built on Apple Silicon).
+          TRANSCRIBE_CMAKE_ARGS: '-DGGML_NATIVE=OFF'
+          # The macOS slice the native code is built for (Intel is built on Apple Silicon).
           CMAKE_OSX_ARCHITECTURES: ${{ matrix.osx_arch }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

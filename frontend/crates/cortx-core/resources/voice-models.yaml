@@ -165,6 +165,62 @@ models:
         size: 2995
         sha256: d538922d70151e2a0bc1153d8e02cdf341d8d059d1e33ab4365cdb1a958c3fcc
 
+  # On transcribe.cpp (GGML, `.gguf`): the GPU through Vulkan on Windows,
+  # Metal on Apple Silicon. Voxtral wants a GPU; on a CPU it is slow.
+  - id: voxtral-mini-3b-q8
+    name: Voxtral Mini 3B
+    engine: gguf
+    quantization: Q8_0
+    description: Mistral's Voxtral Mini (2507). The most accurate in French here; set to your dictation language. Wants a GPU with 6 GB or more.
+    languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
+    ram_mb: 5600
+    files:
+      - path: Voxtral-Mini-3B-2507-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/Voxtral-Mini-3B-2507-gguf/resolve/3d4e8e74a2ada47b400b2957575b2a9c058efe80/Voxtral-Mini-3B-2507-Q8_0.gguf
+        size: 5000084128
+        sha256: 06b4dd04e32953ccab0d417125bdd728ec031431596ed5e80123c3c66f29ddc2
+
+  - id: voxtral-mini-3b
+    name: Voxtral Mini 3B (compact)
+    engine: gguf
+    quantization: Q4_K_M
+    description: The same model, quantized to 3 GB, at a small cost in accuracy. Wants a GPU with 4 GB or more.
+    languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
+    ram_mb: 3500
+    files:
+      - path: Voxtral-Mini-3B-2507-Q4_K_M.gguf
+        url: https://huggingface.co/handy-computer/Voxtral-Mini-3B-2507-gguf/resolve/3d4e8e74a2ada47b400b2957575b2a9c058efe80/Voxtral-Mini-3B-2507-Q4_K_M.gguf
+        size: 2984721056
+        sha256: 3a6717aa8f8989108d260cbd237584289eec43cc987e10133c33643515936205
+
+  - id: voxtral-mini-4b-realtime
+    name: Voxtral Mini 4B Realtime
+    engine: gguf
+    realtime: true
+    quantization: Q5_K_M
+    description: Mistral's realtime Voxtral (2602), built for streaming, half a second behind; it finds the language itself. Wants a GPU with 4 GB or more.
+    languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
+    ram_mb: 3900
+    files:
+      - path: Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf
+        url: https://huggingface.co/handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf/resolve/7fd3d424fc558edca2c53808578b0541ef52a81a/Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf
+        size: 3281439008
+        sha256: e20a7582c5cf8159454c909b7f57b184b287cb3d7c3ec85744727a2cec51b08f
+
+  - id: nemotron-unified
+    name: Nemotron Unified
+    engine: gguf
+    realtime: true
+    quantization: Q8_0
+    description: NVIDIA's Nemotron-Labs Unified ASR 0.6B. Realtime, with punctuation, set to your dictation language (no drift into English). Fine on a CPU.
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    ram_mb: 900
+    files:
+      - path: nemotron-labs-unified-asr-0.6b-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/nemotron-labs-unified-asr-0.6b-gguf/resolve/b4e9896606dea32ab54d35ad8751e54864fb1af2/nemotron-labs-unified-asr-0.6b-Q8_0.gguf
+        size: 740361088
+        sha256: 53af479a0b724cf53a4c60931bac1808f5cee6d3c0fe52bbd29a310ad8fd662c
+
 # What some engines need besides the model's own files, per platform
 # (<os>-<arch>, as Rust names them). `entry`: the file inside a zip archive
 # (a NuGet package), read from it without downloading the rest.

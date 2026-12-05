@@ -88,8 +88,9 @@ function formatMb(mb: number | null | undefined): string {
 
 const ENGINE_LABEL: Record<string, string> = {
   parakeet: 'Parakeet (ONNX)',
-  whisper: 'Whisper (whisper.cpp)',
+  whisper: 'Whisper (transcribe.cpp)',
   nemotron: 'Nemotron (ONNX)',
+  gguf: 'GGUF (transcribe.cpp)',
 };
 
 function languagesLabel(langs: string[]): string {
@@ -185,7 +186,7 @@ export function LocalVoiceSettings() {
   const gpuNote = [
     catalog.gpuOnnx ? `Parakeet: ${catalog.gpuOnnx}` : 'Parakeet: CPU only here',
     catalog.gpuOnnx === 'DirectML' ? 'Nemotron: DirectML' : 'Nemotron: CPU',
-    catalog.gpuWhisper ? `Whisper: ${catalog.gpuWhisper}` : 'Whisper: CPU only here',
+    catalog.gpuWhisper ? `Whisper, Voxtral, Nemotron Unified: ${catalog.gpuWhisper}` : 'Whisper, Voxtral, Nemotron Unified: CPU only here',
   ].join(' · ');
   const replacements = terminal?.voiceLocalReplacements ?? [];
   const setReplacements = (list: { from: string; to: string }[]) => patch({ voiceLocalReplacements: list.length ? list : undefined });

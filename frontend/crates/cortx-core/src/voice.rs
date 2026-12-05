@@ -24,7 +24,7 @@ pub const BUILTIN_CATALOG: &str = include_str!("../resources/voice-models.yaml")
 
 /// The engines CortX can run, and the component each one needs. A model of
 /// another engine is listed, but cannot be installed.
-pub const ENGINES: &[(&str, Option<&str>)] = &[("parakeet", Some("onnxruntime")), ("whisper", None), ("nemotron", Some("onnxruntime"))];
+pub const ENGINES: &[(&str, Option<&str>)] = &[("parakeet", Some("onnxruntime")), ("whisper", None), ("nemotron", Some("onnxruntime")), ("gguf", None)];
 
 /// The engines whose models are realtime: built to write out speech as it
 /// comes (streaming), rather than a recording once it is whole.
@@ -33,6 +33,11 @@ pub const REALTIME_ENGINES: &[&str] = &["nemotron"];
 /// Whether an engine's models are realtime (streaming).
 pub fn engine_realtime(engine: &str) -> bool {
     REALTIME_ENGINES.contains(&engine)
+}
+
+/// Whether a model is realtime: its own `realtime`, else its engine's.
+pub fn model_realtime(model: &VoiceModel) -> bool {
+    model.realtime.unwrap_or_else(|| engine_realtime(&model.engine))
 }
 
 /// One file of a model or a component.
@@ -58,7 +63,7 @@ pub struct VoiceModel {
     pub id: String,
     #[serde(default)]
     pub name: String,
-    /// `parakeet`, `whisper` (see `ENGINES`).
+    /// `parakeet`, `whisper`, `nemotron`, `gguf` (see `ENGINES`).
     #[serde(default)]
     pub engine: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -80,6 +85,10 @@ pub struct VoiceModel {
     pub speed: Option<f32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub recommended: bool,
+    /// Built for streaming (it writes out speech as it comes). None: as its
+    /// engine is (`nemotron` is; a `gguf` model says it itself).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realtime: Option<bool>,
     /// In your catalog: take a built-in model with this id out of the list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,

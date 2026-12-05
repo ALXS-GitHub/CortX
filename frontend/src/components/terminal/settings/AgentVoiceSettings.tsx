@@ -20,7 +20,7 @@ const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 function inputHint(mode: 'off' | 'web' | 'native' | 'local'): string {
   if (mode === 'off') return 'No microphone in the composer.';
   if (mode === 'local')
-    return 'A model on this machine (Parakeet, Whisper, Nemotron): free, offline, no limit. Download one below; what you say shows as you speak, and the text is final when you turn the microphone off.';
+    return 'A model on this machine (Parakeet, Whisper, Nemotron, Voxtral): free, offline, no limit. Download one below; what you say shows as you speak, and the text is final when you turn the microphone off.';
   if (mode === 'web') {
     if (!webDictationAvailable()) return 'This window has no web speech recognition (Linux, or an older system): use Built-in, or Off.';
     return IS_MAC
@@ -77,7 +77,7 @@ export function AgentVoiceSettings() {
         label="Language"
         hint={`The web dictation listens for one language at a time: this one. It is also the reading voice's language.${
           input === 'native' ? ' The built-in dictation uses the system\'s own language setting.' : ''
-        }${input === 'local' ? ' Whisper listens for it, Nemotron is set to it; Parakeet finds the language by itself.' : ''}`}
+        }${input === 'local' ? ' Whisper, Voxtral Mini and the Nemotrons are set to it; Parakeet and Voxtral Realtime find the language by themselves.' : ''}`}
       >
         <Select
           value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE}

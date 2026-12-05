@@ -388,20 +388,24 @@ no new version of CortX is needed, as long as its `engine` is one CortX runs:
   `decoder_joint-model[.int8].onnx`, `nemo128.onnx`, `vocab.txt`), with
   `quantization: int8` (or `fp32`). Needs ONNX Runtime, a component CortX
   downloads with the first such model.
-- `whisper`: a whisper.cpp GGML file (`ggml-*.bin`).
+- `whisper`: a whisper.cpp GGML file (`ggml-*.bin`), run by transcribe.cpp.
+- `gguf`: a GGUF model transcribe.cpp runs (Voxtral, Nemotron Unified,
+  Parakeet, Canary, Moonshine…: see its catalog), one `.gguf` file; add
+  `realtime: true` for one built for streaming. On the GPU through Vulkan
+  (Windows) or Metal (Apple Silicon).
 - `nemotron`: NVIDIA Nemotron 3.5 ASR streaming, a **realtime** model (it writes
   out speech as it comes; live text is always on with it), ONNX files as
   parakeet-rs lays them out (`encoder.onnx`, `encoder.onnx.data`,
   `decoder_joint.onnx`, `tokenizer.model`, `config.json`). Needs ONNX Runtime.
   The language is set from the dictation language.
 
-A model of another family (Canary, Moonshine…) needs code in CortX first.
+A model of a family neither ONNX engine nor transcribe.cpp runs needs code in CortX first.
 
 ```yaml
 models:
   - id: whisper-large-v3-turbo-q8        # letters, digits, - _ .
     name: Whisper Large v3 Turbo (q8)
-    engine: whisper                      # parakeet | whisper | nemotron
+    engine: whisper                      # parakeet | whisper | nemotron | gguf
     description: One line shown under its name.
     languages: [multilingual]            # or ISO codes: [fr, en, de]
     quantization: q8_0                   # optional (Parakeet: int8 | fp32)

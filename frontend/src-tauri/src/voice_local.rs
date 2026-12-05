@@ -49,7 +49,8 @@ struct Loaded {
 
 enum Model {
     Parakeet(Box<transcribe_rs::onnx::parakeet::ParakeetModel>),
-    Whisper(Box<transcribe_rs::whisper_cpp::WhisperEngine>),
+    /// A GGML model on transcribe.cpp: Whisper (`.bin`), Voxtral, Nemotron Unified (`.gguf`).
+    Ggml(Box<transcribe_cpp::Session>),
     /// A realtime (streaming) model: fed the audio as it comes (`realtime_transcription`).
     Nemotron(Box<parakeet_rs::Nemotron>),
 }
@@ -124,7 +125,7 @@ fn gpu_onnx_backend() -> Option<&'static str> {
 }
 
 fn gpu_whisper_backend() -> Option<&'static str> {
-    if cfg!(target_os = "macos") {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         Some("Metal")
     } else if cfg!(feature = "voice-vulkan") {
         Some("Vulkan")
@@ -165,7 +166,7 @@ pub fn voice_local_catalog(state: State<'_, AppState>) -> CatalogView {
                 id: m.id.clone(),
                 name: m.name.clone(),
                 engine: m.engine.clone(),
-                realtime: voice::engine_realtime(&m.engine),
+                realtime: voice::model_realtime(m),
                 description: m.description.clone(),
                 languages: m.languages.clone(),
                 quantization: m.quantization.clone(),
@@ -448,40 +449,50 @@ fn load_model(req: &LoadRequest) -> Result<(Model, String), String> {
                 Err(e) => Err(e),
             }
         }
-        "whisper" => {
+        "whisper" | "gguf" => {
             // Built with Vulkan (Windows): its loader must be there before
-            // whisper.cpp's first call, which wakes every backend it has.
+            // ggml's first call, which wakes every backend it has.
             #[cfg(all(windows, feature = "voice-vulkan"))]
             {
                 let system = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
                 if !Path::new(&system).join("System32").join("vulkan-1.dll").is_file() {
-                    return Err("Whisper needs Vulkan's runtime (vulkan-1.dll, installed with the graphics driver). Update the graphics driver, or use Parakeet.".into());
+                    return Err("This model needs Vulkan's runtime (vulkan-1.dll, installed with the graphics driver). Update the graphics driver, or use Parakeet.".into());
                 }
             }
-            let file = req.model.files.iter().find(|f| f.path.ends_with(".bin")).or(req.model.files.first()).ok_or("No model file.")?;
+            let file = req
+                .model
+                .files
+                .iter()
+                .find(|f| f.path.ends_with(".gguf") || f.path.ends_with(".bin"))
+                .or(req.model.files.first())
+                .ok_or("No model file.")?;
             let path = req.model_dir.join(&file.path);
-            let devices = if req.processor == "cpu" { Vec::new() } else { transcribe_rs::whisper_cpp::gpu::list_gpu_devices() };
-            if req.processor == "gpu" && devices.is_empty() {
-                return Err("No GPU for Whisper here.".into());
+            let gpu_backend = ggml_gpu_backend();
+            if req.processor == "gpu" && gpu_backend.is_none() {
+                return Err("No GPU path for this model here (Vulkan on Windows, Metal on Apple Silicon).".into());
             }
-            let gpu = !devices.is_empty();
-            let params = |use_gpu| transcribe_rs::whisper_cpp::WhisperLoadParams { use_gpu, ..Default::default() };
-            match transcribe_rs::whisper_cpp::WhisperEngine::load_with_params(&path, params(gpu)) {
-                Ok(m) => {
-                    let device = if gpu {
-                        format!("GPU ({}{})", devices[0].name, gpu_whisper_backend().map(|b| format!(", {b}")).unwrap_or_default())
-                    } else {
-                        "CPU".into()
-                    };
-                    Ok((Model::Whisper(Box::new(m)), device))
-                }
-                Err(e) if gpu && req.processor == "auto" => {
+            let backend = match (req.processor.as_str(), gpu_backend) {
+                ("cpu", _) | (_, None) => transcribe_cpp::Backend::Cpu,
+                ("gpu", Some(b)) => b,
+                _ => transcribe_cpp::Backend::Auto,
+            };
+            let load = |backend| {
+                let options = transcribe_cpp::ModelOptions { backend, ..Default::default() };
+                let model = transcribe_cpp::Model::load_with(&path, &options).map_err(|e| e.to_string())?;
+                let device = match model.device() {
+                    Ok(d) if d.kind != "cpu" && d.kind != "accel" => format!("GPU ({}, {})", d.description, model.backend()),
+                    _ => "CPU".to_string(),
+                };
+                let session = model.session().map_err(|e| e.to_string())?;
+                Ok::<_, String>((Model::Ggml(Box::new(session)), device))
+            };
+            match load(backend) {
+                Ok(m) => Ok(m),
+                Err(e) if backend != transcribe_cpp::Backend::Cpu && req.processor == "auto" => {
                     log::warn!("voice: GPU load failed ({e}), on the CPU");
-                    transcribe_rs::whisper_cpp::WhisperEngine::load_with_params(&path, params(false))
-                        .map(|m| (Model::Whisper(Box::new(m)), "CPU".into()))
-                        .map_err(|e| e.to_string())
+                    load(transcribe_cpp::Backend::Cpu)
                 }
-                Err(e) => Err(e.to_string()),
+                Err(e) => Err(e),
             }
         }
         "nemotron" => {
@@ -859,15 +870,11 @@ fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dict
             let text = nemotron_whole(m, speech, &d.locale)?;
             return Ok(apply_replacements(&text, &d.replacements));
         }
+        Model::Ggml(session) => {
+            let text = ggml_run(session, speech, d)?.text;
+            return Ok(apply_replacements(text.trim(), &d.replacements));
+        }
         Model::Parakeet(m) => m.transcribe(speech, &transcribe_rs::TranscribeOptions::default()),
-        Model::Whisper(m) => m.transcribe_with(
-            speech,
-            &transcribe_rs::whisper_cpp::WhisperInferenceParams {
-                language: Some(d.language.clone()),
-                initial_prompt: (!d.vocabulary.is_empty()).then(|| d.vocabulary.join(", ")),
-                ..Default::default()
-            },
-        ),
     };
     let text = result.map(|r| r.text.trim().to_string()).map_err(|e| e.to_string())?;
     Ok(apply_replacements(&drop_babble_tail(&text), &d.replacements))
@@ -952,19 +959,60 @@ fn transcribe_words(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dictati
             let text = nemotron_whole(m, audio16, &d.locale)?;
             Ok((segment_words(&text, 0.0, audio16.len() as f32 / 16_000.0), false))
         }
-        Model::Whisper(m) => {
-            let r = m
-                .transcribe_with(
-                    audio16,
-                    &transcribe_rs::whisper_cpp::WhisperInferenceParams {
-                        language: Some(d.language.clone()),
-                        initial_prompt: (!d.vocabulary.is_empty()).then(|| d.vocabulary.join(", ")),
-                        ..Default::default()
-                    },
-                )
-                .map_err(|e| e.to_string())?;
-            Ok((r.segments.unwrap_or_default().iter().flat_map(|s| segment_words(&s.text, s.start, s.end)).collect(), false))
+        Model::Ggml(session) => {
+            let r = ggml_run(session, audio16, d)?;
+            if !r.words.is_empty() {
+                let words = r.words.iter().filter(|w| !w.text.trim().is_empty()).map(|w| Word { text: w.text.trim().to_string(), start: w.t0_ms as f32 / 1000.0, end: w.t1_ms as f32 / 1000.0 }).collect();
+                return Ok((words, true));
+            }
+            if r.segments.iter().any(|s| s.t1_ms > 0) {
+                return Ok((r.segments.iter().flat_map(|s| segment_words(&s.text, s.t0_ms as f32 / 1000.0, s.t1_ms as f32 / 1000.0)).collect(), false));
+            }
+            // No times at all (Voxtral Mini): the text shared out over the audio.
+            Ok((segment_words(&r.text, 0.0, audio16.len() as f32 / 16_000.0), false))
         }
+    }
+}
+
+/// The GPU path this build has for the GGML models: Vulkan (Windows, with
+/// `voice-vulkan`), Metal (Apple Silicon); none elsewhere.
+fn ggml_gpu_backend() -> Option<transcribe_cpp::Backend> {
+    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
+        Some(transcribe_cpp::Backend::Metal)
+    } else if cfg!(feature = "voice-vulkan") {
+        Some(transcribe_cpp::Backend::Vulkan)
+    } else {
+        None
+    }
+}
+
+/// How a GGML model is run: the dictation language when the model knows it
+/// (Whisper, Voxtral, Nemotron Unified take it; Voxtral Realtime finds it),
+/// the vocabulary where the model takes one, word times when it gives them.
+fn ggml_options(session: &transcribe_cpp::Session, d: &DictationSettings, words: bool) -> transcribe_cpp::RunOptions {
+    let model = session.model();
+    let caps = model.capabilities().ok();
+    let knows = caps.as_ref().is_some_and(|c| c.languages.iter().any(|l| l == &d.language));
+    // Word times where the model gives them (Whisper gives segments only).
+    let timed = caps.as_ref().is_some_and(|c| matches!(c.max_timestamp_kind, transcribe_cpp::TimestampKind::Word | transcribe_cpp::TimestampKind::Token));
+    transcribe_cpp::RunOptions {
+        language: knows.then(|| d.language.clone()),
+        vocabulary: if model.supports(transcribe_cpp::Feature::Vocabulary) { d.vocabulary.clone() } else { Vec::new() },
+        timestamps: if words && timed { transcribe_cpp::TimestampKind::Word } else { transcribe_cpp::TimestampKind::Auto },
+        ..Default::default()
+    }
+}
+
+/// One pass of a GGML model; without the language hint if the model refuses it.
+fn ggml_run(session: &mut transcribe_cpp::Session, audio16: &[f32], d: &DictationSettings) -> Result<transcribe_cpp::Transcript, String> {
+    let options = ggml_options(session, d, true);
+    match session.run(audio16, &options) {
+        Ok(r) => Ok(r),
+        Err(e) if options.language.is_some() => {
+            log::warn!("voice: run with language {} failed ({e}), without it", d.language);
+            session.run(audio16, &transcribe_cpp::RunOptions { language: None, ..options }).map_err(|e| e.to_string())
+        }
+        Err(e) => Err(e.to_string()),
     }
 }
 
@@ -1462,6 +1510,92 @@ async fn realtime_transcription(
     }
 }
 
+// ---------------------------------------------------------------------------
+// GGML models, live
+//
+// transcribe.cpp streams the models that can: natively the realtime ones
+// (Voxtral Realtime, Nemotron Unified), and others (Voxtral Mini) by running
+// them again over what is being said, committing what stays the same (its
+// stable-prefix policy). Whisper it does not stream: CortX's live text runs it. It gives the text in two parts —
+// committed (never changes again) and tentative — shown together as the
+// preview; when the microphone stops, the stream is finalized and its text is
+// the text.
+// ---------------------------------------------------------------------------
+
+/// While the microphone is on, with a GGML model: its stream fed the audio a
+/// tenth of a second at a time. Blocking: run it on a thread of its own. The
+/// model is taken out of `engine` meanwhile (and put back): the dictation has
+/// it to itself. `None` when the stream could not run (the stop writes it all
+/// out then).
+fn ggml_stream_blocking(
+    emit: impl Fn(&'static str, String),
+    engine: &Mutex<Option<Loaded>>,
+    samples: &Mutex<Vec<f32>>,
+    rate: u32,
+    stop: &AtomicBool,
+    last_used: &Mutex<Option<Instant>>,
+    d: &DictationSettings,
+) -> Option<String> {
+    let mut loaded = engine.lock().unwrap().take()?;
+    let result = (|| {
+        let Model::Ggml(session) = &mut loaded.model else { return None };
+        let options = ggml_options(session, d, false);
+        let mut stream = match session.stream(&options, &transcribe_cpp::StreamOptions::default()) {
+            Ok(s) => s,
+            Err(e) => {
+                log::warn!("voice: the model's stream did not start ({e})");
+                if std::env::var_os("CORTX_VOICE_DEBUG").is_some() { eprintln!("{e:?}"); }
+                return None;
+            }
+        };
+        let step = if rate % 16_000 == 0 { (rate / 16_000) as usize } else { 1 };
+        let (mut fed, mut shown) = (0usize, String::new());
+        loop {
+            let done = stop.load(Ordering::Relaxed);
+            if !done {
+                std::thread::sleep(REALTIME_EVERY);
+            }
+            let done = done || stop.load(Ordering::Relaxed);
+            let raw: Vec<f32> = {
+                let s = samples.lock().unwrap();
+                let end = fed + (s.len().saturating_sub(fed) / step) * step;
+                let raw = s.get(fed..end).map(<[f32]>::to_vec).unwrap_or_default();
+                fed = end;
+                raw
+            };
+            let audio = to_16k(&raw, rate);
+            if !audio.is_empty() {
+                if let Err(e) = stream.feed(&audio) {
+                    log::warn!("voice: the model's stream failed ({e})");
+                if std::env::var_os("CORTX_VOICE_DEBUG").is_some() { eprintln!("{e:?}"); }
+                    return None;
+                }
+                *last_used.lock().unwrap() = Some(Instant::now());
+            }
+            if done {
+                if let Err(e) = stream.finalize() {
+                    log::warn!("voice: the model's stream did not finish ({e})");
+                if std::env::var_os("CORTX_VOICE_DEBUG").is_some() { eprintln!("{e:?}"); }
+                    return None;
+                }
+                let t = stream.text();
+                let text = if t.full.trim().is_empty() { t.display() } else { t.full };
+                if !shown.is_empty() {
+                    emit("voice-local-partial", String::new());
+                }
+                return Some(apply_replacements(&tidy(&text), &d.replacements));
+            }
+            let now = apply_replacements(&tidy(&stream.text().display()), &d.replacements);
+            if now != shown {
+                shown = now.clone();
+                emit("voice-local-partial", now);
+            }
+        }
+    })();
+    *engine.lock().unwrap() = Some(loaded);
+    result
+}
+
 /// Start listening (the composer's microphone). The chosen model is loaded
 /// meanwhile, then what you say is written out as you speak.
 #[tauri::command]
@@ -1471,7 +1605,9 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
     let d = dictation_settings(&settings);
     // Off: the text comes once, when you stop (to compare). A realtime
     // model is live whatever the setting: that is what it is for.
-    let realtime = voice::engine_realtime(&req.model.engine);
+    let realtime = voice::model_realtime(&req.model);
+    // GGML models stream through transcribe.cpp, realtime or not.
+    let ggml = matches!(req.model.engine.as_str(), "whisper" | "gguf");
     let live = realtime || settings.terminal.voice_local_live.unwrap_or(true);
     let mut recorder = voice_state.recorder.lock().unwrap();
     if recorder.is_some() {
@@ -1494,6 +1630,16 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
         let emit = move |event: &'static str, text: String| {
             let _ = app3.emit(event, LiveText { text });
         };
+        // A GGML model transcribe.cpp streams (Voxtral, Nemotron Unified):
+        // its own stream. Whisper it does not: CortX's live text below.
+        let streams = ggml
+            && match engine.lock().unwrap().as_ref().map(|l| &l.model) {
+                Some(Model::Ggml(s)) => s.model().capabilities().is_ok_and(|c| c.supports_streaming),
+                _ => false,
+            };
+        if streams {
+            return tauri::async_runtime::spawn_blocking(move || ggml_stream_blocking(emit, &engine, &samples, rate, &stop, &last_used, &d)).await.ok().flatten();
+        }
         if realtime {
             return realtime_transcription(emit, engine, samples, rate, stop, last_used, d).await;
         }
@@ -1847,6 +1993,73 @@ mod tests {
         assert!(text.to_lowercase().contains("répercussions"));
     }
 
+    /// A GGML model (`CORTX_VOICE_GGUF`: its `.gguf` or `.bin`) over a
+    /// recording (`CORTX_VOICE_LIVE_WAV`) replayed as the microphone in real
+    /// time, through its stream; then one whole pass.
+    #[test]
+    #[ignore]
+    fn ggml_stream() {
+        let path = std::path::PathBuf::from(std::env::var("CORTX_VOICE_GGUF").expect("CORTX_VOICE_GGUF"));
+        let wav = std::fs::read(std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV")).unwrap();
+        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
+        let audio: Vec<f32> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        let t = Instant::now();
+        let model = transcribe_cpp::Model::load_with(&path, &transcribe_cpp::ModelOptions { backend: transcribe_cpp::Backend::Cpu, ..Default::default() }).unwrap();
+        eprintln!("loaded {} ({}) in {:?}, languages {:?}", model.arch(), model.variant(), t.elapsed(), model.capabilities().map(|c| c.languages.len()));
+        let session = model.session().unwrap();
+        let engine = Arc::new(Mutex::new(Some(Loaded { id: "ggml".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, model: Model::Ggml(Box::new(session)) })));
+        let samples = Arc::new(Mutex::new(Vec::new()));
+        let stop = Arc::new(AtomicBool::new(false));
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
+        let t0 = Instant::now();
+        let last = Arc::new(Mutex::new(0usize));
+        let (e2, s2, st2, d2) = (engine.clone(), samples.clone(), stop.clone(), d.clone());
+        let handle = std::thread::spawn(move || {
+            ggml_stream_blocking(
+                move |_e, text| {
+                    let mut l = last.lock().unwrap();
+                    if text.len() > *l + 40 {
+                        eprintln!("{:5.1}s …{}", t0.elapsed().as_secs_f32(), text.chars().rev().take(80).collect::<Vec<_>>().into_iter().rev().collect::<String>());
+                        *l = text.len();
+                    }
+                },
+                &e2, &s2, rate, &st2, &Mutex::new(None), &d2,
+            )
+        });
+        for chunk in audio.chunks(rate as usize / 100) {
+            s2_push(&samples, chunk);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let spoken = t0.elapsed().as_secs_f32();
+        stop.store(true, Ordering::Relaxed);
+        let text = handle.join().unwrap();
+        eprintln!("{spoken:5.1}s microphone off; {:5.1}s STREAM: {text:?}", t0.elapsed().as_secs_f32());
+        let t = Instant::now();
+        let whole = transcribe_blocking(&engine, &to_16k(&audio, rate), &d).unwrap();
+        eprintln!("ONE PASS ({:?}): {whole}", t.elapsed());
+        fn s2_push(s: &Mutex<Vec<f32>>, c: &[f32]) {
+            s.lock().unwrap().extend_from_slice(c);
+        }
+    }
+
+    /// One pass of a GGML model (`CORTX_VOICE_GGUF`) over a 16 kHz clip
+    /// (`CORTX_VOICE_CLIP`), on the CPU: does it load, and what it writes.
+    #[test]
+    #[ignore]
+    fn ggml_one_pass() {
+        let path = std::env::var("CORTX_VOICE_GGUF").expect("CORTX_VOICE_GGUF");
+        let clip = transcribe_rs::audio::read_wav_samples(std::path::Path::new(&std::env::var("CORTX_VOICE_CLIP").expect("CORTX_VOICE_CLIP"))).unwrap();
+        let t = Instant::now();
+        let model = transcribe_cpp::Model::load_with(&path, &transcribe_cpp::ModelOptions { backend: transcribe_cpp::Backend::Cpu, ..Default::default() }).unwrap();
+        let caps = model.capabilities().unwrap();
+        eprintln!("loaded {} in {:?}: streaming {}, timestamps {:?}, fr {}", model.variant(), t.elapsed(), caps.supports_streaming, caps.max_timestamp_kind, caps.languages.iter().any(|l| l == "fr"));
+        let mut session = model.session().unwrap();
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
+        let t = Instant::now();
+        let r = ggml_run(&mut session, &clip, &d).unwrap();
+        eprintln!("{:?} for {:.1}s: {}", t.elapsed(), clip.len() as f32 / 16_000.0, r.text);
+    }
+
     /// End to end, over the network (`cargo test --lib voice_local -- --ignored`):
     /// ONNX Runtime out of its NuGet package by range requests, then Parakeet
     /// from `CORTX_VOICE_TEST_MODELS` (a folder holding parakeet/ and fr16.wav).
@@ -1888,9 +2101,9 @@ mod tests {
         let model = catalog.models.iter().find(|m| m.id == "whisper-base").unwrap().clone();
         let req = LoadRequest { model, model_dir: base.join("whisper"), runtime_dir: None, processor: "auto".into() };
         let (mut model, device) = load_model(&req).unwrap();
-        let Model::Whisper(w) = &mut model else { panic!() };
-        let params = transcribe_rs::whisper_cpp::WhisperInferenceParams { language: Some("fr".into()), initial_prompt: Some("CortX, Claude".into()), ..Default::default() };
-        let text = w.transcribe_with(speech, &params).unwrap().text;
+        let Model::Ggml(w) = &mut model else { panic!() };
+        let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec!["CortX".into(), "Claude".into()], replacements: vec![] };
+        let text = ggml_run(w, speech, &d).unwrap().text;
         eprintln!("whisper on {device}: {text}");
         assert!(text.to_lowercase().contains("bonjour"));
     }

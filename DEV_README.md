@@ -48,11 +48,12 @@ A few test files run on their own harness rather than `node:test`; they run dire
 
 The **Local** voice mode (`src-tauri/src/voice_local.rs`, catalog in `crates/cortx-core/src/voice.rs` and `resources/voice-models.yaml`) builds native code:
 
-- **whisper.cpp** (through `transcribe-rs` / `whisper-rs`), compiled with CMake — on macOS with Metal; on Windows with Vulkan behind the `voice-vulkan` feature, which needs the [Vulkan SDK](https://vulkan.lunarg.com/) (`VULKAN_SDK` set). `vulkan-1.dll` is delay-loaded, so CortX still starts on a machine without it.
+- **transcribe.cpp** (crate `transcribe-cpp`, on ggml) for the GGML models — Whisper's `.bin`, Voxtral and Nemotron Unified's `.gguf` — compiled with CMake: on Apple Silicon with Metal; on Windows with Vulkan behind the `voice-vulkan` feature, which needs the [Vulkan SDK](https://vulkan.lunarg.com/) (`VULKAN_SDK` set); elsewhere on the CPU. Its CMake options come from `TRANSCRIBE_CMAKE_ARGS` (the release sets `-DGGML_NATIVE=OFF`). `vulkan-1.dll` is delay-loaded, so CortX still starts on a machine without it.
+- **ONNX models** (Parakeet through `transcribe-rs`, Nemotron 3.5 Streaming through `parakeet-rs` 0.3.6, both on `ort` 2.0.0-rc.12).
 - **ONNX Runtime** is *not* in the app (`ort`'s `load-dynamic`): it is downloaded at run time from NuGet, one DLL out of the package by range requests, like a model.
 - On Linux, the microphone needs `libasound2-dev`.
 
-macOS releases target 10.15 at least (`bundle.macOS.minimumSystemVersion`): whisper.cpp uses `std::filesystem`. Release builds set `GGML_NATIVE=OFF`, or whisper.cpp would target the runner's own processor and crash on older ones. `.github/workflows/voice-build.yml` builds the app for Windows (Vulkan) and macOS (Apple Silicon, and Intel cross-built) whenever this code or its build changes, without publishing anything.
+macOS releases target 10.15 at least (`bundle.macOS.minimumSystemVersion`): the native code uses `std::filesystem`. Release builds set `GGML_NATIVE=OFF`, or ggml would target the runner's own processor and crash on older ones. `.github/workflows/voice-build.yml` builds the app for Windows (Vulkan) and macOS (Apple Silicon, and Intel cross-built) whenever this code or its build changes, without publishing anything.
 
 An end-to-end test (network, models on disk) runs with `CORTX_VOICE_TEST_MODELS=<folder with parakeet/, whisper/ and fr16.wav> cargo test --lib voice_local -- --ignored` in `src-tauri`.
 

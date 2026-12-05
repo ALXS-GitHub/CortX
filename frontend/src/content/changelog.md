@@ -4,6 +4,7 @@
 
 ### New
 
+- Voice, **Local** dictation: **Voxtral Mini 3B** (Mistral, the most accurate in French here: Q8 5 GB, or compact Q4 3 GB), **Voxtral Mini 4B Realtime** (3.3 GB) and **Nemotron Unified** (NVIDIA, 740 MB, realtime, set to your dictation language — no drift into English), on the GPU through Vulkan on Windows and Metal on Apple Silicon. They run on transcribe.cpp, which now runs Whisper too (your downloaded Whisper models keep working).
 - Voice: **Tidy up with Claude** (Settings › Agents › Voice, off by default) — when a dictation is over (Web or Local mode), Claude puts it right: punctuation, misheard words, hesitations (euh, hum), what you took back ("…non pardon…"), numbers and file names as written — without rewriting it; a second or two, the text dimmed meanwhile. Haiku by default (or Sonnet), through your Claude Code: no tools, not saved as a session. Its **Instructions** can be changed; **Context given** chooses what it is told to spell names right — the project's name, the git branch, file names, **Your words** (a list of your own, plus the corrected words of Words to correct). Only Claude gets that context, not the speech model.
 
 ### Fixed

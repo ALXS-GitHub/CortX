@@ -43,10 +43,12 @@ window-vibrancy = "0.6"
 tauri-plugin-window-state = "2"
 
 # Local voice dictation (`src/voice_local.rs`, `src/voice_download.rs`):
-# Parakeet on ONNX Runtime — loaded at run time from a downloaded library
-# (`load-dynamic`: nothing of it in the app) — and Whisper on whisper.cpp,
-# built in. The GPU paths are per platform, below.
-transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp"] }
+# Parakeet and Nemotron 3.5 on ONNX Runtime — loaded at run time from a
+# downloaded library (`load-dynamic`: nothing of it in the app) — and the
+# GGML models (Whisper, Voxtral, Nemotron Unified) on transcribe.cpp, built
+# in. The GPU paths are per platform, below.
+transcribe-rs = { version = "=0.3.12", features = ["onnx"] }
+transcribe-cpp = { version = "=0.5.2", default-features = false }
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["load-dynamic", "std", "ndarray", "api-24"] }
 # Realtime (streaming) models: NVIDIA's Nemotron 3.5 streaming and Nemotron
 # Unified, on the same ONNX Runtime (the API of 1.24, as the rest).
@@ -61,9 +63,9 @@ sysinfo = "0.32"
 regex = "1"
 
 [features]
-# Whisper on the GPU through Vulkan (Windows): needs the Vulkan SDK to
+# The GGML models (Whisper, Voxtral…) on the GPU through Vulkan (Windows): needs the Vulkan SDK to
 # build, so the release workflow turns it on where it installs the SDK.
-voice-vulkan = ["transcribe-rs/whisper-vulkan"]
+voice-vulkan = ["transcribe-cpp/vulkan"]
 
 # Experimental voice dictation, built-in mode (`src/voice.rs`): macOS sends
 # AppKit's `startDictation:`; Windows opens its voice typing (Win+H). Local
@@ -71,12 +73,16 @@ voice-vulkan = ["transcribe-rs/whisper-vulkan"]
 # DirectML (Parakeet) on Windows.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-coreml", "whisper-metal"] }
+transcribe-rs = { version = "=0.3.12", features = ["onnx", "ort-coreml"] }
 parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic", "coreml"] }
+
+# Metal on Apple Silicon; an Intel Mac runs the GGML models on its CPU.
+[target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
+transcribe-cpp = { version = "=0.5.2", default-features = false, features = ["metal"] }
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 # A toast with a click handler (the notification plugin's has none on Windows).
 tauri-winrt-notification = "0.7"
-transcribe-rs = { version = "=0.3.12", features = ["onnx", "whisper-cpp", "ort-directml"] }
+transcribe-rs = { version = "=0.3.12", features = ["onnx", "ort-directml"] }
 parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic", "directml"] }
