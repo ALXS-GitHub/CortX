@@ -352,7 +352,7 @@ export function LocalVoiceSettings() {
         k="voiceLocalLive"
         id="voice-local-live"
         label="Live text"
-        hint="Write out what you say as you speak: words show as they are heard, and are written for good once the model has heard them twice the same way (about a second behind). Off, all of it comes when you turn the microphone off. The model works while you speak: easy for Parakeet; Whisper wants a GPU for it."
+        hint="Show what you say as you speak, dimmed at the caret: a preview. When you turn the microphone off, all of it is written out again in one pass — the most accurate — in its place. Off, no preview: the text comes when you stop. The preview has the model work while you speak: easy for Parakeet; Whisper wants a GPU for it."
         checked={terminal?.voiceLocalLive !== false}
         onChange={(v) => patch({ voiceLocalLive: v ? undefined : false })}
         indent

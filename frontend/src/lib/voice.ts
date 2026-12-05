@@ -12,9 +12,10 @@
  *   macOS dictation, or Windows voice typing (Win+H) — `src-tauri/src/voice.rs`.
  * - `local`: a model downloaded to this machine (Parakeet, Whisper…) —
  *   `src-tauri/src/voice_local.rs`. The microphone is read while the button
- *   is on; the phrase being said is written out as you speak and final at
- *   each pause (`voice-local-partial` / `voice-local-final`), the last one
- *   when it is turned off. With **Live text** off, all of it then.
+ *   is on; what you say shows as you speak, as a preview
+ *   (`voice-local-partial` / `voice-local-final`); turned off, all of it is
+ *   written out in one pass and replaces the preview (`onComplete`). With
+ *   **Live text** off, no preview.
  *
  * **Reading answers aloud**: the webview's `speechSynthesis`, i.e. the
  * system's voices (on macOS and Windows alike) — free, offline, no model.
@@ -75,6 +76,12 @@ export interface DictationHandlers {
   onEnd: (error?: string) => void;
   /** Local mode: listening stopped, the text is being worked out. */
   onTranscribing?: () => void;
+  /**
+   * Local mode: the whole of what was said (since the start, or since
+   * `mark()`), written out in one pass when the microphone stops — it
+   * replaces the live text, which was only a preview.
+   */
+  onComplete?: (text: string) => void;
 }
 
 /** A running dictation: `stop()` ends it. `typesItself`: the system types into the field (macOS). */
@@ -83,6 +90,10 @@ export interface Dictation {
   typesItself: boolean;
   /** Drop what was heard (the composer goes away). */
   cancel?: () => void;
+  /** Local mode: the caret moved — what was said so far stays as written; the final pass starts here. */
+  mark?: () => void;
+  /** Local mode: the live text is a preview, replaced when it stops (`onComplete`). */
+  preview?: boolean;
 }
 
 const WEB_ERRORS: Record<string, string> = {
@@ -150,6 +161,10 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
     let done = false;
     return {
       typesItself: false,
+      preview: true,
+      mark: () => {
+        if (!done) void invoke('voice_local_mark').catch(() => {});
+      },
       stop: () => {
         if (done) return;
         done = true;
@@ -157,7 +172,8 @@ export async function startDictation(mode: VoiceInputMode, lang: string | undefi
         invoke<string>('voice_local_stop')
           .then((text) => {
             unlisten();
-            if (text.trim()) h.onFinal(text.trim());
+            if (h.onComplete) h.onComplete(text.trim());
+            else if (text.trim()) h.onFinal(text.trim());
             h.onEnd();
           })
           .catch((e) => {

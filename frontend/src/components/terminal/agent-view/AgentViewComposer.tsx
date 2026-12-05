@@ -85,13 +85,29 @@ const sentHistory = new Map<string, string[]>();
 /**
  * The draft's text as the field shows it, each image marker a pill: same
  * characters, same width (the brackets drawn transparent), so every glyph
- * sits under its own in the field above.
+ * sits under its own in the field above. `preview`: the dictation's text
+ * still to be written out for good (local dictation), drawn dimmed and
+ * dotted-underlined — colour and underline only, the same width.
  */
-function textWithPills(text: string, spans: readonly MarkerSpan[]): React.ReactNode[] {
+function textWithPills(text: string, spans: readonly MarkerSpan[], preview?: { start: number; end: number } | null): React.ReactNode[] {
   const out: React.ReactNode[] = [];
+  const plain = (from: number, to: number) => {
+    if (to <= from) return;
+    const a = preview ? Math.max(from, Math.min(to, preview.start)) : to;
+    const b = preview ? Math.max(a, Math.min(to, preview.end)) : to;
+    if (a > from) out.push(text.slice(from, a));
+    if (b > a) {
+      out.push(
+        <span key={`preview-${a}`} data-dictation-preview className="text-muted-foreground underline decoration-dotted decoration-muted-foreground/70 underline-offset-4">
+          {text.slice(a, b)}
+        </span>,
+      );
+    }
+    if (to > b) out.push(text.slice(b, to));
+  };
   let last = 0;
   for (const sp of spans) {
-    if (sp.start > last) out.push(text.slice(last, sp.start));
+    plain(last, sp.start);
     out.push(
       <span
         key={sp.start}
@@ -105,8 +121,9 @@ function textWithPills(text: string, spans: readonly MarkerSpan[]): React.ReactN
     );
     last = sp.end;
   }
+  plain(last, text.length);
   // A last empty line still takes its height in the field.
-  out.push(text.slice(last) + (text.endsWith('\n') ? '\u200b' : ''));
+  if (text.endsWith('\n')) out.push('\u200b');
   return out;
 }
 
@@ -613,7 +630,15 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const rebaseDictation = (caret: number) => {
     const cur = spoken.current;
     spoken.current = { region: { start: caret, length: 0 }, done: '', caret, heard: cur.heard, stale: cur.heard };
+    // Local dictation: what was said so far stays where it is, as written
+    // live; the text written out at the end starts here.
+    dictation.current?.mark?.();
+    setPreviewRegion(null);
   };
+  // Local dictation: the text it writes is a preview until the microphone
+  // stops and all of it is written out again in one pass (dimmed meanwhile).
+  const [dictationPreview, setDictationPreview] = useState(false);
+  const [previewRegion, setPreviewRegion] = useState<DictationRegion | null>(null);
   const [listening, setListening] = useState(false);
   // Local mode: listening is over, the model is writing it out.
   const [transcribing, setTranscribing] = useState(false);
@@ -652,6 +677,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const placed = placeSpoken(field.value, spoken.current.region, words);
     spoken.current.region = placed.region;
     spoken.current.caret = placed.caret;
+    setPreviewRegion(placed.region);
     // An edit the browser records: Ctrl+Z takes dictated words back too.
     editField(placed.text, placed.caret);
   };
@@ -682,10 +708,20 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           writeSpoken(spoken.current.done);
         },
         onTranscribing: () => setTranscribing(true),
+        onComplete: (text) => {
+          // The whole of it, written out in one pass: in place of the preview.
+          // Nothing out of the pass (it heard only silence): the preview stays.
+          const whole = text ? freshWords(text, spoken.current.stale) : joinSpoken(spoken.current.done, freshWords(spoken.current.heard, spoken.current.stale));
+          spoken.current.heard = '';
+          spoken.current.done = whole;
+          spoken.current.stale = '';
+          writeSpoken(spoken.current.done);
+        },
         onEnd: (error) => {
           dictation.current = null;
           setListening(false);
           setTranscribing(false);
+          setDictationPreview(false);
           // A phrase still being heard when it stopped: keep only what was finished.
           writeSpoken(spoken.current.done);
           if (error) toast.error('Dictation stopped', { description: error });
@@ -695,6 +731,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       if (d.typesItself) return;
       dictation.current = d;
       setListening(true);
+      setDictationPreview(!!d.preview);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       toast.error('Dictation could not start', {
@@ -703,6 +740,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       });
     }
   };
+  const previewRange =
+    dictationPreview && previewRegion && previewRegion.length > 0
+      ? { start: previewRegion.start, end: Math.min(draft.text.length, previewRegion.start + previewRegion.length) }
+      : null;
   const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;
@@ -836,7 +877,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         </div>
       )}
       <div className="relative">
-        {spans.length > 0 && (
+        {(spans.length > 0 || previewRange) && (
           <div
             ref={backdropRef}
             aria-hidden="true"
@@ -845,7 +886,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               shellMode ? 'pt-1 font-mono' : 'pt-3',
             )}
           >
-            {textWithPills(draft.text, spans)}
+            {textWithPills(draft.text, spans, previewRange)}
           </div>
         )}
         <textarea
@@ -920,7 +961,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             // With an image in the text, the field keeps the caret and the
             // editing, transparent; the text is drawn under it, the markers
             // as pills (as the Ctrl+G prompt does).
-            spans.length > 0 ? 'text-transparent caret-foreground' : 'text-foreground',
+            spans.length > 0 || previewRange ? 'text-transparent caret-foreground' : 'text-foreground',
             hovered && 'cursor-pointer',
           )}
         />
@@ -940,6 +981,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         {voiceMode !== 'off' && (
           <button
             type="button"
+            // The field keeps its caret: what is said goes there.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => void toggleDictation()}
             disabled={locked || transcribing}
             className={cn(

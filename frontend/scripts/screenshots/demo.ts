@@ -95,6 +95,9 @@ mockIPC(
         return { loaded: { id: 'parakeet-v3', device: 'GPU (DirectML)', ramMb: 712 }, recording: false };
       case 'voice_local_downloads':
         return [];
+      // A dictation: what the "microphone" writes out when it stops (set by a script).
+      case 'voice_local_stop':
+        return (window as any).__demoVoiceFinal ?? '';
       case 'list_agent_sessions':
         return AGENT_SESSIONS;
       case 'get_agents_health':

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Voice, **Local** dictation: the live text is now a preview, dimmed and dotted-underlined at the caret; when the microphone stops, all of it is written out again in one pass, in its place — a model hearing the whole of it writes it best. Clicking the microphone no longer takes the caret out of the field: the text goes where the caret was.
+
 ### Fixed
 
 - Windows: a click on a CortX notification now brings CortX to the front, on the terminal or agent it is about; it did nothing before.

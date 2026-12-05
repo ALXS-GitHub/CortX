@@ -932,6 +932,7 @@ pub fn run() {
             voice_local::voice_local_unload,
             voice_local::voice_local_start,
             voice_local::voice_local_stop,
+            voice_local::voice_local_mark,
             voice_local::voice_local_cancel,
             agent_gui::agent_session_has_conversation,
             commands::update_agent_annotations,
