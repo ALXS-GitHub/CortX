@@ -254,7 +254,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const agentCommands = state?.commands;
   const agentCommandNames = state?.slashCommands;
   const slashItems = useMemo(
-    () => allCommands(agentCommands && agentCommands.length > 0 ? agentCommands : (agentCommandNames ?? []).map((name) => ({ name }))),
+    () => allCommands(agentCommands ?? [], agentCommandNames ?? []),
     [agentCommands, agentCommandNames],
   );
   // The line under the composer (Settings > Agents > Agent view, or the header's button).

@@ -83,15 +83,38 @@ export function panelCommand(text: string): { panel: NativePanel; arg: string } 
   return panel && PANELS_WITH_ARGUMENT.has(panel) ? { panel, arg: m[2].trim() } : null;
 }
 
-/** Every command, the view's panels first, then the agent's (deduplicated). */
-export function allCommands(agent: readonly { name: string; description?: string; argumentHint?: string }[]): SlashItem[] {
+/**
+ * Claude Code's own commands that run in this mode (sent as typed). Its
+ * announced lists can leave some out — a version announcing `/compact` in
+ * one list and not the other, or in neither, while it runs it all the same.
+ */
+export const BUILTIN_COMMANDS: readonly { name: string; description: string; argumentHint?: string }[] = [
+  { name: 'compact', description: 'Free up context by summarizing the conversation so far', argumentHint: '[instructions for the summary]' },
+  { name: 'clear', description: 'Start a new conversation with an empty context' },
+  { name: 'init', description: 'Write a CLAUDE.md that describes this codebase' },
+];
+
+/**
+ * Every command: the view's panels first, then the agent's — the commands
+ * `initialize` gives (with their descriptions), the names its `init` message
+ * lists that are not among them, and Claude Code's own commands that run
+ * here if neither had them. Deduplicated.
+ */
+export function allCommands(
+  agent: readonly { name: string; description?: string; argumentHint?: string }[],
+  names: readonly string[] = []
+): SlashItem[] {
   const items: SlashItem[] = NATIVE_COMMANDS.map((c) => ({ name: c.name, description: c.description, argumentHint: '', panel: c.panel }));
   const seen = new Set(items.map((i) => i.name));
-  for (const c of agent) {
-    if (seen.has(c.name)) continue;
+  const add = (c: { name: string; description?: string; argumentHint?: string }) => {
+    if (seen.has(c.name)) return;
     seen.add(c.name);
     items.push({ name: c.name, description: c.description ?? '', argumentHint: c.argumentHint ?? '', panel: null });
-  }
+  };
+  agent.forEach(add);
+  const builtins = new Map(BUILTIN_COMMANDS.map((c) => [c.name, c]));
+  names.forEach((name) => add(builtins.get(name) ?? { name }));
+  BUILTIN_COMMANDS.forEach(add);
   return items;
 }
 

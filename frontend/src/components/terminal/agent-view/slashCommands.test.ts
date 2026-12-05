@@ -34,11 +34,26 @@ const agent = [
 
 test('every command is listed, none cut off; the view panels first, no duplicates', () => {
   const items = allCommands(agent);
-  assert.equal(items.length, 18 + 1 + 1 + 40);
+  // The view's 18, compact, design:ux-copy, the 40 skills, and /clear and /init (Claude Code's own, not announced).
+  assert.equal(items.length, 18 + 1 + 1 + 40 + 2);
   assert.equal(items[0].name, 'mcp');
   assert.equal(items.filter((i) => i.name === 'mcp').length, 1);
   assert.equal(matchCommands('', items).length, items.length);
   assert.equal(matchCommands('skill', items).length, 41); // the 40 skills, and /skills
+});
+
+test('commands an announced list left out are still there', () => {
+  // Only in the init message's list: listed, with Claude Code's own description when it is one.
+  const items = allCommands([{ name: 'review', description: 'Review a PR' }], ['review', 'compact', 'my-command']);
+  const compact = items.find((i) => i.name === 'compact');
+  assert.equal(compact?.description, 'Free up context by summarizing the conversation so far');
+  assert.equal(items.filter((i) => i.name === 'review').length, 1);
+  assert.equal(items.some((i) => i.name === 'my-command'), true);
+  // In neither list: /compact, /clear and /init all the same.
+  const bare = allCommands([]).map((i) => i.name);
+  assert.equal(['compact', 'clear', 'init'].every((n) => bare.includes(n)), true);
+  // The agent's own description wins over CortX's.
+  assert.equal(allCommands(agent).find((i) => i.name === 'compact')?.description, 'Clear history but keep a summary');
 });
 
 test('names starting with the query, then containing it, then descriptions', () => {
