@@ -29,7 +29,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const frontendDir = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,9 +108,10 @@ run('cargo', [
   ...(exe ? ['-p', 'cortx-shim'] : []),
 ]);
 
-const releaseDir = cross
-  ? join(frontendDir, 'target', target, 'release')
-  : join(frontendDir, 'target', 'release');
+// CARGO_TARGET_DIR moves cargo's output (the release sets a short one on
+// Windows, for whisper.cpp's long paths).
+const targetDir = resolve(frontendDir, process.env.CARGO_TARGET_DIR || 'target');
+const releaseDir = cross ? join(targetDir, target, 'release') : join(targetDir, 'release');
 
 const outDir = join(frontendDir, 'src-tauri', 'binaries');
 mkdirSync(outDir, { recursive: true });
