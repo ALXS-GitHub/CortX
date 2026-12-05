@@ -88,6 +88,20 @@ jobs:
         if: matrix.platform == 'windows-latest'
         uses: ilammy/msvc-dev-cmd@v1
 
+      # ggml's Vulkan backend (transcribe.cpp) also wants SPIRV-Headers as a
+      # CMake package, which the SDK install above leaves out: the headers of
+      # the SDK's own version, installed apart (header-only, a few seconds).
+      - name: Install SPIRV-Headers — Windows
+        if: matrix.platform == 'windows-latest'
+        shell: bash
+        run: |
+          src="$RUNNER_TEMP/spirv-headers-src"
+          dest="$RUNNER_TEMP/spirv-headers"
+          git clone --quiet --depth 1 --branch vulkan-sdk-1.4.309.0 https://github.com/KhronosGroup/SPIRV-Headers "$src"
+          cmake -S "$src" -B "$src/build" -DSPIRV_HEADERS_ENABLE_TESTS=OFF -DSPIRV_HEADERS_ENABLE_INSTALL=ON
+          cmake --install "$src/build" --prefix "$dest"
+          echo "CMAKE_PREFIX_PATH=$dest" >> "$GITHUB_ENV"
+
       - name: Install Ninja — Windows
         if: matrix.platform == 'windows-latest'
         uses: seanmiddleditch/gha-setup-ninja@v5
