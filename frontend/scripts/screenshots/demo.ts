@@ -93,7 +93,7 @@ mockIPC(
       case 'voice_local_catalog':
         return VOICE_CATALOG;
       case 'voice_local_status':
-        return { loaded: [{ id: 'parakeet-v3', device: 'GPU (DirectML)', ramMb: 712 }], recording: false };
+        return { loaded: [{ id: 'parakeet-v3', device: 'GPU (DirectML)', ramMb: 256 }, { id: 'nemotron-3.5-streaming-int8', device: 'GPU (AMD Radeon RX 9070 XT, Vulkan0)', ramMb: 99 }], recording: false };
       case 'voice_local_mark':
         return ((window as any).__demoVoiceGen = ((window as any).__demoVoiceGen ?? 0) + 1);
       case 'voice_local_downloads':

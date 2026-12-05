@@ -417,15 +417,19 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
               { value: 'cpu', label: 'CPU' },
             ]}
           />
-          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+          {/* One model a line, in a narrow column: the label and its hint keep their width. */}
+          <div className="flex max-w-64 items-start justify-end gap-2 text-[11px] text-muted-foreground">
             {loaded.length > 0 ? (
               <>
-                <span>
-                  {loaded
-                    .map((l) => `${catalog.models.find((m) => m.id === l.id)?.name ?? l.id} on ${l.device}${l.ramMb ? ` · ${formatMb(l.ramMb)}` : ''}`)
-                    .join(', ')}
-                </span>
-                <Button variant="ghost" size="xs" onClick={() => void invoke('voice_local_unload').then(refresh)}>
+                <ul className="min-w-0 text-right">
+                  {loaded.map((l) => (
+                    <li key={l.id} className="break-words">
+                      <span className="text-foreground">{catalog.models.find((m) => m.id === l.id)?.name ?? l.id}</span> on {l.device}
+                      {l.ramMb ? ` · ${formatMb(l.ramMb)}` : ''}
+                    </li>
+                  ))}
+                </ul>
+                <Button variant="ghost" size="xs" className="shrink-0" onClick={() => void invoke('voice_local_unload').then(refresh)}>
                   Unload
                 </Button>
               </>

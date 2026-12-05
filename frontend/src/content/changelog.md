@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Settings › Agents › Voice, **Runs on**: with two models in memory, their line squeezed the setting's name and hint into a narrow column, a word per line. The models now stack, one per line, beside the choice.
+
 ## 1.0.18 — 2026-12-05
 
 ### New
