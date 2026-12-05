@@ -7,9 +7,9 @@
 //! self-corrections; it does not rewrite. The text was going to Claude
 //! anyway: it is a prompt.
 //!
-//! The call is one `claude -p`, with no tools, no MCP servers, no settings
-//! files (no hooks), not saved as a session, run from an empty folder (no
-//! project instructions): only the instructions and the message below.
+//! The call is one `claude -p`, with every tool denied, no MCP servers, no
+//! hooks, not saved as a session, run from an empty folder (no project
+//! instructions): only the instructions and the message below.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -149,16 +149,56 @@ fn quiet_folder() -> PathBuf {
     dir
 }
 
+/// Claude Code's own program: looked for on the PATH of the user's shell
+/// (CortX started from the Dock has a shorter one), through PATHEXT on
+/// Windows (`claude.exe`, or npm's `claude.cmd`).
+fn find_claude() -> Option<PathBuf> {
+    let path = cortx_core::command_builder::user_shell_env()
+        .and_then(|env| env.get("PATH").cloned())
+        .or_else(|| std::env::var("PATH").ok())?;
+    let exts: Vec<String> = if cfg!(windows) {
+        std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into()).split(';').filter(|e| !e.is_empty()).map(str::to_ascii_lowercase).collect()
+    } else {
+        vec![String::new()]
+    };
+    for dir in std::env::split_paths(&path) {
+        for ext in &exts {
+            let candidate = dir.join(format!("claude{ext}"));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
 fn run_claude(model: &str, instructions: &str, message: &str) -> Result<String, String> {
     let dir = quiet_folder();
     let file = dir.join("instructions.md");
     std::fs::write(&file, instructions).map_err(|e| e.to_string())?;
+    // No empty argument on the command line: through Windows' cmd, `""`
+    // reaches Claude Code as two quote marks. Hooks off and every tool
+    // denied go in a settings file of their own instead.
+    let settings = dir.join("settings.json");
+    let denied = ["Bash", "Edit", "Write", "Read", "Glob", "Grep", "WebFetch", "WebSearch", "NotebookEdit", "Task", "Agent", "TodoWrite"];
+    let json = serde_json::json!({ "disableAllHooks": true, "permissions": { "deny": denied } });
+    std::fs::write(&settings, json.to_string()).map_err(|e| e.to_string())?;
     let model = if model.chars().all(|c| c.is_ascii_alphanumeric() || "-._[]".contains(c)) && !model.is_empty() { model } else { "haiku" };
-    let line = format!(
-        "claude -p --model {model} --system-prompt-file \"{}\" --tools \"\" --strict-mcp-config --setting-sources \"\" --no-session-persistence --output-format text",
-        file.display()
-    );
-    let mut cmd = crate::agent_gui::shell_command(&line);
+    // Run directly, no shell in between (as VS Code is opened): Claude Code
+    // found on the PATH of the user's own shell, its arguments passed as they
+    // are — no quoting for cmd to get wrong.
+    let claude = find_claude().ok_or("Claude Code was not found: no `claude` on this machine's PATH.")?;
+    let mut cmd = Command::new(&claude);
+    cmd.args(["-p", "--model", model, "--system-prompt-file"])
+        .arg(&file)
+        .arg("--settings")
+        .arg(&settings)
+        .args(["--strict-mcp-config", "--no-session-persistence", "--output-format", "text"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
     cmd.current_dir(&dir);
     crate::agent_gui::apply_user_env(&mut cmd, &dir.to_string_lossy());
     for var in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"] {

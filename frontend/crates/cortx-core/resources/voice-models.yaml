@@ -19,7 +19,6 @@ models:
     ram_mb: 700
     wer: 10.7
     speed: 118
-    recommended: true
     files:
       - path: encoder-model.int8.onnx
         url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/encoder-model.int8.onnx
@@ -45,7 +44,6 @@ models:
     ram_mb: 1700
     wer: 10.9
     speed: 9
-    recommended: true
     files:
       - path: ggml-large-v3-turbo.bin
         url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
@@ -170,6 +168,7 @@ models:
   - id: voxtral-mini-3b-q8
     name: Voxtral Mini 3B
     engine: gguf
+    recommended: true
     quantization: Q8_0
     description: Mistral's Voxtral Mini (2507). The most accurate in French here; set to your dictation language. Wants a GPU with 6 GB or more.
     languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
@@ -210,6 +209,7 @@ models:
   - id: nemotron-unified
     name: Nemotron Unified
     engine: gguf
+    recommended: true
     realtime: true
     quantization: Q8_0
     description: NVIDIA's Nemotron-Labs Unified ASR 0.6B. Realtime, with punctuation, set to your dictation language (no drift into English). Fine on a CPU.

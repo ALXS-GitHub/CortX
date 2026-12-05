@@ -415,7 +415,8 @@ mod tests {
     #[test]
     fn the_builtin_catalog_holds() {
         let c = parse_catalog(BUILTIN_CATALOG).unwrap();
-        assert!(c.models.iter().any(|m| m.id == "parakeet-v3" && m.recommended));
+        assert!(c.models.iter().any(|m| m.id == "nemotron-unified" && m.recommended && model_realtime(m)));
+        assert!(c.models.iter().any(|m| m.id == "voxtral-mini-3b-q8" && m.recommended && !model_realtime(m)));
         for m in &c.models {
             validate_model(m).unwrap();
             assert!(engine_supported(&m.engine), "{}", m.engine);

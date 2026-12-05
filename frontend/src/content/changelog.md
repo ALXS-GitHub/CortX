@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Voice, **Local** dictation: the recommended models are now **Nemotron Unified** (realtime, set to your language) and **Voxtral Mini 3B** (the most accurate in French, with a GPU), in place of Parakeet V3 and Whisper Large v3 Turbo.
+
+### Fixed
+
+- Voice, **Tidy up with Claude** on Windows: it failed with "Invalid setting source". Claude Code is now run directly (found on your PATH), not through `cmd`, which turned an empty argument into two quote marks; hooks off and tools denied go in a settings file of its own.
+
 ## 1.0.17 — 2026-12-05
 
 ### New
