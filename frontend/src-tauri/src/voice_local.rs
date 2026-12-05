@@ -604,7 +604,9 @@ struct Recorder {
     /// `samples`; what is before it is written already), its stop flag, its task.
     committed: Arc<Mutex<usize>>,
     live_stop: Arc<AtomicBool>,
-    live: Option<tauri::async_runtime::JoinHandle<()>>,
+    /// Live text's task: what it wrote of the end, once the microphone is off
+    /// (`None`: not live, or it could not — the end is written here then).
+    live: Option<tauri::async_runtime::JoinHandle<Option<String>>>,
 }
 
 /// At most this much audio is kept (10 min at 48 kHz): past it, the rest is dropped.
@@ -823,54 +825,343 @@ fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dict
     Ok(apply_replacements(&drop_babble_tail(&text), &d.replacements))
 }
 
-/// How long a quiet stretch after speech ends a phrase.
-const PAUSE_MS: usize = 700;
-/// A phrase is written out at the latest after this long, pause or not.
-const MAX_PHRASE_SAMPLES: usize = 16_000 * 25;
-/// How often the phrase being heard is written out again.
-const LIVE_EVERY: Duration = Duration::from_millis(600);
+// ---------------------------------------------------------------------------
+// Live text
+//
+// Parakeet and Whisper are not streaming models: they write out a recording
+// once it is whole. Live text runs them again and again on what is being
+// said, and keeps of each pass only what can be trusted:
+//
+// - a word is written for good once two passes in a row agree on it (and it
+//   is not at the very end of what was heard, where a word may still be
+//   being said) — a model writing out a word cut in the middle makes up
+//   syllables, which the next pass, hearing more, does not repeat;
+// - what is written is cut off the audio between two words (their times come
+//   with them), so a pass stays short; the next pass still hears a second of
+//   it before, so the first new word is not cut either, and keeps its case;
+// - a word heard where the microphone only had silence or room noise is
+//   dropped (a model asked to write something out of noise says "No." or
+//   "Yeah.").
+// ---------------------------------------------------------------------------
 
-/// Where the first phrase in `audio16` ends, when a pause followed it: the
-/// 16 kHz index just after its last spoken frame (with a little margin). The
-/// pause may be anywhere: the next phrase can have started meanwhile.
-pub(crate) fn pause_point(audio16: &[f32]) -> Option<usize> {
-    const FRAME: usize = 320; // 20 ms
-    if audio16.len() < FRAME * 10 {
+/// A word and where it was heard, in seconds from the start of the audio.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Word {
+    pub text: String,
+    pub start: f32,
+    pub end: f32,
+}
+
+fn norm(w: &str) -> String {
+    w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()
+}
+
+fn join_words(words: &[Word]) -> String {
+    words.iter().map(|w| w.text.as_str()).collect::<Vec<_>>().join(" ")
+}
+
+/// Whisper times its segments, not its words: each word gets its share of
+/// the segment, by its length.
+fn segment_words(text: &str, start: f32, end: f32) -> Vec<Word> {
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    let total: usize = parts.iter().map(|p| p.chars().count() + 1).sum();
+    let span = (end - start).max(0.0);
+    let mut at = 0usize;
+    parts
+        .iter()
+        .map(|p| {
+            let n = p.chars().count() + 1;
+            let w = Word { text: (*p).to_string(), start: start + span * at as f32 / total as f32, end: start + span * (at + n) as f32 / total as f32 };
+            at += n;
+            w
+        })
+        .collect()
+}
+
+/// One pass of the loaded model over 16 kHz audio, as timed words; and
+/// whether each word has its own time (Parakeet), or a share of its segment's (Whisper).
+fn transcribe_words(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &DictationSettings) -> Result<(Vec<Word>, bool), String> {
+    let mut engine = engine.lock().unwrap();
+    let loaded = engine.as_mut().ok_or("The model is not loaded.")?;
+    match &mut loaded.model {
+        Model::Parakeet(m) => {
+            let params = transcribe_rs::onnx::parakeet::ParakeetParams {
+                timestamp_granularity: Some(transcribe_rs::onnx::parakeet::TimestampGranularity::Word),
+                ..Default::default()
+            };
+            let r = m.transcribe_with(audio16, &params).map_err(|e| e.to_string())?;
+            let words = r
+                .segments
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|s| !s.text.trim().is_empty())
+                .map(|s| Word { text: s.text.trim().to_string(), start: s.start.max(0.0), end: s.end.max(s.start) })
+                .collect();
+            Ok((words, true))
+        }
+        Model::Whisper(m) => {
+            let r = m
+                .transcribe_with(
+                    audio16,
+                    &transcribe_rs::whisper_cpp::WhisperInferenceParams {
+                        language: Some(d.language.clone()),
+                        initial_prompt: (!d.vocabulary.is_empty()).then(|| d.vocabulary.join(", ")),
+                        ..Default::default()
+                    },
+                )
+                .map_err(|e| e.to_string())?;
+            Ok((r.segments.unwrap_or_default().iter().flat_map(|s| segment_words(&s.text, s.start, s.end)).collect(), false))
+        }
+    }
+}
+
+/// Speech or not, per 20 ms frame of 16 kHz audio, against the microphone's
+/// own quiet (`floor`): what a word heard elsewhere is checked against.
+const FRAME: usize = 320;
+
+fn frame_levels(audio16: &[f32]) -> Vec<f32> {
+    audio16.chunks(FRAME).map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt()).collect()
+}
+
+/// The quiet of the microphone: the level under which a tenth of the frames fall.
+fn quiet_level(levels: &[f32]) -> Option<f32> {
+    if levels.len() < 25 {
         return None;
     }
-    let energies: Vec<f32> = audio16.chunks(FRAME).map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt()).collect();
-    let mut sorted = energies.clone();
+    let mut sorted = levels.to_vec();
     sorted.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let floor = sorted[sorted.len() / 5];
-    let peak = *sorted.last().unwrap();
-    let threshold = (floor * 3.0).max(peak * 0.08).max(0.004);
-    let first = energies.iter().position(|&e| e > threshold)?;
-    let mut quiet = 0;
-    for (i, &e) in energies.iter().enumerate().skip(first) {
-        if e > threshold {
-            quiet = 0;
-            continue;
+    Some(sorted[sorted.len() / 10])
+}
+
+fn speech_threshold(floor: f32) -> f32 {
+    (floor * 4.0).max(0.002)
+}
+
+/// Whether something louder than the microphone's quiet was heard around a
+/// word from `start` to `end` (seconds): a little after too, as models time words early.
+fn heard(levels: &[f32], threshold: f32, start: f32, end: f32) -> bool {
+    let a = (((start - 0.1).max(0.0)) * 50.0) as usize;
+    let b = (((end + 0.45) * 50.0).ceil() as usize).min(levels.len());
+    a < b && levels[a..b].iter().any(|&l| l > threshold)
+}
+
+/// Made-up syllables ("higg higgig higbill hig…": three words in a row
+/// sharing their first three letters, not all the same), or a script the
+/// rest is not in: what is from there on is not taken. A word said over and
+/// over ("ok ok ok ok ok") is kept twice.
+pub(crate) fn sane_words(words: Vec<Word>) -> Vec<Word> {
+    let latin = |w: &str| w.chars().filter(|c| c.is_alphabetic()).all(|c| (c as u32) < 0x250);
+    let keys: Vec<String> = words.iter().map(|w| norm(&w.text)).collect();
+    let mut end = words.len();
+    for i in 0..words.len() {
+        if !latin(&words[i].text) {
+            end = i;
+            break;
         }
-        quiet += 1;
-        if quiet * 20 >= PAUSE_MS {
-            let last_spoken = i + 1 - quiet;
-            return Some(((last_spoken + 10) * FRAME).min(audio16.len()));
+        if i + 2 < words.len() {
+            let k: Vec<String> = keys[i..i + 3].iter().map(|k| k.chars().take(3).collect()).collect();
+            let same_start = k[0].chars().count() == 3 && k[0] == k[1] && k[1] == k[2];
+            let all_same = keys[i] == keys[i + 1] && keys[i + 1] == keys[i + 2];
+            if same_start && !all_same {
+                end = i;
+                break;
+            }
         }
     }
-    None
+    let mut out: Vec<Word> = Vec::with_capacity(end);
+    for (i, w) in words.into_iter().take(end).enumerate() {
+        let n = out.len();
+        if n >= 2 && keys[i] == norm(&out[n - 1].text) && keys[i] == norm(&out[n - 2].text) {
+            continue;
+        }
+        out.push(w);
+    }
+    out
 }
 
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct LiveText {
-    text: String,
+/// Parakeet v3 finds the language itself, and over a few seconds may take
+/// French for English ("l'utilisation of the system"): a pass with words only
+/// the other language has, more than one, is not used.
+pub(crate) fn wrong_language(words: &[Word], language: &str) -> bool {
+    const EN: &[&str] = &["the", "of", "and", "is", "to", "you", "that", "with", "this", "it's", "are", "was", "what"];
+    const FR: &[&str] = &["le", "la", "les", "des", "est", "et", "une", "pour", "dans", "que", "qui", "pas", "je", "c'est"];
+    let other: &[&str] = match language {
+        "fr" => EN,
+        "en" => FR,
+        _ => return false,
+    };
+    words.iter().filter(|w| other.contains(&norm(&w.text).as_str())).count() >= 2
 }
 
-/// While the microphone is on: the phrase being heard is written out again
-/// every `LIVE_EVERY` (`voice-local-partial`, replaced as it changes), and
-/// once you pause it is final (`voice-local-final`) and the next one starts.
-/// Parakeet and Whisper are not streaming models: this is how they write as
-/// you speak — the phrase stays short, so each pass is quick.
+/// How long the end of what was heard is left alone: a word there may still be being said.
+const EDGE_S: f32 = 0.5;
+/// A pause this long after the last word: everything heard is written.
+const PAUSE_S: f32 = 0.6;
+/// How much of what is written the next pass hears again, before the new part.
+const CONTEXT_S: f32 = 1.5;
+/// Past this much not yet written (passes not agreeing word for word), what
+/// is well behind the end is written anyway: a pass stays short.
+const MAX_PENDING_S: f32 = 10.0;
+/// How often the phrase being heard is written out again (after each pass).
+const LIVE_EVERY: Duration = Duration::from_millis(450);
+
+/// What a pass gives: words written for good, where the audio is cut after
+/// them (seconds from the start of the pass), and the words still being heard.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Step {
+    pub written: Option<String>,
+    pub cut: Option<f32>,
+    pub heard: String,
+    /// The pass left out words at its start (a model hearing a word cut in
+    /// the middle may skip what follows): nothing taken from it.
+    pub skipped: bool,
+}
+
+/// The quietest 60 ms between `from` and `to` (seconds), in 20 ms `levels`:
+/// where to cut between two words. `from` when there is nothing to choose from.
+fn quietest(levels: &[f32], from: f32, to: f32) -> f32 {
+    let a = ((from.max(0.0)) * 50.0) as usize;
+    let b = ((to * 50.0) as usize).min(levels.len().saturating_sub(1));
+    if levels.len() < 3 || a + 1 >= b {
+        return from;
+    }
+    let mut best = (f32::MAX, a);
+    for i in a.max(1)..b {
+        let e = levels[i - 1] + levels[i] + levels[i + 1];
+        if e < best.0 {
+            best = (e, i);
+        }
+    }
+    best.1 as f32 / 50.0
+}
+
+/// The state of live text between passes.
+#[derive(Default)]
+pub(crate) struct Live {
+    /// The words of the last two passes not written yet, to agree with.
+    prev: Vec<String>,
+    prev2: Vec<String>,
+    /// The last words written, to find them again at the start of the next
+    /// pass (a model's times are not exact enough to cut by them alone).
+    tail: Vec<String>,
+    /// The word after the last one written, as the model wrote it then (its case).
+    next: Option<String>,
+}
+
+impl Live {
+    /// Where the new words start in a pass that heard some of the written
+    /// ones again: just after the last words written, found again (the
+    /// longest run of them first), in the first part of the pass.
+    fn first_new(&self, words: &[Word], offset: f32) -> (usize, bool) {
+        let keys: Vec<String> = words.iter().map(|w| norm(&w.text)).collect();
+        for m in (1..=self.tail.len().min(3)).rev() {
+            // One word alone ("de", "les") is found again only close to the cut.
+            let reach = if m == 1 { offset + 0.4 } else { offset + 1.0 };
+            let window = words.iter().take_while(|w| w.start < reach).count();
+            let want = &self.tail[self.tail.len() - m..];
+            for p in (m - 1..window).rev() {
+                if keys[p + 1 - m..=p] == *want {
+                    return (p + 1, true);
+                }
+            }
+        }
+        // Not found again: by time — words are timed a little early.
+        (words.iter().position(|w| (w.start + w.end) / 2.0 > offset - 0.2).unwrap_or(words.len()), false)
+    }
+
+    /// A pass over the audio from a little before what is not written yet:
+    /// `offset` is where that starts, `len` the audio's length (seconds),
+    /// `levels` its loudness per 20 ms (where to cut), `threshold` the level
+    /// of speech in them (`f32::MAX` when words are not timed one by one: no
+    /// check of left-out words). `all`: the microphone is off, write everything.
+    pub(crate) fn step(&mut self, words: Vec<Word>, levels: &[f32], threshold: f32, offset: f32, len: f32, all: bool) -> Step {
+        let (start, found) = if self.tail.is_empty() && offset == 0.0 { (0, true) } else { self.first_new(&words, offset) };
+        // Speech (a fifth of a second of it) between the cut and the first new
+        // word: the model left words out.
+        if !found && !all {
+            let until = words.get(start).map_or(len - EDGE_S, |w| w.start - 0.2);
+            let (a, b) = (((offset + 0.1) * 50.0) as usize, ((until * 50.0).max(0.0) as usize).min(levels.len()));
+            if a < b && levels[a..b].iter().filter(|&&l| l > threshold).count() >= 10 {
+                return Step { skipped: true, ..Step::default() };
+            }
+        }
+        let mut new: Vec<Word> = words.into_iter().skip(start).collect();
+        // The first word as the model wrote it with what came before (its case).
+        if let (Some(first), Some(next)) = (new.first_mut(), &self.next) {
+            if norm(&first.text) == norm(next) {
+                first.text = next.clone();
+            }
+        }
+        let new = sane_words(new);
+        let keys: Vec<String> = new.iter().map(|w| norm(&w.text)).collect();
+        // Agreeing with either of the last two passes (one may have misheard).
+        let common = |p: &[String]| keys.iter().zip(p).take_while(|(a, b)| a == b).count();
+        let agreed = common(&self.prev).max(common(&self.prev2));
+        let mut k = if all {
+            new.len()
+        } else if agreed > 0 && agreed == new.len() && new[agreed - 1].end < len - PAUSE_S {
+            // Quiet since the last word, and two passes agree: all of it.
+            agreed
+        } else {
+            new[..agreed].iter().take_while(|w| w.end <= len - EDGE_S).count()
+        };
+        if k == 0 && len - offset > MAX_PENDING_S {
+            k = new.iter().take_while(|w| w.end < len - 2.5).count();
+        }
+        let mut step = Step::default();
+        if all {
+            step.cut = Some(len);
+        }
+        if k > 0 {
+            let last = &new[k - 1];
+            // Words are timed early: the true gap after `last` is a little
+            // later than its end; cut where it is quietest there.
+            let to = if new.get(k).is_some() { len - 0.3 } else { len - 0.1 };
+            let cut = if all { len } else { quietest(levels, last.end, (last.end + 0.6).min(to)) };
+            step.written = Some(join_words(&new[..k]));
+            step.cut = Some(cut.clamp(offset, len));
+            self.tail.extend(keys[..k].iter().cloned());
+            let excess = self.tail.len().saturating_sub(5);
+            self.tail.drain(..excess);
+            self.next = new.get(k).map(|w| w.text.clone());
+        }
+        // What the passes before had past the words written now.
+        let shift = |p: &[String]| if p.len() >= k && p[..k] == keys[..k] { p[k..].to_vec() } else { Vec::new() };
+        self.prev2 = if k > 0 { shift(&self.prev) } else { std::mem::take(&mut self.prev) };
+        self.prev = keys[k..].to_vec();
+        if all {
+            return step;
+        }
+        // Being heard: the rest, but a last word not agreed on and right at the end.
+        let mut rest = &new[k..];
+        if let Some(w) = rest.last() {
+            if new.len() > agreed && w.end > len - 0.25 {
+                rest = &rest[..rest.len() - 1];
+            }
+        }
+        step.heard = join_words(rest);
+        step
+    }
+}
+
+/// Where a pass starts: about `CONTEXT_S` before what is not written yet
+/// (`committed`), at the quietest moment there — a model hearing a word cut
+/// in the middle at its start may skip the words after it.
+fn quiet_start(samples: &[f32], committed: usize, rate: u32) -> usize {
+    let back = (rate as f32 * (CONTEXT_S + 0.8)) as usize;
+    let from = committed.saturating_sub(back);
+    let audio = to_16k(&samples[from..committed.min(samples.len())], rate);
+    let levels = frame_levels(&audio);
+    let span = audio.len() as f32 / 16_000.0;
+    // Between CONTEXT_S + 0.8 and CONTEXT_S - 0.6 before the cut.
+    let at = quietest(&levels, 0.0, (span - (CONTEXT_S - 0.6)).max(0.0));
+    from + (at * rate as f32) as usize
+}
+
+/// While the microphone is on: what is being said is written out as you
+/// speak (`voice-local-partial`, replaced as it changes; `voice-local-final`
+/// for words written for good — see the section's note). When it is turned
+/// off, a last pass writes the rest, which this returns.
 #[allow(clippy::too_many_arguments)]
 async fn live_transcription(
     emit: impl Fn(&'static str, String) + Send,
@@ -881,55 +1172,94 @@ async fn live_transcription(
     stop: Arc<AtomicBool>,
     last_used: Arc<Mutex<Option<Instant>>>,
     d: DictationSettings,
-) {
+) -> Option<String> {
+    let mut live = Live::default();
     let mut shown = String::new();
+    let mut floor: Option<f32> = None;
+    // A pass that left words out is run again at once, from the cut itself.
+    let mut retry = false;
     loop {
-        tokio::time::sleep(LIVE_EVERY).await;
-        if stop.load(Ordering::Relaxed) {
-            break;
+        let done = stop.load(Ordering::Relaxed);
+        if !done && !retry {
+            tokio::time::sleep(LIVE_EVERY).await;
         }
+        let done = done || stop.load(Ordering::Relaxed);
         let start = *committed.lock().unwrap();
-        let phrase: Vec<f32> = samples.lock().unwrap().get(start..).map(<[f32]>::to_vec).unwrap_or_default();
-        let audio = to_16k(&phrase, rate);
-        if audio.len() < 8_000 {
-            continue;
+        let from = if retry { start } else { quiet_start(&samples.lock().unwrap(), start, rate) };
+        retry = false;
+        let raw: Vec<f32> = samples.lock().unwrap().get(from..).map(<[f32]>::to_vec).unwrap_or_default();
+        let audio = to_16k(&raw, rate);
+        let len = audio.len() as f32 / 16_000.0;
+        let offset = (start - from) as f32 / rate as f32;
+        let levels = frame_levels(&audio);
+        // The microphone's quiet: the lowest heard so far (it is there between words).
+        if let Some(q) = quiet_level(&levels) {
+            floor = Some(floor.map_or(q, |f: f32| f.min(q)).max(0.0002));
         }
-        if trim_silence(&audio).is_empty() {
-            // Only quiet so far: let it go, keeping half a second.
-            if audio.len() > 16_000 * 5 {
-                *committed.lock().unwrap() = start + phrase.len().saturating_sub(rate as usize / 2);
+        let threshold = speech_threshold(floor.unwrap_or(0.001));
+        let new_from = (offset * 50.0) as usize;
+        let speech = levels.get(new_from..).is_some_and(|l| l.iter().any(|&x| x > threshold));
+        if !speech || len - offset < 0.3 {
+            // Nothing said since: let the quiet go, keeping half a second.
+            if !done && len - offset > 3.0 {
+                *committed.lock().unwrap() = from + ((len - 0.5) * rate as f32) as usize;
+            }
+            if done {
+                break;
             }
             continue;
         }
-        let cut = pause_point(&audio).or_else(|| (audio.len() > MAX_PHRASE_SAMPLES).then_some(audio.len()));
-        // The phrase still being said: without its last quarter of a second,
-        // the word being spoken — cut in the middle, a model makes up words
-        // for it; it shows at the next pass.
-        let part = cut.map_or_else(|| audio[..audio.len().saturating_sub(4_000)].to_vec(), |c| audio[..c].to_vec());
         let (eng, d2) = (engine.clone(), d.clone());
-        let Ok(Ok(text)) = tauri::async_runtime::spawn_blocking(move || transcribe_blocking(&eng, &part, &d2)).await else { continue };
+        let (words, timed) = match tauri::async_runtime::spawn_blocking(move || transcribe_words(&eng, &audio, &d2)).await {
+            Ok(Ok(words)) => words,
+            // The end is written out by `voice_local_stop` then.
+            _ if done => return None,
+            _ => continue,
+        };
         *last_used.lock().unwrap() = Some(Instant::now());
-        match cut {
-            Some(c) => {
-                // The phrase is over: written for good, the next starts after it.
-                *committed.lock().unwrap() = start + (c as u64 * rate as u64 / 16_000) as usize;
-                if !text.is_empty() {
-                    emit("voice-local-final", text);
-                }
-                if !shown.is_empty() {
-                    shown.clear();
-                    emit("voice-local-partial", String::new());
-                }
+        if std::env::var_os("CORTX_VOICE_DEBUG").is_some() {
+            eprintln!("-- offset {offset:.2} len {len:.2}: {}", words.iter().map(|w| format!("{}[{:.2}-{:.2}{}]", w.text, w.start, w.end, if heard(&levels, threshold, w.start, w.end) { "" } else { " X" })).collect::<Vec<_>>().join(" "));
+        }
+        // A word with no sound near it was made up (times are a little early).
+        // Whisper's words are not timed one by one, and it finds silence itself.
+        let words: Vec<Word> = words.into_iter().filter(|w| !timed || heard(&levels, threshold, w.start, w.end)).collect();
+        if !done && wrong_language(&words, &d.language) {
+            continue;
+        }
+        let step = live.step(words, &levels, if timed { threshold } else { f32::MAX }, offset, len, done);
+        if step.skipped {
+            if std::env::var_os("CORTX_VOICE_DEBUG").is_some() {
+                eprintln!("   skipped (retry: {})", offset > 0.0);
             }
-            None if stop.load(Ordering::Relaxed) => break,
-            None => {
-                if text != shown {
-                    shown = text.clone();
-                    emit("voice-local-partial", text);
-                }
-            }
+            retry = offset > 0.0;
+            continue;
+        }
+        if let Some(cut) = step.cut {
+            *committed.lock().unwrap() = from + (cut * rate as f32) as usize;
+        }
+        let written = step.written.map(|t| apply_replacements(&t, &d.replacements));
+        if done {
+            return Some(written.unwrap_or_default());
+        }
+        if let Some(text) = written {
+            emit("voice-local-final", text);
+        }
+        let heard_now = apply_replacements(&step.heard, &d.replacements);
+        if heard_now != shown {
+            shown = heard_now.clone();
+            emit("voice-local-partial", heard_now);
         }
     }
+    if !shown.is_empty() {
+        emit("voice-local-partial", String::new());
+    }
+    Some(String::new())
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct LiveText {
+    text: String,
 }
 
 /// Start listening (the composer's microphone). The chosen model is loaded
@@ -950,18 +1280,19 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
     let (engine, last_used) = (voice_state.engine.clone(), voice_state.last_used.clone());
     let app2 = app.clone();
     rec.live = Some(tauri::async_runtime::spawn(async move {
-        let Some(vs) = app2.try_state::<VoiceLocal>() else { return };
+        let vs = app2.try_state::<VoiceLocal>()?;
         if let Err(e) = ensure_loaded(&app2, &vs, req).await {
             let _ = app2.emit("voice-local-error", e);
-            return;
+            return None;
         }
-        if live {
-            let app3 = app2.clone();
-            let emit = move |event: &'static str, text: String| {
-                let _ = app3.emit(event, LiveText { text });
-            };
-            live_transcription(emit, engine, samples, rate, committed, stop, last_used, d).await;
+        if !live {
+            return None;
         }
+        let app3 = app2.clone();
+        let emit = move |event: &'static str, text: String| {
+            let _ = app3.emit(event, LiveText { text });
+        };
+        live_transcription(emit, engine, samples, rate, committed, stop, last_used, d).await
     }));
     *recorder = Some(rec);
     Ok(())
@@ -974,9 +1305,14 @@ pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_
     let _ = recorder.stop.send(());
     let _ = recorder.thread.join();
     recorder.live_stop.store(true, Ordering::Relaxed);
-    // A phrase being written out finishes first: what it wrote is not written twice.
-    if let Some(live) = recorder.live.take() {
-        let _ = live.await;
+    // Live text writes the end itself, with what it heard before.
+    let from_live = match recorder.live.take() {
+        Some(live) => live.await.ok().flatten(),
+        None => None,
+    };
+    if let Some(text) = from_live {
+        let _ = app.emit("voice-local-partial", LiveText { text: String::new() });
+        return Ok(text);
     }
     let start = *recorder.committed.lock().unwrap();
     let rest: Vec<f32> = recorder.samples.lock().unwrap().get(start..).map(<[f32]>::to_vec).unwrap_or_default();
@@ -1033,25 +1369,110 @@ mod tests {
         assert!(trim_silence(&[]).is_empty());
     }
 
+    fn w(text: &str, start: f32, end: f32) -> Word {
+        Word { text: text.into(), start, end }
+    }
+
     #[test]
-    fn a_pause_ends_the_phrase() {
-        let speech: Vec<f32> = (0..16_000).map(|i| ((i as f32) * 0.3).sin() * 0.3).collect();
-        // Speech, then 0.4 s of quiet: not a pause yet.
-        let mut a = speech.clone();
-        a.extend(vec![0.0005f32; 6_400]);
-        assert_eq!(pause_point(&a), None);
-        // Then 1 s of quiet: the phrase ends 200 ms after the speech.
-        let mut b = speech.clone();
-        b.extend(vec![0.0005f32; 16_000]);
-        let p = pause_point(&b).unwrap();
-        assert!((16_000..=16_000 + 11 * 320).contains(&p), "{p}");
-        assert_eq!(pause_point(&vec![0.0005f32; 32_000]), None);
-        // The pause found even once the next phrase has begun.
-        let mut c = speech.clone();
-        c.extend(vec![0.0005f32; 16_000]);
-        c.extend(speech.iter().copied());
-        let q = pause_point(&c).unwrap();
-        assert!((16_000..=16_000 + 11 * 320).contains(&q), "{q}");
+    fn words_written_once_two_passes_agree() {
+        let mut live = Live::default();
+        // First pass: nothing to agree with yet; shown as being heard, but the
+        // word cut at the very end.
+        let s = live.step(vec![w("Il", 0.1, 0.2), w("y", 0.25, 0.3), w("a", 0.35, 0.4), w("higg", 1.9, 2.0)], &[], 0.01, 0.0, 2.0, false);
+        assert_eq!(s, Step { heard: "Il y a".into(), ..Step::default() });
+        // Second pass agrees on the first three, away from the end: written,
+        // cut where it is quietest after "a".
+        let mut levels = vec![0.05f32; 125];
+        levels[27] = 0.001;
+        levels[28] = 0.001;
+        levels[29] = 0.001;
+        let s = live.step(vec![w("Il", 0.1, 0.2), w("y", 0.25, 0.3), w("a", 0.35, 0.4), w("de", 0.6, 0.7), w("nombreuses", 0.8, 2.4)], &levels, 0.01, 0.0, 2.5, false);
+        assert_eq!(s.written.as_deref(), Some("Il y a"));
+        assert!((s.cut.unwrap() - 0.56).abs() < 1e-4, "{:?}", s.cut);
+        assert_eq!(s.heard, "de");
+    }
+
+    #[test]
+    fn a_pause_writes_everything() {
+        let mut live = Live::default();
+        let words = vec![w("bon", 0.1, 0.3), w("alors", 0.4, 0.7), w("attends.", 0.8, 1.2)];
+        live.step(words.clone(), &[], 0.01, 0.0, 1.6, false);
+        let s = live.step(words, &[], 0.01, 0.0, 2.0, false);
+        assert_eq!(s.written.as_deref(), Some("bon alors attends."));
+        assert_eq!(s.heard, "");
+    }
+
+    #[test]
+    fn the_written_words_found_again_not_written_twice() {
+        let mut live = Live::default();
+        let first = vec![w("le", 0.1, 0.2), w("droit", 0.3, 0.5), w("de", 0.6, 0.7), w("Douane", 2.6, 2.7)];
+        live.step(first.clone(), &[], 0.01, 0.0, 3.0, false);
+        let s = live.step(first, &[], 0.01, 0.0, 3.0, false);
+        assert_eq!(s.written.as_deref(), Some("le droit de"));
+        // The next pass hears "droit de" again in its first second and a half,
+        // timed later than the cut: found by the words, not the times. And
+        // "douane" keeps the case it had with what came before.
+        let s = live.step(vec![w("droit", 1.2, 1.4), w("de", 1.45, 1.6), w("douane", 1.7, 2.0), w("entre", 2.1, 2.3), w("x", 2.9, 3.0)], &[], 0.01, 1.5, 3.0, false);
+        assert_eq!(s.written.as_deref(), Some("Douane"));
+        assert_eq!(s.heard, "entre");
+        // Not found again (the model wrote it otherwise): by time. "entre"
+        // agrees with the pass before: written.
+        let s = live.step(vec![w("Doing", 0.2, 0.6), w("entre", 1.4, 1.6), w("les", 1.7, 1.8)], &[], 0.01, 1.5, 3.0, false);
+        assert_eq!(s.written.as_deref(), Some("entre"));
+        assert_eq!(s.heard, "les");
+    }
+
+    #[test]
+    fn a_pass_that_left_words_out_is_not_used() {
+        let mut live = Live::default();
+        let first = vec![w("sur", 0.1, 0.2), w("les", 0.3, 0.4), w("trois", 0.5, 0.7), w("x", 2.8, 3.0)];
+        live.step(first.clone(), &[], 0.01, 0.0, 3.0, false);
+        live.step(first, &[], 0.01, 0.0, 3.0, false);
+        // After the cut: a second of speech, but the pass starts at "Maintenant".
+        let mut levels = vec![0.001f32; 200];
+        for l in &mut levels[80..130] {
+            *l = 0.05;
+        }
+        let s = live.step(vec![w("Maintenant", 2.9, 3.3)], &levels, 0.01, 1.5, 4.0, false);
+        assert!(s.skipped && s.written.is_none());
+        // Quiet there instead: nothing was left out.
+        let s = live.step(vec![w("Maintenant", 2.9, 3.3)], &vec![0.001f32; 200], 0.01, 1.5, 4.0, false);
+        assert!(!s.skipped);
+    }
+
+    #[test]
+    fn the_end_written_when_the_microphone_stops() {
+        let mut live = Live::default();
+        let s = live.step(vec![w("et", 0.1, 0.2), w("voilà", 0.3, 0.9)], &[], 0.01, 0.0, 1.0, true);
+        assert_eq!(s.written.as_deref(), Some("et voilà"));
+        assert_eq!(s.cut, Some(1.0));
+    }
+
+    #[test]
+    fn babble_and_other_scripts_cut() {
+        let words = |t: &str| t.split(' ').enumerate().map(|(i, x)| w(x, i as f32, i as f32 + 0.5)).collect::<Vec<_>>();
+        let texts = |v: Vec<Word>| v.into_iter().map(|w| w.text).collect::<Vec<_>>().join(" ");
+        assert_eq!(texts(sane_words(words("telles que la higg higgig higbill hig"))), "telles que la");
+        assert_eq!(texts(sane_words(words("de la dictée ээ alfig"))), "de la dictée");
+        assert_eq!(texts(sane_words(words("ok ok ok ok ok là"))), "ok ok là");
+        assert_eq!(texts(sane_words(words("les tests testés"))), "les tests testés");
+    }
+
+    #[test]
+    fn english_in_french_dictation_found() {
+        let words = |t: &str| t.split(' ').map(|x| w(x, 0.0, 0.1)).collect::<Vec<_>>();
+        assert!(wrong_language(&words("l'utilisation of the system métrique"), "fr"));
+        assert!(!wrong_language(&words("ça devrait être du real time"), "fr"));
+        assert!(!wrong_language(&words("l'utilisation of the system"), "de"));
+        assert!(wrong_language(&words("the cat est dans le jardin"), "en"));
+    }
+
+    #[test]
+    fn whisper_segments_shared_out_by_length() {
+        let v = segment_words(" Bonjour à tous", 1.0, 3.0);
+        assert_eq!(v.len(), 3);
+        assert!((v[0].start - 1.0).abs() < 1e-4 && (v[2].end - 3.0).abs() < 1e-4);
+        assert!(v[0].end <= v[1].start + 1e-4);
     }
 
     #[test]
@@ -1108,9 +1529,7 @@ mod tests {
         }
         let spoken = t0.elapsed().as_secs_f32();
         stop.store(true, Ordering::Relaxed);
-        rt.block_on(live).unwrap();
-        let rest: Vec<f32> = samples.lock().unwrap()[*committed.lock().unwrap()..].to_vec();
-        let last = transcribe_blocking(&engine, &rest, &d).unwrap();
+        let last = rt.block_on(live).unwrap().unwrap_or_default();
         let done = t0.elapsed().as_secs_f32();
         for (t, e, text) in events.lock().unwrap().iter() {
             eprintln!("{t:5.1}s {e:<20} {text}");
@@ -1120,6 +1539,54 @@ mod tests {
         assert!(ev.iter().any(|(_, e, t)| *e == "voice-local-final" && t.to_lowercase().contains("bonjour")), "the first phrase is final at the pause");
         assert!(ev.iter().any(|(_, e, t)| *e == "voice-local-partial" && !t.is_empty()), "partial text while speaking");
         assert!(last.to_lowercase().contains("bonjour"));
+    }
+
+    /// A recording replayed as the microphone, in real time, at its own rate
+    /// (`CORTX_VOICE_LIVE_WAV`: 16-bit mono PCM): what live text shows, step
+    /// by step, as the composer would write it.
+    #[test]
+    #[ignore]
+    fn live_replay() {
+        let base = std::path::PathBuf::from(std::env::var("CORTX_VOICE_TEST_MODELS").expect("CORTX_VOICE_TEST_MODELS"));
+        let wav = std::fs::read(std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV")).unwrap();
+        let rate = u32::from_le_bytes(wav[24..28].try_into().unwrap());
+        let audio: Vec<f32> = wav[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0).collect();
+        let catalog = cortx_core::voice::parse_catalog(cortx_core::voice::BUILTIN_CATALOG).unwrap();
+        // CORTX_VOICE_TEST_MODEL=whisper-base: Whisper instead.
+        let id = std::env::var("CORTX_VOICE_TEST_MODEL").unwrap_or_else(|_| "parakeet-v3".into());
+        let model = catalog.models.iter().find(|m| m.id == id).unwrap().clone();
+        let dir = if id.starts_with("whisper") { "whisper" } else { "parakeet" };
+        let req = LoadRequest { model, model_dir: base.join(dir), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into() };
+        let (model, device) = load_model(&req).unwrap();
+        let engine = Arc::new(Mutex::new(Some(Loaded { id, processor: "cpu".into(), device, ram_mb: None, model })));
+        let samples = Arc::new(Mutex::new(Vec::new()));
+        let committed = Arc::new(Mutex::new(0usize));
+        let stop = Arc::new(AtomicBool::new(false));
+        let t0 = Instant::now();
+        let shown = Arc::new(Mutex::new((String::new(), String::new())));
+        let sh = shown.clone();
+        let emit = move |e: &'static str, text: String| {
+            let mut s = sh.lock().unwrap();
+            if e == "voice-local-final" {
+                s.0 = format!("{} {}", s.0, text).trim().to_string();
+            } else {
+                s.1 = text;
+            }
+            eprintln!("{:5.1}s {:<8} {}  ‹{}›", t0.elapsed().as_secs_f32(), if e == "voice-local-final" { "FINAL" } else { "partial" }, s.0, s.1);
+        };
+        let d = DictationSettings { language: "fr".into(), vocabulary: vec![], replacements: vec![] };
+        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), rate, committed.clone(), stop.clone(), Arc::new(Mutex::new(None)), d.clone()));
+        for chunk in audio.chunks(rate as usize / 100) {
+            samples.lock().unwrap().extend_from_slice(chunk);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        stop.store(true, Ordering::Relaxed);
+        let last = rt.block_on(live).unwrap().unwrap_or_default();
+        let s = shown.lock().unwrap();
+        eprintln!("{:5.1}s END: {} {}", t0.elapsed().as_secs_f32(), s.0, last);
+        let whole = transcribe_blocking(&engine, &to_16k(&audio, rate), &d).unwrap();
+        eprintln!("ONE PASS: {whole}");
     }
 
     /// End to end, over the network (`cargo test --lib voice_local -- --ignored`):

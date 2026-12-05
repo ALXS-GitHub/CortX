@@ -121,6 +121,9 @@ function isShellLine(text: string): boolean {
  */
 const lastCaret = new Map<string, number>();
 
+/** Keys that move the caret: one of them while dictating moves where it writes. */
+const CARET_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
+
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
   { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
   ref,
@@ -606,8 +609,6 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     stale: string;
   }
   const spoken = useRef<Spoken>({ region: { start: 0, length: 0 }, done: '', caret: 0, heard: '', stale: '' });
-  /** When the dictation last wrote: the caret moves the browser makes then are not yours. */
-  const spokenWroteAt = useRef(0);
   /** You edited or moved the caret while it listens: go on from your caret, with nothing of before. */
   const rebaseDictation = (caret: number) => {
     const cur = spoken.current;
@@ -640,13 +641,17 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     },
     []
   );
+  const movedWhileDictating = (field: HTMLTextAreaElement) => {
+    if (dictation.current && field.selectionStart === field.selectionEnd && field.selectionStart !== spoken.current.caret) {
+      rebaseDictation(field.selectionStart);
+    }
+  };
   const writeSpoken = (words: string) => {
     const field = fieldRef.current;
     if (!field) return;
     const placed = placeSpoken(field.value, spoken.current.region, words);
     spoken.current.region = placed.region;
     spoken.current.caret = placed.caret;
-    spokenWroteAt.current = performance.now();
     // An edit the browser records: Ctrl+Z takes dictated words back too.
     editField(placed.text, placed.caret);
   };
@@ -876,16 +881,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               const snapped = snapCaret(spans, field.selectionStart);
               if (snapped !== field.selectionStart) field.setSelectionRange(snapped, snapped);
             }
-            // The caret moved by you while dictating: the next words go there.
-            if (
-              dictation.current &&
-              performance.now() - spokenWroteAt.current > 150 &&
-              field.selectionStart === field.selectionEnd &&
-              field.selectionStart !== spoken.current.caret
-            ) {
-              rebaseDictation(field.selectionStart);
-            }
             trackMention(field);
+          }}
+          // The caret moved by you while dictating (a click, an arrow key —
+          // not the dictation's own writes): the next words go there.
+          onMouseUp={(e) => movedWhileDictating(e.currentTarget)}
+          onKeyUp={(e) => {
+            if (CARET_KEYS.has(e.key)) movedWhileDictating(e.currentTarget);
           }}
           onScroll={(e) => {
             if (backdropRef.current) backdropRef.current.scrollTop = e.currentTarget.scrollTop;
