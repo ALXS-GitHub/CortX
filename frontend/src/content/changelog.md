@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Voice, **Local** dictation with an offline model (Parakeet, Whisper) and **Live text**: the text left when the microphone stops is now what live text wrote, word by word, with only the end written out by a last pass — not one pass over the whole dictation, which on a long one could drift into English and drop the end. With **Live text** off, a long dictation is written out in passes of 20 seconds at most, cut in its pauses.
+
 ## 1.0.16 — 2026-12-05
 
 ### New

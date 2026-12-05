@@ -639,9 +639,12 @@ struct Recorder {
     /// `samples`): turning the microphone off writes it all out again, from
     /// there, in one pass; moving the caret starts a new one (`voice_local_mark`).
     segment: usize,
+    /// Set by `voice_local_mark`: live text starts its text over from there.
+    marked: Arc<AtomicBool>,
     live_stop: Arc<AtomicBool>,
-    /// Live text's task: with a realtime model, the text once the microphone
-    /// is off (`None`: an offline model, written out by the stop).
+    /// Live text's task: the text once the microphone is off — a realtime
+    /// model's, or what live text wrote word by word (`None`: live text off,
+    /// written out by the stop).
     live: Option<tauri::async_runtime::JoinHandle<Option<String>>>,
 }
 
@@ -727,6 +730,7 @@ fn start_recorder(app: AppHandle) -> Result<Recorder, String> {
         thread,
         committed: Arc::new(Mutex::new(0)),
         segment: 0,
+        marked: Arc::new(AtomicBool::new(false)),
         live_stop: Arc::new(AtomicBool::new(false)),
         live: None,
     })
@@ -1042,6 +1046,25 @@ pub(crate) fn wrong_language(words: &[Word], language: &str) -> bool {
     words.iter().filter(|w| other.contains(&norm(&w.text).as_str())).count() >= 2
 }
 
+/// The longest stretch written out in one pass: past it, a model does worse
+/// (Parakeet drifts into another language and drops the end).
+const MAX_PASS_S: f32 = 20.0;
+
+/// A whole recording written out in passes of `MAX_PASS_S` at most, cut
+/// where it is quietest between 12 s and 20 s into each.
+fn transcribe_long(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &DictationSettings) -> Result<String, String> {
+    let levels = frame_levels(audio16);
+    let total = audio16.len() as f32 / 16_000.0;
+    let (mut start, mut parts) = (0.0f32, Vec::new());
+    while total - start > MAX_PASS_S {
+        let cut = quietest(&levels, start + 12.0, start + MAX_PASS_S).max(start + 1.0);
+        parts.push(transcribe_blocking(engine, &audio16[(start * 16_000.0) as usize..(cut * 16_000.0) as usize], d)?);
+        start = cut;
+    }
+    parts.push(transcribe_blocking(engine, &audio16[((start * 16_000.0) as usize).min(audio16.len())..], d)?);
+    Ok(tidy(&parts.join(" ")))
+}
+
 /// How long the end of what was heard is left alone: a word there may still be being said.
 const EDGE_S: f32 = 0.5;
 /// A pause this long after the last word: everything heard is written.
@@ -1220,21 +1243,26 @@ async fn live_transcription(
     rate: u32,
     committed: Arc<Mutex<usize>>,
     stop: Arc<AtomicBool>,
+    marked: Arc<AtomicBool>,
     last_used: Arc<Mutex<Option<Instant>>>,
     d: DictationSettings,
-) {
+) -> Option<String> {
     let mut live = Live::default();
     let mut shown = String::new();
+    // What was written for good since the dictation started (or the caret moved).
+    let mut written_all: Vec<String> = Vec::new();
     let mut floor: Option<f32> = None;
     // A pass that left words out is run again at once, from the cut itself.
     let mut retry = false;
     loop {
-        if !retry {
+        if !retry && !stop.load(Ordering::Relaxed) {
             tokio::time::sleep(LIVE_EVERY).await;
         }
-        if stop.load(Ordering::Relaxed) {
-            break;
+        if marked.swap(false, Ordering::Relaxed) {
+            written_all.clear();
         }
+        // The microphone off: one last pass writes out the rest.
+        let done = stop.load(Ordering::Relaxed);
         let start = *committed.lock().unwrap();
         let from = if retry { start } else { quiet_start(&samples.lock().unwrap(), start, rate) };
         retry = false;
@@ -1251,6 +1279,10 @@ async fn live_transcription(
         let new_from = (offset * 50.0) as usize;
         let speech = levels.get(new_from..).is_some_and(|l| l.iter().any(|&x| x > threshold));
         if !speech || len - offset < 0.3 {
+            if done {
+                // Nothing more said: what was shown as being heard, if anything, is the end.
+                break;
+            }
             // Nothing said since: let the quiet go, keeping half a second.
             if len - offset > 3.0 {
                 *committed.lock().unwrap() = from + ((len - 0.5) * rate as f32) as usize;
@@ -1260,6 +1292,7 @@ async fn live_transcription(
         let (eng, d2) = (engine.clone(), d.clone());
         let (words, timed) = match tauri::async_runtime::spawn_blocking(move || transcribe_words(&eng, &audio, &d2)).await {
             Ok(Ok(words)) => words,
+            _ if done => break,
             _ => continue,
         };
         *last_used.lock().unwrap() = Some(Instant::now());
@@ -1270,9 +1303,19 @@ async fn live_transcription(
         // Whisper's words are not timed one by one, and it finds silence itself.
         let words: Vec<Word> = words.into_iter().filter(|w| !timed || heard(&levels, threshold, w.start, w.end)).collect();
         if wrong_language(&words, &d.language) {
+            if done {
+                break;
+            }
             continue;
         }
-        let step = live.step(words, &levels, if timed { threshold } else { f32::MAX }, offset, len, false);
+        let step = live.step(words, &levels, if timed { threshold } else { f32::MAX }, offset, len, done);
+        if done {
+            shown.clear();
+            if let Some(text) = step.written.map(|t| apply_replacements(&t, &d.replacements)) {
+                written_all.push(text);
+            }
+            break;
+        }
         if step.skipped {
             if std::env::var_os("CORTX_VOICE_DEBUG").is_some() {
                 eprintln!("   skipped (retry: {})", offset > 0.0);
@@ -1284,6 +1327,7 @@ async fn live_transcription(
             *committed.lock().unwrap() = from + (cut * rate as f32) as usize;
         }
         if let Some(text) = step.written.map(|t| apply_replacements(&t, &d.replacements)) {
+            written_all.push(text.clone());
             emit("voice-local-final", text);
         }
         let heard_now = apply_replacements(&step.heard, &d.replacements);
@@ -1292,9 +1336,13 @@ async fn live_transcription(
             emit("voice-local-partial", heard_now);
         }
     }
+    // A last pass that could not be used (another language, an error): the
+    // words being heard are the end, as they showed.
     if !shown.is_empty() {
-        emit("voice-local-partial", String::new());
+        written_all.push(std::mem::take(&mut shown));
     }
+    emit("voice-local-partial", String::new());
+    Some(tidy(&written_all.join(" ")))
 }
 
 #[derive(Serialize, Clone)]
@@ -1430,7 +1478,7 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
         return Ok(());
     }
     let mut rec = start_recorder(app.clone())?;
-    let (samples, rate, committed, stop) = (rec.samples.clone(), rec.rate, rec.committed.clone(), rec.live_stop.clone());
+    let (samples, rate, committed, stop, marked) = (rec.samples.clone(), rec.rate, rec.committed.clone(), rec.live_stop.clone(), rec.marked.clone());
     let (engine, last_used) = (voice_state.engine.clone(), voice_state.last_used.clone());
     let app2 = app.clone();
     rec.live = Some(tauri::async_runtime::spawn(async move {
@@ -1449,8 +1497,7 @@ pub fn voice_local_start(app: AppHandle, state: State<'_, AppState>, voice_state
         if realtime {
             return realtime_transcription(emit, engine, samples, rate, stop, last_used, d).await;
         }
-        live_transcription(emit, engine, samples, rate, committed, stop, last_used, d).await;
-        None
+        live_transcription(emit, engine, samples, rate, committed, stop, marked, last_used, d).await
     }));
     *recorder = Some(rec);
     Ok(())
@@ -1466,7 +1513,10 @@ pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_
     let _ = recorder.stop.send(());
     let _ = recorder.thread.join();
     recorder.live_stop.store(true, Ordering::Relaxed);
-    // A realtime model's text is the text: it wrote it as it heard it.
+    // Live text's is the text: a realtime model wrote it as it heard it; an
+    // offline one, word by word once two passes agreed, the end by a last pass.
+    // (One pass over a long dictation does worse: Parakeet drifts into
+    // English, and drops the end.)
     if let Some(live) = recorder.live.take() {
         if let Ok(Some(text)) = live.await {
             *voice_state.last_used.lock().unwrap() = Some(Instant::now());
@@ -1480,7 +1530,7 @@ pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_
     ensure_loaded(&app, &voice_state, req).await?;
     let d = dictation_settings(&settings);
     let engine = voice_state.engine.clone();
-    let text = tauri::async_runtime::spawn_blocking(move || transcribe_blocking(&engine, &to_16k(&all, rate), &d))
+    let text = tauri::async_runtime::spawn_blocking(move || transcribe_long(&engine, &to_16k(&all, rate), &d))
         .await
         .map_err(|e| e.to_string())??;
     *voice_state.last_used.lock().unwrap() = Some(Instant::now());
@@ -1493,6 +1543,7 @@ pub async fn voice_local_stop(app: AppHandle, state: State<'_, AppState>, voice_
 pub fn voice_local_mark(voice_state: State<'_, VoiceLocal>) {
     if let Some(recorder) = voice_state.recorder.lock().unwrap().as_mut() {
         recorder.segment = recorder.samples.lock().unwrap().len();
+        recorder.marked.store(true, Ordering::Relaxed);
     }
 }
 
@@ -1687,7 +1738,7 @@ mod tests {
         let emit = move |e: &'static str, text: String| ev.lock().unwrap().push((t0.elapsed().as_secs_f32(), e, text));
         let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), 16_000, committed.clone(), stop.clone(), Arc::new(Mutex::new(None)), d.clone()));
+        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), 16_000, committed.clone(), stop.clone(), Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)), d.clone()));
         // The microphone: 100 ms at a time, in real time.
         for chunk in audio.chunks(1_600) {
             samples.lock().unwrap().extend_from_slice(chunk);
@@ -1695,9 +1746,7 @@ mod tests {
         }
         let spoken = t0.elapsed().as_secs_f32();
         stop.store(true, Ordering::Relaxed);
-        rt.block_on(live).unwrap();
-        let rest: Vec<f32> = samples.lock().unwrap()[*committed.lock().unwrap()..].to_vec();
-        let last = transcribe_blocking(&engine, &rest, &d).unwrap();
+        let last = rt.block_on(live).unwrap().unwrap_or_default();
         let done = t0.elapsed().as_secs_f32();
         for (t, e, text) in events.lock().unwrap().iter() {
             eprintln!("{t:5.1}s {e:<20} {text}");
@@ -1744,15 +1793,14 @@ mod tests {
         };
         let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
         let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
-        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), rate, committed.clone(), stop.clone(), Arc::new(Mutex::new(None)), d.clone()));
+        let live = rt.spawn(live_transcription(emit, engine.clone(), samples.clone(), rate, committed.clone(), stop.clone(), Arc::new(AtomicBool::new(false)), Arc::new(Mutex::new(None)), d.clone()));
         for chunk in audio.chunks(rate as usize / 100) {
             samples.lock().unwrap().extend_from_slice(chunk);
             std::thread::sleep(Duration::from_millis(10));
         }
         stop.store(true, Ordering::Relaxed);
-        rt.block_on(live).unwrap();
-        let s = shown.lock().unwrap();
-        eprintln!("{:5.1}s LIVE: {} ‹{}›", t0.elapsed().as_secs_f32(), s.0, s.1);
+        let end = rt.block_on(live).unwrap().unwrap_or_default();
+        eprintln!("{:5.1}s END: {end}", t0.elapsed().as_secs_f32());
         let whole = transcribe_blocking(&engine, &to_16k(&audio, rate), &d).unwrap();
         eprintln!("ONE PASS: {whole}");
     }

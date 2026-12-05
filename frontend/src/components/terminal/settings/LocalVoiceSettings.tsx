@@ -374,7 +374,7 @@ export function LocalVoiceSettings() {
         k="voiceLocalLive"
         id="voice-local-live"
         label="Live text"
-        hint="Show what you say as you speak, dimmed at the caret: a preview. When you turn the microphone off, all of it is written out again in one pass — the most accurate — in its place. Off, no preview: the text comes when you stop. The preview has the model work while you speak: easy for Parakeet; Whisper wants a GPU for it. Always on with a Realtime model, whose text is written as it comes."
+        hint="Show what you say as you speak, dimmed at the caret: a preview. Words are written once the model has heard them twice the same way; when you turn the microphone off, the last ones too, and the text is final in place of the preview. Off, no preview: the text comes when you stop, written out in passes of 20 seconds at most. The preview has the model work while you speak: easy for Parakeet; Whisper wants a GPU for it. Always on with a Realtime model, whose text is written as it comes."
         checked={selectedRealtime || terminal?.voiceLocalLive !== false}
         disabled={selectedRealtime}
         onChange={(v) => patch({ voiceLocalLive: v ? undefined : false })}
