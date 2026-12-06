@@ -279,6 +279,12 @@ export class BlockView {
 
   // -- DOM ------------------------------------------------------------------
   private active = false;
+  /**
+   * A mouse selection is under way: xterm may scroll its viewport (a drag
+   * past the edge of the live card goes up into its output) — the bottom is
+   * put back when it ends.
+   */
+  private selecting = false;
   private scroller: HTMLElement | null = null;
   private list: HTMLElement | null = null;
   private live: SegEl | null = null;
@@ -398,7 +404,7 @@ export class BlockView {
     // back at the bottom, where the live rows are.
     this.disposables.push(
       term.onScroll(() => {
-        if (!this.active) return;
+        if (!this.active || this.selecting) return;
         const buf = term.buffer.active;
         if (buf.type === 'normal' && buf.viewportY !== buf.baseY) term.scrollToBottom();
       })
@@ -488,6 +494,13 @@ export class BlockView {
   scrollToBottom() {
     this.stuck = true;
     this.schedule();
+  }
+
+  /** A mouse selection starts or ends (`terminalSessions`): see `selecting`. */
+  setSelecting(on: boolean) {
+    if (this.selecting === on) return;
+    this.selecting = on;
+    if (!on) this.schedule();
   }
 
   /** Ctrl+Shift+C with no xterm selection: the page selection, else the selected blocks. */
@@ -1965,8 +1978,9 @@ export class BlockView {
       this.container.classList.toggle('cortx-bv-alt', alt);
       this.epoch++;
     }
-    // The list scrolls, xterm's viewport stays at the bottom.
-    if (buf.type === 'normal' && buf.viewportY !== buf.baseY) this.term.scrollToBottom();
+    // The list scrolls, xterm's viewport stays at the bottom (but for a
+    // selection being dragged, which scrolls it).
+    if (!this.selecting && buf.type === 'normal' && buf.viewportY !== buf.baseY) this.term.scrollToBottom();
     const el = this.term.element;
     if (el) {
       el.style.width = `${this.term.cols * this.cellW}px`;

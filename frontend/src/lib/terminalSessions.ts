@@ -104,6 +104,13 @@ export interface TerminalSession {
   pending: QueuedPart[];
   /** A part of `pending` is being awaited; nothing else may be written. */
   draining: boolean;
+  /**
+   * A mouse selection is being made: output waits in `pending` until it
+   * ends. A program redrawing meanwhile (Claude Code rewrites its whole
+   * screen, scrollback included, as it works) moved the lines under the
+   * selection — it stopped short, and showed the wrong text.
+   */
+  holdOutput: boolean;
   /** Size last accepted by the backend PTY, so a lost resize can be retried. */
   sentSize: { cols: number; rows: number } | null;
   /** A PTY resize waiting for the layout to settle (see `pushTerminalSize`). */
@@ -1357,6 +1364,7 @@ function createSession(id: string): TerminalSession {
     }),
     pending: [],
     draining: false,
+    holdOutput: false,
     sentSize: null,
     resizeTimer: null,
     osc52: null,
@@ -1572,15 +1580,38 @@ function createSession(id: string): TerminalSession {
   session.disposables.push(term.onSelectionChange(() => {
     if (mouseSelecting) selectionMoved = true;
   }));
+  // While the button is down for a selection, the output waits and the live
+  // block may scroll (see `holdOutput`, `BlockView.setSelecting`) — not when
+  // the click goes to a program that reads the mouse (vim, htop…), unless
+  // Shift makes it a selection. At most 30 s, and released at the latest
+  // when a few MB are waiting.
+  let holdTimer: number | null = null;
+  const releaseOutput = () => {
+    if (holdTimer !== null) window.clearTimeout(holdTimer);
+    holdTimer = null;
+    session.blockView?.setSelecting(false);
+    if (!session.holdOutput) return;
+    session.holdOutput = false;
+    drainPending(session);
+  };
   container.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     mouseSelecting = true;
     selectionMoved = false;
     pressedAt = { x: e.clientX, y: e.clientY };
+    const toProgram = term.modes.mouseTrackingMode !== 'none' && !e.shiftKey && !!term.element?.contains(e.target as Node);
+    if (toProgram) return;
+    session.holdOutput = true;
+    session.blockView?.setSelecting(true);
+    if (holdTimer !== null) window.clearTimeout(holdTimer);
+    holdTimer = window.setTimeout(releaseOutput, 30_000);
   });
+  session.disposables.push({ dispose: () => holdTimer !== null && window.clearTimeout(holdTimer) });
   // On `document`: a drag very often ends with the pointer outside the pane.
   const onMouseUp = (e: MouseEvent) => {
     if (e.button !== 0 || !mouseSelecting) return;
+    // After xterm settled the selection (its own listener for this mouseup).
+    window.setTimeout(releaseOutput, 0);
     if (!copyOnSelectEnabled()) {
       mouseSelecting = false;
       return;
@@ -1727,11 +1758,20 @@ function writeFromPty(session: TerminalSession, bytes: Uint8Array, done?: () => 
   }
   if (!parts.length) return;
   session.pending.push(...parts);
+  // Held for a selection: not past a few MB (a program printing a flood).
+  if (session.holdOutput) {
+    let held = 0;
+    for (const p of session.pending) held += p.bytes?.length ?? 0;
+    if (held > HOLD_MAX_BYTES) session.holdOutput = false;
+  }
   drainPending(session);
 }
 
+/** The most output a mouse selection holds back (`holdOutput`). */
+const HOLD_MAX_BYTES = 4 * 1024 * 1024;
+
 function drainPending(session: TerminalSession) {
-  if (session.draining) return;
+  if (session.draining || session.holdOutput) return;
   while (session.pending.length) {
     const part = session.pending[0];
     if (part.promise) {
