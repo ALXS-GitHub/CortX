@@ -13,7 +13,7 @@ import { imagePathsIn } from './imagePaths';
  */
 
 /** A row of thumbnails; a click opens the viewer on that image. */
-export function Thumbnails({ images, className }: { images: ViewerImage[]; className?: string }) {
+export function Thumbnails({ images, className, badges }: { images: ViewerImage[]; className?: string; badges?: (string | undefined)[] }) {
   const open = useLightbox((s) => s.open);
   if (images.length === 0) return null;
   return (
@@ -27,6 +27,11 @@ export function Thumbnails({ images, className }: { images: ViewerImage[]; class
           title={img.alt || 'Open the image'}
         >
           <img src={img.src} alt={img.alt ?? ''} className="block max-h-40 max-w-[16rem] object-contain" loading="lazy" draggable={false} />
+          {badges?.[i] && (
+            <span className="absolute top-1.5 left-1.5 rounded-xs bg-popover/90 px-1 font-mono text-[10px] text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-text)_45%,transparent)]">
+              {badges[i]}
+            </span>
+          )}
           <span className="absolute right-1.5 bottom-1.5 grid size-6 place-items-center rounded-sm bg-popover text-foreground opacity-0 transition-opacity group-hover/thumb:opacity-100">
             <Maximize className="size-3.5" />
           </span>
@@ -109,6 +114,39 @@ export function MarkerPreview({ attachment, rect }: { attachment: { path: string
       <img src={url} alt="" className="block max-h-56 max-w-72 rounded-[3px] object-contain" />
     </div>,
     document.body
+  );
+}
+
+/**
+ * A pasted image's marker in a sent prompt (`[Image #2]`), where it was
+ * pasted: a pill as in the composer, the picture while the pointer is on it,
+ * the viewer on a click.
+ */
+export function ImageMarkerPill({ label, src, onOpen }: { label: string; src: string; onOpen: () => void }) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onOpen}
+        onMouseEnter={(e) => setRect(e.currentTarget.getBoundingClientRect())}
+        onMouseLeave={() => setRect(null)}
+        className="rounded-xs bg-accent-text/15 px-1 font-mono text-[0.9em] text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-text)_45%,transparent)] transition-colors hover:bg-accent-text/25"
+        title="Open the image"
+      >
+        {label}
+      </button>
+      {rect &&
+        createPortal(
+          <div
+            className="pointer-events-none fixed z-[150] -translate-y-full rounded-md border border-border bg-popover p-1 shadow-pop"
+            style={{ left: rect.left, top: rect.top - 6 }}
+          >
+            <img src={src} alt="" className="block max-h-56 max-w-72 rounded-[3px] object-contain" />
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 

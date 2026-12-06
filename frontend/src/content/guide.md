@@ -651,7 +651,7 @@ After a turn, Claude Code may guess what you will ask next: it shows greyed in t
 
 ### Pasted images
 
-Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). It shows in the text as a pill, **Image #1**, which goes as one piece (`Backspace` erases it whole, the arrows step over it); erasing it drops the image. Hover the pill to see the picture larger, click it to open it in the viewer. Images you drop or pick with the paperclip go after your text.
+Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). It shows in the text as a pill, **Image #1**, which goes as one piece (`Backspace` erases it whole, the arrows step over it); erasing it drops the image. Hover the pill to see the picture larger, click it to open it in the viewer. Images you drop or pick with the paperclip go after your text. Once sent, your message shows the pill where the image was, the same way (hover, click), and the thumbnails above it carry their numbers; images dropped or picked are thumbnails only.
 
 ### Long tables and code
 
@@ -659,7 +659,7 @@ A table taller than about 300 px, or a code block taller than 400 px, scrolls in
 
 ### Ctrl+C twice: back to the terminal
 
-As in Claude Code's terminal, **`Ctrl+C`** stops the turn under way (or clears the composer when Claude is idle), and a second **`Ctrl+C`** within a second quits: the GUI agent stops and the pane shows its shell again (the session stays in the history, to resume later). With text selected, `Ctrl+C` copies it instead.
+As in Claude Code's terminal, **`Ctrl+C`** stops the turn under way (or clears the composer when Claude is idle), and a second **`Ctrl+C`** within a second quits: the GUI agent stops and the pane shows its shell again (the session stays in the history, to resume later). With text selected, `Ctrl+C` copies it instead. It works from anywhere in the view — the composer, or after a click in the conversation.
 
 ### The status bar
 

@@ -43,11 +43,11 @@ import {
   type Turn,
 } from './conversationModel';
 import { diffLines, toolPreview } from './pendingTool';
-import { MarkdownImage, PathImages, Thumbnails } from './AgentImages';
+import { ImageMarkerPill, MarkdownImage, PathImages, Thumbnails } from './AgentImages';
 import { DictatedText } from './DictatedText';
 import { untagDictated } from './dictationText';
 import { codeHighlighter } from './codeHighlighter';
-import { AgentCwdContext, dataUrl } from './agentImageStore';
+import { AgentCwdContext, dataUrl, useLightbox } from './agentImageStore';
 import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { resolveLinkPath } from './agentLinkHover';
@@ -260,8 +260,14 @@ function formatTime(iso: string): string {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 }
 
+/** A prompt's text without its pasted images' markers (`[Image #2]`). */
+function withoutMarkers(text: string): string {
+  return text.replace(/ ?\[Image #\d+\]/g, '').trim();
+}
+
 function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
   const actions = useContext(TurnActionsContext);
+  const openViewer = useLightbox((st) => st.open);
   const [editing, setEditing] = useState(false);
   if (turn.command) {
     return (
@@ -281,11 +287,28 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
     );
   }
   if (editing && actions) {
-    return <PromptEditor initial={turn.text} onCancel={() => setEditing(false)} onSend={(text) => actions.edit(turn.id, text)} />;
+    // Without the image markers: an edited prompt goes again as text only.
+    return <PromptEditor initial={withoutMarkers(turn.text)} onCancel={() => setEditing(false)} onSend={(text) => actions.edit(turn.id, text)} />;
   }
+  // Pasted images: a pill where each was pasted, and its number on its thumbnail.
+  const viewer = turn.pictures.map((p, i) => ({ src: dataUrl(p), alt: `Image ${i + 1}` }));
+  const placed = turn.placed ?? {};
+  const markerOf = new Map(Object.entries(placed).map(([n, i]) => [i, Number(n)]));
+  const withPills = (text: string) =>
+    Object.keys(placed).length === 0
+      ? text
+      : text.split(/(\[Image #\d+\])/).map((bit, k) => {
+          const n = /^\[Image #(\d+)\]$/.exec(bit);
+          const at = n ? placed[Number(n[1])] : undefined;
+          return at === undefined ? bit : <ImageMarkerPill key={k} label={`Image #${n![1]}`} src={viewer[at].src} onOpen={() => openViewer(viewer, at)} />;
+        });
   return (
     <div className="group/user flex flex-col items-end gap-1.5">
-      <Thumbnails images={turn.pictures.map((p, i) => ({ src: dataUrl(p), alt: `Image ${i + 1}` }))} className="max-w-[85%] justify-end" />
+      <Thumbnails
+        images={viewer}
+        badges={viewer.map((_, i) => (markerOf.has(i) ? `#${markerOf.get(i)}` : undefined))}
+        className="max-w-[85%] justify-end"
+      />
       {(turn.text || turn.images > 0) && (
         <div className="av-bubble agent-leading max-w-[85%] rounded-2xl rounded-br-md bg-secondary px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-foreground">
           {turn.images > 0 && (
@@ -294,12 +317,12 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
               {turn.images === 1 ? 'Image' : `${turn.images} images`}
             </span>
           )}
-          <DictatedText text={turn.text} />
+          <DictatedText text={turn.text} piece={withPills} />
         </div>
       )}
       {turn.text && <PathImages text={turn.text} className="max-w-[85%] justify-end" />}
       {actions ? (
-        <PromptActions turn={turn} text={turn.text} onEdit={turn.text ? () => setEditing(true) : null} />
+        <PromptActions turn={turn} text={withoutMarkers(turn.text)} onEdit={turn.text ? () => setEditing(true) : null} />
       ) : (
         <time className="pr-1 text-[11px] text-faint opacity-0 transition-opacity group-hover/user:opacity-100" dateTime={turn.timestamp}>
           {formatTime(turn.timestamp)}

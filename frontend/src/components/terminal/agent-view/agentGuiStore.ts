@@ -25,7 +25,7 @@ import {
 import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves } from '@/lib/terminalLayout';
-import type { AgentImage, AgentMessage } from '@/types';
+import type { AgentImage, AgentMessage, AgentPart } from '@/types';
 import { rewindPlan, type RewindMode } from './rewind';
 import { setComposerText } from './turnActions';
 import {
@@ -448,11 +448,13 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
   const after: OutgoingContent[] = [];
   const unreadable: string[] = [];
   const shown: AgentImage[] = [];
+  const afterShown: AgentImage[] = [];
   for (const path of input.images) {
     const image = await imageBlock(path);
     if (image) {
       after.push(image.block);
       shown.push(image.shown);
+      afterShown.push(image.shown);
     } else unreadable.push(path);
   }
   // Files (and images that could not be read here) as paths: the agent reads them.
@@ -462,6 +464,9 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
   // The text, cut at each pasted image's marker: text up to it (marker
   // included, for Claude to refer to), the image, and on.
   const content: OutgoingContent[] = [];
+  // The same, as the conversation shows it at once: each image after its
+  // marker, so the bubble can show it in its place.
+  const echo: AgentPart[] = [];
   let last = 0;
   for (const m of body.matchAll(MARKER_RE)) {
     const path = input.placed?.[Number(m[1])];
@@ -469,16 +474,24 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
     const end = m.index + m[0].length;
     const image = await imageBlock(path);
     const text = body.slice(last, end) + (image ? '' : ` (${/\s/.test(path) ? `"${path}"` : path})`);
-    if (text.trim()) content.push({ type: 'text', text });
+    if (text.trim()) {
+      content.push({ type: 'text', text });
+      echo.push({ type: 'text', text });
+    }
     if (image) {
       content.push(image.block);
       shown.push(image.shown);
+      echo.push({ type: 'image', ...image.shown });
     }
     last = end;
   }
   const rest = body.slice(last);
-  if (rest.trim()) content.push({ type: 'text', text: rest });
+  if (rest.trim()) {
+    content.push({ type: 'text', text: rest });
+    echo.push({ type: 'text', text: rest });
+  }
   content.push(...after);
+  for (const p of afterShown) echo.push({ type: 'image', ...p });
   if (content.length === 0) return false;
 
   const store = useAgentGuiStore.getState();
@@ -492,7 +505,7 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
     ...p,
     state: queued
       ? withQueuedPrompt(p.state, { uuid, text: shownText, images: shown, content })
-      : withUserPrompt(p.state, shownText, shown, Date.now(), uuid),
+      : withUserPrompt(p.state, shownText, shown, Date.now(), uuid, echo),
     turnStartedAt: p.turnStartedAt ?? Date.now(),
   }));
   try {

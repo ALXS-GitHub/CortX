@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Agent view: a pasted image shows where you pasted it in your message — its marker stays in place as a pill (the picture on hover, the viewer on a click), and its thumbnail above carries its number. Claude always got it there; only the bubble did not show it.
+- Agent view: Ctrl+C twice closes the GUI from anywhere in the view, not only from the composer (after a click in the conversation, say); with text selected, Ctrl+C copies.
+
 ## 1.0.19 — 2026-12-06
 
 ### New

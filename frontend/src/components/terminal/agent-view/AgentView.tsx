@@ -502,8 +502,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     const timer = window.setTimeout(() => setExitArmedAt(null), CTRL_C_WINDOW_MS);
     return () => window.clearTimeout(timer);
   }, [exitArmedAt]);
-  const onCtrlC = (e: React.KeyboardEvent) => {
-    if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return;
+  const onCtrlC = (e: React.KeyboardEvent | KeyboardEvent) => {
+    if (e.defaultPrevented || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return;
     const field = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement ? e.target : null;
     const selected = field ? field.selectionStart !== field.selectionEnd : !!window.getSelection()?.toString();
     if (selected) return; // copy
@@ -518,6 +518,25 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     else if (field && field.value) setComposerText(terminalId, '');
     setExitArmedAt(Date.now());
   };
+
+  // Outside the composer too: after a click in the conversation the focus
+  // is on nothing (the page), and the keys do not go through the view — the
+  // active pane takes them then. Not from another field, a dialog or a menu.
+  const onCtrlCRef = useRef(onCtrlC);
+  useEffect(() => {
+    onCtrlCRef.current = onCtrlC;
+  });
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && el !== document.body) return; // in the view: its own handler; elsewhere: not ours
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return;
+      onCtrlCRef.current(e);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
 
   const mode = MODES.find((m) => m.value === (state?.permissionMode ?? 'default')) ?? MODES[0];
   const empty = messages.length === 0 && pane?.historyState !== 'loading';

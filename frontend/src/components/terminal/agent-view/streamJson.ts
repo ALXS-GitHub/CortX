@@ -1129,11 +1129,15 @@ export function withUserPrompt(
   text: string,
   images: AgentImage[],
   now: number = Date.now(),
-  uuid?: string
+  uuid?: string,
+  /** The message's parts in their order (each pasted image after its marker), when known. */
+  ordered?: AgentPart[]
 ): GuiAgentState {
-  const parts: AgentPart[] = [];
-  if (text.trim()) parts.push({ type: 'text', text });
-  for (const image of images) parts.push({ type: 'image', ...image });
+  const parts: AgentPart[] = ordered?.length ? [...ordered] : [];
+  if (!ordered?.length) {
+    if (text.trim()) parts.push({ type: 'text', text });
+    for (const image of images) parts.push({ type: 'image', ...image });
+  }
   const message: AgentMessage = {
     id: `${LOCAL_PROMPT}${uuid ?? `${now}-${state.messages.length}`}`,
     role: 'user',

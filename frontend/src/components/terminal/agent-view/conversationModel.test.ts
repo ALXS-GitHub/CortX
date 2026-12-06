@@ -33,6 +33,19 @@ const text = (t: string) => ({ type: 'text', text: t });
 const call = (toolId: string, name: string, input: unknown) => ({ type: 'tool-call', toolId, name, input });
 const result = (toolId: string, output = 'ok') => ({ type: 'tool-result', toolId, output, isError: false });
 
+test('a pasted image keeps its place in the prompt, tied to its marker', () => {
+  const img = (d: string) => ({ type: 'image', mediaType: 'image/png', data: d });
+  const [turn] = buildTurns([
+    msg('user', [text('look at [Image #2]'), img('A'), text(' and this [Image #5]'), img('B'), text(' here'), img('C')]),
+  ]) as never as { text: string; pictures: unknown[]; placed: Record<number, number> }[];
+  assert.equal(turn.text, 'look at [Image #2] and this [Image #5] here');
+  assert.equal(turn.placed, { 2: 0, 5: 1 });
+  assert.equal(turn.pictures.length, 3);
+  // A marker with no image after it is left out.
+  const [plain] = buildTurns([msg('user', [text('typed [Image #1] by hand')])]) as never as { text: string; placed?: unknown }[];
+  assert.equal([plain.text, plain.placed], ['typed  by hand', undefined]);
+});
+
 test('one answer for everything the agent did until you spoke again', () => {
   const turns = buildTurns([
     msg('user', [text('fix the build')]),

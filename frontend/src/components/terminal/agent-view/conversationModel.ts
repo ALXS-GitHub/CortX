@@ -46,6 +46,11 @@ export type Turn =
       text: string;
       /** Images with their data, drawn as thumbnails. */
       pictures: AgentImage[];
+      /**
+       * Pasted images' places: marker number (`[Image #3]`, kept in `text`)
+       * to its index in `pictures`. A marker with no image is not kept.
+       */
+      placed?: Record<number, number>;
       /** Images known only as "an image" (too big, another provider). */
       images: number;
       command: { name: string; args: string } | null;
@@ -129,13 +134,26 @@ function shellOutputOf(text: string): { stdout: string; stderr: string } | null 
 
 /** What a user message shows, or null when it is bookkeeping. */
 function userTurn(m: AgentMessage): Turn | null {
-  const texts = m.parts.filter((p): p is Extract<AgentPart, { type: 'text' }> => p.type === 'text').map((p) => p.text);
   const images = m.parts.filter((p) => p.type === 'attachment').length;
-  const pictures = m.parts
-    .filter((p): p is Extract<AgentPart, { type: 'image' }> => p.type === 'image')
-    .map((p) => ({ mediaType: p.mediaType, data: p.data }));
+  const pictures: AgentImage[] = [];
+  // An image right after a text ending with its marker (`[Image #2]`) was
+  // pasted there: the marker stays in the text, tied to it, and the text
+  // after the image goes on from it (one piece, cut only to hold the image).
+  const placed: Record<number, number> = {};
   const kept: string[] = [];
-  for (const t of texts) {
+  let joinNext = false;
+  for (const p of m.parts) {
+    if (p.type === 'image') {
+      const marker = /\[Image #(\d+)\]\s*$/.exec(kept[kept.length - 1] ?? '');
+      if (marker && !(Number(marker[1]) in placed)) {
+        placed[Number(marker[1])] = pictures.length;
+        joinNext = true;
+      }
+      pictures.push({ mediaType: p.mediaType, data: p.data });
+      continue;
+    }
+    if (p.type !== 'text') continue;
+    const t = p.text;
     if (HIDDEN_USER_TEXT.test(t) || META_USER_TEXT.test(t) || BASH_OUT_RE.test(t)) continue;
     if (INTERRUPTED_RE.test(t)) return { kind: 'notice', id: m.id, timestamp: m.timestamp, text: 'Interrupted' };
     const cmd = COMMAND_RE.exec(t);
@@ -162,11 +180,19 @@ function userTurn(m: AgentMessage): Turn | null {
         uuid: m.uuid,
       };
     }
-    kept.push(t);
+    if (joinNext && kept.length > 0) kept[kept.length - 1] += t;
+    else kept.push(t);
+    joinNext = false;
   }
-  const text = kept.join('\n').replace(IMAGE_MARKER_RE, '').trim();
+  // Markers with no image (typed by hand, or an image that could not be read) go.
+  const text = kept
+    .join('\n')
+    .replace(IMAGE_MARKER_RE, (mark) => (Number(/\d+/.exec(mark)![0]) in placed ? mark : ''))
+    .trim();
   if (!text && images === 0 && pictures.length === 0) return null;
-  return { kind: 'user', id: m.id, timestamp: m.timestamp, text, pictures, images, command: null, uuid: m.uuid };
+  const turn: Turn = { kind: 'user', id: m.id, timestamp: m.timestamp, text, pictures, images, command: null, uuid: m.uuid };
+  if (Object.keys(placed).length > 0) turn.placed = placed;
+  return turn;
 }
 
 /** Build the turns of a conversation from its messages (chronological). */
