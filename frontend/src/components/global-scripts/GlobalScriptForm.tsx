@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { ComboboxInput } from '@/components/ui/combobox-input';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { FileSearch } from 'lucide-react';
+import { FileSearch, FolderOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import type { GlobalScript, CreateGlobalScriptInput, UpdateGlobalScriptInput } from '@/types';
@@ -39,6 +39,8 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
   const [command, setCommand] = useState('');
   const [scriptPath, setScriptPath] = useState('');
   const [workingDir, setWorkingDir] = useState('');
+  // KEY=value, one a line: what the script gets on top of your environment.
+  const [envText, setEnvText] = useState('');
   const [status, setStatus] = useState('');
   const [color, setColor] = useState(SCRIPT_COLORS[0]);
   const [tags, setTags] = useState<string[]>([]);
@@ -72,11 +74,6 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
           const lastDot = filename.lastIndexOf('.');
           setName(lastDot > 0 ? filename.slice(0, lastDot) : filename);
         }
-        if (!workingDir.trim()) {
-          const normalized = selected.replace(/\\/g, '/');
-          const lastSlash = normalized.lastIndexOf('/');
-          setWorkingDir(lastSlash >= 0 ? normalized.slice(0, lastSlash) : '.');
-        }
       }
     } catch (error) {
       console.error('Failed to open file dialog:', error);
@@ -91,6 +88,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
         setCommand(script.command);
         setScriptPath(script.scriptPath || '');
         setWorkingDir(script.workingDir || '');
+        setEnvText(Object.entries(script.envVars ?? {}).map(([k, v]) => `${k}=${v}`).join('\n'));
         setStatus(script.status || '');
         setColor(script.color || SCRIPT_COLORS[0]);
         setTags([...script.tags]);
@@ -100,6 +98,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
         setCommand('');
         setScriptPath('');
         setWorkingDir('');
+        setEnvText('');
         setStatus('');
         setColor(SCRIPT_COLORS[Math.floor(Math.random() * SCRIPT_COLORS.length)]);
         setTags([]);
@@ -157,14 +156,28 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
       setError('Command is required');
       return;
     }
+    const envVars: Record<string, string> = {};
+    for (const line of envText.split('\n')) {
+      const t = line.trim();
+      if (!t || t.startsWith('#')) continue;
+      const eq = t.indexOf('=');
+      if (eq <= 0) {
+        setError(`Environment: "${t}" is not KEY=value`);
+        return;
+      }
+      envVars[t.slice(0, eq).trim()] = t.slice(eq + 1);
+    }
     setIsSubmitting(true);
     try {
+      // Editing, an emptied field is sent empty: that clears it.
+      const blank = isEditing ? '' : undefined;
       const data: CreateGlobalScriptInput | UpdateGlobalScriptInput = {
         name: name.trim(),
-        description: description.trim() || undefined,
+        description: description.trim() || blank,
         command: command.trim(),
-        scriptPath: scriptPath.trim() || undefined,
-        workingDir: workingDir.trim() || undefined,
+        scriptPath: scriptPath.trim() || blank,
+        workingDir: workingDir.trim() || blank,
+        envVars: isEditing || Object.keys(envVars).length ? envVars : undefined,
         color,
         tags: tags.length > 0 ? tags : undefined,
         // Sent even when empty: an empty status is how the backend is told to clear it.
@@ -246,6 +259,55 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
               </div>
               <p className="text-xs text-muted-foreground">
                 Use <code className="rounded-xs bg-muted px-1 font-mono">{'{{SCRIPT_FILE}}'}</code> in the command to reference this path.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="gs-working-dir">Runs in (optional)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="gs-working-dir"
+                  value={workingDir}
+                  onChange={(e) => setWorkingDir(e.target.value)}
+                  placeholder={scriptPath.trim() ? "The script file's folder" : 'Where it is launched from'}
+                  className="flex-1 font-mono text-[12px]"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  title="Browse"
+                  aria-label="Browse for a folder"
+                  onClick={async () => {
+                    try {
+                      const selected = await openDialog({ directory: true, multiple: false, title: 'The folder it runs in' });
+                      if (selected && typeof selected === 'string') setWorkingDir(selected);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                >
+                  <FolderOpen />
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Its own folder, used by default; each run can still choose another (the active terminal's, a project's…).
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="gs-env">Environment variables</Label>
+              <Textarea
+                id="gs-env"
+                value={envText}
+                onChange={(e) => setEnvText(e.target.value)}
+                placeholder={'DISCORD_TOKEN=…\nLOG_LEVEL=debug'}
+                rows={2}
+                spellCheck={false}
+                className="font-mono text-[12px]"
+              />
+              <p className="text-xs text-muted-foreground">
+                One <code className="rounded-xs bg-muted px-1 font-mono">KEY=value</code> a line, on top of your shell's environment (which the script gets too). Kept in CortX's data, in plain text.
               </p>
             </div>
 

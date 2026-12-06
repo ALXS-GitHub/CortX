@@ -1038,6 +1038,25 @@ export interface ParameterPreset {
   enabled: Record<string, boolean>;
 }
 
+/** Where a global script runs (`cortx_core::run_prep::WorkingDirChoice`). */
+export type WorkingDirChoice = { kind: 'script' } | { kind: 'here' } | { kind: 'path'; path: string };
+
+/** A run's choices, as the app, the TUI and the CLI share them (`run_prep::RunChoices`). */
+export interface RunChoices {
+  values: Record<string, string>;
+  enabled: Record<string, boolean>;
+  extraArgs: string;
+  presetId?: string;
+  workingDir: WorkingDirChoice;
+}
+
+/** What a run would start: the command and its folder. */
+export interface PreparedRun {
+  program: string;
+  args: string[];
+  workingDir: string;
+}
+
 export interface GlobalScript {
   id: string;
   name: string;

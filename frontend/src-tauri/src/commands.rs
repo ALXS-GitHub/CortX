@@ -791,7 +791,8 @@ pub fn run_script(
         emitter,
         script_id,
         working_dir,
-        script.command,
+        // `{{SCRIPT_FILE}}` is the script's file, as from `cortx project run`.
+        cortx_core::command_builder::shell_line_with_file(&script.command, script.script_path.as_deref()),
         cortx_core::process_manager::RuntimeMeta::new(script.name.clone())
             .with_project(project.id.clone(), project.name.clone()),
     )
@@ -1665,17 +1666,19 @@ pub fn update_global_script(
             if let Some(name) = input.name {
                 script.name = name;
             }
-            if input.description.is_some() {
-                script.description = input.description;
+            // An empty text clears the field (the form sends one for a field
+            // you emptied); left out, it stays as it is.
+            if let Some(description) = opt_text_patch(input.description) {
+                script.description = description;
             }
             if let Some(command) = input.command {
                 script.command = command;
             }
-            if input.script_path.is_some() {
-                script.script_path = input.script_path;
+            if let Some(path) = opt_text_patch(input.script_path) {
+                script.script_path = path;
             }
-            if input.working_dir.is_some() {
-                script.working_dir = input.working_dir;
+            if let Some(dir) = opt_text_patch(input.working_dir) {
+                script.working_dir = dir;
             }
             if input.color.is_some() {
                 script.color = input.color;
@@ -1692,8 +1695,9 @@ pub fn update_global_script(
             if input.default_preset_id.is_some() {
                 script.default_preset_id = input.default_preset_id;
             }
-            if input.env_vars.is_some() {
-                script.env_vars = input.env_vars;
+            // An empty set of variables clears them.
+            if let Some(env) = input.env_vars {
+                script.env_vars = if env.is_empty() { None } else { Some(env) };
             }
             if let Some(status) = opt_text_patch(input.status) {
                 script.status = status;

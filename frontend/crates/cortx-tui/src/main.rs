@@ -2902,11 +2902,7 @@ fn cmd_project_run(
         store.unregister(&script.id)?;
     }
 
-    let mut command = if let Some(ref path) = script.script_path {
-        script.command.replace("{{SCRIPT_FILE}}", path)
-    } else {
-        script.command.clone()
-    };
+    let mut command = cortx_core::command_builder::shell_line_with_file(&script.command, script.script_path.as_deref());
     if !extra_args.is_empty() {
         command = format!("{} {}", command, extra_args.join(" "));
     }

@@ -104,6 +104,35 @@ mockIPC(
       // Claude tidying a dictation up (set by a script), a moment later.
       case 'voice_cleanup':
         return new Promise((resolve) => setTimeout(() => resolve((window as any).__demoCleanup ?? args.text), 500));
+      // The Run dialog (`cortx_core::run_prep`), roughly.
+      case 'global_script_run_choices':
+      case 'global_script_default_choices': {
+        const script: any = GLOBAL_SCRIPTS.find((g: any) => g.id === args.scriptId);
+        const values: Record<string, string> = {};
+        const enabled: Record<string, boolean> = {};
+        for (const p of script?.parameters ?? []) {
+          values[p.name] = p.defaultValue ?? (p.paramType === 'bool' ? 'false' : '');
+          enabled[p.name] = p.required || !!p.defaultValue;
+        }
+        return { values, enabled, extraArgs: '', workingDir: { kind: 'script' } };
+      }
+      case 'preview_global_script_run': {
+        const script: any = GLOBAL_SCRIPTS.find((g: any) => g.id === args.scriptId);
+        const c = args.choices;
+        const missing = (script?.parameters ?? []).filter((p: any) => p.required && !String(c.values[p.name] ?? '').trim());
+        if (missing.length) throw `${missing[0].name} is required`;
+        const words = String(script?.command ?? '').replace('{{SCRIPT_FILE}}', script?.scriptPath ?? '').split(/\s+/).filter(Boolean);
+        for (const p of script?.parameters ?? []) {
+          if (!(p.required || c.enabled[p.name])) continue;
+          const v = c.values[p.name];
+          if (p.paramType === 'bool') {
+            if (v === 'true') words.push(p.longFlag || p.shortFlag);
+          } else if (v) words.push(p.longFlag || p.shortFlag, v);
+        }
+        if (c.extraArgs.trim()) words.push(...c.extraArgs.trim().split(/\s+/));
+        const dir = c.workingDir.kind === 'path' ? c.workingDir.path : c.workingDir.kind === 'here' ? args.here ?? '/Users/demo' : script?.workingDir ?? '/Users/demo';
+        return { program: words[0], args: words.slice(1).filter(Boolean), workingDir: dir };
+      }
       case 'voice_cleanup_defaults':
         return { instructions: 'You tidy up dictated text before it is sent as a prompt to a coding agent…', model: 'haiku' };
       case 'list_agent_sessions':

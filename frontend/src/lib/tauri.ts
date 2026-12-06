@@ -3,6 +3,8 @@ import { listen } from '@tauri-apps/api/event';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type {
   AgentMessage,
+  RunChoices,
+  PreparedRun,
   Project,
   Service,
   Script,
@@ -376,6 +378,26 @@ export async function runGlobalScript(
   extraArgs?: string
 ): Promise<number> {
   return invoke('run_global_script', { scriptId, workingDir, parameterValues, extraArgs });
+}
+
+/** What a run of the script starts from: its last run's choices, else its defaults and default preset. */
+export async function globalScriptRunChoices(scriptId: string): Promise<RunChoices> {
+  return invoke('global_script_run_choices', { scriptId });
+}
+
+/** The script's defaults, with a preset over them when one is named. */
+export async function globalScriptDefaultChoices(scriptId: string, preset?: string): Promise<RunChoices> {
+  return invoke('global_script_default_choices', { scriptId, preset: preset ?? null });
+}
+
+/** What the choices would run and where — rejects with what stops them. */
+export async function previewGlobalScriptRun(scriptId: string, choices: RunChoices, here?: string): Promise<PreparedRun> {
+  return invoke('preview_global_script_run', { scriptId, choices, here: here ?? null });
+}
+
+/** Run with these choices, remembered for the script's next run (here, in the TUI and the CLI). */
+export async function runGlobalScriptWith(scriptId: string, choices: RunChoices, here?: string): Promise<number> {
+  return invoke('run_global_script_with', { scriptId, choices, here: here ?? null });
 }
 
 export async function stopGlobalScript(scriptId: string): Promise<void> {

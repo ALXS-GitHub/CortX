@@ -65,6 +65,34 @@ pub fn tokenize_command(command: &str, script_path: Option<&str>) -> Vec<String>
     }
 }
 
+/// A shell command line (`sh -c` / `cmd /C`, as project scripts run) with
+/// `{{SCRIPT_FILE}}` replaced by the script's file — quoted when it holds a
+/// space and the template does not quote it already.
+pub fn shell_line_with_file(command: &str, script_path: Option<&str>) -> String {
+    let Some(path) = script_path.map(str::trim).filter(|p| !p.is_empty()) else {
+        return command.to_string();
+    };
+    const KEY: &str = "{{SCRIPT_FILE}}";
+    let mut out = String::new();
+    let mut rest = command;
+    while let Some(i) = rest.find(KEY) {
+        let before = &rest[..i];
+        let after = &rest[i + KEY.len()..];
+        let quoted = matches!(before.chars().last(), Some('"' | '\''));
+        out.push_str(before);
+        if !quoted && path.contains(char::is_whitespace) {
+            out.push('"');
+            out.push_str(path);
+            out.push('"');
+        } else {
+            out.push_str(path);
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Build `(program, args)` from a GlobalScript, parameter values, and extra arguments.
 ///
 /// Returns `None` if the resolved command is empty.
@@ -513,6 +541,15 @@ pub fn run_path_from(working_dir: &str, base: &str, extra: Option<&str>) -> Stri
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_project_scripts_file_in_its_shell_line() {
+        use super::shell_line_with_file as f;
+        assert_eq!(f("python {{SCRIPT_FILE}} -v", Some("/a/b.py")), "python /a/b.py -v");
+        assert_eq!(f("python {{SCRIPT_FILE}}", Some("/my dir/b.py")), "python \"/my dir/b.py\"");
+        assert_eq!(f("python \"{{SCRIPT_FILE}}\"", Some("/my dir/b.py")), "python \"/my dir/b.py\"");
+        assert_eq!(f("make", None), "make");
+    }
+
     use super::*;
 
     #[test]

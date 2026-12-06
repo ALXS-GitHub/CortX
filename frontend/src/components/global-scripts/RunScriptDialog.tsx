@@ -1,4 +1,11 @@
-import { useState, useEffect } from 'react';
+/**
+ * Run a global script: its parameters, a preset, extra arguments, and where
+ * it runs — the script's own folder, the active terminal's, a project's, or
+ * another one. The choices are prepared by the backend
+ * (`cortx_core::run_prep`), the same way the TUI and `cortx run` do, and
+ * remembered for the script's next run, in all three.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -6,53 +13,34 @@ import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { FolderOpen, Play, WandSparkles } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { AlertTriangle, FolderOpen, Play, RotateCcw } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { toast } from 'sonner';
-import type { GlobalScript } from '@/types';
+import * as api from '@/lib/tauri';
+import { activeTerminalId, terminalCwd } from '@/components/terminal/actions';
+import type { GlobalScript, PreparedRun, RunChoices, WorkingDirChoice } from '@/types';
 
-const STORAGE_PREFIX = 'cortx-run:';
+/** Before CORT-61 the app kept the last run here; read once, then the backend keeps it. */
+const OLD_PREFIX = 'cortx-run:';
 
-interface SavedRunState {
-  workingDir: string;
-  paramValues: Record<string, string>;
-  paramEnabled: Record<string, boolean>;
-  extraArgs: string;
-  presetId: string;
-}
-
-function loadRunState(scriptId: string): SavedRunState | null {
+function oldSavedChoices(scriptId: string): RunChoices | null {
   try {
-    const raw = localStorage.getItem(STORAGE_PREFIX + scriptId);
+    const raw = localStorage.getItem(OLD_PREFIX + scriptId);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const s = JSON.parse(raw) as { workingDir?: string; paramValues?: Record<string, string>; paramEnabled?: Record<string, boolean>; extraArgs?: string; presetId?: string };
+    return {
+      values: s.paramValues ?? {},
+      enabled: s.paramEnabled ?? {},
+      extraArgs: s.extraArgs ?? '',
+      presetId: s.presetId && s.presetId !== '__none__' ? s.presetId : undefined,
+      workingDir: s.workingDir?.trim() ? { kind: 'path', path: s.workingDir.trim() } : { kind: 'script' },
+    };
   } catch {
     return null;
-  }
-}
-
-function saveRunState(scriptId: string, state: SavedRunState) {
-  try {
-    localStorage.setItem(STORAGE_PREFIX + scriptId, JSON.stringify(state));
-  } catch {
-    // ignore
   }
 }
 
@@ -64,10 +52,14 @@ function scriptFolder(script: GlobalScript): string {
   return lastSlash > 0 ? normalized.slice(0, lastSlash) : '';
 }
 
-/** Where the script runs when the field is left empty — mirrors the backend's
- *  `resolve_working_dir`, minus its final "current directory" fallback. */
-function implicitWorkingDir(script: GlobalScript): string {
-  return script.workingDir?.trim() || scriptFolder(script);
+/** The active terminal's folder, when the app knows one. */
+function activeTerminalFolder(): string | undefined {
+  try {
+    const id = activeTerminalId();
+    return id ? terminalCwd(id) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 interface RunScriptDialogProps {
@@ -76,167 +68,110 @@ interface RunScriptDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** The "Runs in" select's value: `script`, `here`, `project:<id>`, `other`. */
+function choiceKey(choice: WorkingDirChoice, projects: { id: string; rootPath: string }[]): string {
+  if (choice.kind !== 'path') return choice.kind;
+  const p = projects.find((x) => x.rootPath === choice.path);
+  return p ? `project:${p.id}` : 'other';
+}
+
 export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScriptDialogProps) {
-  const { runGlobalScript } = useAppStore();
-
-  const [workingDir, setWorkingDir] = useState('');
-  const [paramValues, setParamValues] = useState<Record<string, string>>({});
-  const [paramEnabled, setParamEnabled] = useState<Record<string, boolean>>({});
-  const [extraArgs, setExtraArgs] = useState('');
-  const [selectedPresetId, setSelectedPresetId] = useState<string>('');
+  const projects = useAppStore((s) => s.projects);
+  const openTerminal = useAppStore((s) => s.openTerminal);
+  const [choices, setChoices] = useState<RunChoices | null>(null);
+  const [here, setHere] = useState<string | undefined>(undefined);
+  const [preview, setPreview] = useState<PreparedRun | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  // "Other folder" chosen, even before a path is typed.
+  const [otherOpen, setOtherOpen] = useState(false);
 
-  // Restore form state when dialog opens
+  // The starting choices: the last run's (the app's older ones once), else the defaults.
   useEffect(() => {
     if (!isOpen || !script) return;
-
-    const saved = loadRunState(script.id);
-
-    // Build fresh defaults from script definition
-    const freshValues: Record<string, string> = {};
-    const freshEnabled: Record<string, boolean> = {};
-    for (const param of script.parameters) {
-      freshValues[param.name] = param.defaultValue || '';
-      freshEnabled[param.name] = param.required || !!param.defaultValue;
-    }
-
-    if (saved) {
-      // Restore saved state, but merge with current param definitions
-      // (handles added/removed params since last run)
-      setWorkingDir(saved.workingDir || '');
-      setExtraArgs(saved.extraArgs || '');
-      setSelectedPresetId(saved.presetId || script.defaultPresetId || '');
-
-      const mergedValues: Record<string, string> = { ...freshValues };
-      const mergedEnabled: Record<string, boolean> = { ...freshEnabled };
-      for (const param of script.parameters) {
-        if (param.name in saved.paramValues) {
-          mergedValues[param.name] = saved.paramValues[param.name];
-        }
-        if (param.name in saved.paramEnabled) {
-          // Required params stay enabled regardless of saved state
-          mergedEnabled[param.name] = param.required || saved.paramEnabled[param.name];
-        }
-      }
-      setParamValues(mergedValues);
-      setParamEnabled(mergedEnabled);
-    } else {
-      // First run — use defaults
-      setWorkingDir('');
-      setExtraArgs('');
-      setSelectedPresetId(script.defaultPresetId || '');
-
-      // Apply default preset if available
-      if (script.defaultPresetId) {
-        const preset = script.parameterPresets.find((p) => p.id === script.defaultPresetId);
-        if (preset) {
-          const hasEnabledState = preset.enabled && Object.keys(preset.enabled).length > 0;
-          for (const [key, value] of Object.entries(preset.values)) {
-            freshValues[key] = value;
-          }
-          for (const param of script.parameters) {
-            if (hasEnabledState && param.name in preset.enabled) {
-              freshEnabled[param.name] = param.required || preset.enabled[param.name];
-            } else if (param.name in preset.values) {
-              freshEnabled[param.name] = true;
-            }
-          }
-        }
-      }
-
-      setParamValues(freshValues);
-      setParamEnabled(freshEnabled);
-    }
-  }, [isOpen, script]);
-
-  // Apply preset when changed
-  const handlePresetChange = (presetId: string) => {
-    setSelectedPresetId(presetId);
-    if (!script) return;
-
-    if (presetId === '__none__') {
-      const defaults: Record<string, string> = {};
-      const enabled: Record<string, boolean> = {};
-      for (const param of script.parameters) {
-        defaults[param.name] = param.defaultValue || '';
-        enabled[param.name] = param.required || !!param.defaultValue;
-      }
-      setParamValues(defaults);
-      setParamEnabled(enabled);
+    setHere(activeTerminalFolder());
+    setChoices(null);
+    setOtherOpen(false);
+    const old = oldSavedChoices(script.id);
+    if (old) {
+      setChoices(old);
       return;
     }
+    api
+      .globalScriptRunChoices(script.id)
+      .then(setChoices)
+      .catch((e) => toast.error('Could not read the script', { description: String(e) }));
+  }, [isOpen, script]);
 
-    const preset = script.parameterPresets.find((p) => p.id === presetId);
-    if (preset) {
-      setParamValues((prev) => ({ ...prev, ...preset.values }));
-      // Apply preset enabled state if available, otherwise enable all preset params
-      const hasEnabledState = preset.enabled && Object.keys(preset.enabled).length > 0;
-      setParamEnabled((prev) => {
-        const next = { ...prev };
-        for (const param of script.parameters) {
-          if (hasEnabledState && param.name in preset.enabled) {
-            next[param.name] = param.required || preset.enabled[param.name];
-          } else if (param.name in preset.values) {
-            next[param.name] = true;
-          }
-        }
-        return next;
-      });
+  // The command it would run, and where — or what stops it — as you change things.
+  const seq = useRef(0);
+  useEffect(() => {
+    if (!script || !choices) return;
+    const n = ++seq.current;
+    const timer = window.setTimeout(() => {
+      api
+        .previewGlobalScriptRun(script.id, choices, here)
+        .then((run) => {
+          if (n !== seq.current) return;
+          setPreview(run);
+          setProblem(null);
+        })
+        .catch((e) => {
+          if (n !== seq.current) return;
+          setProblem(String(e));
+        });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [script, choices, here]);
+
+  const projectChoices = useMemo(() => projects.filter((p) => p.rootPath?.trim()).sort((a, b) => a.name.localeCompare(b.name)), [projects]);
+
+  if (!script) return null;
+  const folder = scriptFolder(script);
+  const ownFolder = script.workingDir?.trim() || folder;
+  const update = (patch: Partial<RunChoices>) => setChoices((c) => (c ? { ...c, ...patch } : c));
+  const setValue = (name: string, value: string) => setChoices((c) => (c ? { ...c, values: { ...c.values, [name]: value } } : c));
+  const setEnabled = (name: string, on: boolean) => setChoices((c) => (c ? { ...c, enabled: { ...c.enabled, [name]: on } } : c));
+
+  const applyPreset = (presetId: string) => {
+    void api
+      .globalScriptDefaultChoices(script.id, presetId === '__none__' ? undefined : presetId)
+      .then((d) => setChoices((c) => (c ? { ...d, extraArgs: c.extraArgs, workingDir: c.workingDir } : d)))
+      .catch(() => {});
+  };
+
+  const onRunsIn = (key: string) => {
+    if (!choices) return;
+    setOtherOpen(key === 'other');
+    if (key === 'script' || key === 'here') update({ workingDir: { kind: key } });
+    else if (key.startsWith('project:')) {
+      const p = projects.find((x) => `project:${x.id}` === key);
+      if (p) update({ workingDir: { kind: 'path', path: p.rootPath } });
+    } else if (key === 'other') {
+      update({ workingDir: { kind: 'path', path: choices.workingDir.kind === 'path' ? choices.workingDir.path : '' } });
     }
   };
 
-  const handleToggleParam = (paramName: string, enabled: boolean) => {
-    setParamEnabled((prev) => ({ ...prev, [paramName]: enabled }));
-  };
-
-  const handleBrowseDir = async () => {
+  const browse = async (apply: (path: string) => void, directory = true) => {
     try {
-      const selected = await open({
-        directory: true,
-        multiple: false,
-        title: 'Select working directory',
-      });
-      if (selected && typeof selected === 'string') {
-        setWorkingDir(selected);
-      }
+      const selected = await open({ directory, multiple: false, title: directory ? 'Choose a folder' : 'Choose a file' });
+      if (selected && typeof selected === 'string') apply(selected);
     } catch {
       // ignore
     }
   };
 
   const handleRun = async () => {
-    if (!script) return;
-
+    if (!choices || problem) return;
     setIsRunning(true);
     try {
-      // Only send enabled params
-      const activeParams: Record<string, string> = {};
-      if (script.parameters.length > 0) {
-        for (const param of script.parameters) {
-          if (paramEnabled[param.name]) {
-            activeParams[param.name] = paramValues[param.name] || '';
-          }
-        }
+      await api.runGlobalScriptWith(script.id, choices, here);
+      try {
+        localStorage.removeItem(OLD_PREFIX + script.id);
+      } catch {
+        // ignore
       }
-
-      const hasParams = Object.keys(activeParams).length > 0;
-      // Blank working dir is intentional: the backend resolves the fallback.
-      await runGlobalScript(
-        script.id,
-        workingDir.trim() || undefined,
-        hasParams ? activeParams : undefined,
-        extraArgs.trim() || undefined
-      );
-
-      // Persist full run state for next time
-      saveRunState(script.id, {
-        workingDir: workingDir.trim(),
-        paramValues,
-        paramEnabled,
-        extraArgs,
-        presetId: selectedPresetId,
-      });
-
+      await openTerminal('global-script', script.id);
       onOpenChange(false);
     } catch (e) {
       toast.error('Failed to run script', { description: String(e) });
@@ -245,43 +180,8 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
     }
   };
 
-  if (!script) return null;
-
-  const folder = scriptFolder(script);
-  const fallbackDir = implicitWorkingDir(script);
-
-  // Build preview command
-  const buildPreviewCommand = () => {
-    let cmd = script.scriptPath
-      ? script.command.replace('{{SCRIPT_FILE}}', script.scriptPath)
-      : script.command;
-
-    for (const param of script.parameters) {
-      if (!paramEnabled[param.name]) continue;
-      const value = paramValues[param.name];
-      if (!value && param.paramType !== 'bool') continue;
-
-      if (param.paramType === 'bool') {
-        if (value === 'true') {
-          const flag = param.longFlag || param.shortFlag;
-          if (flag) cmd += ` ${flag}`;
-        }
-      } else {
-        const flag = param.longFlag || param.shortFlag;
-        if (flag) {
-          cmd += ` ${flag} ${value}`;
-        } else {
-          cmd += ` ${value}`;
-        }
-      }
-    }
-
-    if (extraArgs.trim()) {
-      cmd += ` ${extraArgs.trim()}`;
-    }
-
-    return cmd;
-  };
+  const runsInKey = choices ? (otherOpen ? 'other' : choiceKey(choices.workingDir, projectChoices)) : 'script';
+  const commandText = preview ? [preview.program, ...preview.args].map((a) => (/\s/.test(a) || !a ? `"${a}"` : a)).join(' ') : script.command;
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
@@ -292,193 +192,221 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
             Run {script.name}
           </DialogTitle>
           <DialogDescription asChild>
-            <div className="mt-1">
-              <code className="block rounded-sm border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed break-all text-foreground/80">
-                {buildPreviewCommand()}
+            <div className="mt-1 space-y-1">
+              <code className="block w-full rounded-sm border border-border bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed break-all text-foreground/80">
+                {commandText}
               </code>
+              {preview && (
+                <span className="block truncate text-[11px] text-muted-foreground" title={preview.workingDir}>
+                  in <code className="font-mono">{preview.workingDir}</code>
+                </span>
+              )}
             </div>
           </DialogDescription>
         </DialogHeader>
 
-        <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
-          {/* Working Directory */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">
-              Working directory
-              <span className="font-normal text-faint">(optional)</span>
-            </Label>
-            <div className="flex gap-2">
-              <Input
-                value={workingDir}
-                onChange={(e) => setWorkingDir(e.target.value)}
-                placeholder={fallbackDir || 'Runs where CortX was started…'}
-                className="font-mono text-[12px]"
-              />
-              {folder && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setWorkingDir(folder)}
-                  title="Use the script's folder"
-                  aria-label="Use the script's folder"
-                >
-                  <WandSparkles />
-                </Button>
+        {!choices ? (
+          <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+        ) : (
+          <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
+            {/* Where it runs */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Runs in</Label>
+              <Select value={runsInKey} onValueChange={onRunsIn}>
+                <SelectTrigger size="sm" className="w-full text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="script">
+                    The script's folder
+                    <span className="ml-1.5 font-mono text-[11px] text-faint">{ownFolder || 'none set — your home folder'}</span>
+                  </SelectItem>
+                  {here && (
+                    <SelectItem value="here">
+                      The active terminal's folder <span className="ml-1.5 font-mono text-[11px] text-faint">{here}</span>
+                    </SelectItem>
+                  )}
+                  {projectChoices.length > 0 && (
+                    <>
+                      <SelectSeparator />
+                      <SelectGroup>
+                        <SelectLabel>Projects</SelectLabel>
+                        {projectChoices.map((p) => (
+                          <SelectItem key={p.id} value={`project:${p.id}`}>
+                            {p.name} <span className="ml-1.5 font-mono text-[11px] text-faint">{p.rootPath}</span>
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </>
+                  )}
+                  <SelectSeparator />
+                  <SelectItem value="other">Another folder…</SelectItem>
+                </SelectContent>
+              </Select>
+              {runsInKey === 'other' && (
+                <div className="flex gap-2">
+                  <Input
+                    value={choices.workingDir.kind === 'path' ? choices.workingDir.path : ''}
+                    onChange={(e) => update({ workingDir: { kind: 'path', path: e.target.value } })}
+                    placeholder="/path/to/folder"
+                    className="font-mono text-[12px]"
+                  />
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => void browse((path) => update({ workingDir: { kind: 'path', path } }))}
+                    title="Browse"
+                    aria-label="Browse for a folder"
+                  >
+                    <FolderOpen />
+                  </Button>
+                </div>
               )}
-              <Button variant="outline" size="icon" onClick={handleBrowseDir} title="Browse" aria-label="Browse for a folder">
-                <FolderOpen />
-              </Button>
             </div>
-            {!workingDir.trim() && (
-              <p className="text-xs text-muted-foreground">
-                {fallbackDir
-                  ? <>Leave empty to run in <code className="font-mono text-[11px]">{fallbackDir}</code></>
-                  : 'Leave empty to run in the directory CortX was started from.'}
+
+            {/* Parameters */}
+            {script.parameters.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="eyebrow">Parameters</span>
+                  <div className="flex items-center gap-1">
+                    {script.parameterPresets.length > 0 && (
+                      <Select value={choices.presetId ?? '__none__'} onValueChange={applyPreset}>
+                        <SelectTrigger size="sm" className="w-[170px] text-xs">
+                          <SelectValue placeholder="Preset…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">No preset</SelectItem>
+                          {script.parameterPresets.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.name}
+                              {p.id === script.defaultPresetId ? ' (default)' : ''}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => applyPreset(script.defaultPresetId ?? '__none__')}
+                      title="Back to the defaults"
+                      aria-label="Back to the defaults"
+                    >
+                      <RotateCcw />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {script.parameters.map((param) => {
+                    const isEnabled = param.required || (choices.enabled[param.name] ?? false);
+                    const isOptional = !param.required;
+                    const value = choices.values[param.name] ?? '';
+                    return (
+                      <div
+                        key={param.name}
+                        className={cn(
+                          'space-y-1.5 rounded-sm border p-2.5 transition-[opacity,border-color]',
+                          isEnabled ? 'border-border bg-card/60' : 'border-border/60 opacity-60'
+                        )}
+                      >
+                        <div className="flex items-center gap-2">
+                          {isOptional && <Checkbox checked={isEnabled} onCheckedChange={(checked) => setEnabled(param.name, checked === true)} />}
+                          <Label className="flex-1 flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
+                            <span className="font-medium">{param.name}</span>
+                            {param.required && <span className="-ml-1 text-destructive">*</span>}
+                            {param.nargs && <Badge variant="info">{param.nargs === '+' ? 'multi' : `${param.nargs} values`}</Badge>}
+                            {(param.longFlag || param.shortFlag) && (
+                              <code className="font-mono text-[11px] text-faint">{param.longFlag || param.shortFlag}</code>
+                            )}
+                            {param.description && <span className="font-normal text-muted-foreground">— {param.description}</span>}
+                          </Label>
+                        </div>
+
+                        {isEnabled && (
+                          <div className={isOptional ? 'pl-6' : ''}>
+                            {param.paramType === 'bool' ? (
+                              <div className="flex items-center gap-2">
+                                <Switch checked={value === 'true'} onCheckedChange={(checked) => setValue(param.name, checked ? 'true' : 'false')} />
+                                <span className="text-xs text-muted-foreground">{value === 'true' ? 'on' : 'off'}</span>
+                              </div>
+                            ) : param.paramType === 'enum' && param.enumValues.length > 0 && !param.nargs ? (
+                              <Select value={value} onValueChange={(v) => setValue(param.name, v)}>
+                                <SelectTrigger size="sm" className="w-full text-xs">
+                                  <SelectValue placeholder="Choose…" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {param.enumValues.map((v) => (
+                                    <SelectItem key={v} value={v}>
+                                      {v}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            ) : (
+                              <div className="flex gap-2">
+                                <Input
+                                  value={value}
+                                  inputMode={param.paramType === 'number' ? 'decimal' : undefined}
+                                  onChange={(e) => setValue(param.name, e.target.value)}
+                                  placeholder={
+                                    param.paramType === 'enum' && param.enumValues.length
+                                      ? param.enumValues.join(' ')
+                                      : param.nargs
+                                        ? 'Values separated by spaces…'
+                                        : param.defaultValue || `${param.name}…`
+                                  }
+                                  className="h-8 font-mono text-xs"
+                                />
+                                {param.paramType === 'path' && (
+                                  <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    onClick={() => void browse((p) => setValue(param.name, p), false)}
+                                    title="Browse"
+                                    aria-label={`Browse for ${param.name}`}
+                                  >
+                                    <FolderOpen />
+                                  </Button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Extra Arguments */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium text-muted-foreground">Extra arguments</Label>
+              <Textarea
+                value={choices.extraArgs}
+                onChange={(e) => update({ extraArgs: e.target.value })}
+                placeholder="Appended to the command, split as a shell would…"
+                className="resize-none font-mono text-[12px]"
+                rows={2}
+              />
+            </div>
+
+            {problem && (
+              <p className="flex items-start gap-1.5 text-xs text-destructive">
+                <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                {problem}
               </p>
             )}
           </div>
-
-          {/* Parameters */}
-          {script.parameters.length > 0 && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="eyebrow">Parameters</span>
-                {script.parameterPresets.length > 0 && (
-                  <Select value={selectedPresetId} onValueChange={handlePresetChange}>
-                    <SelectTrigger size="sm" className="w-[170px] text-xs">
-                      <SelectValue placeholder="Select preset…" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">No preset</SelectItem>
-                      {script.parameterPresets.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                {script.parameters.map((param) => {
-                  const isEnabled = paramEnabled[param.name] ?? false;
-                  const isOptional = !param.required;
-
-                  return (
-                    <div
-                      key={param.name}
-                      className={cn(
-                        'space-y-1.5 rounded-sm border p-2.5 transition-[opacity,border-color]',
-                        isEnabled ? 'border-border bg-card/60' : 'border-border/60 opacity-60'
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        {isOptional && (
-                          <Checkbox
-                            checked={isEnabled}
-                            onCheckedChange={(checked) =>
-                              handleToggleParam(param.name, checked === true)
-                            }
-                          />
-                        )}
-                        <Label className="flex-1 flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
-                          <span className="font-medium">{param.name}</span>
-                          {param.required && <span className="-ml-1 text-destructive">*</span>}
-                          {param.nargs && (
-                            <Badge variant="info">{param.nargs === '+' ? 'multi' : `${param.nargs} values`}</Badge>
-                          )}
-                          {param.longFlag && (
-                            <code className="font-mono text-[11px] text-faint">{param.longFlag}</code>
-                          )}
-                          {param.description && (
-                            <span className="font-normal text-muted-foreground">
-                              — {param.description}
-                            </span>
-                          )}
-                        </Label>
-                      </div>
-
-                      {isEnabled && (
-                        <div className={isOptional ? 'pl-6' : ''}>
-                          {param.paramType === 'bool' ? (
-                            <div className="flex items-center gap-2">
-                              <Switch
-                                checked={paramValues[param.name] === 'true'}
-                                onCheckedChange={(checked) =>
-                                  setParamValues((prev) => ({
-                                    ...prev,
-                                    [param.name]: checked ? 'true' : 'false',
-                                  }))
-                                }
-                              />
-                              <span className="text-xs text-muted-foreground">
-                                {paramValues[param.name] === 'true' ? 'enabled' : 'disabled'}
-                              </span>
-                            </div>
-                          ) : param.paramType === 'enum' && param.enumValues.length > 0 ? (
-                            <Select
-                              value={paramValues[param.name] || ''}
-                              onValueChange={(v) =>
-                                setParamValues((prev) => ({ ...prev, [param.name]: v }))
-                              }
-                            >
-                              <SelectTrigger size="sm" className="w-full text-xs">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {param.enumValues.map((v) => (
-                                  <SelectItem key={v} value={v}>
-                                    {v}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          ) : (
-                            <Input
-                              value={paramValues[param.name] || ''}
-                              onChange={(e) =>
-                                setParamValues((prev) => ({
-                                  ...prev,
-                                  [param.name]: e.target.value,
-                                }))
-                              }
-                              placeholder={
-                                param.defaultValue ||
-                                (param.nargs
-                                  ? `Enter values separated by spaces…`
-                                  : `Enter ${param.name}…`)
-                              }
-                              className="h-8 font-mono text-xs"
-                            />
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Extra Arguments */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-muted-foreground">Extra arguments</Label>
-            <Textarea
-              value={extraArgs}
-              onChange={(e) => setExtraArgs(e.target.value)}
-              placeholder="Additional arguments appended to the command…"
-              className="resize-none font-mono text-[12px]"
-              rows={2}
-            />
-          </div>
-        </div>
+        )}
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={handleRun} disabled={isRunning}>
+          <Button onClick={() => void handleRun()} disabled={isRunning || !choices || !!problem}>
             <Play />
             {isRunning ? 'Starting…' : 'Run'}
           </Button>
