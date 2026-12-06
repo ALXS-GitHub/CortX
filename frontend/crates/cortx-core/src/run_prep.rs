@@ -315,6 +315,100 @@ pub fn starting_choices(app_dir: &Path, script: &GlobalScript) -> RunChoices {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Services and project scripts: what runs, and where
+// ---------------------------------------------------------------------------
+
+/// A folder of a project: its root, or a folder under it (`.` and empty are the root).
+pub fn project_dir(project: &crate::models::Project, rel: &str) -> String {
+    let rel = rel.trim();
+    if rel.is_empty() || rel == "." {
+        project.root_path.clone()
+    } else if Path::new(rel).is_absolute() {
+        rel.to_string()
+    } else {
+        Path::new(&project.root_path).join(rel).to_string_lossy().into_owned()
+    }
+}
+
+/// A service ready to start: its shell command line, folder, and the mode
+/// and argument preset it starts with.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceLaunch {
+    pub command: String,
+    pub working_dir: String,
+    pub mode: Option<String>,
+    pub arg_preset: Option<String>,
+}
+
+/// How a service starts, the same from the app, the TUI and the CLI: the
+/// mode given, else its default one (whose command replaces the base one),
+/// then its extra arguments, then the argument preset given, else its
+/// default one; in its folder under the project.
+pub fn service_launch(
+    project: &crate::models::Project,
+    service: &crate::models::Service,
+    mode: Option<&str>,
+    arg_preset: Option<&str>,
+) -> Result<ServiceLaunch, String> {
+    let mode = mode.map(str::to_string).or_else(|| service.default_mode.clone()).filter(|m| !m.trim().is_empty());
+    let base = match &mode {
+        Some(m) => service
+            .modes
+            .as_ref()
+            .and_then(|modes| modes.get(m))
+            .cloned()
+            .ok_or_else(|| format!("{} has no mode '{}'", service.name, m))?,
+        None => service.command.clone(),
+    };
+    let preset = arg_preset
+        .map(str::to_string)
+        .or_else(|| service.default_arg_preset.clone())
+        .filter(|p| !p.trim().is_empty());
+    let preset_args = match &preset {
+        Some(p) => Some(
+            service
+                .arg_presets
+                .as_ref()
+                .and_then(|presets| presets.get(p))
+                .cloned()
+                .ok_or_else(|| format!("{} has no argument preset '{}'", service.name, p))?,
+        ),
+        None => None,
+    };
+    let mut command = base;
+    for more in [service.extra_args.as_deref(), preset_args.as_deref()].into_iter().flatten() {
+        let more = more.trim();
+        if !more.is_empty() {
+            command = format!("{command} {more}");
+        }
+    }
+    Ok(ServiceLaunch { command, working_dir: project_dir(project, &service.working_dir), mode, arg_preset: preset })
+}
+
+/// A project script's shell command line (its file in place of
+/// `{{SCRIPT_FILE}}`, then the extra arguments, each quoted when needed) and
+/// its folder under the project.
+pub fn project_script_launch(
+    project: &crate::models::Project,
+    script: &crate::models::Script,
+    extra_args: &[String],
+) -> (String, String) {
+    let mut command = command_builder::shell_line_with_file(&script.command, script.script_path.as_deref());
+    for a in extra_args {
+        command.push(' ');
+        if a.is_empty() || a.contains(|c: char| c.is_whitespace() || "\"'$`\\|&;<>()*?".contains(c)) {
+            command.push('"');
+            command.push_str(&a.replace('\\', "\\\\").replace('"', "\\\""));
+            command.push('"');
+        } else {
+            command.push_str(a);
+        }
+    }
+    (command, project_dir(project, &script.working_dir))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Agent view: the GUI's conversations now show in Claude Code's own `/resume` in a terminal — after the first answer, while the GUI still has them open. CortX starts them the way the Agent SDK does, and `/resume` hides those; CortX only knew how to unhide an older kind, so none ever showed. An older one shows once you answer it again in the GUI.
 - Terminal: a mouse selection in a running program (Claude Code, say) could not go past one screen — dragging up scrolled a little, then stopped short, and the text under it got mixed up. The block layout put the program's view back at the bottom as fast as the drag scrolled it, and the program kept redrawing the lines under the selection. While you select, the view now scrolls as far as you drag, and the program's output waits until you let go (30 seconds at most).
 - Agent view, `/resume` showed no conversation of this folder (and said they were all elsewhere) when the GUI pane had opened before its shell said where it was: the pane kept no folder, and its agent started in CortX's own folder. The pane now takes its shell's folder (else your home folder), `/resume` lists the conversations of the folder the agent runs in, and its chip names that folder.
 

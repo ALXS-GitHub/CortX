@@ -1459,6 +1459,11 @@ fn spawn_pty_reader(
         let mut log = log_path.and_then(|p| {
             OpenOptions::new().create(true).append(true).open(p).ok()
         });
+        // Each run's log follows the last one's in the same file: a line
+        // marks where it starts (the TUI and `cortx logs` show it).
+        if let Some(file) = log.as_mut() {
+            let _ = writeln!(file, "{}{}", RUN_MARK, chrono::Local::now().format("%Y-%m-%d %H:%M:%S"));
+        }
         let mut splitter = AnsiLineSplitter::new();
         let mut scanner = OscScanner::new();
         let mut tracker = TerminalStateTracker::new(&terminal_id);
@@ -1698,6 +1703,9 @@ fn inject_shell_integration(
 
 /// Environment every PTY child gets: terminal identification so programs
 /// enable colours / truecolor, UTF-8 on Windows, plus the caller's own vars.
+/// The line a run's log starts with, then the date (`2026-12-06 14:02:11`).
+pub const RUN_MARK: &str = "── run started ";
+
 /// Whether what CortX runs gets your shell's environment (see `apply_pty_env`).
 static USE_SHELL_ENV: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 

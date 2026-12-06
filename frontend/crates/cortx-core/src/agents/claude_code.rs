@@ -68,27 +68,50 @@ pub fn find_transcript(projects_dir: &Path, session_id: &str) -> Option<PathBuf>
     std::fs::read_dir(projects_dir).ok()?.flatten().map(|d| d.path().join(&file_name)).find(|p| p.is_file())
 }
 
-/// Claude Code's `/resume` (in the terminal) leaves out the sessions whose
-/// transcript says they were started by the SDK (`"entrypoint":"sdk-cli"`,
-/// what `claude -p` with stream-json writes) — so a conversation of an agent
-/// view, which runs Claude Code that way, did not show there. Marked as
-/// started from the terminal (`cli`) instead, it does. Only call it on a
-/// session no Claude Code process has open: it rewrites the file (a copy
-/// renamed over it). Whether anything changed.
+/// Make a session started by CortX's agent view show in Claude Code's own
+/// `/resume`, which hides the sessions an SDK started (`"entrypoint"` is
+/// `sdk-ts`, `sdk-py` or `sdk-cli`). `/resume` reads the first one near the
+/// top of the file (and the last one near its end when the top has none):
+/// those are overwritten **in place**, with `"cli"` and as many spaces after
+/// it (still valid JSON), so the file keeps its length and its lines their
+/// places — safe while Claude Code goes on appending to it. Returns whether
+/// anything changed.
 pub fn mark_session_interactive(transcript: &Path) -> std::io::Result<bool> {
-    const SDK: &str = "\"entrypoint\":\"sdk-cli\"";
-    const CLI: &str = "\"entrypoint\":\"cli\"";
-    let text = std::fs::read_to_string(transcript)?;
-    if !text.contains(SDK) {
-        return Ok(false);
+    use std::io::{Read, Seek, SeekFrom, Write};
+    const WINDOW: u64 = 256 * 1024;
+    const KEY: &[u8] = b"\"entrypoint\":\"";
+    let mut file = std::fs::OpenOptions::new().read(true).write(true).open(transcript)?;
+    let len = file.metadata()?.len();
+    let mut changed = false;
+    let mut regions = vec![0u64];
+    if len > WINDOW {
+        regions.push(len - WINDOW);
     }
-    let tmp = transcript.with_extension("jsonl.cortx-tmp");
-    std::fs::write(&tmp, text.replace(SDK, CLI))?;
-    if let Err(e) = std::fs::rename(&tmp, transcript) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
+    for start in regions {
+        let mut buf = Vec::new();
+        file.seek(SeekFrom::Start(start))?;
+        (&mut file).take(WINDOW.min(len - start)).read_to_end(&mut buf)?;
+        let mut at = 0;
+        while let Some(i) = find_bytes(&buf[at..], KEY) {
+            let value_at = at + i + KEY.len();
+            let Some(end) = buf[value_at..].iter().position(|b| *b == b'"') else { break };
+            let value = &buf[value_at..value_at + end];
+            if matches!(value, b"sdk-ts" | b"sdk-py" | b"sdk-cli") {
+                // `sdk-ts"` → `cli"   `: the same number of bytes.
+                let mut patch = b"cli\"".to_vec();
+                patch.resize(end + 1, b' ');
+                file.seek(SeekFrom::Start(start + value_at as u64))?;
+                file.write_all(&patch)?;
+                changed = true;
+            }
+            at = value_at + end + 1;
+        }
     }
-    Ok(true)
+    Ok(changed)
+}
+
+fn find_bytes(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
 }
 
 /// Does this session hold a conversation Claude Code can `--resume`? A
@@ -1052,13 +1075,21 @@ mod tests {
         let projects = dir.join("projects");
         std::fs::create_dir_all(projects.join("-p")).unwrap();
         let path = projects.join("-p").join("abc.jsonl");
-        std::fs::write(&path, "{\"type\":\"user\",\"entrypoint\":\"sdk-cli\",\"text\":\"sdk-cli\"}\n{\"type\":\"assistant\",\"entrypoint\":\"sdk-cli\"}\n").unwrap();
+        // What the agent view's sessions hold (CortX starts them as the TypeScript SDK does).
+        let before = "{\"type\":\"user\",\"entrypoint\":\"sdk-ts\",\"text\":\"sdk-ts\"}\n{\"type\":\"assistant\",\"entrypoint\":\"sdk-cli\"}\n";
+        std::fs::write(&path, before).unwrap();
         assert_eq!(find_transcript(&projects, "abc").as_deref(), Some(path.as_path()));
         assert!(mark_session_interactive(&path).unwrap());
         let text = std::fs::read_to_string(&path).unwrap();
+        // Same length (in place, while Claude Code may be appending), still JSON.
+        assert_eq!(text.len(), before.len());
         assert_eq!(text.matches("\"entrypoint\":\"cli\"").count(), 2);
+        for line in text.lines() {
+            let v: serde_json::Value = serde_json::from_str(line).unwrap();
+            assert_eq!(v["entrypoint"], "cli");
+        }
         // Only the entrypoint: the same words elsewhere stay.
-        assert!(text.contains("\"text\":\"sdk-cli\""));
+        assert!(text.contains("\"text\":\"sdk-ts\""));
         assert!(!mark_session_interactive(&path).unwrap());
         let _ = std::fs::remove_dir_all(&dir);
     }

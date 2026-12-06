@@ -725,6 +725,15 @@ pub fn agent_gui_start(
                             }
                             crate::refresh_terminal_agents(&app);
                         }
+                        // After each turn: the session shows in Claude Code's
+                        // own `/resume` at once, while it is still open here
+                        // (marked in place, beside Claude Code's appends).
+                        if message.get("type").and_then(|t| t.as_str()) == Some("result") {
+                            if let Some(id) = session.clone() {
+                                let app = app.clone();
+                                std::thread::spawn(move || mark_for_resume(&app, &id));
+                            }
+                        }
                     }
                     emit(&app, AgentGuiEvent { key: key.clone(), generation, message, text, exited: false, exit_code: None });
                 }
@@ -858,6 +867,18 @@ fn remember_gui_session(app: &AppHandle, id: &str) {
             let _ = std::fs::create_dir_all(dir);
         }
         let _ = std::fs::write(&file, ids.join("\n") + "\n");
+    }
+}
+
+/// Mark one session for Claude Code's `/resume` (see `mark_session_interactive`).
+fn mark_for_resume(app: &AppHandle, id: &str) {
+    use tauri::Manager;
+    let Some(state) = app.try_state::<crate::AppState>() else { return };
+    let projects = state.agents.settings().claude_dir().join("projects");
+    if let Some(path) = cortx_core::agents::claude_code::find_transcript(&projects, id) {
+        if let Err(e) = cortx_core::agents::claude_code::mark_session_interactive(&path) {
+            log::warn!("Could not mark session {} for /resume: {}", id, e);
+        }
     }
 }
 
