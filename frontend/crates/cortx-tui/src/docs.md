@@ -50,7 +50,8 @@ CortX manages ten types of entities:
 
 ## CLI conventions
 
-- **Global flag `--json`**: Available on every command. Outputs structured JSON to stdout instead of human-readable tables. Use for scripting or LLM piping.
+- **Global flag `--json`**: structured JSON on stdout instead of tables — on every `list`, `get`, `create`, `update`, the process commands (`run -d`, `stop`, `ps`, `service start/stop/status`, `project run/stop/status`) and the voice, theme and shim reads. Commands that only print a message (`delete`, `alias add/remove`, `settings set`, `theme set`, `logs`, a foreground `run`) print it as text. Errors are JSON on stderr with `--json`: `{"error":{"code":"NOT_FOUND",…}}`.
+- **Verbs**: `create`/`add`, `delete`/`remove`/`rm`, `get`/`show` and `list`/`ls` are the same command wherever one of them exists (`cortx alias create`, `cortx script rm`, `cortx project show`…).
 - **`--yes` on delete commands**: Skips the interactive confirmation prompt. Always pass `--yes` when calling from an agent/script.
 - **Clearing a field on `update`**: an omitted flag leaves the field untouched; an **empty value clears it** — `--toolbox-url ""`, `--notes ""`, `--port ""`, `--execution-order ""`. For list and map flags the empty value empties the list/map: `--tag ""`, `--env ""`, `--mode ""`, `--config-path ""`, `--link-service ""`. Same rule as the app and the MCP server.
 - **`--favorite true|false`** on `update` (projects, scripts, tools, apps, aliases) pins or unpins the item, like the star in the app.
@@ -67,13 +68,17 @@ CortX manages ten types of entities:
 
 | Command | What it does |
 |---|---|
-| `cortx` | Launch interactive TUI |
-| `cortx run <name> [args] [--preset P]` | Run a global script. `--preset` applies a saved parameter preset. |
-| `cortx <name> [args]` | Shortcut for `cortx run <name>` |
+| `cortx` | Launch the interactive TUI (see **The TUI**). Not a terminal (piped, an agent's tool call): prints a hint instead. |
+| `cortx run <name> [args]` | Run a global script — see **Running a global script** below. |
+| `cortx run <name> -d` | Run it detached: returns at once with the PID; `cortx logs <name> [-f] [--tail N]`, `cortx stop <name>`. |
+| `cortx ps` | Every process CortX runs now (services, project scripts, global scripts), whoever started it. |
+| `cortx <name> [args]` | Shortcut for `cortx run <name> [args]` (defaults only: no flag of `run` is read, they go to the script) |
+| `cortx terminal [-p PROJECT] [-l LAYOUT]` | Open the app's Terminal window (starts the app), scoped to a project, or running a launch configuration. |
+| `cortx mcp serve` | Run the MCP server on stdio (what an MCP client launches). |
 | `cortx init <shell>` | Generate shell init script (aliases + setup). Shells: `powershell`, `pwsh`, `ps`, `bash`, `zsh`, `fish`. |
 | `cortx shim <list\|sync\|path\|install>` | Manage alias shims — launcher files that make aliases callable from any process (agents, tasks). See `cortx shim`. |
-| `cortx export [--file PATH]` | Export all data as JSON. Default: cortx-export.json in cwd. |
-| `cortx import <file> [--all]` | Import from export file. `--all` imports every category without prompting. |
+| `cortx export [--file PATH]` | Export all data as JSON — to stdout, or to the file given. |
+| `cortx import <file> [--all]` | Import from an export file: shows what it holds, then asks; `--all` imports without asking. |
 | `cortx backup` | Git-backup all data files to the configured `backupRepoPath` (add + commit + push). |
 | `cortx theme <list\|get\|set\|import\|path>` | Terminal themes (see `cortx theme`). |
 | `cortx docs [--guide]` | Print this documentation to stdout. `--guide`: the app's complete user guide instead. |
@@ -93,7 +98,20 @@ CortX manages ten types of entities:
 Scripts can have CLI parameters (e.g. `--input`, `-n 5`) and named presets of parameter values:
 - `--detect-params` runs `<command> --help`, parses it, and saves the parameters (what the app's auto-detect does).
 - `--parameters '[{"name":"input","paramType":"path","longFlag":"--input","required":true}]'` sets them by hand. `paramType`: `string`, `bool`, `number`, `enum` (+ `enumValues`), `path`. Optional: `shortFlag`, `description`, `defaultValue`, `nargs`.
-- `--presets '[{"name":"fast","values":{"n":"5"}}]'` sets the presets (`id` is generated when omitted; optional `description`, `enabled`). `--default-preset fast` picks the default. Run one with `cortx run <name> --preset fast`.
+- `--presets '[{"name":"fast","values":{"n":"5"}}]'` sets the presets (`id` is generated when omitted; optional `description`, `enabled`). `--default-preset fast` picks the default, which every run applies unless another preset is given.
+- `--dir` is the script's own folder (where it runs by default); without one, a script with a file runs in its file's folder.
+
+#### Running a global script
+
+`cortx run <name_or_id> [flags] [-- args…]` runs it the way the app and the TUI do (they share the code, `cortx_core::run_prep`):
+
+- **Values**: each parameter's default, then the default preset over them, then what you give: `--preset P` (name or id) in place of the default one, `-P name=value` (repeatable; a switch: `-P name` or `-P name=false`), `--off name` to leave an optional one out, `--last` to start from the script's last run instead (from the CLI, the TUI or the app — they share it). A required parameter left empty, a number that isn't one, a value not in an enum's list: an error before anything runs.
+- **Where**: the script's own folder (its `--dir`, else its file's folder, else here); `--here` for the current folder; `--in DIR` for another.
+- **Arguments** after the parameters: after `--` (`cortx run bot -P token=x -- --verbose`).
+- **Output**: the script's on stdout, as it comes; CortX's two lines (the command, the folder) on stderr. What you type is passed to the script a line at a time. **cortx exits with the script's exit code.**
+- `--dry-run` prints the command and the folder (with `--json`: `{program, args, workingDir}`) and runs nothing.
+- `-d` / `--detach`: in the background (the same choices), logs to `<data>/runtime/<id>.log`.
+- Each run is remembered as the script's last run (what `--last`, the TUI's `r` and the app's quick run repeat).
 
 ### `cortx project` — projects
 
@@ -123,8 +141,9 @@ Scripts can have CLI parameters (e.g. `--input`, `-n 5`) and named presets of pa
 | `service add <project> <name> <dir> <command>` | `[--mode name=cmd...] [--default-mode X] [--extra-args X] [--arg-preset name=args...] [--default-arg-preset X] [--port N] [--color X] [--env KEY=VALUE...]` |
 | `service update <id>` | Same flags as add + `[--name X] [--command X] [--dir X]` — takes service ID only (see `cortx project get <p> --json`). `--mode`, `--arg-preset`, `--env` replace all. |
 | `service delete <id>` | `[--yes]` |
+| `service start <project> <service>` | `[--mode X] [--arg-preset X]` — detached, returns the PID. `service stop/status/logs <project> <service>` control it. |
 
-The `--mode` flag is repeatable: `--mode dev="npm run dev" --mode prod="npm start"`. Paired with `--default-mode dev`.
+The `--mode` flag is repeatable: `--mode dev="npm run dev" --mode prod="npm start"`, paired with `--default-mode dev`. **A mode's command replaces the base command** (as in the app); then come the extra args, then the argument preset (`--arg-preset name=args`, `--default-arg-preset`). A service runs in its folder under the project root. An unknown mode or preset is an error. The app, the TUI, the CLI and the MCP server start a service the same way (`run_prep::service_launch`).
 
 ### `cortx tool` — installed CLI tools registry
 
@@ -225,7 +244,7 @@ Downloading is the app's (Settings › Agents › Voice › Local). See *Local v
 
 | Command | Args / Flags |
 |---|---|
-| `settings get` | Print all settings |
+| `settings get` | The main settings; `--json` prints all of them |
 | `settings set <key> <value>` | Set a setting value by key path |
 
 **Any** key shown by `cortx settings get --json` can be set, as a dotted camelCase path (snake_case also works): `terminal.fontSize 14`, `terminal.cursorBlink false`, `terminal.customArgs '["-NoLogo"]'`, `scriptsConfig.mainFolder D:/scripts`, `agents.recentDays 14`, `shimDir D:/bin`, `globalHotkey "Alt+F1"`. The value is read as JSON when that gives a valid setting (`true`, `14`, `null`, `["a"]`), otherwise as a plain string. `""` (or `null`) clears an optional setting. An unknown key or an invalid value is rejected.
@@ -258,9 +277,11 @@ cortx alias add "gp" "git push" --description "Quick git push"
 # Then reload your shell — cortx init is already sourced in your profile
 ```
 
-### Run a script with a preset
+### Run a script with a preset, a value, in a folder
 ```bash
 cortx run deploy-staging --preset fast
+cortx run bot -P token=$TOKEN -P env=prod --here -- --verbose
+cortx run bot --last --dry-run      # what the last run was
 ```
 
 ### Script a bulk operation using JSON output
@@ -433,6 +454,16 @@ url (`resolve/<commit>/…`) so the file cannot change under its checksum. A
 file may also come out of a zip archive with `entry: <path in the archive>`
 (only that file is downloaded, by range requests).
 
+## The TUI
+
+`cortx` with no command, in a terminal: what CortX knows, to run and follow.
+
+- **Tabs** (`1`–`6`, `←→`, `Tab`): Scripts (global scripts), Projects (each opens on its services and scripts), Running (what runs now, whoever started it: the app, the TUI, `cortx run -d`, the MCP server), Apps, Tools, Aliases.
+- Beside the list: the selected item's **details** (the command it runs, with the last run's values; its folder; its state) and its **output**, read from its log — so a script started from the app shows its output here too. The current run by default; `a` every run kept; `Shift+↑↓`/the wheel scroll, `End` follows again.
+- **Keys, the same on every tab**: `Enter` the item's action (scripts: the run form; services: start, with a choice of mode and argument preset; project scripts: run; apps: launch; tools: open their location; projects: open/close), `r` run again as last time / restart, `s` stop (whoever started it), `o` its folder, `v` VS Code, `h` homepage, `y` copy its command (OSC 52), `*` favorite, `/` filter as you type, `t` a tag, `f` favorites only, `?` help, `q` quit (asked first when something started here still runs: it stops with the TUI). The mouse selects, double-clicks and scrolls; Shift+drag selects text in most terminals.
+- **The run form** (`Enter` on a script): the preset (`←→`), each parameter by its type — a switch, a choice (`←→`), a number, a path, text (type, or `Enter` to edit; `Space` on/off) — with its flag and description, extra arguments, and where it runs (the script's folder, here, another folder); what it will run, live, at the top, and what is missing. `Enter` on **▶ Run**, or `Ctrl+R` anywhere, runs it. It starts from the script's last run (shared with the app and the CLI).
+- It edits nothing but favorites: scripts, projects and the rest are created and changed in the app or with these commands.
+
 ## The app's own guide
 
 `cortx docs --guide` prints the complete user guide of the CortX app (every screen, setting and shortcut: the Terminal window, agents and the GUI agent view, themes, settings…) — the same text as the app's **Info › Guide**. Read it when a question is about the app rather than the CLI.
@@ -441,7 +472,7 @@ file may also come out of a zip archive with `entry: <path in the archive>`
 
 **CLI is preferred for:**
 - Scripting, automation, pipelines (pipe `--json` into jq/other tools)
-- Quick one-shot queries from an agent (cheaper than loading all 54 MCP tool schemas)
+- Quick one-shot queries from an agent (cheaper than loading all 57 MCP tool schemas)
 - Bash/PowerShell workflows where shell composition is natural
 
 **MCP is preferred for:**
@@ -460,3 +491,4 @@ The CLI and MCP share the same backend — changes via one are immediately visib
 6. **`cortx init <shell>` is meant to be eval'd in a shell profile** — don't run it as a standalone command; its output is shell code.
 7. **For destructive bulk ops, prefer `cortx export` first** — you can always re-import if something goes wrong.
 8. **Can't call an alias? Enable its shim.** Aliases are only defined inside shells that sourced `cortx init`, so from your own process they won't resolve. Run `cortx alias update <name> --shim true` (function-type only), make sure `cortx shim install` has been run once (check with `cortx shim path`), then call it directly. `cortx alias get <name>` shows the current shim state.
+9. **Running a script for the user?** `cortx run <name> --dry-run` shows what would run and where; `cortx run` returns the script's exit code; `-d` for anything long-lived, then `cortx logs <name>` / `cortx stop <name>`.

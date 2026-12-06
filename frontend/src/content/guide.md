@@ -149,7 +149,7 @@ The **Agents** tab lists the Claude Code and Codex sessions that ran in this pro
 
 The list has the same search, status filter, sort, favourites, tag chips and card / list / compact views as the projects. Each script shows whether it is running, done or failed, with **Run** and **Stop** buttons.
 
-- **Add script** asks for a **Name**, a **Description**, a **Command**, an optional **Script file**, **Tags**, a **Status** and a **Color**. In the command, `{{SCRIPT_FILE}}` stands for the script file (`python {{SCRIPT_FILE}} --verbose`).
+- **Add script** asks for a **Name**, a **Description**, a **Command**, an optional **Script file**, **Runs in** (its own folder, used by default: empty, it is the script file's folder), **Environment variables** (`KEY=value`, one a line — a bot token, a log level — on top of your shell's environment), **Tags**, a **Status** and a **Color**. In the command, `{{SCRIPT_FILE}}` stands for the script file (`python {{SCRIPT_FILE}} --verbose`). Emptying a field when editing clears it.
 - **Scan folder** looks for script files in a folder you pick and lists the new ones; tick those to import. The command of an imported script comes from **Settings > Library > Script command templates**, by file extension.
 
 ### A script's page
@@ -163,13 +163,15 @@ The page has four tabs:
 
 ### Running a script
 
-**Run** opens a dialog that shows the exact command it will run, updated as you go:
+**Run** opens a dialog that shows the exact command it will run and the folder it runs in, updated as you go:
 
-- the **working directory** (empty runs it where its fallback says; a button uses the script's own folder),
-- a **preset** to fill the parameters, then each parameter (tick it to include it),
-- **Extra arguments** appended to the command.
+- **Runs in**: **the script's folder** (its own, else its file's, else your home folder), **the active terminal's folder**, a **project's** folder, or **another folder** (typed or browsed),
+- a **preset** to fill the parameters (the reset arrow goes back to the defaults and the default preset), then each parameter (tick it to include it): a switch, a choice, a number, a path (with a browse button), text,
+- **Extra arguments** appended to the command, split as a shell would.
 
-The run opens in a terminal like a service does.
+What would stop it shows in red, and **Run** waits for it: a required parameter left empty, a number that is not one, a value not in its list, a folder that does not exist. The dialog opens on the script's last run — from the app, the TUI or `cortx run`: they share it — else on its defaults and its default preset. The command palette's **Run** (without the dialog) and restarting a finished script's terminal repeat that last run.
+
+The run opens in a terminal like a service does. A script gets your shell's environment (the `PATH` your `~/.zshrc` or `~/.bashrc` sets, with pyenv, nvm and the like; the variables you export there), even when CortX was started from the Dock or the Start menu, then its own environment variables.
 
 ## Agents
 
@@ -889,30 +891,31 @@ These are fixed:
 
 ## The cortx CLI
 
-CortX ships a `cortx` command that reads and writes the same data as the app; changes show in the app at once. Every command accepts `--json` for structured output and `--no-color`. `cortx docs` prints the full reference.
+CortX ships a `cortx` command that reads and writes the same data as the app; changes show in the app at once. Every command accepts `--json` for structured output and `--no-color`; an error comes back with a code (`NOT_FOUND`, `INVALID_ARGUMENT`…). `cortx docs` prints the full reference.
 
 ### Everyday commands
 
 | Command | What it does |
 | --- | --- |
 | `cortx` | Opens the interactive TUI (see below) |
-| `cortx run <name> [args] [--preset P] [--detach]` | Runs a global script, optionally with a preset, or detached in the background |
+| `cortx run <name> [-P name=value…] [--preset P] [--last] [--here \| --in DIR] [--dry-run] [-d] [-- args]` | Runs a global script as the app and the TUI do: its defaults and default preset (or the preset, the values, or its last run), in its own folder (or here, or a folder); its output on stdout, and cortx ends with its exit code. `--dry-run` shows the command and the folder; `-d` runs it in the background |
 | `cortx <name> [args]` | Shortcut for `cortx run <name>` |
-| `cortx stop <name>`, `cortx logs <name>`, `cortx ps` | Stop a detached script, follow its log, list the running processes started from the CLI |
+| `cortx stop <name>`, `cortx logs <name>`, `cortx ps` | Stop a script, follow its log, list everything CortX runs now (whoever started it) |
+| `cortx service start <project> <service> [--mode M] [--arg-preset A]` | Starts a service in the background, as the app does (a mode's command in place of the base one) |
 | `cortx terminal [--project <name>] [--layout <name>]` | Opens the Terminal window (starting CortX if needed), scoped to a project or running a launch configuration |
 | `cortx init <shell>` | Prints the shell init script (aliases and setup) for `powershell`, `bash`, `zsh` or `fish`; meant for your profile |
 | `cortx shim list \| sync \| path \| install` | Lists shims, re-syncs them, shows the shim directory, adds it to your PATH |
 | `cortx agents list [--all]`, `cortx agents show <id>` | Lists Claude Code and Codex sessions, shows the end of a transcript |
 | `cortx export [--file PATH]`, `cortx import <file> [--all]` | Exports or imports all data |
 | `cortx backup` | Commits your data to the backup repository |
-| `cortx mcp` | Runs CortX's MCP server on stdio, for agents |
+| `cortx mcp serve` | Runs CortX's MCP server on stdio, for agents |
 | `cortx theme list` / `get` / `set` / `import` / `path` | Terminal themes: list them, print one, use one (`--mode dark`, `light` or both), import a file or a folder, find the themes folder |
 | `cortx docs` | Prints the full CLI documentation, written for AI agents (with the theme file format and the look settings) |
 | `cortx docs --guide` | Prints this guide |
 
 ### Managing your data
 
-Each kind of item has its commands: `cortx project`, `cortx service`, `cortx project script`, `cortx script` (global scripts), `cortx tool`, `cortx app`, `cortx alias`, `cortx tag`, `cortx status` and `cortx settings`, with `list`, `get`, `create` (or `add`), `update` and `delete` (or `remove`). Items are addressed by name (case-insensitive) or id. A few useful ones:
+Each kind of item has its commands: `cortx project`, `cortx service`, `cortx project script`, `cortx script` (global scripts), `cortx tool`, `cortx app`, `cortx alias`, `cortx tag`, `cortx status` and `cortx settings`, with `list` (`ls`), `get` (`show`), `create` (`add`), `update` and `delete` (`remove`, `rm`) — each command answers to all its names. Items are addressed by name (case-insensitive) or id. A few useful ones:
 
 - `cortx alias add gp "git push" --description "Quick git push"`, then `--shim` to make it callable from anywhere,
 - `cortx tool list --scan` to discover installed tools,
@@ -923,13 +926,12 @@ Pass `--yes` to delete commands when scripting; run `cortx <command> --help` for
 
 ### The TUI
 
-`cortx` with no argument opens a keyboard interface with five tabs: **Projects** (`1`), **Scripts** (`2`), **Tools** (`3`), **Aliases** (`4`) and **Apps** (`5`).
+`cortx` with no argument, in a terminal, opens a keyboard (and mouse) interface to run things and follow them. It edits nothing but favorites: items are created and changed in the app or with the commands above.
 
-- `j`/`k` or the arrows move, `g`/`G` go to the top/bottom, `/` searches, `t` filters by tag, `Esc` clears the filters, `r` reloads, `?` shows the help, `q` quits.
-- **Scripts**: `Enter` runs (with a parameter form), `Ctrl+Enter` reruns with the last parameters, `s` stops, `Tab` switches to the output (`c` clears it, `f` toggles auto-scroll).
-- **Tools**: `Enter`/`o` opens the install location, `h` the homepage, `c` the config.
-- **Apps**: `Enter` launches, `o` opens the config.
-- **Projects**: `Enter` opens a project; there `Enter` starts a service, `s` stops it, `A`/`S` start/stop all, `o` opens the folder, `v` opens VS Code, `Esc` goes back.
+- **Tabs**: **Scripts** (`1`), **Projects** (`2`, each opens on its services and scripts), **Running** (`3`, everything CortX runs now, whoever started it — the app, the TUI, `cortx run -d`), **Apps** (`4`), **Tools** (`5`), **Aliases** (`6`); `←`/`→` and `Tab` too.
+- Beside the list, the selected item's **details** — the command it runs (with its last run's values), its folder, its state — and its **output**, read from its log: a script you started in the app shows its output here too. The current run, or every run with `a`; `Shift+↑↓` or the wheel scroll it, `End` follows again.
+- **The same keys everywhere**: `Enter` the item's action (scripts: the run form; services: start, with a choice of mode and argument preset; project scripts: run; apps: launch; tools: open their location; projects: open or close), `r` run again as last time or restart, `s` stop it (whoever started it), `o` its folder (apps and tools: a config file), `v` VS Code, `h` homepage, `y` copy its command, `*` favorite, `/` filter as you type (the arrows still move), `t` a tag, `f` favorites only, `Esc` clears them, `?` help, `q` quit — asked first when something started from the TUI still runs, as it stops with it. A double click acts too; `Shift`+drag selects text in most terminals.
+- **The run form** (`Enter` on a script): the preset (`←`/`→`), each parameter by its type — a switch, a choice (`←`/`→`), a number, a path, text (type, or `Enter` to edit; `Space` turns an optional one on or off) — with its flag and description, extra arguments, and where it runs: **the script's folder** (its own, else its file's), **here** (where you started `cortx`), or **another folder**. What it will run shows at the top as you go, with what is missing. `Enter` on **▶ Run**, or `Ctrl+R` anywhere, runs it. It starts from the script's last run — the same one the app's Run dialog and `cortx run --last` use.
 
 ## Troubleshooting and FAQ
 

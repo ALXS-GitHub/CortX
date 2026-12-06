@@ -305,12 +305,14 @@ enum Command {
 #[derive(Subcommand)]
 enum AgentsAction {
     /// List discovered agent sessions (running / waiting first)
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Include finished sessions older than `agents.recentDays` and hidden ones
         #[arg(long)]
         all: bool,
     },
     /// Show the last messages of a session's transcript
+    #[command(visible_aliases = ["get"])]
     Show {
         /// Session id (Claude sessionId / Codex thread id); a unique prefix works
         id: String,
@@ -327,6 +329,7 @@ enum AgentsAction {
 #[derive(Subcommand)]
 enum ScriptAction {
     /// List all global scripts
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Filter by tag (exact, case-insensitive)
         #[arg(long)]
@@ -336,11 +339,13 @@ enum ScriptAction {
         name: Option<String>,
     },
     /// Show details for a script
+    #[command(visible_aliases = ["show"])]
     Get {
         /// Script name or ID
         name_or_id: String,
     },
     /// Create a new global script
+    #[command(visible_aliases = ["add"])]
     Create {
         /// Script name
         name: String,
@@ -440,6 +445,7 @@ enum ScriptAction {
         script_path: Option<String>,
     },
     /// Delete a global script
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Script name or ID
         name_or_id: String,
@@ -456,6 +462,7 @@ enum ScriptAction {
 #[derive(Subcommand)]
 enum ProjectAction {
     /// List all projects
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Filter by tag (exact, case-insensitive)
         #[arg(long)]
@@ -473,11 +480,13 @@ enum ProjectAction {
         include: Vec<String>,
     },
     /// Show project details
+    #[command(visible_aliases = ["show"])]
     Get {
         /// Project name or ID
         name_or_id: String,
     },
     /// Create a new project
+    #[command(visible_aliases = ["add"])]
     Create {
         /// Project name
         name: String,
@@ -537,6 +546,7 @@ enum ProjectAction {
         action: ProjectScriptAction,
     },
     /// Delete a project
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Project name or ID
         name_or_id: String,
@@ -583,11 +593,13 @@ enum ProjectAction {
 #[derive(Subcommand)]
 enum ProjectScriptAction {
     /// List the scripts of a project
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Project name or ID
         project: String,
     },
     /// Add a script to a project
+    #[command(visible_aliases = ["create"])]
     Add {
         /// Project name or ID
         project: String,
@@ -641,6 +653,7 @@ enum ProjectScriptAction {
         link_service: Option<Vec<String>>,
     },
     /// Delete a project script
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Project name or ID
         project: String,
@@ -659,11 +672,13 @@ enum ProjectScriptAction {
 #[derive(Subcommand)]
 enum ServiceAction {
     /// List services for a project
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Project name or ID
         project: String,
     },
     /// Add a service to a project
+    #[command(visible_aliases = ["create"])]
     Add {
         /// Project name or ID
         project: String,
@@ -738,6 +753,7 @@ enum ServiceAction {
         env: Option<Vec<String>>,
     },
     /// Delete a service
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Service ID
         id: String,
@@ -789,6 +805,7 @@ enum ServiceAction {
 #[derive(Subcommand)]
 enum ToolAction {
     /// List all tools
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Filter by tag (exact, case-insensitive)
         #[arg(long)]
@@ -801,11 +818,13 @@ enum ToolAction {
         scan: bool,
     },
     /// Show details for a tool
+    #[command(visible_aliases = ["show"])]
     Get {
         /// Tool name or ID
         name_or_id: String,
     },
     /// Register a new tool
+    #[command(visible_aliases = ["add"])]
     Create {
         /// Tool name
         name: String,
@@ -898,6 +917,7 @@ enum ToolAction {
         favorite: Option<bool>,
     },
     /// Delete a tool
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Tool name or ID
         name_or_id: String,
@@ -914,17 +934,20 @@ enum ToolAction {
 #[derive(Subcommand)]
 enum AliasCommand {
     /// List all aliases
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Filter by name (case-insensitive substring)
         #[arg(long)]
         name: Option<String>,
     },
     /// Show details for an alias
+    #[command(visible_aliases = ["show"])]
     Get {
         /// Alias name
         name: String,
     },
     /// Add a new alias
+    #[command(visible_aliases = ["create"])]
     Add {
         /// Alias name (e.g. "cc")
         name: String,
@@ -1003,6 +1026,7 @@ enum AliasCommand {
         favorite: Option<bool>,
     },
     /// Remove an alias by name
+    #[command(visible_aliases = ["delete", "rm"])]
     Remove {
         /// Alias name to remove
         name: String,
@@ -1016,6 +1040,7 @@ enum AliasCommand {
 #[derive(Subcommand)]
 enum ShimAction {
     /// List shimmed aliases and show the shim directory + PATH status
+    #[command(visible_aliases = ["ls"])]
     List,
     /// Reconcile the shim directory with current aliases (write/remove shims)
     Sync,
@@ -1032,17 +1057,20 @@ enum ShimAction {
 #[derive(Subcommand)]
 enum AppAction {
     /// List all apps
+    #[command(visible_aliases = ["ls"])]
     List {
         /// Filter by name (case-insensitive substring)
         #[arg(long)]
         name: Option<String>,
     },
     /// Show details for an app
+    #[command(visible_aliases = ["show"])]
     Get {
         /// App name or ID
         name_or_id: String,
     },
     /// Register a new app
+    #[command(visible_aliases = ["add"])]
     Create {
         /// App name
         name: String,
@@ -1128,6 +1156,7 @@ enum AppAction {
         favorite: Option<bool>,
     },
     /// Delete an app
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// App name or ID
         name_or_id: String,
@@ -1149,8 +1178,10 @@ enum AppAction {
 #[derive(Subcommand)]
 enum TagAction {
     /// List all tag definitions
+    #[command(visible_aliases = ["ls"])]
     List,
     /// Create a new tag definition
+    #[command(visible_aliases = ["add"])]
     Create {
         /// Tag name
         name: String,
@@ -1177,6 +1208,7 @@ enum TagAction {
         order: Option<Clearable<u32>>,
     },
     /// Delete a tag definition
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Tag name
         name: String,
@@ -1203,8 +1235,10 @@ enum McpAction {
 #[derive(Subcommand)]
 enum StatusAction {
     /// List all status definitions
+    #[command(visible_aliases = ["ls"])]
     List,
     /// Create a new status definition
+    #[command(visible_aliases = ["add"])]
     Create {
         /// Status name
         name: String,
@@ -1231,6 +1265,7 @@ enum StatusAction {
         order: Option<Clearable<u32>>,
     },
     /// Delete a status definition
+    #[command(visible_aliases = ["remove", "rm"])]
     Delete {
         /// Status name
         name: String,
@@ -1258,15 +1293,18 @@ enum VoiceAction {
 #[derive(Subcommand)]
 enum VoiceModelsAction {
     /// List the models (installed or not, size, memory, engine, where from)
+    #[command(visible_aliases = ["ls"])]
     List,
     /// Add models to your catalog from a YAML file (one model, a list, or a
     /// catalog with `models:` / `components:`); same id = replaced
+    #[command(visible_aliases = ["create"])]
     Add {
         /// The YAML file (`-` reads stdin)
         file: String,
     },
     /// Delete a model's downloaded files; `--catalog` also takes it out of
     /// your catalog (a built-in one comes back as it was)
+    #[command(visible_aliases = ["delete", "rm"])]
     Remove {
         id: String,
         #[arg(long)]
@@ -1279,8 +1317,10 @@ enum VoiceModelsAction {
 #[derive(Subcommand)]
 enum ThemeAction {
     /// List the themes (key, name, light or dark, bundled or yours, the mode using it)
+    #[command(visible_aliases = ["ls"])]
     List,
     /// Print a theme's YAML (its whole file)
+    #[command(visible_aliases = ["show"])]
     Get {
         /// Theme key (the file name without .yaml)
         key: String,
@@ -1305,6 +1345,7 @@ enum ThemeAction {
 #[derive(Subcommand)]
 enum SettingsAction {
     /// Display all settings
+    #[command(visible_aliases = ["show"])]
     Get,
     /// Set a settings value. Any key from `cortx settings get --json` works,
     /// as a dotted camelCase path (e.g. terminal.fontSize, agents.recentDays).
@@ -1906,7 +1947,7 @@ fn cmd_script_create(
     if let Some(p) = presets {
         script.parameter_presets = parse_presets_json(p)?;
     }
-    let created = storage.create_global_script(script).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.create_global_script(script).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -1984,7 +2025,7 @@ fn cmd_script_update(
         }
         if let Some(d) = new_default_preset { s.default_preset_id = d; }
         if let Some(f) = favorite { s.favorite = f; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -2033,7 +2074,7 @@ fn cmd_script_delete(storage: &Storage, name_or_id: &str, yes: bool) -> anyhow::
         return Ok(());
     }
 
-    storage.delete_global_script(&script.id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_global_script(&script.id).map_err(CortxError::from)?;
     println!("Script '{}' deleted.", script.name);
     Ok(())
 }
@@ -2256,7 +2297,7 @@ fn cmd_project_create(
     project.toolbox_url = create_text(toolbox_url);
     project.image_path = create_text(image_path);
 
-    let created = storage.create_project(project).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.create_project(project).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -2292,7 +2333,7 @@ fn cmd_project_update(
         patch_text(&mut p.toolbox_url, &toolbox_url);
         patch_text(&mut p.image_path, &image_path);
         if let Some(f) = favorite { p.favorite = f; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -2371,7 +2412,7 @@ fn cmd_project_script_add(
     }
     script.order = project.scripts.len() as u32;
 
-    let created = storage.add_script(&project.id, script).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.add_script(&project.id, script).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -2411,7 +2452,7 @@ fn cmd_project_script_update(
         patch_text(&mut s.script_path, &script_path);
         patch_text(&mut s.color, &color);
         if let Some(l) = linked { s.linked_service_ids = l; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -2429,7 +2470,7 @@ fn cmd_project_script_delete(storage: &Storage, project_ref: &str, script_ref: &
         return Ok(());
     }
 
-    storage.delete_script(&script.id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_script(&script.id).map_err(CortxError::from)?;
     println!("Script '{}' deleted from project '{}'.", script.name, project.name);
     Ok(())
 }
@@ -2443,7 +2484,7 @@ fn cmd_project_delete(storage: &Storage, name_or_id: &str, yes: bool) -> anyhow:
         return Ok(());
     }
 
-    storage.delete_project(&project.id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_project(&project.id).map_err(CortxError::from)?;
     println!("Project '{}' deleted.", project.name);
     Ok(())
 }
@@ -2514,7 +2555,7 @@ fn cmd_service_add(
         service.env_vars = map_or_none(&entries);
     }
 
-    let created = storage.add_service(&project_id, service).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.add_service(&project_id, service).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -2552,7 +2593,7 @@ fn cmd_service_update(
         if let Some(p) = port { s.port = p; }
         patch_text(&mut s.color, &color);
         if let Some(ref e) = env { s.env_vars = map_or_none(e); }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -2572,7 +2613,7 @@ fn cmd_service_delete(storage: &Storage, id: &str, yes: bool) -> anyhow::Result<
         return Ok(());
     }
 
-    storage.delete_service(id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_service(id).map_err(CortxError::from)?;
     println!("Service deleted.");
     Ok(())
 }
@@ -2599,57 +2640,7 @@ fn resolve_project_service(
     Ok((project, service))
 }
 
-/// Build the shell command string for a service, honoring mode + arg preset
-/// + extra_args the same way `cortx-mcp` does.
-fn build_service_command_string(
-    service: &Service,
-    mode: Option<&str>,
-    arg_preset: Option<&str>,
-) -> (String, Option<String>, Option<String>) {
-    let mut command = service.command.clone();
-    let active_mode = mode
-        .map(String::from)
-        .or_else(|| service.default_mode.clone());
-    if let (Some(ref name), Some(ref modes)) = (&active_mode, &service.modes) {
-        if let Some(suffix) = modes.get(name) {
-            command = format!("{} {}", command, suffix);
-        }
-    }
 
-    let active_preset = arg_preset
-        .map(String::from)
-        .or_else(|| service.default_arg_preset.clone());
-    if let (Some(ref name), Some(ref presets)) = (&active_preset, &service.arg_presets) {
-        if let Some(args) = presets.get(name) {
-            command = format!("{} {}", command, args);
-        }
-    }
-
-    if let Some(ref extra) = service.extra_args {
-        if !extra.is_empty() {
-            command = format!("{} {}", command, extra);
-        }
-    }
-
-    (command, active_mode, active_preset)
-}
-
-fn resolve_service_working_dir(project: &Project, service: &Service) -> String {
-    let dir = service.working_dir.trim();
-    if dir.is_empty() || dir == "." {
-        project.root_path.clone()
-    } else {
-        let path = std::path::Path::new(dir);
-        if path.is_absolute() {
-            dir.to_string()
-        } else {
-            std::path::Path::new(&project.root_path)
-                .join(dir)
-                .to_string_lossy()
-                .to_string()
-        }
-    }
-}
 
 fn cmd_service_start(
     storage: &Storage,
@@ -2670,9 +2661,12 @@ fn cmd_service_start(
         store.unregister(&service.id)?;
     }
 
-    let (command, active_mode, active_preset) =
-        build_service_command_string(&service, mode, arg_preset);
-    let working_dir = resolve_service_working_dir(&project, &service);
+    // As from the app and the TUI: a mode's command in place of the base
+    // one, then the extra arguments, then the argument preset; an unknown
+    // mode or preset is an error, not ignored.
+    let launch = cortx_core::run_prep::service_launch(&project, &service, mode, arg_preset)
+        .map_err(|e| CortxError::invalid_argument(e))?;
+    let (command, active_mode, active_preset, working_dir) = (launch.command, launch.mode, launch.arg_preset, launch.working_dir);
     let (program, args) = runtime_state::shell_wrap(&command);
     let log_path = store.log_path(&service.id);
 
@@ -2890,22 +2884,6 @@ fn resolve_project_script(
     Ok((project, script))
 }
 
-fn resolve_script_working_dir(project: &Project, script: &Script) -> String {
-    let dir = script.working_dir.trim();
-    if dir.is_empty() || dir == "." {
-        project.root_path.clone()
-    } else {
-        let path = std::path::Path::new(dir);
-        if path.is_absolute() {
-            dir.to_string()
-        } else {
-            std::path::Path::new(&project.root_path)
-                .join(dir)
-                .to_string_lossy()
-                .to_string()
-        }
-    }
-}
 
 fn cmd_project_run(
     storage: &Storage,
@@ -2926,12 +2904,8 @@ fn cmd_project_run(
         store.unregister(&script.id)?;
     }
 
-    let mut command = cortx_core::command_builder::shell_line_with_file(&script.command, script.script_path.as_deref());
-    if !extra_args.is_empty() {
-        command = format!("{} {}", command, extra_args.join(" "));
-    }
-
-    let working_dir = resolve_script_working_dir(&project, &script);
+    // Its file in place of {{SCRIPT_FILE}}, the extra arguments quoted.
+    let (command, working_dir) = cortx_core::run_prep::project_script_launch(&project, &script, extra_args);
     let (program, args) = runtime_state::shell_wrap(&command);
     let log_path = store.log_path(&script.id);
 
@@ -3480,7 +3454,7 @@ fn cmd_tool_create(
     tool.notes = create_text(notes);
     tool.replaced_by = replaced_by;
 
-    let created = storage.create_tool(tool).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.create_tool(tool).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -3534,7 +3508,7 @@ fn cmd_tool_update(
         patch_text(&mut t.notes, &notes);
         if let Some(r) = replaced_by { t.replaced_by = r; }
         if let Some(f) = favorite { t.favorite = f; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -3553,7 +3527,7 @@ fn cmd_tool_delete(storage: &Storage, name_or_id: &str, yes: bool) -> anyhow::Re
         return Ok(());
     }
 
-    storage.delete_tool(&tool.id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_tool(&tool.id).map_err(CortxError::from)?;
     println!("Tool '{}' deleted.", tool.name);
     Ok(())
 }
@@ -3609,7 +3583,7 @@ fn cmd_alias_list(
                 .and_then(|m| m.values().find(|v| !v.trim().is_empty()))
                 .map(|v| {
                     let trimmed = v.trim();
-                    if trimmed.len() > 37 { format!("{}...", &trimmed[..37]) } else { trimmed.to_string() }
+                    if trimmed.chars().count() > 37 { format!("{}...", trimmed.chars().take(37).collect::<String>()) } else { trimmed.to_string() }
                 })
                 .unwrap_or_else(|| "-".to_string())
         };
@@ -3671,7 +3645,7 @@ fn cmd_alias_get(storage: &Storage, name: &str, json: bool) -> anyhow::Result<()
     if let Some(ref script) = alias.script {
         println!("Script:");
         for (shell, code) in script {
-            let display = if code.len() > 60 { format!("{}...", &code[..60]) } else { code.clone() };
+            let display = if code.chars().count() > 60 { format!("{}...", code.chars().take(60).collect::<String>()) } else { code.clone() };
             println!("  {}: {}", shell, display);
         }
     }
@@ -3749,7 +3723,7 @@ fn cmd_alias_add(
     alias.execution_order = execution_order;
 
     let is_function = alias.alias_type == "function";
-    storage.create_alias(alias).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.create_alias(alias).map_err(CortxError::from)?;
     println!("Alias '{}' added.", name);
     if shim && !is_function {
         eprintln!("Note: --shim only applies to function-type aliases; ignored here.");
@@ -3802,7 +3776,7 @@ fn cmd_alias_update(
         if let Some(ref e) = script { a.script = map_or_none(e); }
         if let Some(t) = tool_id { a.tool_id = t; }
         if let Some(f) = favorite { a.favorite = f; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -3823,7 +3797,7 @@ fn cmd_alias_update(
 fn cmd_alias_remove(storage: &Storage, name: &str) -> anyhow::Result<()> {
     let alias = storage.get_alias_by_name(name)
         .ok_or_else(|| CortxError::not_found("alias", name))?;
-    storage.delete_alias(&alias.id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_alias(&alias.id).map_err(CortxError::from)?;
     println!("Alias '{}' removed.", name);
     Ok(())
 }
@@ -3864,7 +3838,7 @@ fn cmd_shim_list(storage: &Storage, json: bool) -> anyhow::Result<()> {
 }
 
 fn cmd_shim_sync(storage: &Storage, json: bool) -> anyhow::Result<()> {
-    let report = storage.sync_all_shims().map_err(|e| anyhow::anyhow!("{}", e))?;
+    let report = storage.sync_all_shims().map_err(CortxError::from)?;
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
         return Ok(());
@@ -4072,7 +4046,7 @@ fn cmd_app_create(
     app.toolbox_url = create_text(toolbox_url);
     app.notes = create_text(notes);
 
-    let created = storage.create_app(app).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.create_app(app).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -4119,7 +4093,7 @@ fn cmd_app_update(
         patch_text(&mut a.toolbox_url, &toolbox_url);
         patch_text(&mut a.notes, &notes);
         if let Some(f) = favorite { a.favorite = f; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -4138,7 +4112,7 @@ fn cmd_app_delete(storage: &Storage, name_or_id: &str, yes: bool) -> anyhow::Res
         return Ok(());
     }
 
-    storage.delete_app(&app.id).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_app(&app.id).map_err(CortxError::from)?;
     println!("App '{}' deleted.", app.name);
     Ok(())
 }
@@ -4261,7 +4235,7 @@ fn cmd_tag_create(storage: &Storage, name: &str, color: Option<&str>, order: Opt
         order,
     };
 
-    let created = storage.create_tag_definition(def).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.create_tag_definition(def).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -4276,7 +4250,7 @@ fn cmd_tag_update(storage: &Storage, name: &str, new_name: Option<String>, color
         if let Some(ref n) = new_name { d.name = n.clone(); }
         patch_text(&mut d.color, &color);
         if let Some(o) = order { d.order = o; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -4292,7 +4266,7 @@ fn cmd_tag_delete(storage: &Storage, name: &str, yes: bool) -> anyhow::Result<()
         return Ok(());
     }
 
-    storage.delete_tag_definition(name).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_tag_definition(name).map_err(CortxError::from)?;
     println!("Tag '{}' deleted.", name);
     Ok(())
 }
@@ -4361,7 +4335,7 @@ fn cmd_status_create(storage: &Storage, name: &str, color: Option<&str>, order: 
         order,
     };
 
-    let created = storage.create_status_definition(def).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let created = storage.create_status_definition(def).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&created)?);
@@ -4376,7 +4350,7 @@ fn cmd_status_update(storage: &Storage, name: &str, new_name: Option<String>, co
         if let Some(ref n) = new_name { d.name = n.clone(); }
         patch_text(&mut d.color, &color);
         if let Some(o) = order { d.order = o; }
-    }).map_err(|e| anyhow::anyhow!("{}", e))?;
+    }).map_err(CortxError::from)?;
 
     if json {
         println!("{}", serde_json::to_string_pretty(&updated)?);
@@ -4392,7 +4366,7 @@ fn cmd_status_delete(storage: &Storage, name: &str, yes: bool) -> anyhow::Result
         return Ok(());
     }
 
-    storage.delete_status_definition(name).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.delete_status_definition(name).map_err(CortxError::from)?;
     println!("Status '{}' deleted.", name);
     Ok(())
 }
@@ -4456,7 +4430,7 @@ fn cmd_settings_set(storage: &Storage, key: &str, value: &str) -> anyhow::Result
         }
     }
 
-    storage.update_settings(settings).map_err(|e| anyhow::anyhow!("{}", e))?;
+    storage.update_settings(settings).map_err(CortxError::from)?;
     println!("Setting '{}' updated to '{}'.", key, value);
     Ok(())
 }
@@ -4555,7 +4529,7 @@ fn set_settings_path(settings: &AppSettings, key: &str, value: &str) -> anyhow::
 // ============================================================================
 
 fn cmd_export(storage: &Storage, file: Option<&str>) -> anyhow::Result<()> {
-    let json = storage.export_scripts_config().map_err(|e| anyhow::anyhow!("{}", e))?;
+    let json = storage.export_scripts_config().map_err(CortxError::from)?;
 
     match file {
         Some(path) => {
@@ -4574,7 +4548,7 @@ fn cmd_import(storage: &Storage, file: &str, all: bool) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("Failed to read '{}': {}", file, e))?;
 
     // Preview
-    let summary = Storage::preview_import(&content).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let summary = Storage::preview_import(&content).map_err(CortxError::from)?;
     println!("Import preview (v{}, exported {}):", summary.version, summary.exported_at.format("%Y-%m-%d %H:%M:%S"));
     println!("  Projects:           {}", summary.projects_count);
     println!("  Scripts:            {}", summary.scripts_count);
@@ -4599,7 +4573,7 @@ fn cmd_import(storage: &Storage, file: &str, all: bool) -> anyhow::Result<()> {
         ImportOptions::default()
     };
 
-    let result = storage.import_scripts_config(&content, &options).map_err(|e| anyhow::anyhow!("{}", e))?;
+    let result = storage.import_scripts_config(&content, &options).map_err(CortxError::from)?;
     println!("\nImport results:");
     println!("  Projects added:           {}", result.projects_added);
     println!("  Scripts added:            {}", result.scripts_added);
@@ -4614,7 +4588,7 @@ fn cmd_import(storage: &Storage, file: &str, all: bool) -> anyhow::Result<()> {
 }
 
 fn cmd_backup(storage: &Storage) -> anyhow::Result<()> {
-    let result = storage.backup_to_git().map_err(|e| anyhow::anyhow!("{}", e))?;
+    let result = storage.backup_to_git().map_err(CortxError::from)?;
     println!("{}", result);
     Ok(())
 }
@@ -4642,7 +4616,13 @@ fn cmd_voice(storage: &Storage, action: VoiceAction, json: bool) -> anyhow::Resu
         VoiceModelsAction::List => {
             let (models, _components, warnings) = voice::load_catalog(app_dir);
             let settings = storage.get_settings();
-            let current = settings.terminal.voice_local_model.clone().unwrap_or_default();
+            // The realtime and the offline model in use (the older single setting too).
+            let t = &settings.terminal;
+            let in_use: Vec<String> = [&t.voice_realtime_model, &t.voice_offline_model, &t.voice_local_model]
+                .into_iter()
+                .flatten()
+                .cloned()
+                .collect();
             let rows: Vec<serde_json::Value> = models
                 .iter()
                 .map(|(m, source)| {
@@ -4650,7 +4630,7 @@ fn cmd_voice(storage: &Storage, action: VoiceAction, json: bool) -> anyhow::Resu
                     let installed = voice::files_present(&dir, &m.files);
                     serde_json::json!({
                         "id": m.id, "name": m.name, "engine": m.engine, "source": source,
-                        "installed": installed, "inUse": m.id == current,
+                        "installed": installed, "inUse": in_use.contains(&m.id), "realtime": voice::model_realtime(m),
                         "downloadSize": voice::download_size(&m.files), "ramMb": m.ram_mb,
                         "supported": voice::engine_supported(&m.engine),
                     })
@@ -4665,7 +4645,7 @@ fn cmd_voice(storage: &Storage, action: VoiceAction, json: bool) -> anyhow::Resu
                 let state = if voice::files_present(&dir, &m.files) { "installed" } else { "-" };
                 let size = voice::download_size(&m.files).map(mb).unwrap_or_else(|| "?".into());
                 let ram = m.ram_mb.map(|r| format!("{r} MB RAM")).unwrap_or_default();
-                let mark = if m.id == current { "*" } else { " " };
+                let mark = if in_use.contains(&m.id) { "*" } else { " " };
                 let from = match source {
                     voice::CatalogSource::Builtin => "",
                     voice::CatalogSource::User => " (yours)",

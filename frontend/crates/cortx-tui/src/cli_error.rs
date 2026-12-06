@@ -149,7 +149,8 @@ impl From<cortx_core::storage::StorageError> for CortxError {
             S::AliasNotFound(id) => Self::not_found("alias", &id),
             S::StatusDefinitionNotFound(id) => Self::not_found("status", &id),
             S::AppNotFound(id) => Self::not_found("app", &id),
-            S::FolderNotFound(id) => Self::not_found("folder", &id),
+            // Tags were called folders once: the error kept the name.
+            S::FolderNotFound(id) => Self::not_found("tag", &id),
             S::NoAppDir => Self::storage("Failed to locate application data directory"),
             S::Io(io) if io.kind() == std::io::ErrorKind::AlreadyExists => Self::new(
                 ErrorCode::AlreadyExists,

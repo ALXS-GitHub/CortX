@@ -490,53 +490,21 @@ impl CortxMcp {
             .get_service(&p.service_id)
             .ok_or_else(|| mcp_err("Service not found"))?;
 
-        // Build the command with mode
-        let mut command = service.command.clone();
-        if let Some(ref mode) = p.mode {
-            if let Some(ref modes) = service.modes {
-                if let Some(suffix) = modes.get(mode) {
-                    command = format!("{} {}", command, suffix);
-                }
-            }
-        } else if let Some(ref default_mode) = service.default_mode {
-            if let Some(ref modes) = service.modes {
-                if let Some(suffix) = modes.get(default_mode) {
-                    command = format!("{} {}", command, suffix);
-                }
-            }
-        }
-
-        // Append extra args or arg preset
-        if let Some(ref preset_name) = p.arg_preset {
-            if let Some(ref presets) = service.arg_presets {
-                if let Some(args) = presets.get(preset_name) {
-                    command = format!("{} {}", command, args);
-                }
-            }
-        } else if let Some(ref default_preset) = service.default_arg_preset {
-            if let Some(ref presets) = service.arg_presets {
-                if let Some(args) = presets.get(default_preset) {
-                    command = format!("{} {}", command, args);
-                }
-            }
-        }
-
-        if let Some(ref extra) = service.extra_args {
-            if !extra.is_empty() {
-                command = format!("{} {}", command, extra);
-            }
-        }
+        // As the app, the TUI and the CLI start it (`run_prep::service_launch`):
+        // a mode's command in place of the base one, then the extra
+        // arguments, then the argument preset; in its folder under the project.
+        let launch = cortx_core::run_prep::service_launch(&project, &service, p.mode.as_deref(), p.arg_preset.as_deref()).map_err(mcp_err)?;
 
         let pid = self
             .process_manager
             .start_service(
                 self.emitter.clone(),
                 p.service_id.clone(),
-                service.working_dir.clone(),
-                command,
+                launch.working_dir,
+                launch.command,
                 service.env_vars.clone(),
-                p.mode.clone(),
-                p.arg_preset.clone(),
+                launch.mode,
+                launch.arg_preset,
                 RuntimeMeta::new(service.name.clone())
                     .with_project(project.id.clone(), project.name.clone()),
             )

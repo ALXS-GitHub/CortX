@@ -2,13 +2,27 @@
 
 ## Unreleased
 
+### New
+
+- **The TUI is new** (`cortx` in a terminal, CORT-61). Tabs for Scripts, Projects (with their services and scripts), Running (everything CortX runs now, whoever started it), Apps, Tools and Aliases; beside the list, the selected item's details and its **output** — read from its log, so a script started in the app shows its output there too, the current run or every run. The same keys on every tab (`Enter` its action, `r` run again or restart, `s` stop it — whoever started it —, `o` folder, `y` copy its command, `*` favorite, `/` filter as you type, `t` tag, `?` help), the mouse, and a quit that asks when something started there still runs. The **run form**: preset, each parameter by its type with its flag and description, extra arguments, and **where it runs** — the script's folder, here, or another —, what it will run live and what is missing; `Enter` on ▶ Run or `Ctrl+R`. Services start with a choice of mode and argument preset. No more crash on an accented letter, nor a terminal left broken after one.
+- `cortx run`: `-P name=value` for a parameter, `--off`, `--last` (the last run, from the CLI, the TUI or the app), `--here` / `--in DIR`, `--dry-run`; the default preset applies; it runs in the script's own folder, its output on stdout and CortX's lines on stderr, what you type goes to the script, and **cortx exits with the script's exit code**.
+- The app's **Run** dialog: where the script runs — its folder, the active terminal's, a project's, another —, what stops the run (a required parameter left empty, a bad number or choice, a missing folder), back to the defaults, a browse button for path parameters. A script's form gets **Runs in** and **Environment variables**.
+- The CLI's commands answer to all their names: `create`/`add`, `delete`/`remove`/`rm`, `get`/`show`, `list`/`ls`.
+
 ### Changed
+
+- A global script runs the same way from the app, the TUI, `cortx run` and the MCP server: the parameters' defaults, the default preset, the values given; in the script's own folder by default; and its last run is shared by all four. Started from the app, it gets your shell's environment (`PATH` from your `~/.zshrc` or `~/.bashrc`, the variables you export there) — a bot that ran from the terminal but not from the app now does.
+- A service starts the same way from the app, the TUI, the CLI and the MCP server: the CLI and the MCP server added a mode's command after the base one (it replaces it, as in the app), and the MCP server and the old TUI ran it in the wrong folder.
 
 - Agent view: a pasted image shows where you pasted it in your message — its marker stays in place as a pill (the picture on hover, the viewer on a click), and its thumbnail above carries its number. Claude always got it there; only the bubble did not show it.
 - Agent view: Ctrl+C twice closes the GUI from anywhere in the view, not only from the composer (after a click in the conversation, say); with text selected, Ctrl+C copies.
 
 ### Fixed
 
+- The command palette's **Run (defaults)** and a restarted script terminal ran the bare command, without the parameters' defaults nor the default preset.
+- A script that could not start stayed "running"; a stopped one showed as failed.
+- A project script's `{{SCRIPT_FILE}}` was left as is when run from the app.
+- The CLI reported every storage error as `INTERNAL` (a missing tag, for one, is `NOT_FOUND`); `cortx voice models list` marks both models in use; no crash on a long accented alias command.
 - Agent view: the GUI's conversations now show in Claude Code's own `/resume` in a terminal — after the first answer, while the GUI still has them open. CortX starts them the way the Agent SDK does, and `/resume` hides those; CortX only knew how to unhide an older kind, so none ever showed. An older one shows once you answer it again in the GUI.
 - Terminal: a mouse selection in a running program (Claude Code, say) could not go past one screen — dragging up scrolled a little, then stopped short, and the text under it got mixed up. The block layout put the program's view back at the bottom as fast as the drag scrolled it, and the program kept redrawing the lines under the selection. While you select, the view now scrolls as far as you drag, and the program's output waits until you let go (30 seconds at most).
 - Agent view, `/resume` showed no conversation of this folder (and said they were all elsewhere) when the GUI pane had opened before its shell said where it was: the pane kept no folder, and its agent started in CortX's own folder. The pane now takes its shell's folder (else your home folder), `/resume` lists the conversations of the folder the agent runs in, and its chip names that folder.
