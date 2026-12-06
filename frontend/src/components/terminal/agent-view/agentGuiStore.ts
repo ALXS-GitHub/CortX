@@ -262,10 +262,41 @@ export async function openSideChat(paneKey: string, fresh = false): Promise<stri
   return key;
 }
 
+/**
+ * The folder of the pane's own shell, as last known (`shell:<id>` panes):
+ * for a GUI pane opened before its shell said where it was.
+ */
+function shellFolder(key: string): string {
+  const app = useAppStore.getState();
+  const live = app.terminalStates.get(key)?.cwd;
+  if (live) return live;
+  return key.startsWith('shell:') ? (app.shellRuntimes.get(key.slice('shell:'.length))?.cwd ?? '') : '';
+}
+
+/** Where a pane's agent works: its own folder, else its shell's, else the home folder. */
+async function paneFolder(key: string): Promise<string> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  const known = pane?.cwd || shellFolder(key);
+  if (known) return known;
+  try {
+    const { homeDir } = await import('@tauri-apps/api/path');
+    return await homeDir();
+  } catch {
+    return '';
+  }
+}
+
 /** The pane's entry, created when first seen. Loads a resumed session's past once. */
 export function ensurePaneAgent(key: string, cwd: string, sessionId: string | null) {
   ensureListening();
   const store = useAgentGuiStore.getState();
+  // Created before its folder was known (a new tab's shell had not said it
+  // yet): it takes the folder now, while its agent is not running — or it
+  // would start in CortX's own folder, and /resume would find nothing "here".
+  const existing = store.panes[key];
+  if (existing && !existing.cwd && cwd && existing.status !== 'running' && existing.status !== 'starting') {
+    store.patch(key, (p) => ({ ...p, cwd }));
+  }
   if (!store.panes[key]) {
     useAgentGuiStore.setState((s) => ({
       panes: {
@@ -322,10 +353,13 @@ export async function startPaneAgent(key: string): Promise<boolean> {
   if (pane.status === 'running' || pane.status === 'starting') return true;
   const store = useAgentGuiStore.getState();
   store.patch(key, (p) => ({ ...p, status: 'starting', error: null, exitCode: null }));
+  // Never in CortX's own folder: the shell's, else home.
+  const cwd = await paneFolder(key);
+  if (cwd && cwd !== pane.cwd) store.patch(key, (p) => ({ ...p, cwd }));
   try {
     const started = await agentGuiStart(
       key,
-      pane.cwd,
+      cwd,
       guiCommand(),
       pane.resumeId,
       guiPermissionMode(),
@@ -440,6 +474,12 @@ async function imageBlock(path: string): Promise<{ block: OutgoingContent; shown
 }
 
 /** Send a prompt (starting the agent first when it is not running). */
+/** The folder `/resume` lists for a pane: where its agent says it runs, else the pane's or its shell's. */
+export function paneResumeFolder(key: string): string {
+  const pane = useAgentGuiStore.getState().panes[key];
+  return pane?.state.info.cwd || pane?.cwd || shellFolder(key);
+}
+
 export async function sendPanePrompt(key: string, input: PromptInput, options: { now?: boolean } = {}): Promise<boolean> {
   const pane = useAgentGuiStore.getState().panes[key];
   if (!pane) return false;

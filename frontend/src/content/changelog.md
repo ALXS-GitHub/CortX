@@ -7,6 +7,10 @@
 - Agent view: a pasted image shows where you pasted it in your message — its marker stays in place as a pill (the picture on hover, the viewer on a click), and its thumbnail above carries its number. Claude always got it there; only the bubble did not show it.
 - Agent view: Ctrl+C twice closes the GUI from anywhere in the view, not only from the composer (after a click in the conversation, say); with text selected, Ctrl+C copies.
 
+### Fixed
+
+- Agent view, `/resume` showed no conversation of this folder (and said they were all elsewhere) when the GUI pane had opened before its shell said where it was: the pane kept no folder, and its agent started in CortX's own folder. The pane now takes its shell's folder (else your home folder), `/resume` lists the conversations of the folder the agent runs in, and its chip names that folder.
+
 ## 1.0.19 — 2026-12-06
 
 ### New

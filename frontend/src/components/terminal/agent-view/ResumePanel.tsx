@@ -21,7 +21,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import type { AgentSession } from '@/types';
 import { openAgentSession } from '../actions';
 import { useTerminalAgentsStore } from '../agentsStore';
-import { resumeInPane, useAgentGuiStore } from './agentGuiStore';
+import { paneResumeFolder, resumeInPane, useAgentGuiStore } from './agentGuiStore';
 import { folderName, resumeCandidates, samePath } from './resumeSessions';
 
 /** Where a conversation is already open in CortX (a GUI pane or Claude Code in a terminal), if it is. */
@@ -36,7 +36,8 @@ function openElsewhere(sessionId: string, paneKey: string): boolean {
 
 export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string; initialQuery: string; onDone: () => void }) {
   const pane = useAgentGuiStore((s) => s.panes[paneKey]);
-  const cwd = pane?.cwd ?? '';
+  // Where the agent says it runs, else the pane's folder, else its shell's.
+  const cwd = pane?.state.info.cwd || pane?.cwd || paneResumeFolder(paneKey);
   const currentId = pane?.state.sessionId ?? pane?.resumeId ?? null;
   const [sessions, setSessions] = useState<AgentSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -119,9 +120,9 @@ export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string
             'shrink-0 rounded-full border px-2 py-0.5 text-xs transition-colors',
             all ? 'border-accent-text/40 bg-accent-text/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'
           )}
-          title="Tab"
+          title={`${cwd || 'No folder known for this pane'} — Tab: every project`}
         >
-          {all ? 'All projects' : elsewhere > 0 ? `This folder · ${elsewhere} elsewhere` : 'This folder'}
+          {all ? 'All projects' : `${cwd ? folderName(cwd) : 'This folder'}${elsewhere > 0 ? ` · ${elsewhere} elsewhere` : ''}`}
         </button>
       </div>
 
