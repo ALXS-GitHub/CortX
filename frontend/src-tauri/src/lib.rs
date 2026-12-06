@@ -436,6 +436,8 @@ pub fn run() {
         .setup(|app| {
             // Local dictation: the model leaves memory once idle long enough.
             voice_local::spawn_idle_unloader(app.handle().clone());
+            // What the app runs takes your shell's environment (CORT-61).
+            cortx_core::process_manager::use_shell_env_for_runs(true);
             voice_local::migrate_settings(app.handle());
             // The agent views' sessions left from last time, for `/resume` in the terminal.
             agent_gui::release_gui_sessions(app.handle());
@@ -843,6 +845,10 @@ pub fn run() {
             commands::delete_global_script,
             commands::reorder_global_scripts,
             commands::run_global_script,
+            commands::run_global_script_with,
+            commands::global_script_run_choices,
+            commands::global_script_default_choices,
+            commands::preview_global_script_run,
             commands::stop_global_script,
             commands::is_global_script_running,
             // Tag definition commands

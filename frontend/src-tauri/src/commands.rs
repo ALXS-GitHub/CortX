@@ -1737,9 +1737,11 @@ pub fn reorder_global_scripts(
     Ok(())
 }
 
-/// `working_dir` is an optional per-run override: blank or absent falls back to
-/// the script's own working dir, then to its folder — see
-/// `command_builder::resolve_working_dir`.
+/// Run a global script. With nothing given (the command palette's quick
+/// run, a finished pane restarted) it repeats the script's last run, or runs
+/// it with its defaults and default preset (`run_prep::starting_choices`).
+/// `working_dir` is an optional per-run folder; the parameters given are the
+/// ones that are on.
 #[tauri::command]
 pub fn run_global_script(
     app_handle: AppHandle,
@@ -1748,45 +1750,115 @@ pub fn run_global_script(
     working_dir: Option<String>,
     parameter_values: Option<std::collections::HashMap<String, String>>,
     extra_args: Option<String>,
+    here: Option<String>,
 ) -> Result<u32, String> {
+    use cortx_core::run_prep::{self, RunChoices, WorkingDirChoice};
     let script = state
         .storage
         .get_global_script(&script_id)
         .ok_or_else(|| format!("Global script not found: {}", script_id))?;
+    let quick = working_dir.is_none() && parameter_values.is_none() && extra_args.is_none();
+    let choices = if quick {
+        run_prep::starting_choices(state.storage.app_dir(), &script)
+    } else {
+        let values = parameter_values.unwrap_or_default();
+        RunChoices {
+            enabled: values.keys().map(|k| (k.clone(), true)).collect(),
+            values,
+            extra_args: extra_args.unwrap_or_default(),
+            preset_id: None,
+            working_dir: match working_dir.filter(|d| !d.trim().is_empty()) {
+                Some(path) => WorkingDirChoice::Path { path },
+                None => WorkingDirChoice::Script,
+            },
+        }
+    };
+    start_global_run(app_handle, &state, &script, &choices, here.as_deref())
+}
 
-    // Build program + args via shared builder
-    let extra: Vec<String> = extra_args
-        .as_deref()
-        .map(cortx_core::command_builder::split_args)
-        .unwrap_or_default();
-    let param_map = parameter_values.clone().unwrap_or_default();
+/// What a run of the script starts from: its last run's choices (fitted to
+/// the script as it is now), else its defaults and default preset.
+#[tauri::command]
+pub fn global_script_run_choices(state: State<AppState>, script_id: String) -> Result<cortx_core::run_prep::RunChoices, String> {
+    let script = state.storage.get_global_script(&script_id).ok_or_else(|| format!("Global script not found: {}", script_id))?;
+    Ok(cortx_core::run_prep::starting_choices(state.storage.app_dir(), &script))
+}
 
-    let (program, args) = cortx_core::command_builder::build_command(&script, &param_map, &extra)
-        .ok_or_else(|| "Empty command".to_string())?;
-
-    let working_dir =
-        cortx_core::command_builder::resolve_working_dir(&script, working_dir.as_deref());
-
-    // Record execution start
-    let mut record = ExecutionRecord::new(script_id.clone());
-    if let Some(ref params) = parameter_values {
-        record.parameters_used = params.clone();
+/// The script's defaults (with a preset over them, if one is named): the Run
+/// dialog's "reset".
+#[tauri::command]
+pub fn global_script_default_choices(
+    state: State<AppState>,
+    script_id: String,
+    preset: Option<String>,
+) -> Result<cortx_core::run_prep::RunChoices, String> {
+    use cortx_core::run_prep;
+    let script = state.storage.get_global_script(&script_id).ok_or_else(|| format!("Global script not found: {}", script_id))?;
+    let mut choices = run_prep::default_choices(&script);
+    if let Some(p) = preset.as_deref().and_then(|p| run_prep::find_preset(&script, p)) {
+        run_prep::apply_preset(&script, &mut choices, p);
     }
-    let _ = state.storage.add_execution_record(record);
+    Ok(choices)
+}
 
-    let emitter: Arc<dyn ProcessEventEmitter> = Arc::new(TauriEmitter::new(app_handle));
-    let script_name = script.name.clone();
-    let pid = state.process_manager.run_global_script(
-        emitter,
-        script_id.clone(),
-        working_dir,
-        program,
-        args,
-        script.env_vars,
-        cortx_core::process_manager::RuntimeMeta::new(script_name),
-    )?;
+/// What the choices would run, and where — or what stops them (the Run
+/// dialog's live preview). `here`: the active terminal's folder.
+#[tauri::command]
+pub fn preview_global_script_run(
+    state: State<AppState>,
+    script_id: String,
+    choices: cortx_core::run_prep::RunChoices,
+    here: Option<String>,
+) -> Result<cortx_core::run_prep::PreparedRun, String> {
+    let script = state.storage.get_global_script(&script_id).ok_or_else(|| format!("Global script not found: {}", script_id))?;
+    let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok();
+    let here = here.filter(|h| !h.trim().is_empty()).or(home);
+    cortx_core::run_prep::prepare(&script, &choices, here.as_deref())
+}
 
+/// Run the script with these choices (the Run dialog), and remember them
+/// for its next run, here and in the TUI and the CLI.
+#[tauri::command]
+pub fn run_global_script_with(
+    app_handle: AppHandle,
+    state: State<AppState>,
+    script_id: String,
+    choices: cortx_core::run_prep::RunChoices,
+    here: Option<String>,
+) -> Result<u32, String> {
+    let script = state.storage.get_global_script(&script_id).ok_or_else(|| format!("Global script not found: {}", script_id))?;
+    let pid = start_global_run(app_handle, &state, &script, &choices, here.as_deref())?;
+    if let Err(e) = cortx_core::run_prep::save_memory(state.storage.app_dir(), &script.id, &choices) {
+        log::warn!("run memory: {e}");
+    }
     Ok(pid)
+}
+
+fn start_global_run(
+    app_handle: AppHandle,
+    state: &State<AppState>,
+    script: &cortx_core::models::GlobalScript,
+    choices: &cortx_core::run_prep::RunChoices,
+    here: Option<&str>,
+) -> Result<u32, String> {
+    // "Here", for the app: the folder it was asked from (the active
+    // terminal's), else your home folder — never the app's own folder.
+    let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).ok();
+    let here = here.filter(|h| !h.trim().is_empty()).or(home.as_deref());
+    let run = cortx_core::run_prep::prepare(script, choices, here)?;
+    let mut record = ExecutionRecord::new(script.id.clone());
+    record.parameters_used = cortx_core::run_prep::active_values(script, choices);
+    let _ = state.storage.add_execution_record(record);
+    let emitter: Arc<dyn ProcessEventEmitter> = Arc::new(TauriEmitter::new(app_handle));
+    state.process_manager.run_global_script(
+        emitter,
+        script.id.clone(),
+        run.working_dir,
+        run.program,
+        run.args,
+        script.env_vars.clone(),
+        cortx_core::process_manager::RuntimeMeta::new(script.name.clone()),
+    )
 }
 
 #[tauri::command]

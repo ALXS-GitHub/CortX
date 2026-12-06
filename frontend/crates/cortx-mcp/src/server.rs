@@ -10,7 +10,6 @@ use rmcp::model::{
 };
 use rmcp::{tool, tool_handler, tool_router, ErrorData as McpError, ServerHandler};
 
-use cortx_core::command_builder;
 use cortx_core::help_parser;
 use cortx_core::models::*;
 use cortx_core::process_manager::{ProcessManager, RuntimeMeta};
@@ -225,32 +224,28 @@ impl CortxMcp {
             .get_global_script(&p.id)
             .ok_or_else(|| mcp_err("Global script not found"))?;
 
-        // Resolve parameter values
-        let mut param_values: HashMap<String, String> = HashMap::new();
-
-        // Start with preset values if specified
-        if let Some(preset_id) = &p.preset_id {
-            if let Some(preset) = script.parameter_presets.iter().find(|pr| pr.id == *preset_id) {
-                param_values.extend(preset.values.clone());
-            }
-        } else if let Some(ref default_id) = script.default_preset_id {
-            if let Some(preset) = script.parameter_presets.iter().find(|pr| pr.id == *default_id) {
-                param_values.extend(preset.values.clone());
-            }
+        // As everywhere (`run_prep`): the parameters' defaults, the preset
+        // given (else the default one) over them, then the values given.
+        let mut choices = cortx_core::run_prep::default_choices(&script);
+        let preset = p
+            .preset_id
+            .as_deref()
+            .or(script.default_preset_id.as_deref())
+            .and_then(|id| cortx_core::run_prep::find_preset(&script, id));
+        if let Some(preset) = preset {
+            cortx_core::run_prep::apply_preset(&script, &mut choices, preset);
         }
-
-        // Override with explicit parameter values
         if let Some(explicit) = p.parameter_values {
-            param_values.extend(explicit);
+            for (k, v) in explicit {
+                choices.enabled.insert(k.clone(), true);
+                choices.values.insert(k, v);
+            }
         }
-
-        let extra_args = p.extra_args.unwrap_or_default();
-
-        // Build command
-        let (program, args) = command_builder::build_command(&script, &param_values, &extra_args)
-            .ok_or_else(|| mcp_err("Failed to build command (empty command)"))?;
-
-        let working_dir = command_builder::resolve_working_dir(&script, None);
+        let run = cortx_core::run_prep::prepare(&script, &choices, None).map_err(mcp_err)?;
+        let program = run.program;
+        let mut args = run.args;
+        args.extend(p.extra_args.unwrap_or_default());
+        let working_dir = run.working_dir;
 
         let pid = self
             .process_manager

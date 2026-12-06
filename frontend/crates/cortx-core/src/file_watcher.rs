@@ -73,6 +73,10 @@ where
                 let mut changed: Vec<DataFile> = Vec::new();
                 for event in events {
                     if let Some(filename) = event.path.file_name().and_then(|f| f.to_str()) {
+                        // The last runs' choices are not data anything shows.
+                        if filename == crate::run_prep::MEMORY_FILE || filename == "tui_run_state.json" {
+                            continue;
+                        }
                         if filename.ends_with(".json") {
                             let df = DataFile::from_filename(filename);
                             if !changed.contains(&df) {

@@ -866,6 +866,11 @@ impl ProcessManager {
         }
 
         emitter.emit_global_script_status(&script_id, ScriptStatus::Running, None);
+        // A script that cannot start must not stay "running".
+        let failed = |e: String| {
+            emitter.emit_global_script_status(&script_id, ScriptStatus::Failed, None);
+            e
+        };
 
         let tid = terminal_id(TerminalKind::GlobalScript, &script_id);
         let mut cmd = CommandBuilder::new(&program);
@@ -889,7 +894,7 @@ impl ProcessManager {
                     project_id: meta.project_id.clone(),
                 }),
             )
-            .map_err(|e| e.replace("Failed to start process", "Failed to start global script"))?;
+            .map_err(|e| failed(e.replace("Failed to start process", "Failed to start global script")))?;
         let pid = child.process_id().unwrap_or(0);
 
         let command_display = format!("{} {}", program, args.join(" "));
@@ -970,7 +975,8 @@ impl ProcessManager {
         }
 
         let _ = self.runtime_store.unregister(script_id);
-        emitter.emit_global_script_status(script_id, ScriptStatus::Failed, None);
+        // Stopped by you: idle again, not "failed".
+        emitter.emit_global_script_status(script_id, ScriptStatus::Idle, None);
         Ok(())
     }
 
@@ -1692,6 +1698,22 @@ fn inject_shell_integration(
 
 /// Environment every PTY child gets: terminal identification so programs
 /// enable colours / truecolor, UTF-8 on Windows, plus the caller's own vars.
+/// Whether what CortX runs gets your shell's environment (see `apply_pty_env`).
+static USE_SHELL_ENV: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The app sets this at start: it is not launched from a shell, so the
+/// scripts and services it runs take your shell's environment. Not on
+/// Windows, whose PTY layer already rebuilds the environment from the registry.
+pub fn use_shell_env_for_runs(on: bool) {
+    USE_SHELL_ENV.store(on && !cfg!(windows), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Your shell's variables that are about that shell, not about you.
+const SHELL_ENV_SKIP: &[&str] = &[
+    "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "PWD", "OLDPWD", "SHLVL", "_", "PS1", "PS2", "PROMPT",
+    "RPROMPT", "COLUMNS", "LINES", "TMUX", "TMUX_PANE", "STY", "WINDOWID",
+];
+
 /// Environment every PTY child gets.
 ///
 /// `run_dir` is `Some` for the things CortX *runs* (a service, a project
@@ -1723,6 +1745,21 @@ fn apply_pty_env(
     {
         cmd.env("PYTHONUTF8", "1");
         cmd.env("PYTHONIOENCODING", "utf-8");
+    }
+    // Started from the app (the Dock, a desktop launcher), CortX's own
+    // environment is the desktop session's, not your shell's: no PATH from
+    // your rc files (pyenv, nvm, a venv's tools), none of the variables you
+    // export there (a bot token). What CortX runs gets your shell's
+    // environment instead, as it would from a terminal (CORT-61). The TUI and
+    // the CLI are started from a shell and keep theirs.
+    if run_dir.is_some() && USE_SHELL_ENV.load(std::sync::atomic::Ordering::Relaxed) {
+        if let Some(env) = crate::command_builder::user_shell_env() {
+            for (key, value) in env {
+                if !SHELL_ENV_SKIP.contains(&key.as_str()) && !key.starts_with("CORTX_") && !key.starts_with("CLAUDE") {
+                    cmd.env(key, value);
+                }
+            }
+        }
     }
     // Built on top of the PATH the PTY layer already computed (on Windows it
     // rebuilds it from the registry, which is fresher than ours), so this

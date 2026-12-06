@@ -6,6 +6,7 @@ pub mod help_parser;
 pub mod models;
 pub mod port_detector;
 pub mod process_manager;
+pub mod run_prep;
 pub mod runtime_state;
 pub mod script_discovery;
 pub mod shell_init;
