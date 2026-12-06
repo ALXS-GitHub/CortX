@@ -681,60 +681,10 @@ pub fn start_integrated_service(
         .get_service(&service_id)
         .ok_or_else(|| format!("Service not found: {}", service_id))?;
 
-    let working_dir = if service.working_dir.is_empty() || service.working_dir == "." {
-        project.root_path.clone()
-    } else {
-        let path = Path::new(&project.root_path).join(&service.working_dir);
-        path.to_string_lossy().to_string()
-    };
-
-    // Resolve effective mode: explicit mode > default_mode > none
-    let effective_mode = mode.or_else(|| service.default_mode.clone());
-
-    // Resolve base command based on effective mode
-    let base_command = if let Some(ref mode_name) = effective_mode {
-        // Try to get command from modes map
-        service
-            .modes
-            .as_ref()
-            .and_then(|modes| modes.get(mode_name))
-            .cloned()
-            .ok_or_else(|| format!("Mode '{}' not found for service", mode_name))?
-    } else {
-        // Use default command
-        service.command.clone()
-    };
-
-    // Resolve effective arg preset: explicit preset > default_arg_preset > none
-    let effective_arg_preset = arg_preset.or_else(|| service.default_arg_preset.clone());
-
-    // Get preset args if preset is specified
-    let preset_args = if let Some(ref preset_name) = effective_arg_preset {
-        service
-            .arg_presets
-            .as_ref()
-            .and_then(|presets| presets.get(preset_name))
-            .cloned()
-    } else {
-        None
-    };
-
-    // Build final command: baseCommand + extraArgs + presetArgs
-    let mut final_command = base_command;
-
-    if let Some(ref extra) = service.extra_args {
-        let trimmed = extra.trim();
-        if !trimmed.is_empty() {
-            final_command = format!("{} {}", final_command, trimmed);
-        }
-    }
-
-    if let Some(ref args) = preset_args {
-        let trimmed = args.trim();
-        if !trimmed.is_empty() {
-            final_command = format!("{} {}", final_command, trimmed);
-        }
-    }
+    // As from the TUI and the CLI (`run_prep::service_launch`).
+    let launch = cortx_core::run_prep::service_launch(&project, &service, mode.as_deref(), arg_preset.as_deref())?;
+    let (working_dir, final_command, effective_mode, effective_arg_preset) =
+        (launch.working_dir, launch.command, launch.mode, launch.arg_preset);
 
     let emitter: Arc<dyn ProcessEventEmitter> = Arc::new(TauriEmitter::new(app_handle));
     state.process_manager.start_service(

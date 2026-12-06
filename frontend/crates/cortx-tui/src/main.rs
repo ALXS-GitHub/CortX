@@ -1,10 +1,6 @@
-mod app;
 mod cli_error;
-mod event;
-mod input;
 mod os_open;
-mod tui_emitter;
-mod ui;
+mod tui;
 mod util;
 
 use std::io;
@@ -15,13 +11,6 @@ use std::sync::{mpsc, Arc};
 use cli_error::{report_error, CortxError};
 
 use clap::{Parser, Subcommand};
-use crossterm::{
-    execute,
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
-};
-use ratatui::prelude::*;
-
-use cortx_core::file_watcher;
 use cortx_core::models::{
     opt_text, opt_text_patch, App as CoreApp, AppSettings, GlobalScript, ImportOptions,
     ParameterPreset, Project, Script, ScriptParameter, Service, ShellAlias, StatusDefinition,
@@ -33,8 +22,6 @@ use cortx_core::runtime_state::{
 };
 use cortx_core::storage::Storage;
 
-use app::{App, ProcessEvent};
-use tui_emitter::TuiEmitter;
 
 // ============================================================================
 // Color control (#17)
@@ -44,6 +31,17 @@ use tui_emitter::TuiEmitter;
 /// startup by `init_color()` from the CLI flag + env vars + isatty check,
 /// then read by every truecolor formatter.
 static SHOULD_COLORIZE: AtomicBool = AtomicBool::new(false);
+
+/// Dimmed text (CortX's own lines around a script's output), when colours are on.
+mod style {
+    pub fn dim(s: &str) -> String {
+        if super::SHOULD_COLORIZE.load(std::sync::atomic::Ordering::SeqCst) {
+            format!("\x1b[2m{s}\x1b[0m")
+        } else {
+            s.to_string()
+        }
+    }
+}
 
 /// Resolve color preference using the standard precedence:
 /// 1. `--no-color` flag → off
@@ -98,19 +96,41 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Run a script by name
+    /// Run a global script, the way the app and the TUI do: its parameters'
+    /// defaults and its default preset (or the preset / values given, or its
+    /// last run), in its own folder (or here, or a folder given). Its output
+    /// goes to stdout, CortX's own lines to stderr, and cortx exits with the
+    /// script's exit code.
     Run {
-        /// Script name
+        /// Script name (any case) or id
         script: String,
-        /// Extra arguments to pass to the script
+        /// Arguments after the parameters (put them after `--`)
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         args: Vec<String>,
-        /// Use a specific parameter preset
+        /// A preset, by name or id (else the script's default preset)
         #[arg(short, long)]
         preset: Option<String>,
+        /// A parameter's value: `name=value` (a switch: `name`, `name=false`); repeatable
+        #[arg(short = 'P', long = "param", value_name = "NAME=VALUE")]
+        params: Vec<String>,
+        /// Leave an optional parameter out; repeatable
+        #[arg(long = "off", value_name = "NAME")]
+        off: Vec<String>,
+        /// Start from the script's last run (from here, the TUI or the app)
+        #[arg(long)]
+        last: bool,
+        /// Run in the current folder, not the script's own
+        #[arg(long, conflicts_with = "dir")]
+        here: bool,
+        /// Run in this folder
+        #[arg(long = "in", value_name = "DIR")]
+        dir: Option<String>,
+        /// Show what would run (command and folder), without running it
+        #[arg(long)]
+        dry_run: bool,
         /// Run detached in the background and return immediately with the PID.
-        /// Logs are written to <app_dir>/runtime/<script_id>.log and can be
-        /// followed with `cortx logs <name>` or stopped with `cortx stop <name>`.
+        /// Logs go to <data>/runtime/<script_id>.log: `cortx logs <name>`,
+        /// `cortx stop <name>`.
         #[arg(short = 'd', long)]
         detach: bool,
     },
@@ -1688,11 +1708,14 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
         },
 
         // Run shortcuts
-        Some(Command::Run { script, args, preset, detach }) => {
-            if detach {
-                cmd_run_detached(&storage, &script, preset.as_deref(), &args, json)
+        Some(Command::Run { script, args, preset, params, off, last, here, dir, dry_run, detach }) => {
+            let req = RunRequest { name: script, args, preset, params, off, last, here, dir };
+            if dry_run {
+                cmd_run_dry(&storage, &req, json)
+            } else if detach {
+                cmd_run_detached(&storage, &req, json)
             } else {
-                cmd_run(&storage, &process_manager, &script, preset.as_deref(), &args)
+                cmd_run(&storage, &process_manager, &req)
             }
         }
         Some(Command::Stop { script }) => cmd_global_script_stop(&storage, &script, json),
@@ -1700,7 +1723,8 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
             cmd_global_script_logs(&storage, &script, tail, follow)
         }
         Some(Command::External(args)) => {
-            cmd_run(&storage, &process_manager, &args[0], None, &args[1..].to_vec())
+            let req = RunRequest { name: args[0].clone(), args: args[1..].to_vec(), ..Default::default() };
+            cmd_run(&storage, &process_manager, &req)
         }
 
         // No subcommand: launch the TUI when stdout is a terminal,
@@ -1709,7 +1733,7 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
         None => {
             use std::io::IsTerminal;
             if std::io::stdout().is_terminal() {
-                run_tui(storage, process_manager)
+                tui::run(storage, process_manager)
             } else {
                 println!(
                     "CortX CLI — interactive TUI requires a terminal."
@@ -4853,7 +4877,7 @@ fn colorize_tags(tags: &[String], tag_defs: &[TagDefinition]) -> String {
 /// Look up a global script by case-insensitive name.
 fn resolve_global_script(storage: &Storage, name: &str) -> anyhow::Result<GlobalScript> {
     let scripts = storage.get_all_global_scripts();
-    if let Some(s) = scripts.iter().find(|s| s.name.eq_ignore_ascii_case(name)) {
+    if let Some(s) = scripts.iter().find(|s| s.name.eq_ignore_ascii_case(name) || s.id == name) {
         return Ok(s.clone());
     }
 
@@ -4870,47 +4894,83 @@ fn resolve_global_script(storage: &Storage, name: &str) -> anyhow::Result<Global
     ))
 }
 
-/// Build the `(program, args)` for a global script, applying a preset if
-/// requested. Extracted so `cmd_run` and `cmd_run_detached` stay in sync.
-fn build_global_command(
-    script: &GlobalScript,
-    preset_name: Option<&str>,
-    extra_args: &[String],
-) -> anyhow::Result<(String, Vec<String>)> {
-    let mut param_values = std::collections::HashMap::new();
-    if let Some(preset_name) = preset_name {
-        let preset = script
-            .parameter_presets
-            .iter()
-            .find(|p| p.name.eq_ignore_ascii_case(preset_name))
-            .ok_or_else(|| CortxError::not_found("preset", preset_name))?;
-
-        for param in &script.parameters {
-            let is_enabled = if !preset.enabled.is_empty() {
-                preset.enabled.get(&param.name).copied().unwrap_or(false) || param.required
-            } else {
-                preset.values.contains_key(&param.name)
-            };
-            if !is_enabled {
-                continue;
-            }
-            if let Some(value) = preset.values.get(&param.name) {
-                param_values.insert(param.name.clone(), value.clone());
-            }
-        }
-    }
-    cortx_core::command_builder::build_command(script, &param_values, extra_args)
-        .ok_or_else(|| anyhow::anyhow!("Empty command"))
+/// What `cortx run` was asked (see `Command::Run`).
+#[derive(Default)]
+struct RunRequest {
+    name: String,
+    args: Vec<String>,
+    preset: Option<String>,
+    params: Vec<String>,
+    off: Vec<String>,
+    last: bool,
+    here: bool,
+    dir: Option<String>,
 }
 
-fn cmd_run_detached(
-    storage: &Storage,
-    name: &str,
-    preset_name: Option<&str>,
-    extra_args: &[String],
-    json: bool,
-) -> anyhow::Result<()> {
-    let script = resolve_global_script(storage, name)?;
+/// The run `cortx run` makes: the choices (`run_prep`), from the request.
+fn cli_run_choices(storage: &Storage, script: &GlobalScript, req: &RunRequest) -> anyhow::Result<cortx_core::run_prep::RunChoices> {
+    use cortx_core::run_prep::{self, WorkingDirChoice};
+    let mut c = if req.last { run_prep::starting_choices(storage.app_dir(), script) } else { run_prep::fresh_choices(script) };
+    if let Some(p) = req.preset.as_deref() {
+        let preset = run_prep::find_preset(script, p).ok_or_else(|| {
+            let names: Vec<&str> = script.parameter_presets.iter().map(|x| x.name.as_str()).collect();
+            CortxError::not_found("preset", p).with_suggestions(cli_error::suggest_names(p, &names, 3))
+        })?;
+        let mut d = run_prep::default_choices(script);
+        run_prep::apply_preset(script, &mut d, preset);
+        d.working_dir = c.working_dir.clone();
+        c = d;
+    }
+    for kv in &req.params {
+        let (k, v) = kv.split_once('=').map(|(k, v)| (k.trim(), v.to_string())).unwrap_or((kv.trim(), String::new()));
+        let p = script.parameters.iter().find(|p| p.name.eq_ignore_ascii_case(k)).ok_or_else(|| {
+            let names: Vec<&str> = script.parameters.iter().map(|x| x.name.as_str()).collect();
+            CortxError::not_found("parameter", k).with_suggestions(cli_error::suggest_names(k, &names, 3))
+        })?;
+        let v = if p.param_type == cortx_core::models::ScriptParamType::Bool && !kv.contains('=') { "true".to_string() } else { v };
+        c.values.insert(p.name.clone(), v);
+        c.enabled.insert(p.name.clone(), true);
+    }
+    for k in &req.off {
+        if let Some(p) = script.parameters.iter().find(|p| p.name.eq_ignore_ascii_case(k)) {
+            c.enabled.insert(p.name.clone(), false);
+        }
+    }
+    if !req.args.is_empty() {
+        c.extra_args = req
+            .args
+            .iter()
+            .map(|a| if a.is_empty() || a.contains(|ch: char| ch.is_whitespace() || ch == '"' || ch == '\'') { format!("\"{}\"", a.replace('\\', "\\\\").replace('"', "\\\"")) } else { a.clone() })
+            .collect::<Vec<_>>()
+            .join(" ");
+    }
+    if let Some(d) = &req.dir {
+        let abs = std::fs::canonicalize(d).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| d.clone());
+        c.working_dir = WorkingDirChoice::Path { path: abs };
+    } else if req.here {
+        c.working_dir = WorkingDirChoice::Here;
+    } else if !req.last {
+        c.working_dir = WorkingDirChoice::Script;
+    }
+    Ok(c)
+}
+
+/// `cortx run --dry-run`: what it would run, and where.
+fn cmd_run_dry(storage: &Storage, req: &RunRequest, json: bool) -> anyhow::Result<()> {
+    let script = resolve_global_script(storage, &req.name)?;
+    let choices = cli_run_choices(storage, &script, req)?;
+    let run = cortx_core::run_prep::prepare(&script, &choices, None).map_err(|e| CortxError::invalid_argument(e))?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&run)?);
+    } else {
+        println!("{}", run.display());
+        println!("in {}", run.working_dir);
+    }
+    Ok(())
+}
+
+fn cmd_run_detached(storage: &Storage, req: &RunRequest, json: bool) -> anyhow::Result<()> {
+    let script = resolve_global_script(storage, &req.name)?;
     let store = RuntimeStore::new(storage.app_dir())?;
 
     if let Some(existing) = store.get(&script.id) {
@@ -4922,39 +4982,32 @@ fn cmd_run_detached(
         store.unregister(&script.id)?;
     }
 
-    let (program, args) = build_global_command(&script, preset_name, extra_args)?;
-    let working_dir = script
-        .working_dir
-        .clone()
-        .unwrap_or_else(|| {
-            std::env::current_dir()
-                .map(|p| p.to_string_lossy().to_string())
-                .unwrap_or_else(|_| ".".to_string())
-        });
+    let choices = cli_run_choices(storage, &script, req)?;
+    let run = cortx_core::run_prep::prepare(&script, &choices, None).map_err(|e| CortxError::invalid_argument(e))?;
     let log_path = store.log_path(&script.id);
-    let command_display = format!("{} {}", program, args.join(" "));
-
-    let pid = runtime_state::spawn_detached(
-        &program,
-        &args,
-        &working_dir,
-        script.env_vars.as_ref(),
-        &log_path,
-    )
-    .map_err(|e| anyhow::anyhow!("Failed to spawn global script: {}", e))?;
+    // Where this run's output starts in the log (the TUI and `cortx logs` show it).
+    {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&log_path) {
+            let _ = writeln!(f, "{}{}", cortx_core::process_manager::RUN_MARK, chrono::Local::now().format("%Y-%m-%d %H:%M:%S"));
+        }
+    }
+    let pid = runtime_state::spawn_detached(&run.program, &run.args, &run.working_dir, script.env_vars.as_ref(), &log_path)
+        .map_err(|e| anyhow::anyhow!("Failed to spawn global script: {}", e))?;
+    let _ = cortx_core::run_prep::save_memory(storage.app_dir(), &script.id, &choices);
 
     let entry = RuntimeEntry {
         id: script.id.clone(),
         kind: EntityKind::GlobalScript,
         pid,
         display_name: script.name.clone(),
-        command: command_display,
-        working_dir,
+        command: run.display(),
+        working_dir: run.working_dir.clone(),
         started_at: chrono::Utc::now(),
         project_id: None,
         project_name: None,
         mode: None,
-        arg_preset: preset_name.map(String::from),
+        arg_preset: choices.preset_id.clone(),
     };
     store.register(&entry)?;
 
@@ -4962,9 +5015,10 @@ fn cmd_run_detached(
         println!("{}", serde_json::to_string_pretty(&entry)?);
     } else {
         println!(
-            "Started '{}' detached (PID {}). Logs: {}",
+            "Started '{}' detached (PID {}) in {}. Logs: {}",
             script.name,
             pid,
+            run.working_dir,
             log_path.display()
         );
     }
@@ -5024,97 +5078,90 @@ fn cmd_global_script_logs(
 }
 
 /// Run a script directly by name
-fn cmd_run(
-    storage: &Storage,
-    process_manager: &ProcessManager,
-    name: &str,
-    preset_name: Option<&str>,
-    extra_args: &[String],
-) -> anyhow::Result<()> {
-    let script = resolve_global_script(storage, name)?;
-    let script = &script;
+/// `cortx run` in the foreground: the script's output on stdout as it
+/// comes, what you type passed to it (a line at a time), CortX's own lines
+/// on stderr; cortx exits with the script's exit code.
+fn cmd_run(storage: &Storage, process_manager: &ProcessManager, req: &RunRequest) -> anyhow::Result<()> {
+    use cortx_core::models::{LogStream, ScriptStatus, ServiceStatus};
+    use cortx_core::process_manager::ProcessEventEmitter;
+    let script = resolve_global_script(storage, &req.name)?;
+    let choices = cli_run_choices(storage, &script, req)?;
+    let run = cortx_core::run_prep::prepare(&script, &choices, None).map_err(|e| CortxError::invalid_argument(e))?;
 
-    // Build param_values HashMap from preset (if any)
-    let mut param_values = std::collections::HashMap::new();
-    if let Some(preset_name) = preset_name {
-        let preset = script
-            .parameter_presets
-            .iter()
-            .find(|p| p.name.eq_ignore_ascii_case(preset_name))
-            .ok_or_else(|| CortxError::not_found("preset", preset_name))?;
-
-        for param in &script.parameters {
-            let is_enabled = if !preset.enabled.is_empty() {
-                preset.enabled.get(&param.name).copied().unwrap_or(false) || param.required
-            } else {
-                preset.values.contains_key(&param.name)
-            };
-            if !is_enabled {
-                continue;
-            }
-            if let Some(value) = preset.values.get(&param.name) {
-                param_values.insert(param.name.clone(), value.clone());
-            }
+    enum Out {
+        Line(String),
+        Exit(Option<i32>),
+    }
+    struct Printer(mpsc::Sender<Out>);
+    impl ProcessEventEmitter for Printer {
+        fn emit_service_log(&self, _: &str, _: LogStream, _: String) {}
+        fn emit_service_status(&self, _: &str, _: ServiceStatus, _: Option<u32>, _: Option<String>, _: Option<String>) {}
+        fn emit_service_exit(&self, _: &str, _: Option<i32>) {}
+        fn emit_script_log(&self, _: &str, _: LogStream, _: String) {}
+        fn emit_script_status(&self, _: &str, _: ScriptStatus, _: Option<u32>) {}
+        fn emit_script_exit(&self, _: &str, _: Option<i32>, _: bool) {}
+        fn emit_global_script_log(&self, _: &str, _: LogStream, line: String) {
+            let _ = self.0.send(Out::Line(line));
+        }
+        fn emit_global_script_status(&self, _: &str, _: ScriptStatus, _: Option<u32>) {}
+        fn emit_global_script_exit(&self, _: &str, code: Option<i32>, _: bool) {
+            let _ = self.0.send(Out::Exit(code));
         }
     }
+    let (tx, rx) = mpsc::channel::<Out>();
+    let emitter: Arc<dyn ProcessEventEmitter> = Arc::new(Printer(tx));
 
-    let (program, args) = cortx_core::command_builder::build_command(script, &param_values, extra_args)
-        .ok_or_else(|| anyhow::anyhow!("Empty command"))?;
-
-    // Use a simple channel-based emitter that prints to stdout
-    let (tx, rx) = mpsc::channel::<ProcessEvent>();
-    let emitter = Arc::new(TuiEmitter::new(tx));
-
-    let working_dir = std::env::current_dir()
-        .map(|p| p.to_string_lossy().to_string())
-        .unwrap_or_else(|_| ".".to_string());
-
-    println!("Running: {} {}", program, args.join(" "));
-    println!("Working dir: {}", working_dir);
-    println!("{}", "-".repeat(50));
-
-    let _pid = process_manager
-        .run_global_script(
-            emitter,
-            script.id.clone(),
-            working_dir,
-            program,
-            args,
-            script.env_vars.clone(),
-            RuntimeMeta::new(script.name.clone()),
-        )
+    eprintln!("{} {}", style::dim("$"), run.display());
+    eprintln!("{} {}", style::dim("in"), style::dim(&run.working_dir));
+    let _ = cortx_core::run_prep::save_memory(storage.app_dir(), &script.id, &choices);
+    process_manager
+        .run_global_script(emitter, script.id.clone(), run.working_dir.clone(), run.program, run.args, script.env_vars.clone(), RuntimeMeta::new(script.name.clone()))
         .map_err(|e| anyhow::anyhow!(e))?;
 
-    // Print output until script exits
-    loop {
-        match rx.recv() {
-            Ok(ProcessEvent::Log { content, stream, .. }) => {
-                match stream {
-                    cortx_core::models::LogStream::Stdout => println!("{}", content),
-                    cortx_core::models::LogStream::Stderr => eprintln!("{}", content),
-                }
-            }
-            Ok(ProcessEvent::Exit { exit_code, success, .. }) => {
-                println!("{}", "-".repeat(50));
-                if success {
-                    println!("Completed successfully (exit code: {})", exit_code.unwrap_or(0));
-                } else {
-                    println!("Failed (exit code: {})", exit_code.unwrap_or(-1));
-                }
+    // What you type goes to the script (it answers prompts).
+    let tid2 = cortx_core::terminal::terminal_id(cortx_core::terminal::TerminalKind::GlobalScript, &script.id);
+    let (in_tx, in_rx) = mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
+        use std::io::BufRead;
+        let stdin = std::io::stdin();
+        for line in stdin.lock().lines() {
+            let Ok(mut l) = line else { break };
+            l.push('\r');
+            if in_tx.send(l.into_bytes()).is_err() {
                 break;
             }
-            Ok(ProcessEvent::Status { .. }) => {}
-            // Service events are not surfaced by `cortx run` (it runs global
-            // scripts only). Ignore them if any slip through.
-            Ok(ProcessEvent::ServiceLog { .. })
-            | Ok(ProcessEvent::ServiceStatus { .. })
-            | Ok(ProcessEvent::ServiceExit { .. }) => {}
-            Err(_) => break,
+        }
+    });
+
+    let code = loop {
+        while let Ok(bytes) = in_rx.try_recv() {
+            let _ = process_manager.write_terminal(&tid2, &bytes);
+        }
+        match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+            Ok(Out::Line(l)) => println!("{l}"),
+            Ok(Out::Exit(code)) => {
+                // What it printed last, before it ended.
+                while let Ok(Out::Line(l)) = rx.try_recv() {
+                    println!("{l}");
+                }
+                break code;
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break None,
+        }
+    };
+    process_manager.stop_all();
+    match code {
+        Some(0) => Ok(()),
+        Some(c) => {
+            eprintln!("{}", style::dim(&format!("exit code {c}")));
+            std::process::exit(c)
+        }
+        None => {
+            eprintln!("{}", style::dim("ended without an exit code"));
+            std::process::exit(1)
         }
     }
-
-    process_manager.stop_all();
-    Ok(())
 }
 
 // ============================================================================
@@ -5249,110 +5296,6 @@ fn cmd_terminal(storage: &Storage, project: Option<&str>, layout: Option<&str>) 
 // ============================================================================
 // TUI (unchanged)
 // ============================================================================
-
-/// Run the interactive TUI
-fn run_tui(storage: Arc<Storage>, process_manager: Arc<ProcessManager>) -> anyhow::Result<()> {
-    // Setup channels
-    let (process_tx, process_rx) = mpsc::channel::<ProcessEvent>();
-    let (event_tx, event_rx) = mpsc::channel::<event::Event>();
-
-    let emitter = Arc::new(TuiEmitter::new(process_tx));
-
-    // Create app
-    let mut app = App::new(storage.clone(), process_manager.clone(), emitter);
-
-    // Start file watcher
-    let watch_dir = storage.app_dir().to_path_buf();
-    let storage_for_watcher = storage.clone();
-    let event_tx_watcher = event_tx.clone();
-    let _watcher = file_watcher::start_watching(watch_dir, move |_changed| {
-        if storage_for_watcher.is_watcher_suppressed() {
-            return;
-        }
-        let _ = event_tx_watcher.send(event::Event::DataChanged);
-    })
-    .map_err(|e| anyhow::anyhow!("Failed to start file watcher: {}", e))?;
-
-    // Start event loop thread
-    let event_tx_clone = event_tx.clone();
-    std::thread::spawn(move || {
-        event::event_loop(process_rx, event_tx_clone);
-    });
-
-    // Setup terminal
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
-    let mut terminal = Terminal::new(backend)?;
-
-    // Main loop
-    let result = main_loop(&mut terminal, &mut app, &event_rx);
-
-    // Cleanup
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-    terminal.show_cursor()?;
-
-    // Stop all running processes
-    process_manager.stop_all();
-
-    result
-}
-
-fn main_loop(
-    terminal: &mut Terminal<CrosstermBackend<io::Stdout>>,
-    app: &mut App,
-    event_rx: &mpsc::Receiver<event::Event>,
-) -> anyhow::Result<()> {
-    loop {
-        // Draw
-        terminal.draw(|f| ui::draw(f, app))?;
-
-        // Wait for first event (blocking)
-        let first = match event_rx.recv() {
-            Ok(ev) => ev,
-            Err(_) => break,
-        };
-        handle_event(app, first);
-
-        // Drain all remaining pending events before redrawing.
-        // This prevents the TUI from freezing when a script produces
-        // lots of output — we batch-process all queued events, then
-        // draw once instead of drawing after every single event.
-        loop {
-            match event_rx.try_recv() {
-                Ok(ev) => handle_event(app, ev),
-                Err(mpsc::TryRecvError::Empty) => break,
-                Err(mpsc::TryRecvError::Disconnected) => {
-                    app.should_quit = true;
-                    break;
-                }
-            }
-        }
-
-        if app.should_quit {
-            break;
-        }
-    }
-
-    Ok(())
-}
-
-fn handle_event(app: &mut App, ev: event::Event) {
-    match ev {
-        event::Event::Key(key) => input::handle_key(app, key),
-        event::Event::Process(pe) => app.handle_process_event(pe),
-        event::Event::DataChanged => {
-            if let Err(e) = app.storage.reload_all() {
-                log::error!("File watcher reload failed: {}", e);
-                return;
-            }
-            app.refresh_data();
-        }
-        event::Event::Tick => {}
-    }
-}
 
 #[cfg(test)]
 mod tests {
