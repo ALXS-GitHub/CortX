@@ -13,6 +13,7 @@ on:
       - 'frontend/src-tauri/build.rs'
       - 'frontend/src-tauri/src/voice_local.rs'
       - 'frontend/src-tauri/src/voice_download.rs'
+      - 'frontend/crates/cortx-tui/src/os_open.rs'
       - 'frontend/Cargo.lock'
       - '.github/workflows/voice-build.yml'
       - '.github/workflows/release.yml'
@@ -121,6 +122,14 @@ jobs:
           for bin in cortx cortx-mcp cortx-shim; do
             printf '#!/bin/sh\n' > "frontend/src-tauri/binaries/$bin-${{ matrix.target }}${{ matrix.ext }}"
           done
+
+      # The `cortx` CLI / TUI and the MCP server, which the app ships beside
+      # it: what runs only on Windows or macOS (opening files, launching
+      # apps) is compiled here and nowhere else before a release.
+      - name: Check the CLI and the MCP server
+        working-directory: frontend
+        shell: pwsh
+        run: cargo check -p cortx-tui -p cortx-mcp ${{ matrix.target_flag }}
 
       # PowerShell, not bash: Git's bash puts its own `link` (coreutils)
       # before MSVC's linker on the PATH.
