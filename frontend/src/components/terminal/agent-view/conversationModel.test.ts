@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/conversationModel.test.ts
  */
-import { answerOf, buildTurns, editStats, stepLabel, stepsSummary } from './conversationModel.ts';
+import { agentDirectoryOf, answerOf, buildTurns, editStats, peerMessageOf, stepLabel, stepsSummary } from './conversationModel.ts';
 
 const failures: string[] = [];
 let passed = 0;
@@ -148,6 +148,48 @@ test("Claude Code's notes for the model never show as your prompts", () => {
     msg('user', [text('Look at [Image: this one] please')]),
   ]) as { kind: string; text?: string }[];
   assert.equal(turns.map((t) => [t.kind, t.text]), [['user', 'Look at [Image: this one] please']]);
+});
+
+test("a sub-agent's report is its own turn, without Claude Code's frame", () => {
+  const frame =
+    '<agent-message from="a1b2c3d4">\n[Subagent hand-back] The text below is the final report of a subagent. The report follows:\n' +
+    '  [harness: subagent output matched a pattern.]\n  \n  ## Findings\n  - one\n</agent-message>';
+  assert.equal(peerMessageOf(frame), { from: 'a1b2c3d4', text: '## Findings\n- one', report: true });
+  assert.equal(peerMessageOf('<agent-message from="x">\nAlmost done</agent-message>'), { from: 'x', text: 'Almost done', report: false });
+  // Delivered inside a system reminder, it still shows as the report.
+  const turns = buildTurns([msg('user', [text(`<system-reminder>\nAnother Claude session sent a message:\n${frame}\n</system-reminder>`)])]);
+  assert.equal(turns.map((t) => t.kind), ['peer']);
+});
+
+test("a sub-agent's conversation: its task, the main agent's messages, its report", () => {
+  const messages = [
+    msg('user', [text('Write the guide')]),
+    msg('user', [text('<system-reminder>\nYour final report is delivered through SubagentHandback.\n</system-reminder>')]),
+    msg('assistant', [text('On it.'), call('t1', 'Read', { file_path: 'a.md' })]),
+    msg('user', [result('t1')]),
+    { ...(msg('user', [text('A placeholder exists now.')]) as object), origin: 'coordinator' } as never,
+    msg('assistant', [call('h1', 'SubagentHandback', { message: '## Done' })]),
+  ];
+  const turns = buildTurns(messages, { subagent: { done: true } }) as { kind: string; role?: string; blocks?: { kind: string; text?: string }[] }[];
+  assert.equal(turns.map((t) => (t.kind === 'brief' ? `brief:${t.role}` : t.kind)), ['brief:task', 'assistant', 'brief:message', 'assistant']);
+  assert.equal(turns[3].blocks!.map((b) => [b.kind, b.text]), [['report', '## Done']]);
+  // Without a hand-back, the last words of a finished sub-agent are its report.
+  const plain = buildTurns([msg('user', [text('Look')]), msg('assistant', [text('Found it.')])], { subagent: { done: true } }) as { blocks?: { kind: string }[] }[];
+  assert.equal(plain[1].blocks!.map((b) => b.kind), ['report']);
+  // In the main conversation, nothing of this.
+  assert.equal(buildTurns([msg('user', [text('Look')]), msg('assistant', [text('Found it.')])]).map((t) => t.kind), ['user', 'assistant']);
+});
+
+test('a message to a sub-agent names it', () => {
+  const messages = [
+    msg('assistant', [call('c1', 'Agent', { description: 'Audit the CLI', name: 'auditor', prompt: '…' })]),
+    msg('user', [result('c1', 'Started.\nagentId: a9f8e7d6c5 (use SendMessage)')]),
+    msg('assistant', [call('s1', 'SendMessage', { to: 'auditor', summary: 'New file', message: 'Read x.md first' })]),
+  ];
+  const dir = agentDirectoryOf(messages);
+  assert.equal([dir.idOf('auditor'), dir.titleOf('auditor'), dir.titleOf('a9f8e7d6c5')], ['a9f8e7d6c5', 'Audit the CLI', 'Audit the CLI']);
+  const label = stepLabel(call('s1', 'SendMessage', { to: 'auditor', summary: 'New file' }) as never, true, dir.titleOf);
+  assert.equal([label.category, label.verb, label.target], ['message', 'Messaged Audit the CLI:', 'New file']);
 });
 
 if (failures.length > 0) {

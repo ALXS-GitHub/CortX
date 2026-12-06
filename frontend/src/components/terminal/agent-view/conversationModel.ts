@@ -10,7 +10,12 @@
  *   its tool calls folded into **steps** ("Read 3 files, ran a command"),
  *   each with its result attached.
  * - A few tools are not steps but content: the to-do list (`TodoWrite`), the
- *   plan (`ExitPlanMode`), a question asked (`AskUserQuestion`).
+ *   plan (`ExitPlanMode`), a question asked (`AskUserQuestion`), a
+ *   sub-agent's report (`SubagentHandback`).
+ * - What another agent sent (a sub-agent's report, `<agent-message>`) is a
+ *   **peer** turn, never a prompt of yours. In a sub-agent's own
+ *   conversation, what the main agent gave it (its task, its later
+ *   messages) is a **brief** turn.
  *
  * Pure functions, tested in `conversationModel.test.ts`.
  */
@@ -36,7 +41,9 @@ export type Block =
   | { kind: 'steps'; key: string; steps: Step[] }
   | { kind: 'todos'; key: string; todos: Todo[] }
   | { kind: 'plan'; key: string; plan: string; result: ToolResultPart | null }
-  | { kind: 'question'; key: string; questions: string[]; answer: string | null; pending: boolean };
+  | { kind: 'question'; key: string; questions: string[]; answer: string | null; pending: boolean }
+  /** A sub-agent's report to the agent that started it. */
+  | { kind: 'report'; key: string; text: string };
 
 export type Turn =
   | {
@@ -69,10 +76,57 @@ export type Turn =
       running: boolean;
       uuid?: string;
     }
-  | { kind: 'assistant'; id: string; timestamp: string; blocks: Block[] };
+  | { kind: 'assistant'; id: string; timestamp: string; blocks: Block[] }
+  | {
+      /** A message from another agent: a sub-agent's report, or a word it sent. */
+      kind: 'peer';
+      id: string;
+      timestamp: string;
+      /** The sending agent's id. */
+      from: string;
+      text: string;
+      /** Its final report (hand-back), not a message on the way. */
+      report: boolean;
+    }
+  | {
+      /** In a sub-agent's conversation: what the main agent gave it. */
+      kind: 'brief';
+      id: string;
+      timestamp: string;
+      /** Its task (the first prompt), or a message sent later (`SendMessage`). */
+      role: 'task' | 'message';
+      text: string;
+    };
 
 /** Tools drawn as content of the answer, not as steps. */
-const CONTENT_TOOLS = new Set(['TodoWrite', 'ExitPlanMode', 'AskUserQuestion']);
+const CONTENT_TOOLS = new Set(['TodoWrite', 'ExitPlanMode', 'AskUserQuestion', 'SubagentHandback']);
+
+/** Another agent's message (`<agent-message from="…">…`), even inside a system reminder. */
+const AGENT_MESSAGE_RE = /<agent-message from="([^"]*)">\n?([\s\S]*?)(?:<\/agent-message>|$)/;
+const REPORT_FRAME = 'The report follows:';
+
+/**
+ * What another agent sent, without Claude Code's frame: a hand-back comes
+ * as a warning ("the text below is the final report…"), then the report,
+ * every line indented, maybe with a harness note.
+ */
+export function peerMessageOf(text: string): { from: string; text: string; report: boolean } | null {
+  const m = AGENT_MESSAGE_RE.exec(text);
+  if (!m) return null;
+  let body = m[2];
+  const at = body.indexOf(REPORT_FRAME);
+  const report = at >= 0 || /^\s*\[Subagent hand-back\]/.test(body);
+  if (at >= 0) {
+    body = body
+      .slice(at + REPORT_FRAME.length)
+      .replace(/^[^\n]*\n/, '')
+      .split('\n')
+      .map((line) => line.replace(/^ {2}/, ''))
+      .filter((line) => !/^\[harness: /.test(line))
+      .join('\n');
+  }
+  return { from: m[1], text: body.trim(), report };
+}
 
 const HIDDEN_USER_TEXT = /^\s*<(system-reminder|local-command-caveat|task-notification|user-prompt-submit-hook|bash-notification)>/;
 /**
@@ -134,6 +188,12 @@ function shellOutputOf(text: string): { stdout: string; stderr: string } | null 
 
 /** What a user message shows, or null when it is bookkeeping. */
 function userTurn(m: AgentMessage): Turn | null {
+  // Another agent's message: never a prompt of yours.
+  for (const p of m.parts) {
+    if (p.type !== 'text') continue;
+    const peer = peerMessageOf(p.text);
+    if (peer) return { kind: 'peer', id: m.id, timestamp: m.timestamp, ...peer };
+  }
   const images = m.parts.filter((p) => p.type === 'attachment').length;
   const pictures: AgentImage[] = [];
   // An image right after a text ending with its marker (`[Image #2]`) was
@@ -195,8 +255,70 @@ function userTurn(m: AgentMessage): Turn | null {
   return turn;
 }
 
+/** The sub-agents a conversation started: their titles, by id and by name. */
+export interface AgentDirectory {
+  /** An agent's title ("Audit the CLI"), from its id or its name. */
+  titleOf: (agent: string) => string | null;
+  /** An agent's id, from its id or its name (`SendMessage` takes either). */
+  idOf: (agent: string) => string | null;
+}
+
+export function agentDirectoryOf(messages: readonly AgentMessage[]): AgentDirectory {
+  const results = new Map<string, string>();
+  for (const m of messages) for (const p of m.parts) if (p.type === 'tool-result') results.set(p.toolId, p.output);
+  const titles = new Map<string, string>();
+  const ids = new Map<string, string>();
+  for (const m of messages) {
+    for (const p of m.parts) {
+      if (p.type !== 'tool-call' || (p.name !== 'Agent' && p.name !== 'Task')) continue;
+      const id = /agentId:\s*([\w-]+)/.exec(results.get(p.toolId) ?? '')?.[1];
+      const title = str(p.input, 'description') ?? str(p.input, 'name');
+      const name = str(p.input, 'name');
+      if (!id) continue;
+      ids.set(id, id);
+      if (name) ids.set(name, id);
+      if (title) titles.set(id, title);
+    }
+  }
+  const idOf = (agent: string) => ids.get(agent) ?? null;
+  return { idOf, titleOf: (agent) => titles.get(idOf(agent) ?? agent) ?? null };
+}
+
+export interface BuildOptions {
+  /**
+   * A sub-agent's own conversation: its prompts are the main agent's (its
+   * task, then its messages), and once it is over, its last words are its
+   * report when it gave none by hand-back.
+   */
+  subagent?: { done: boolean };
+}
+
 /** Build the turns of a conversation from its messages (chronological). */
-export function buildTurns(messages: readonly AgentMessage[]): Turn[] {
+export function buildTurns(messages: readonly AgentMessage[], options: BuildOptions = {}): Turn[] {
+  const turns = buildAll(messages);
+  if (!options.subagent) return turns;
+  let tasked = false;
+  const out = turns.map((t): Turn => {
+    if (t.kind !== 'user' || t.command || !t.text) return t;
+    const role = tasked ? 'message' : 'task';
+    tasked = true;
+    return { kind: 'brief', id: t.id, timestamp: t.timestamp, role, text: t.text };
+  });
+  const reported = out.some((t) => t.kind === 'assistant' && t.blocks.some((b) => b.kind === 'report'));
+  const last = out[out.length - 1];
+  if (options.subagent.done && !reported && last?.kind === 'assistant') {
+    const i = last.blocks.map((b) => b.kind).lastIndexOf('text');
+    if (i >= 0) {
+      const b = last.blocks[i] as Extract<Block, { kind: 'text' }>;
+      const blocks = [...last.blocks];
+      blocks[i] = { kind: 'report', key: b.key, text: b.text };
+      out[out.length - 1] = { ...last, blocks };
+    }
+  }
+  return out;
+}
+
+function buildAll(messages: readonly AgentMessage[]): Turn[] {
   const results = new Map<string, ToolResultPart>();
   for (const m of messages) for (const p of m.parts) if (p.type === 'tool-result') results.set(p.toolId, p);
 
@@ -246,6 +368,9 @@ export function buildTurns(messages: readonly AgentMessage[]): Turn[] {
           if (p.name === 'TodoWrite') {
             const todos = todosOf(p.input);
             if (todos.length > 0) blocks.push({ kind: 'todos', key, todos });
+          } else if (p.name === 'SubagentHandback') {
+            const text = str(p.input, 'message') ?? str(p.input, 'report') ?? '';
+            if (text) blocks.push({ kind: 'report', key, text });
           } else if (p.name === 'ExitPlanMode') {
             const plan = (p.input as { plan?: unknown } | null)?.plan;
             blocks.push({ kind: 'plan', key, plan: typeof plan === 'string' ? plan : '', result });
@@ -297,7 +422,7 @@ function hostOf(url: string): string {
   }
 }
 
-export type StepCategory = 'read' | 'edit' | 'command' | 'search' | 'web' | 'agent' | 'task' | 'other';
+export type StepCategory = 'read' | 'edit' | 'command' | 'search' | 'web' | 'agent' | 'message' | 'task' | 'other';
 
 export interface StepLabel {
   category: StepCategory;
@@ -309,7 +434,18 @@ export interface StepLabel {
 }
 
 /** One step in words: verb + target. */
-export function stepLabel(call: ToolCallPart, done: boolean): StepLabel {
+/** Who a `SendMessage` call writes to (an agent's id or name). */
+export function messageTarget(call: ToolCallPart): string | null {
+  return str(call.input, 'to') ?? str(call.input, 'recipient');
+}
+
+/** What a `SendMessage` call says. */
+export function messageText(call: ToolCallPart): string {
+  return str(call.input, 'message') ?? str(call.input, 'content') ?? '';
+}
+
+/** `nameOf`: an agent's title from its id or name, when known (`SendMessage`). */
+export function stepLabel(call: ToolCallPart, done: boolean, nameOf?: (agent: string) => string | null): StepLabel {
   const input = call.input;
   const v = (past: string, present: string) => (done ? past : present);
   switch (call.name) {
@@ -349,6 +485,12 @@ export function stepLabel(call: ToolCallPart, done: boolean): StepLabel {
     case 'Task':
     case 'Agent':
       return { category: 'agent', verb: v('Ran an agent:', 'Running an agent:'), target: oneLine(str(input, 'description') ?? str(input, 'prompt') ?? ''), mono: false };
+    case 'SendMessage': {
+      const to = messageTarget(call);
+      const who = to ? (nameOf?.(to) ?? to) : 'an agent';
+      const what = str(input, 'summary') ?? str(input, 'message') ?? str(input, 'content') ?? '';
+      return { category: 'message', verb: v(`Messaged ${who}:`, `Messaging ${who}:`), target: oneLine(what), mono: false };
+    }
     case 'TaskCreate':
       return { category: 'task', verb: v('Added the task', 'Adding the task'), target: oneLine(str(input, 'subject') ?? ''), mono: false };
     case 'TaskUpdate': {
@@ -412,6 +554,7 @@ const CATEGORY_WORDS: Record<StepCategory, [string, string, string]> = {
   search: ['Searched', 'time', 'times'],
   web: ['Browsed', 'page', 'pages'],
   agent: ['Ran', 'agent', 'agents'],
+  message: ['Sent', 'message', 'messages'],
   task: ['Updated', 'task', 'tasks'],
   other: ['Used', 'tool', 'tools'],
 };

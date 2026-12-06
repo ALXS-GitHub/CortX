@@ -262,6 +262,11 @@ pub struct AgentMessage {
     /// `--resume-session-at`), and the id of a prompt's file checkpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uuid: Option<String>,
+    /// Who wrote a user message that is not the person's: `coordinator`
+    /// (the main agent, to one of its sub-agents) or `peer` (another agent,
+    /// to this one: a sub-agent's report). None for the person's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

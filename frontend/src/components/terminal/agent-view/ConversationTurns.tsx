@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType } from 'react';
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import {
   Bot,
@@ -9,7 +9,9 @@ import {
   ChevronsUpDown,
   Circle,
   CircleDot,
+  ClipboardList,
   Copy,
+  FileCheck,
   FileText,
   Globe,
   History,
@@ -17,8 +19,10 @@ import {
   ListChecks,
   Loader2,
   MessageCircleQuestion,
+  MessageSquare,
   Pencil,
   Search,
+  Send,
   Square,
   SquareTerminal,
   Volume2,
@@ -32,8 +36,11 @@ import { Shimmer } from '@/components/ai-elements/shimmer';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import {
+  agentDirectoryOf,
   buildTurns,
   editStats,
+  messageTarget,
+  messageText,
   stepLabel,
   stepsSummary,
   type Block,
@@ -53,7 +60,14 @@ import { useAppStore } from '@/stores/appStore';
 import { resolveLinkPath } from './agentLinkHover';
 import { openPageLink } from '@/lib/terminalLinks';
 import { toast } from 'sonner';
-import { agentIdOf, McpAppsContext, RunningTasksContext, SubagentOpenerContext, TurnActionsContext } from './turnActions';
+import {
+  AgentDirectoryContext,
+  agentIdOf,
+  McpAppsContext,
+  RunningTasksContext,
+  SubagentOpenerContext,
+  TurnActionsContext,
+} from './turnActions';
 import { McpAppFrame } from './McpAppFrame';
 import type { McpApp } from './mcpApps';
 import { useAgentGuiStore } from './agentGuiStore';
@@ -71,6 +85,7 @@ const CATEGORY_ICON: Record<StepCategory, ComponentType<{ className?: string }>>
   search: Search,
   web: Globe,
   agent: Bot,
+  message: Send,
   task: ListChecks,
   other: Wrench,
 };
@@ -198,6 +213,12 @@ interface ConversationTurnsProps {
   live: boolean;
   /** What each running sub-agent is doing, by its Task tool call id. */
   subagents?: Record<string, string>;
+  /**
+   * A sub-agent's own conversation: its prompts are the main agent's (its
+   * task, its messages); `subagentDone`: it is over, its last words are its report.
+   */
+  asSubagent?: boolean;
+  subagentDone?: boolean;
 }
 
 const NO_SUBAGENTS: Record<string, string> = {};
@@ -210,28 +231,37 @@ const NO_SUBAGENTS: Record<string, string> = {};
  * its to-do list as a checklist. New turns slide in; the live answer shows
  * what the agent is doing right now.
  */
-export const ConversationTurns = memo(function ConversationTurns({ messages, live, subagents = NO_SUBAGENTS }: ConversationTurnsProps) {
-  const turns = useMemo(() => buildTurns(messages), [messages]);
+export const ConversationTurns = memo(function ConversationTurns({
+  messages,
+  live,
+  subagents = NO_SUBAGENTS,
+  asSubagent = false,
+  subagentDone = false,
+}: ConversationTurnsProps) {
+  const turns = useMemo(
+    () => buildTurns(messages, asSubagent ? { subagent: { done: subagentDone } } : {}),
+    [messages, asSubagent, subagentDone]
+  );
+  // The sub-agents this conversation started, for their names in it. (A
+  // sub-agent's own conversation keeps the main one's: it names them too.)
+  const directory = useMemo(() => (asSubagent ? null : agentDirectoryOf(messages)), [messages, asSubagent]);
   // Turns there on the first render appear at once; the ones that arrive
   // afterwards slide in.
   const [initial] = useState(() => new Set(turns.map((t) => t.id)));
 
   const lastAssistant = turns.length > 0 && turns[turns.length - 1].kind === 'assistant' ? turns[turns.length - 1].id : null;
 
-  return (
-    <>
-      {turns.map((turn) => (
-        <motion.div
-          key={turn.id}
-          initial={initial.has(turn.id) ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: 'easeOut' }}
-        >
-          <TurnView turn={turn} live={live && turn.id === lastAssistant} subagents={subagents} />
-        </motion.div>
-      ))}
-    </>
-  );
+  const list = turns.map((turn) => (
+    <motion.div
+      key={turn.id}
+      initial={initial.has(turn.id) ? false : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease: 'easeOut' }}
+    >
+      <TurnView turn={turn} live={live && turn.id === lastAssistant} subagents={subagents} />
+    </motion.div>
+  ));
+  return directory ? <AgentDirectoryContext.Provider value={directory}>{list}</AgentDirectoryContext.Provider> : <>{list}</>;
 });
 
 function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subagents: Record<string, string> }) {
@@ -252,7 +282,144 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
       );
     case 'assistant':
       return <AssistantTurn turn={turn} live={live} subagents={subagents} />;
+    case 'peer':
+      return <PeerTurn turn={turn} />;
+    case 'brief':
+      return <BriefTurn turn={turn} />;
   }
+}
+
+/**
+ * Long text folded to a few lines, opened on a click: a report or a
+ * message between agents can be pages long, and is not the conversation.
+ */
+function FoldedText({ text, lines = 'max-h-56' }: { text: string; lines?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setLong(el.scrollHeight > el.clientHeight + 4);
+    check();
+    const resize = new ResizeObserver(check);
+    resize.observe(el);
+    return () => resize.disconnect();
+  }, [text, open]);
+  return (
+    <div>
+      <div ref={ref} className={cn('agent-prose relative text-sm text-foreground', !open && cn(lines, 'overflow-hidden'))}>
+        <Markdown text={text} />
+        {!open && long && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-card to-transparent" />}
+      </div>
+      {(long || open) && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="mt-1 inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          {open ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}
+          {open ? 'Show less' : 'Show all'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A card of words between agents: who, what kind, then the text. */
+function AgentCard({
+  icon: Icon,
+  title,
+  who,
+  timestamp,
+  tone,
+  action,
+  children,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  who?: string | null;
+  timestamp?: string;
+  tone: 'peer' | 'brief' | 'report';
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'av-card overflow-hidden rounded-lg border border-border border-l-2 bg-card/80',
+        tone === 'report' ? 'border-l-st-done' : tone === 'brief' ? 'border-l-primary' : 'border-l-accent-text'
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-2 border-b border-border/60 px-3.5 py-2 text-xs">
+        <Icon className={cn('size-3.5 shrink-0', tone === 'report' ? 'text-st-done' : 'text-primary')} />
+        <span className="shrink-0 font-medium text-foreground">{title}</span>
+        {who && (
+          <span className="min-w-0 truncate text-muted-foreground" title={who}>
+            {who}
+          </span>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {action}
+          {timestamp && (
+            <time className="text-[11px] text-faint" dateTime={timestamp}>
+              {formatTime(timestamp)}
+            </time>
+          )}
+        </span>
+      </div>
+      <div className="px-3.5 py-2.5">{children}</div>
+    </div>
+  );
+}
+
+function OpenAgentButton({ agentId, title }: { agentId: string | null; title: string }) {
+  const openSubagent = useContext(SubagentOpenerContext);
+  if (!openSubagent || !agentId) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => openSubagent({ agentId, toolUseId: null, title })}
+      className="inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      title="Open its conversation"
+    >
+      <Bot className="size-3" />
+      Conversation
+    </button>
+  );
+}
+
+/** What another agent sent: a sub-agent's report, or a word on its way — not a prompt of yours. */
+function PeerTurn({ turn }: { turn: Extract<Turn, { kind: 'peer' }> }) {
+  const directory = useContext(AgentDirectoryContext);
+  const title = directory?.titleOf(turn.from) ?? null;
+  const agentId = directory?.idOf(turn.from) ?? turn.from;
+  return (
+    <AgentCard
+      icon={turn.report ? FileCheck : MessageSquare}
+      title={turn.report ? 'Report from a sub-agent' : 'Message from a sub-agent'}
+      who={title ?? turn.from}
+      timestamp={turn.timestamp}
+      tone={turn.report ? 'report' : 'peer'}
+      action={<OpenAgentButton agentId={agentId} title={title ?? 'Sub-agent'} />}
+    >
+      <FoldedText text={turn.text} />
+    </AgentCard>
+  );
+}
+
+/** In a sub-agent's conversation: its task, or a message the main agent sent it later. */
+function BriefTurn({ turn }: { turn: Extract<Turn, { kind: 'brief' }> }) {
+  return (
+    <AgentCard
+      icon={turn.role === 'task' ? ClipboardList : Send}
+      title={turn.role === 'task' ? 'Task from the main agent' : 'Message from the main agent'}
+      timestamp={turn.timestamp}
+      tone="brief"
+    >
+      <FoldedText text={turn.text} lines={turn.role === 'task' ? 'max-h-72' : 'max-h-56'} />
+    </AgentCard>
+  );
 }
 
 function formatTime(iso: string): string {
@@ -602,6 +769,14 @@ function AssistantTurn({
 
 function BlockView({ block, live, subagents }: { block: Block; live: boolean; subagents: Record<string, string> }) {
   switch (block.kind) {
+    case 'report':
+      return (
+        <AgentCard icon={FileCheck} title="Report" who="to the main agent" tone="report">
+          <div className="agent-prose text-sm text-foreground">
+            <Markdown text={block.text} />
+          </div>
+        </AgentCard>
+      );
     case 'text':
       return (
         <div className="agent-prose text-sm text-foreground">
@@ -733,7 +908,8 @@ function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step;
     ? (background.summary ?? (background.lastTool ? `Using ${background.lastTool}` : 'Working in the background'))
     : turnActivity;
   const done = !!step.result && !background;
-  const label = stepLabel(step.call, done || !live);
+  const directory = useContext(AgentDirectoryContext);
+  const label = stepLabel(step.call, done || !live, directory?.titleOf);
   const Icon = CATEGORY_ICON[label.category];
   const stats = editStats(step.call);
   const error = step.result?.isError ?? false;
@@ -814,6 +990,26 @@ function StepDetail({ step }: { step: Step }) {
   const output = step.result?.output ?? '';
   const shown = all || output.length <= OUTPUT_LIMIT ? output : output.slice(0, OUTPUT_LIMIT);
   const isAgent = step.call.name === 'Agent' || step.call.name === 'Task';
+  const directory = useContext(AgentDirectoryContext);
+  if (step.call.name === 'SendMessage') {
+    const to = messageTarget(step.call);
+    const agentId = to ? (directory?.idOf(to) ?? (/^a[0-9a-f]{6,}$/.test(to) ? to : null)) : null;
+    const title = to ? (directory?.titleOf(to) ?? to) : 'an agent';
+    return (
+      <div className="mt-1.5 mb-2 ml-5">
+        <AgentCard
+          icon={Send}
+          title="To"
+          who={title}
+          tone="peer"
+          action={<OpenAgentButton agentId={agentId} title={title} />}
+        >
+          <FoldedText text={messageText(step.call) || '(empty message)'} lines="max-h-40" />
+          {step.result?.isError && <p className="mt-1.5 font-mono text-xs text-destructive">{output}</p>}
+        </AgentCard>
+      </div>
+    );
+  }
   return (
     <div className="av-card mt-1.5 mb-2 space-y-2 overflow-hidden rounded-md border border-border bg-card/70 p-2.5">
       {isAgent && openSubagent && (

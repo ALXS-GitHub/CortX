@@ -1492,6 +1492,12 @@ export interface AgentMessage {
   isSidechain: boolean;
   /** Transcript uuid of the message's last line: where a rewind stops, a prompt's checkpoint id. */
   uuid?: string;
+  /**
+   * A user message that is not the person's: the main agent's, to one of
+   * its sub-agents (`coordinator`), or another agent's (`peer`: a
+   * sub-agent's report, `<agent-message from="…">`).
+   */
+  origin?: 'coordinator' | 'peer';
 }
 
 export interface AgentTranscriptPage {

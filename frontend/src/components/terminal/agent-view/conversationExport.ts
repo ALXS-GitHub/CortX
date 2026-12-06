@@ -59,8 +59,20 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
             out.push('**Plan**', '', b.plan.trim(), '');
           } else if (b.kind === 'question' && b.questions.length) {
             out.push(...b.questions.map((q) => `**Question:** ${q}`), ...(b.answer ? [`**Answer:** ${b.answer}`] : []), '');
+          } else if (b.kind === 'report' && b.text.trim()) {
+            out.push('**Report**', '', b.text.trim(), '');
           }
         }
+        break;
+      }
+      case 'peer': {
+        const when = time(t.timestamp);
+        out.push(`## ${t.report ? 'Report from' : 'Message from'} sub-agent ${t.from}${when ? ` · ${when}` : ''}`, '', quoteBlock(t.text), '');
+        break;
+      }
+      case 'brief': {
+        const when = time(t.timestamp);
+        out.push(`## ${t.role === 'task' ? 'Task' : 'Message'} from the main agent${when ? ` · ${when}` : ''}`, '', quoteBlock(t.text), '');
         break;
       }
     }

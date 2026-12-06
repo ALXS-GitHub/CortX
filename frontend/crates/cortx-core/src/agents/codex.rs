@@ -603,6 +603,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
                     parts: vec![part],
                     is_sidechain: false,
                     uuid: None,
+                    origin: None,
                 });
                 open_assistant = Some(messages.len() - 1);
             }
@@ -656,6 +657,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
                             parts,
                             is_sidechain: false,
                             uuid: None,
+                            origin: None,
                         });
                     }
                     _ => {} // developer / system prompts are not shown
@@ -710,6 +712,7 @@ pub fn parse_transcript(path: &Path) -> std::io::Result<Vec<AgentMessage>> {
                     }],
                     is_sidechain: false,
                     uuid: None,
+                    origin: None,
                 });
             }
             _ => {}

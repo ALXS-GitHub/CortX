@@ -840,7 +840,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
         firstQuestion={sideChat?.question ?? null}
         onClose={() => setSideChat(null)}
       />
-      <SubagentSheet sessionId={state?.sessionId ?? null} subagent={subagent} tasks={tasks} onClose={() => setSubagent(null)} />
+      <SubagentSheet sessionId={state?.sessionId ?? sessionId ?? null} subagent={subagent} tasks={tasks} onClose={() => setSubagent(null)} />
       </SubagentOpenerContext.Provider>
     </AgentCwdContext.Provider>
   );

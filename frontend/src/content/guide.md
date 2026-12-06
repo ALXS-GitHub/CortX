@@ -702,7 +702,8 @@ When Claude needs you, a card appears above the composer (and the composer waits
 
 ### Sub-agents and side chats
 
-- Click a **sub-agent** step or row to open its own conversation in a sheet: its prompt, what it read and ran, what it answered. It refreshes while the sub-agent works and is read-only.
+- Click a **sub-agent** step or row to open its own conversation in a sheet: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works and is read-only. The sheet does not block the conversation behind it: that one still scrolls; the sheet's ✕ or `Esc` closes it.
+- In the main conversation, a **message to a sub-agent** (the step "Messaged …") opens on what was said, and a **sub-agent's report** comes as a card of its own — "Report from a sub-agent", folded when long — never as a message of yours. Both lead to the sub-agent's conversation.
 - A **side chat** (`/btw`, or the header's button) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
 
 ### Images and zoom

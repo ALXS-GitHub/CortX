@@ -61,8 +61,15 @@ export function SubagentSheet({
   const error = state.key === key ? state.error : null;
 
   return (
-    <Sheet open={!!subagent} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side="right" className="flex w-[min(42rem,92vw)] flex-col gap-0 p-0 sm:max-w-none">
+    // Not modal: the conversation behind it still scrolls, and a click
+    // there does not close it (its X or Esc does).
+    <Sheet open={!!subagent} onOpenChange={(open) => !open && onClose()} modal={false}>
+      <SheetContent
+        side="right"
+        className="flex w-[min(42rem,92vw)] flex-col gap-0 p-0 sm:max-w-none"
+        onInteractOutside={(e) => e.preventDefault()}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <SheetHeader className="border-b border-border px-5 py-3">
           <SheetTitle className="flex items-center gap-2 text-sm">
             <Bot className="size-4 text-muted-foreground" />
@@ -71,12 +78,14 @@ export function SubagentSheet({
           </SheetTitle>
           <SheetDescription className="text-xs">
             {task?.subagentType ? `${task.subagentType} · ` : ''}
-            {active ? 'Working — the conversation follows it' : 'Its own conversation, apart from yours'}
+            {active ? 'Working — its conversation follows it' : 'Its own conversation: its task, what it did, its report'}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
           {!agentId ? (
             <p className="text-sm text-muted-foreground">Claude Code did not say which sub-agent this is.</p>
+          ) : !sessionId ? (
+            <p className="text-sm text-muted-foreground">This conversation has no session on disk yet.</p>
           ) : error ? (
             <p className="text-sm text-st-blocked">{error}</p>
           ) : messages === null ? (
@@ -88,7 +97,7 @@ export function SubagentSheet({
           ) : (
             // Its prompts are not yours: no copy-edit-rewind on them.
             <TurnActionsContext.Provider value={null}>
-              <ConversationTurns messages={messages} live={active} subagents={NO_SUBAGENTS} />
+              <ConversationTurns messages={messages} live={active} subagents={NO_SUBAGENTS} asSubagent subagentDone={!active} />
             </TurnActionsContext.Provider>
           )}
         </div>

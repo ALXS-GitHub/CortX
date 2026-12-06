@@ -806,7 +806,11 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       // filled a bubble, and took the uuid of the prompt under way.)
       const synthetic = message.isSynthetic === true;
       // Their images stay (one Claude Code attached, an `@image.png` you named).
-      let parts = partsOf(msg.content, 'user').filter((p) => !synthetic || p.type === 'tool-result' || p.type === 'image');
+      // Another agent's message (a sub-agent's report) stays too: the
+      // conversation shows it as such, never as a prompt of yours.
+      let parts = partsOf(msg.content, 'user').filter(
+        (p) => !synthetic || p.type === 'tool-result' || p.type === 'image' || (p.type === 'text' && p.text.includes('<agent-message from='))
+      );
       // An MCP tool's structured result rides beside its text
       // (`tool_use_result.structuredContent`): kept for its MCP App.
       const structured = obj(message.tool_use_result)?.structuredContent;
@@ -828,7 +832,8 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       // uuid Claude Code gave it: the prompt is already shown — it only gets
       // its uuid (its checkpoint id, for a rewind).
       // (Claude Code's own messages are never an echo of a prompt of yours.)
-      const isPrompt = !synthetic && !parts.some((p) => p.type === 'tool-result');
+      const isPrompt =
+        !synthetic && !parts.some((p) => p.type === 'tool-result' || (p.type === 'text' && p.text.includes('<agent-message from=')));
       // A queued prompt echoed back: it stays in the queue until read.
       if (isPrompt && uuid && state.queue.some((q) => q.uuid === uuid)) return state;
       // A prompt of ours echoed back with the uuid we gave it.

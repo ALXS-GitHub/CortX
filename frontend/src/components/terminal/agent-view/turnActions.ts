@@ -7,6 +7,7 @@ import { createContext } from 'react';
 import type { BackgroundTask } from './streamJson';
 import type { RewindMode } from './rewind';
 import type { McpApp } from './mcpApps';
+import type { AgentDirectory } from './conversationModel';
 
 export interface TurnActions {
   copy: (text: string) => void;
@@ -40,6 +41,9 @@ export interface SubagentRef {
 
 /** Opens a sub-agent's conversation (a sheet over the agent view). */
 export const SubagentOpenerContext = createContext<((ref: SubagentRef) => void) | null>(null);
+
+/** The sub-agents of the conversation shown: titles for their ids and names. */
+export const AgentDirectoryContext = createContext<AgentDirectory | null>(null);
 
 /** The sub-agent id an Agent call's result names ("agentId: a1b2…"). */
 export function agentIdOf(output: string | undefined): string | null {

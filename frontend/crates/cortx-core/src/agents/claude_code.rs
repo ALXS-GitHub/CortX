@@ -910,6 +910,119 @@ pub fn subagent_transcript_path(main_transcript: &Path, agent_id: &str) -> PathB
     main_transcript.with_extension("").join("subagents").join(format!("agent-{}.jsonl", agent_id))
 }
 
+/// A message given to the agent while it worked: yours (typed during its
+/// turn), the main agent's to one of its sub-agents (`SendMessage`), or
+/// another agent's (a sub-agent's report, `<agent-message from="…">`).
+/// Claude Code keeps them as `queued_command` attachments, not prompts.
+fn is_queued_command(line: &str) -> bool {
+    let head = jsonl::head(line, 256);
+    head.contains("\"attachment\":{\"type\":\"queued_command\"")
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QueuedLine {
+    #[serde(default)]
+    uuid: Option<String>,
+    #[serde(default)]
+    timestamp: Option<String>,
+    #[serde(default)]
+    is_sidechain: bool,
+    attachment: QueuedCommand,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct QueuedCommand {
+    #[serde(default)]
+    prompt: serde_json::Value,
+    #[serde(default)]
+    command_mode: Option<String>,
+    #[serde(default)]
+    origin: Option<QueuedOrigin>,
+}
+
+#[derive(Deserialize)]
+struct QueuedOrigin {
+    #[serde(default)]
+    kind: String,
+}
+
+fn queued_message(line: &str, n: usize, sidechain: bool) -> Option<AgentMessage> {
+    let entry = serde_json::from_str::<QueuedLine>(line).ok()?;
+    if entry.is_sidechain && !sidechain {
+        return None;
+    }
+    let q = entry.attachment;
+    let kind = q.origin.map(|o| o.kind).unwrap_or_default();
+    // A background task's notice is Claude Code's, not a message.
+    if q.command_mode.as_deref() == Some("task-notification") || kind == "task-notification" {
+        return None;
+    }
+    let mut parts = Vec::new();
+    match &q.prompt {
+        serde_json::Value::String(s) => {
+            if !s.trim().is_empty() {
+                parts.push(AgentPart::Text { text: s.clone() });
+            }
+        }
+        serde_json::Value::Array(blocks) => {
+            for b in blocks {
+                match b.get("type").and_then(|t| t.as_str()) {
+                    Some("text") => {
+                        if let Some(t) = b.get("text").and_then(|t| t.as_str()).filter(|t| !t.trim().is_empty()) {
+                            parts.push(AgentPart::Text { text: t.to_string() });
+                        }
+                    }
+                    Some("image") => parts.push(match super::image_of_block(b) {
+                        Some(img) => AgentPart::Image { media_type: img.media_type, data: img.data },
+                        None => AgentPart::Attachment { description: "image".to_string() },
+                    }),
+                    _ => {}
+                }
+            }
+        }
+        _ => {}
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let origin = match kind.as_str() {
+        "coordinator" => Some("coordinator".to_string()),
+        "peer" => Some("peer".to_string()),
+        _ => None,
+    };
+    Some(AgentMessage {
+        id: entry.uuid.clone().unwrap_or_else(|| format!("line-{}", n)),
+        role: AgentRole::User,
+        timestamp: parse_ts(&entry.timestamp).unwrap_or_else(Utc::now),
+        parts,
+        is_sidechain: false,
+        uuid: entry.uuid,
+        origin,
+    })
+}
+
+fn texts_of(message: &AgentMessage) -> Vec<&str> {
+    message
+        .parts
+        .iter()
+        .filter_map(|p| match p {
+            AgentPart::Text { text } => Some(text.trim()),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The same words as the user message just before: one message written twice.
+fn repeats_last_user_message(messages: &[AgentMessage], message: &AgentMessage) -> bool {
+    let Some(last) = messages.last() else {
+        return false;
+    };
+    let texts = texts_of(message);
+    matches!(last.role, AgentRole::User) && !texts.is_empty() && texts_of(last) == texts
+}
+
 fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<AgentMessage>> {
     let mut messages: Vec<AgentMessage> = Vec::new();
     let mut tool_names: std::collections::HashMap<String, String> = Default::default();
@@ -918,6 +1031,16 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
 
     jsonl::read_all_lines(path, |line| {
         n += 1;
+        if is_queued_command(line) {
+            if let Some(message) = queued_message(line, n, sidechain) {
+                // Written twice (a queued line, then the prompt line), shown once.
+                if !repeats_last_user_message(&messages, &message) {
+                    last_assistant = None;
+                    messages.push(message);
+                }
+            }
+            return;
+        }
         if !is_wanted(line) {
             return;
         }
@@ -989,15 +1112,20 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
             if parts.is_empty() {
                 return;
             }
-            last_assistant = None;
-            messages.push(AgentMessage {
+            let message = AgentMessage {
                 id,
                 role: AgentRole::User,
                 timestamp,
                 parts,
                 is_sidechain: false,
                 uuid: line_uuid,
-            });
+                origin: None,
+            };
+            if repeats_last_user_message(&messages, &message) {
+                return;
+            }
+            last_assistant = None;
+            messages.push(message);
         } else {
             let mut parts = Vec::new();
             if let Some(Content::Blocks(blocks)) = message.content {
@@ -1045,6 +1173,7 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
                     parts,
                     is_sidechain: false,
                     uuid: line_uuid,
+                    origin: None,
                 });
                 if let Some(mid) = message.id {
                     last_assistant = Some((mid, messages.len() - 1));
@@ -1064,6 +1193,41 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn messages_given_while_the_agent_works_are_kept() {
+        let dir = std::env::temp_dir().join(format!("cortx-queued-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("agent-a1.jsonl");
+        let lines = [
+            r#"{"parentUuid":null,"isSidechain":true,"agentId":"a1","type":"user","message":{"role":"user","content":"Write the guide"},"uuid":"u1","timestamp":"2026-12-01T16:00:00Z"}"#,
+            r#"{"parentUuid":"u1","isSidechain":true,"agentId":"a1","type":"assistant","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"On it."}]},"uuid":"u2","timestamp":"2026-12-01T16:00:01Z"}"#,
+            r#"{"parentUuid":"u2","isSidechain":true,"agentId":"a1","attachment":{"type":"queued_command","prompt":"A placeholder exists now.","origin":{"kind":"coordinator"},"isMeta":true},"type":"attachment","uuid":"u3","timestamp":"2026-12-01T16:00:02Z"}"#,
+            r#"{"parentUuid":"u3","isSidechain":true,"attachment":{"type":"queued_command","prompt":"<task-notification>done</task-notification>","commandMode":"task-notification","origin":{"kind":"task-notification"}},"type":"attachment","uuid":"u4","timestamp":"2026-12-01T16:00:03Z"}"#,
+            r#"{"parentUuid":"u4","isSidechain":true,"attachment":{"type":"queued_command","prompt":"<agent-message from=\"a2\">\nreport</agent-message>","commandMode":"prompt","origin":{"kind":"peer","from":"a2"}},"type":"attachment","uuid":"u5","timestamp":"2026-12-01T16:00:04Z"}"#,
+            r#"{"parentUuid":"u5","isSidechain":true,"attachment":{"type":"queued_command","prompt":"also this","commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"u6","timestamp":"2026-12-01T16:00:05Z"}"#,
+            r#"{"parentUuid":"u6","isSidechain":true,"type":"user","message":{"role":"user","content":"also this"},"uuid":"u7","timestamp":"2026-12-01T16:00:06Z"}"#,
+        ];
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        let messages = super::parse_transcript_lines(&path, true).unwrap();
+        let shown: Vec<(Option<&str>, String)> = messages
+            .iter()
+            .filter(|m| matches!(m.role, super::AgentRole::User))
+            .map(|m| (m.origin.as_deref(), super::texts_of(m).join("")))
+            .collect();
+        assert_eq!(
+            shown,
+            vec![
+                (None, "Write the guide".to_string()),
+                (Some("coordinator"), "A placeholder exists now.".to_string()),
+                (Some("peer"), "<agent-message from=\"a2\">\nreport</agent-message>".to_string()),
+                (None, "also this".to_string()),
+            ]
+        );
+        // The main session's file does not take a sub-agent's lines.
+        assert!(super::parse_transcript_lines(&path, false).unwrap().iter().all(|m| m.origin.is_none()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn dictation_tags_left_out_of_the_history() {
         assert_eq!(super::keep_prompt(" Fix <dictated>the parser</dictated> now "), "Fix the parser now");
