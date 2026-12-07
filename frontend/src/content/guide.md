@@ -701,6 +701,10 @@ When Claude needs you, a card appears above the composer (and the composer waits
 - **Background tasks** (sub-agents, background commands, workflows) show as chips over the composer while they run, with their time, their tokens and a **Stop**. Click one to see what it is doing: a sub-agent's prompt and progress, a command's latest output. A task the turn is waiting on can be **moved to the background** (the turn goes on; `Ctrl+B` in the terminal does the same). The side panel lists them all, finished ones included.
 - **Task list**: when Claude keeps a to-do list, it is pinned over the composer while Claude works through it: how far along it is, what it is doing now, five rows at a time; it folds to one line. **Settings > Agents > New agent > Task list in GUI mode** gives Claude these tools (on by default; recent Claude Code versions no longer offer them on their own).
 
+### Claude in Chrome
+
+When Claude uses your browser (Claude in Chrome), its calls of an answer are gathered under one line: **Used Claude in Chrome**, how many actions and how long. Under it, a card shows the site, "Chrome on your computer", the latest screenshot (click to open it) and the others beside it. Click the line to see every call as a row in words, a **batch** ("Batch · 3 actions") with what it did, each row's screenshot at its end, and what Claude wrote between them; click a row for its details (the address, the text typed, what came back). While Claude works in the browser, the line says what it is doing.
+
 ### Sub-agents and side chats
 
 - Click a **sub-agent** step or row to open its own conversation in a sheet: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works and is read-only. The sheet does not block the conversation behind it: that one still scrolls; the sheet's ✕ or `Esc` closes it.

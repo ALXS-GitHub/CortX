@@ -59,6 +59,15 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
             out.push('**Plan**', '', b.plan.trim(), '');
           } else if (b.kind === 'question' && b.questions.length) {
             out.push(...b.questions.map((q) => `**Question:** ${q}`), ...(b.answer ? [`**Answer:** ${b.answer}`] : []), '');
+          } else if (b.kind === 'browser') {
+            out.push('**Claude in Chrome**', '');
+            for (const it of b.items) {
+              if (it.kind === 'step') {
+                const l = stepLabel(it.step.call, true);
+                out.push(`- ${l.verb}${l.target ? ` ${l.target}` : ''}`);
+              } else if (it.kind === 'text' && it.text.trim()) out.push(`- _${it.text.trim().replace(/\s+/g, ' ')}_`);
+            }
+            out.push('');
           } else if (b.kind === 'report' && b.text.trim()) {
             out.push('**Report**', '', b.text.trim(), '');
           }

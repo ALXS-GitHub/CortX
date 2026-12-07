@@ -69,6 +69,7 @@ import {
   TurnActionsContext,
 } from './turnActions';
 import { McpAppFrame } from './McpAppFrame';
+import { BrowserGroup } from './BrowserSteps';
 import type { McpApp } from './mcpApps';
 import { useAgentGuiStore } from './agentGuiStore';
 import {
@@ -784,6 +785,15 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
       return <Thinking text={block.text} live={live} />;
     case 'steps':
       return <Steps steps={block.steps} live={live} subagents={subagents} />;
+    case 'browser':
+      return (
+        <BrowserGroup
+          block={block}
+          live={live}
+          renderText={(text) => <Markdown text={text} />}
+          renderThinking={(text) => <Thinking text={text} live={false} />}
+        />
+      );
     case 'todos':
       return <Todos todos={block.todos} />;
     case 'plan':

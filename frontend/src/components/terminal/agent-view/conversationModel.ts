@@ -20,6 +20,7 @@
  * Pure functions, tested in `conversationModel.test.ts`.
  */
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
+import { browserLabel, isBrowserTool } from './browserSteps.ts';
 
 export type ToolCallPart = Extract<AgentPart, { type: 'tool-call' }>;
 export type ToolResultPart = Extract<AgentPart, { type: 'tool-result' }>;
@@ -43,7 +44,19 @@ export type Block =
   | { kind: 'plan'; key: string; plan: string; result: ToolResultPart | null }
   | { kind: 'question'; key: string; questions: string[]; answer: string | null; pending: boolean }
   /** A sub-agent's report to the agent that started it. */
-  | { kind: 'report'; key: string; text: string };
+  | { kind: 'report'; key: string; text: string }
+  /**
+   * Claude in Chrome: the browser's calls of the answer, with the words the
+   * agent wrote between them (the Claude desktop app's "Used Claude in
+   * Chrome" group). `startedAt` / `endedAt`: when its first call went, its
+   * last result came.
+   */
+  | { kind: 'browser'; key: string; items: BrowserItem[]; startedAt: string; endedAt: string };
+
+export type BrowserItem =
+  | { kind: 'step'; key: string; step: Step }
+  | { kind: 'text'; key: string; text: string }
+  | { kind: 'thinking'; key: string; text: string };
 
 export type Turn =
   | {
@@ -320,7 +333,14 @@ export function buildTurns(messages: readonly AgentMessage[], options: BuildOpti
 
 function buildAll(messages: readonly AgentMessage[]): Turn[] {
   const results = new Map<string, ToolResultPart>();
-  for (const m of messages) for (const p of m.parts) if (p.type === 'tool-result') results.set(p.toolId, p);
+  const resultAt = new Map<string, string>();
+  for (const m of messages) {
+    for (const p of m.parts) {
+      if (p.type !== 'tool-result') continue;
+      results.set(p.toolId, p);
+      resultAt.set(p.toolId, m.timestamp);
+    }
+  }
 
   const turns: Turn[] = [];
   let current: Extract<Turn, { kind: 'assistant' }> | null = null;
@@ -386,6 +406,24 @@ function buildAll(messages: readonly AgentMessage[]): Turn[] {
           continue;
         }
         const step = { call: p, result };
+        if (isBrowserTool(p.name)) {
+          // Claude in Chrome: with the browser calls before it in this
+          // answer, and the words written between them.
+          let at = blocks.length - 1;
+          while (at >= 0 && (blocks[at].kind === 'text' || blocks[at].kind === 'thinking')) at--;
+          const group = blocks[at];
+          const ended = resultAt.get(p.toolId) ?? m.timestamp;
+          if (group?.kind === 'browser') {
+            for (const b of blocks.splice(at + 1)) {
+              if (b.kind === 'text' || b.kind === 'thinking') group.items.push({ kind: b.kind, key: b.key, text: b.text });
+            }
+            group.items.push({ kind: 'step', key, step });
+            group.endedAt = ended;
+          } else {
+            blocks.push({ kind: 'browser', key, items: [{ kind: 'step', key, step }], startedAt: m.timestamp, endedAt: ended });
+          }
+          continue;
+        }
         if (last?.kind === 'steps') last.steps.push(step);
         else blocks.push({ kind: 'steps', key, steps: [step] });
       }
@@ -511,6 +549,10 @@ export function stepLabel(call: ToolCallPart, done: boolean, nameOf?: (agent: st
     case 'Skill':
       return { category: 'other', verb: v('Used the skill', 'Using the skill'), target: str(input, 'skill') ?? str(input, 'command') ?? '', mono: true };
     default: {
+      if (isBrowserTool(call.name)) {
+        const l = browserLabel(call.name, input, done);
+        return { category: 'web', verb: l.verb, target: l.target, mono: false };
+      }
       if (call.name.startsWith('mcp__')) {
         const [, server = '', ...tool] = call.name.split('__');
         return { category: 'other', verb: v('Used', 'Using'), target: `${tool.join('__') || call.name} · ${server}`, mono: false };
