@@ -379,6 +379,7 @@ With shell integration, each command and its output form a **block** (**Settings
 What you can do with blocks:
 
 - `Ctrl+↑` / `Ctrl+↓` jump from prompt to prompt and select that block; `Shift` with the same keys extends the selection.
+- Scrolled up in a terminal (an agent's conversation in Claude Code's own interface, a long output), a round **↓** arrow at the bottom of the pane brings you back to the latest output.
 - Click a gutter bar to select a block, double-click it to fold, `Shift+click` to extend, right-click for the menu.
 - Hovering a block shows a small toolbar; its `⋯` opens the full menu: **Copy command**, **Copy output**, **Copy command and output** (`Ctrl+Shift+C` on a selected block), **Copy as Markdown**, **Run again**, **Put back at the prompt**, **Fold output** / **Unfold output**, **Select block**, **Scroll to top of block**, **Scroll to bottom of block**.
 

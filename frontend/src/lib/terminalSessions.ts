@@ -2030,6 +2030,19 @@ export function focusTerminal(id: string) {
   session.term.focus();
 }
 
+/**
+ * The terminal is scrolled up, away from its latest output: what the "back
+ * to the bottom" arrow shows for. A full-screen program (the alternate
+ * screen) has no scrollback: never.
+ */
+export function isTerminalScrolledUp(id: string): boolean {
+  const session = sessions.get(id);
+  if (!session?.opened) return false;
+  if (session.blockView?.isActive()) return session.blockView.isScrolledUp();
+  const buf = session.term.buffer.active;
+  return buf.type === 'normal' && buf.viewportY < buf.baseY;
+}
+
 /** Scroll to the bottom of the buffer. */
 export function scrollTerminalToBottom(id: string) {
   const session = sessions.get(id);

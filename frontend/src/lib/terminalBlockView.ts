@@ -490,6 +490,13 @@ export class BlockView {
     return true;
   }
 
+  /** Scrolled up, away from the live output (not on a full-screen program's screen). */
+  isScrolledUp(): boolean {
+    const s = this.scroller;
+    if (!this.active || this.alt || !s || s.clientHeight === 0) return false;
+    return !this.stuck && s.scrollTop < s.scrollHeight - s.clientHeight - 2;
+  }
+
   /** Back to the live block, following output again. */
   scrollToBottom() {
     this.stuck = true;

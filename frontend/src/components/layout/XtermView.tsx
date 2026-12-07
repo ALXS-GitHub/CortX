@@ -1,5 +1,13 @@
-import { useEffect, useRef } from 'react';
-import { fitTerminal, focusTerminal, mountTerminal, unmountTerminal } from '@/lib/terminalSessions';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDown } from 'lucide-react';
+import {
+  fitTerminal,
+  focusTerminal,
+  isTerminalScrolledUp,
+  mountTerminal,
+  scrollTerminalToBottom,
+  unmountTerminal,
+} from '@/lib/terminalSessions';
 import { attachSuggestions } from '@/lib/terminalSuggest';
 import { CompletionMenu } from '@/components/terminal/complete/CompletionMenu';
 
@@ -38,9 +46,47 @@ export function XtermView({ terminalId, autoFocus = false }: XtermViewProps) {
     return () => cancelAnimationFrame(frame);
   }, [autoFocus, terminalId]);
 
+  // Scrolled up (an agent's conversation in its terminal, a long output):
+  // an arrow back to the bottom, as in the agent view. Checked on a scroll
+  // and a few times a second (new output moves the bottom too).
+  const [scrolledUp, setScrolledUp] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setScrolledUp(isTerminalScrolledUp(terminalId));
+    const timer = window.setInterval(check, 400);
+    const soon = () => requestAnimationFrame(check);
+    el.addEventListener('wheel', soon, { passive: true });
+    el.addEventListener('scroll', soon, { capture: true, passive: true });
+    el.addEventListener('keyup', soon);
+    return () => {
+      window.clearInterval(timer);
+      el.removeEventListener('wheel', soon);
+      el.removeEventListener('scroll', soon, { capture: true });
+      el.removeEventListener('keyup', soon);
+    };
+  }, [terminalId]);
+
   return (
     <>
       <div ref={ref} className="cortx-xterm-host absolute inset-0 overflow-hidden bg-terminal" />
+      {scrolledUp && (
+        <button
+          type="button"
+          // The terminal keeps its focus.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            scrollTerminalToBottom(terminalId);
+            setScrolledUp(false);
+            focusTerminal(terminalId);
+          }}
+          className="absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-pop hover:text-foreground"
+          title="Back to the bottom"
+          aria-label="Back to the bottom"
+        >
+          <ArrowDown className="size-4" />
+        </button>
+      )}
       {/* Floating completion list (#17). Positioned `fixed` at the cursor, so
           it lives outside the grid and never affects its size or the PTY. */}
       <CompletionMenu terminalId={terminalId} />
