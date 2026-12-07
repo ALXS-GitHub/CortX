@@ -6,6 +6,7 @@
 
 - **Sub-agents in the agent view.** A sub-agent's conversation now shows the **messages the main agent sent it while it worked** (they were left out), and lays it out as a conversation: its **task** and the main agent's **messages** as cards, what it did, then its **report** as a card of its own. In the main conversation, a **message to a sub-agent** says to whom and shows what was said, and a **sub-agent's report** comes as a card ("Report from a sub-agent", folded when long, with a link to its conversation) — no longer like a message of yours. The sub-agent's sheet no longer blocks the conversation behind it: it scrolls, and a click there does not close the sheet.
 - Messages you typed while the agent worked stay in the conversation when it is opened again.
+- A folded line of steps ("Read 3 files, ran 2 commands") shows the images its tools read as small thumbnails at its end, as the Claude desktop app does; a click opens them.
 
 ## 1.0.20 — 2026-12-06
 

@@ -50,7 +50,7 @@ import {
   type Turn,
 } from './conversationModel';
 import { diffLines, toolPreview } from './pendingTool';
-import { ImageMarkerPill, MarkdownImage, PathImages, Thumbnails } from './AgentImages';
+import { ImageMarkerPill, MarkdownImage, PathImages, ThumbnailStrip, Thumbnails } from './AgentImages';
 import { DictatedText } from './DictatedText';
 import { untagDictated } from './dictationText';
 import { codeHighlighter } from './codeHighlighter';
@@ -345,12 +345,8 @@ function AgentCard({
   children: ReactNode;
 }) {
   return (
-    <div
-      className={cn(
-        'av-card overflow-hidden rounded-lg border border-border border-l-2 bg-card/80',
-        tone === 'report' ? 'border-l-st-done' : tone === 'brief' ? 'border-l-primary' : 'border-l-accent-text'
-      )}
-    >
+    // No coloured bar on the side: the header (icon, title) says what it is.
+    <div className="av-card overflow-hidden rounded-lg border border-border bg-card/80">
       <div className="flex min-w-0 items-center gap-2 border-b border-border/60 px-3.5 py-2 text-xs">
         <Icon className={cn('size-3.5 shrink-0', tone === 'report' ? 'text-st-done' : 'text-primary')} />
         <span className="shrink-0 font-medium text-foreground">{title}</span>
@@ -861,27 +857,37 @@ function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subag
   const running = live ? steps.find((s) => !s.result) ?? null : null;
   if (steps.length === 1) return <StepRow step={steps[0]} live={live} activity={subagents[steps[0].call.toolId]} />;
   const failed = steps.filter((s) => s.result?.isError).length;
+  // The images its tools brought back (a screenshot read…), seen without unfolding.
+  const pictures = open
+    ? []
+    : steps.flatMap((s) => {
+        const label = stepLabel(s.call, true);
+        return (s.result?.images ?? []).map((img, i) => ({ src: dataUrl(img), alt: `${label.target || label.verb} · ${i + 1}` }));
+      });
   return (
     <div className="text-sm">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground hover:text-foreground"
-      >
-        <span className="flex -space-x-1">
-          {[...new Set(steps.map((s) => stepLabel(s.call, true).category))].slice(0, 3).map((c) => {
-            const Icon = CATEGORY_ICON[c];
-            return (
-              <span key={c} className="grid size-4 place-items-center rounded-full bg-background ring-1 ring-border">
-                <Icon className="size-2.5" />
-              </span>
-            );
-          })}
-        </span>
-        <span className="truncate">{stepsSummary(steps)}</span>
-        {failed > 0 && <span className="shrink-0 text-xs text-st-blocked">· {failed} failed</span>}
-        <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
-      </button>
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground hover:text-foreground"
+        >
+          <span className="flex -space-x-1">
+            {[...new Set(steps.map((s) => stepLabel(s.call, true).category))].slice(0, 3).map((c) => {
+              const Icon = CATEGORY_ICON[c];
+              return (
+                <span key={c} className="grid size-4 place-items-center rounded-full bg-background ring-1 ring-border">
+                  <Icon className="size-2.5" />
+                </span>
+              );
+            })}
+          </span>
+          <span className="truncate">{stepsSummary(steps)}</span>
+          {failed > 0 && <span className="shrink-0 text-xs text-st-blocked">· {failed} failed</span>}
+          <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
+        </button>
+        <ThumbnailStrip images={pictures} className="ml-auto" />
+      </div>
       {open ? (
         <div className="mt-1.5 ml-2 flex flex-col gap-0.5 border-l border-border pl-3">
           {steps.map((s) => (

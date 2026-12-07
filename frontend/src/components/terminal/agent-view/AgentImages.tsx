@@ -41,6 +41,43 @@ export function Thumbnails({ images, className, badges }: { images: ViewerImage[
   );
 }
 
+/**
+ * A row of tiny thumbnails, at the end of a folded line of steps (as the
+ * Claude desktop app shows the images its tools read): a click opens one,
+ * the others with it in the viewer.
+ */
+export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerImage[]; max?: number; className?: string }) {
+  const open = useLightbox((s) => s.open);
+  if (images.length === 0) return null;
+  const shown = images.slice(0, max);
+  const more = images.length - shown.length;
+  return (
+    <div className={cn('flex shrink-0 items-center gap-1', className)}>
+      {shown.map((img, i) => (
+        <button
+          key={i}
+          type="button"
+          onClick={() => open(images, i)}
+          className="overflow-hidden rounded-sm border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
+          title={img.alt || 'Open the image'}
+        >
+          <img src={img.src} alt={img.alt ?? ''} className="block h-7 w-10 object-cover" loading="lazy" draggable={false} />
+        </button>
+      ))}
+      {more > 0 && (
+        <button
+          type="button"
+          onClick={() => open(images, max)}
+          className="grid h-7 min-w-7 place-items-center rounded-sm border border-border px-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+          title={`${more} more`}
+        >
+          +{more}
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Local images in the agent's markdown (`![](./shot.png)`, an absolute path)
 // ---------------------------------------------------------------------------
