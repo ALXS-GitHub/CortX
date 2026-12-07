@@ -6,6 +6,7 @@ import { growField } from '@/lib/growField';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { DEFAULT_VOICE_LANGUAGE, startDictation, type Dictation } from '@/lib/voice';
+import { revealCaret } from './caretReveal';
 import { distinctVersions, freshWords, joinSpoken, placeOf, placeSpoken, tagDictated, untagDictated, type DictatedVersion, type DictationRegion } from './dictationText';
 import { DictationVersions } from './DictationVersions';
 import { textEdit } from './fieldEdit';
@@ -274,17 +275,33 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     return () => window.removeEventListener(AGENT_PROMPT_EVENTS.attach, onAttach);
   }, [terminalId, addPaths]);
 
+  // Dictation writing: show where it writes (`revealCaret`) after the field has grown.
+  const followCaret = useRef(false);
   // The field grows with its text, up to a third of the window.
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
     growField(field, field.closest('.agent-view'));
+    // Dictating into a field at its full height: the words being written stay in sight.
+    if (followCaret.current) {
+      followCaret.current = false;
+      revealCaret(field);
+    }
   }, [draft.text]);
 
   const stop = useCallback(() => void interruptPaneAgent(terminalId), [terminalId]);
 
   const send = async (override?: string, now = false) => {
     if (sending || locked) return;
+    // Sent while dictating (or while the dictation is still being written
+    // out or tidied up): the microphone stops, and the prompt goes once the
+    // text is final — tidied by Claude when that is on, its passages
+    // dictated as ever.
+    if (override === undefined && (dictation.current || transcribing || tidying !== null)) {
+      setSendAfter({ now });
+      dictation.current?.stop();
+      return;
+    }
     const value = override !== undefined ? { ...draft, text: override } : draft;
     if (!value.text.trim() && value.attachments.length === 0) return;
     // `/btw <question>`: a side chat, apart from this conversation.
@@ -749,7 +766,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       setPreviewRange({ start: from, end: placed.caret });
     } else setPreviewRange(null);
     // An edit the browser records: Ctrl+Z takes dictated words back too.
+    followCaret.current = true;
     editField(placed.text, placed.caret);
+    // No new render when the text did not change: the caret shown all the same.
+    if (fieldRef.current?.value === placed.text) revealCaret(field, placed.caret);
   };
 
   // Dictated passages and their versions (the live preview, the model's
@@ -939,7 +959,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               text: said,
             });
             const id = ++dictatedSeq.current;
-            setDictated((list) => [...list, { id, ...at, base: field.value, versions }]);
+            const passage = { id, ...at, base: field.value, versions };
+            // At once too: a prompt sent as the dictation ends has it tagged.
+            dictatedRef.current = [...dictatedRef.current, passage];
+            setDictated((list) => [...list, passage]);
             if (!cleanupOn) return;
             // Claude tidies it up; the passage stays dimmed until it is back.
             setTidying(id);
@@ -975,6 +998,17 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       });
     }
   };
+  // A prompt sent while dictating: it goes once the dictation is final.
+  const [sendAfter, setSendAfter] = useState<{ now: boolean } | null>(null);
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
+  useEffect(() => {
+    if (!sendAfter || listening || transcribing || tidying !== null) return;
+    setSendAfter(null);
+    void sendRef.current(undefined, sendAfter.now);
+  }, [sendAfter, listening, transcribing, tidying]);
   const tidyingRange = tidying !== null ? dictated.find((r) => r.id === tidying && r.base === draft.text) : undefined;
   const dimmed = tidyingRange ? { start: tidyingRange.start, end: tidyingRange.end } : previewRange && previewRange.end > previewRange.start ? previewRange : null;
   const dictatedMarks: DictatedMarks | undefined = offered.length > 0 ? { ranges: offered, hot: shownVersions ? shownVersions.id : null } : undefined;
@@ -1269,9 +1303,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         )}
         <div className="min-w-0 flex-1 truncate text-xs text-faint">
           {transcribing ? (
-            <span className="italic">Writing out what you said…</span>
+            <span className="italic">Writing out what you said…{sendAfter && ' then sending it'}</span>
           ) : tidying !== null ? (
-            <span className="italic">Claude is tidying it up…</span>
+            <span className="italic">Claude is tidying it up…{sendAfter && ' then sending it'}</span>
+          ) : listening && sendAfter ? (
+            <span className="italic">Stopping the microphone, then sending…</span>
           ) : listening ? (
             <span className="italic">Listening… (the microphone again to stop)</span>
           ) : (

@@ -8,6 +8,11 @@
 - Messages you typed while the agent worked stay in the conversation when it is opened again.
 - A folded line of steps ("Read 3 files, ran 2 commands") shows the images its tools read as small thumbnails at its end, as the Claude desktop app does; a click opens them.
 
+### Fixed
+
+- Dictation: **Enter while the microphone listens** sent the text as it was — not tidied up by Claude, its dictated passages not marked, the microphone left on. Now the microphone stops and the prompt goes once the text is final (tidied when that is on, the passages dictated); the status line says so meanwhile.
+- Dictation: at its full height, the composer did not follow the words being written; it scrolls with them now.
+
 ## 1.0.20 — 2026-12-06
 
 ### New
