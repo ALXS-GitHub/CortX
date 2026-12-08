@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/i18n';
 
 import { PanelLayout, Row, Toggle } from '../../fields';
 import { usePanelOptions } from '../../options';
@@ -33,15 +34,17 @@ const DEFAULT_OPTIONS: RegexOptions = {
 };
 
 /** Ready-made patterns — the ones worth not rewriting from memory every time. */
-const LIBRARY: { label: string; pattern: string }[] = [
-  { label: 'Email', pattern: "[\\w.+-]+@[\\w-]+\\.[\\w.-]+" },
-  { label: 'URL', pattern: 'https?://[^\\s<>"]+' },
-  { label: 'IPv4', pattern: '\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b' },
-  { label: 'UUID', pattern: '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' },
-  { label: 'ISO date', pattern: '\\d{4}-\\d{2}-\\d{2}' },
-  { label: 'Hex color', pattern: '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\\b' },
-  { label: 'Semver', pattern: '\\d+\\.\\d+\\.\\d+(?:-[\\w.]+)?' },
-  { label: 'Duplicate word', pattern: '\\b(\\w+)\\s+\\1\\b' },
+type LibraryId = 'email' | 'url' | 'ipv4' | 'uuid' | 'isoDate' | 'hexColor' | 'semver' | 'duplicateWord';
+
+const LIBRARY: { id: LibraryId; pattern: string }[] = [
+  { id: 'email', pattern: "[\\w.+-]+@[\\w-]+\\.[\\w.-]+" },
+  { id: 'url', pattern: 'https?://[^\\s<>"]+' },
+  { id: 'ipv4', pattern: '\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b' },
+  { id: 'uuid', pattern: '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' },
+  { id: 'isoDate', pattern: '\\d{4}-\\d{2}-\\d{2}' },
+  { id: 'hexColor', pattern: '#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})\\b' },
+  { id: 'semver', pattern: '\\d+\\.\\d+\\.\\d+(?:-[\\w.]+)?' },
+  { id: 'duplicateWord', pattern: '\\b(\\w+)\\s+\\1\\b' },
 ];
 
 /** Matching stops here — a runaway pattern must not freeze the window. */
@@ -64,6 +67,8 @@ function buildFlags(options: RegexOptions): string {
 }
 
 export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const rx = t.tools.utilities.regex;
   const { options, update, reset } = usePanelOptions<RegexOptions>(ctx, DEFAULT_OPTIONS);
   const [subject, setSubject] = useState('');
 
@@ -131,7 +136,7 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <Row label="Pattern">
+          <Row label={rx.pattern}>
             <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground">/</span>
               <Input
@@ -144,39 +149,39 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
             </div>
           </Row>
 
-          <Row label="Flags">
+          <Row label={rx.flags}>
             <div className="grid grid-cols-2 gap-2">
-              <Toggle label="g global" checked={options.flagGlobal} onChange={(v) => update({ flagGlobal: v })} />
-              <Toggle label="i ignore case" checked={options.flagIgnoreCase} onChange={(v) => update({ flagIgnoreCase: v })} />
-              <Toggle label="m multiline" checked={options.flagMultiline} onChange={(v) => update({ flagMultiline: v })} />
-              <Toggle label="s dotAll" checked={options.flagDotAll} onChange={(v) => update({ flagDotAll: v })} />
-              <Toggle label="u unicode" checked={options.flagUnicode} onChange={(v) => update({ flagUnicode: v })} />
+              <Toggle label={rx.flagGlobal} checked={options.flagGlobal} onChange={(v) => update({ flagGlobal: v })} />
+              <Toggle label={rx.flagIgnoreCase} checked={options.flagIgnoreCase} onChange={(v) => update({ flagIgnoreCase: v })} />
+              <Toggle label={rx.flagMultiline} checked={options.flagMultiline} onChange={(v) => update({ flagMultiline: v })} />
+              <Toggle label={rx.flagDotAll} checked={options.flagDotAll} onChange={(v) => update({ flagDotAll: v })} />
+              <Toggle label={rx.flagUnicode} checked={options.flagUnicode} onChange={(v) => update({ flagUnicode: v })} />
             </div>
           </Row>
 
-          <Row label="Library">
+          <Row label={rx.libraryLabel}>
             <div className="flex flex-wrap gap-1.5">
               {LIBRARY.map((entry) => (
                 <Badge
-                  key={entry.label}
+                  key={entry.id}
                   variant="outline"
                   className="cursor-pointer hover:bg-accent"
                   onClick={() => update({ pattern: entry.pattern })}
                 >
-                  {entry.label}
+                  {rx.library[entry.id]}
                 </Badge>
               ))}
             </div>
           </Row>
 
           <Toggle
-            label="Show replace preview"
+            label={rx.showReplace}
             checked={options.showReplace}
             onChange={(showReplace) => update({ showReplace })}
           />
 
           {options.showReplace && (
-            <Row label="Replacement" hint="$1, $<name> and $& are supported.">
+            <Row label={rx.replacement} hint={rx.replacementHint}>
               <Input
                 value={options.replacement}
                 onChange={(e) => update({ replacement: e.target.value })}
@@ -187,17 +192,17 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
         <>
-          <Row label="Test string">
+          <Row label={rx.testString}>
             <Textarea
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="Paste the text to match against…"
+              placeholder={rx.testPlaceholder}
               className="min-h-32 font-mono text-sm"
             />
           </Row>
@@ -213,9 +218,7 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
             <>
               <div className="flex items-center gap-2">
                 <Badge variant={matches.length ? 'default' : 'outline'}>
-                  {matches.length}
-                  {matches.length >= MAX_MATCHES ? '+' : ''} match
-                  {matches.length === 1 ? '' : 'es'}
+                  {rx.matches(matches.length, matches.length >= MAX_MATCHES)}
                 </Badge>
                 {matches.length > 0 && (
                   <Button
@@ -224,12 +227,12 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
                     onClick={() => ctx.copy(matches.map((m) => m.text).join('\n'))}
                   >
                     <Copy className="size-4" />
-                    Copy matches
+                    {rx.copyMatches}
                   </Button>
                 )}
               </div>
 
-              <Row label="Highlighted">
+              <Row label={rx.highlighted}>
                 <div className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border p-3 font-mono text-sm">
                   {segments.map((segment, i) =>
                     segment.match ? (
@@ -244,13 +247,13 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
               </Row>
 
               {matches.some((m) => m.groups.length > 0) && (
-                <Row label="Capture groups">
+                <Row label={rx.captureGroups}>
                   <div className="max-h-56 divide-y overflow-auto rounded-md border">
                     {matches.slice(0, 100).map((m, i) => (
                       <div key={i} className="px-3 py-2 text-sm">
                         <div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground">
                           <span>#{i + 1}</span>
-                          <code className="font-mono">{m.text || '(empty)'}</code>
+                          <code className="font-mono">{m.text || t.tools.utilities.regex.empty}</code>
                           <span>@ {m.index}</span>
                         </div>
                         <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -268,7 +271,7 @@ export default function RegexTesterPanel({ ctx }: UtilityPanelProps) {
               )}
 
               {options.showReplace && (
-                <Row label="After replace">
+                <Row label={rx.afterReplace}>
                   <div className="relative">
                     <div className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md border p-3 pr-10 font-mono text-sm">
                       {replaced}

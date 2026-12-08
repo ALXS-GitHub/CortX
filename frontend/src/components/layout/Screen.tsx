@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 /**
  * Frame shared by every screen, inside the shell's panel (Zinc page header):
@@ -18,7 +19,7 @@ export function Screen({
   eyebrow,
   actions,
   onBack,
-  backLabel = 'Back',
+  backLabel,
   toolbar,
   children,
   fill,
@@ -40,6 +41,8 @@ export function Screen({
   narrow?: boolean;
   className?: string;
 }) {
+  const t = useT();
+  const back = backLabel ?? t.common.back;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="shrink-0 border-b border-border">
@@ -49,8 +52,8 @@ export function Screen({
               variant="ghost"
               size="icon"
               onClick={onBack}
-              aria-label={backLabel}
-              title={backLabel}
+              aria-label={back}
+              title={back}
               className="-ml-2 shrink-0"
             >
               <ArrowLeft />

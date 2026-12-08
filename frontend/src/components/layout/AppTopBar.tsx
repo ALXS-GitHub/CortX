@@ -14,6 +14,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useViewPrefsStore } from '@/stores/viewPrefsStore';
 import { IconClose, IconMaximize, IconMinimize, IconRestore, WinButton } from './TitleBar';
 import { appWindow, isMac } from './windowChrome';
+import { useT } from '@/i18n';
 
 /** Width of the collapsed sidebar (icon rail), shared with `AppSidebar`. */
 export const RAIL_WIDTH = 56;
@@ -29,6 +30,8 @@ export const RAIL_WIDTH = 56;
  * The Terminal window keeps its own `TitleBar`.
  */
 export function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
+  const t = useT();
+  const tw = t.main.layout.window;
   const [isMaximized, setIsMaximized] = useState(false);
   const [appVersion, setAppVersion] = useState('');
   const paletteShortcut = useAppStore((s) => s.settings?.globalHotkey);
@@ -84,10 +87,10 @@ export function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
           type="button"
           onClick={onOpenPalette}
           className="zn-search hidden max-w-[440px] text-left hover:border-border-strong md:flex"
-          title="Command palette"
+          title={tw.commandPalette}
         >
           <Search aria-hidden />
-          <span className="flex-1 truncate text-[13.5px]">Search projects, scripts, tools…</span>
+          <span className="flex-1 truncate text-[13.5px]">{tw.searchHint}</span>
           <span className="kbd">Ctrl K</span>
         </button>
       </div>
@@ -97,37 +100,37 @@ export function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
         <DropdownMenu>
           <DropdownMenuTrigger
             className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus:outline-none"
-            aria-label="App menu"
-            title="App menu"
+            aria-label={tw.appMenu}
+            title={tw.appMenu}
           >
             <ChevronDown className="size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-52">
             <DropdownMenuItem onClick={onOpenPalette}>
               <Search />
-              Command palette
+              {tw.commandPalette}
               {paletteShortcut && <span className="ml-auto text-xs text-faint">{paletteShortcut}</span>}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={hide}>
               <EyeOff />
-              Hide to tray
+              {tw.hideToTray}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={quit} variant="destructive">
               <LogOut />
-              Quit CortX
+              {tw.quit}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         {!isMac && (
           <>
-            <WinButton label="Minimize" onClick={() => appWindow.minimize()}>
+            <WinButton label={tw.minimize} onClick={() => appWindow.minimize()}>
               <IconMinimize />
             </WinButton>
-            <WinButton label={isMaximized ? 'Restore' : 'Maximize'} onClick={() => appWindow.toggleMaximize()}>
+            <WinButton label={isMaximized ? tw.restore : tw.maximize} onClick={() => appWindow.toggleMaximize()}>
               {isMaximized ? <IconRestore /> : <IconMaximize />}
             </WinButton>
-            <WinButton label="Hide to tray" danger onClick={hide}>
+            <WinButton label={tw.hideToTray} danger onClick={hide}>
               <IconClose />
             </WinButton>
           </>
