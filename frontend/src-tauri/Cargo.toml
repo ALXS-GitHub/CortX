@@ -23,7 +23,7 @@ log = "0.4"
 # `macos-private-api`: the Terminal window is built transparent (window
 # opacity, acrylic / mica). On macOS `transparent()` only exists behind this
 # feature, which must be paired with `app.macOSPrivateApi` in tauri.conf.json.
-tauri = { version = "2.9.5", features = ["tray-icon", "macos-private-api"] }
+tauri = { version = "2.9.5", features = ["tray-icon", "macos-private-api", "protocol-asset"] }
 tauri-plugin-log = "2"
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"

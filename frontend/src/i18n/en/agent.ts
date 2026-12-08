@@ -241,6 +241,8 @@ export const agent = {
       transcribing: (thenSend: boolean) => `Writing out what you said…${thenSend ? ' then sending it' : ''}`,
       tidying: (thenSend: boolean) => `Claude is tidying it up…${thenSend ? ' then sending it' : ''}`,
       stoppingThenSend: 'Stopping the microphone, then sending…',
+      sendAsIs: 'Send as is',
+      sendAsIsTitle: "Send it now, without waiting for Claude's tidy-up",
       listening: 'Listening… (the microphone again to stop)',
     },
     dictationStopped: 'Dictation stopped',

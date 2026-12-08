@@ -5,6 +5,7 @@ mod models;
 mod process_manager;
 mod storage;
 mod tauri_emitter;
+mod theme_video;
 mod voice;
 mod voice_download;
 mod voice_local;
@@ -780,6 +781,7 @@ pub fn run() {
         })
         .manage(app_state)
         .manage(voice_local::VoiceLocal::default())
+        .manage(theme_video::ThemeVideoState::default())
         .invoke_handler(tauri::generate_handler![
             // Project commands
             commands::get_all_projects,
@@ -855,6 +857,9 @@ pub fn run() {
             commands::delete_terminal_theme,
             commands::save_terminal_theme,
             commands::read_terminal_theme_image,
+            theme_video::theme_video_source,
+            theme_video::youtube_thumbnail,
+            theme_video::theme_video_path,
             commands::set_terminal_window_effect,
             commands::spawn_shell,
             commands::kill_shell,

@@ -12,6 +12,7 @@
 
 ### Fixed
 
+- **Dictation, sending before the text is final**: Send (the button as Enter) now always waits for Claude's tidy-up, even clicked the very moment the microphone stops; the status line offers **Send as is** to send it without waiting. At its full height, the composer follows the dictated words more surely (once more after the field has grown), unless you scroll it yourself.
 - **After an update, the terminals found no command** until CortX was restarted by hand. Started again by its updater, CortX could lack variables a normal start has: on Windows the terminals' PATH, rebuilt from the registry, kept `%SystemRoot%\system32` and the like unexpanded. CortX now fills in what is missing at start, from the registry (Windows) or the user database (macOS, Linux), and notes what it had to fill in in `runtime/start-environment.txt` in its data folder.
 - **Terminals restored at start could miss your profile** (zsh, bash, fish, nu): they all wrote the same start-up file at once, and a shell could read it while another had just emptied it. The file is now written whole or not at all, and only when it changed.
 - **Slash commands and @ mentions in the agent view's composer sometimes picked another line than the first**: typed quickly, Enter took the line picked before; a list drawn under a resting pointer took the line under it. A new list now starts at its first line at once, and only a pointer that moves picks a line.

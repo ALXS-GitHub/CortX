@@ -230,6 +230,8 @@ export const agent: typeof en = {
       transcribing: (thenSend) => `Transcription de ce que vous avez dit…${thenSend ? ' puis envoi' : ''}`,
       tidying: (thenSend) => `Claude met le texte au propre…${thenSend ? ' puis envoi' : ''}`,
       stoppingThenSend: 'Arrêt du micro, puis envoi…',
+      sendAsIs: 'Envoyer tel quel',
+      sendAsIsTitle: 'L’envoyer maintenant, sans attendre la mise au propre de Claude',
       listening: 'Écoute… (cliquez à nouveau sur le micro pour arrêter)',
     },
     dictationStopped: 'Dictée arrêtée',

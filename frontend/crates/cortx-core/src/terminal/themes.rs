@@ -34,6 +34,9 @@
 //!   imageDim: 20             # 0–90 %, the wallpaper toned down in the theme colour
 //!   imageScale: 100          # 5–400 %, the picture's size for the tile and center fits
 //!   imageArea: window        # window | content (the panes only)
+//!   video:                   # a video as the wallpaper (background_image is its poster)
+//!     path: rain.mp4         # relative to the themes folder, then CortX's data folder; or absolute
+//!     # youtube: https://www.youtube.com/watch?v=…   (instead of path: downloaded with yt-dlp)
 //!   terminal:                # the terminals' cursor and padding, suggested
 //!     cursorStyle: bar       # block | underline | bar
 //!     cursorBlink: true
@@ -290,6 +293,9 @@ pub struct CortxThemeExt {
     /// Where the wallpaper is painted: `window` or `content` (the panes only).
     #[serde(default, alias = "image_area", skip_serializing_if = "Option::is_none")]
     pub image_area: Option<String>,
+    /// A video as the wallpaper, over `background_image` (its poster).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<ThemeVideo>,
     /// The terminals' cursor and padding, suggested — used while the user's
     /// "Cursor and padding" look follows the theme, each one only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -379,6 +385,51 @@ impl ThemeAgentView {
     }
 }
 
+/// A theme's video wallpaper (see `CortxThemeExt::video`): a file, or a
+/// YouTube video CortX downloads.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ThemeVideo {
+    /// Relative to the themes folder (then CortX's data folder), or absolute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// A YouTube link (watch, youtu.be, shorts, embed) or a bare video id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub youtube: Option<String>,
+}
+
+impl ThemeVideo {
+    fn is_empty(&self) -> bool {
+        self.path.as_deref().is_none_or(|p| p.trim().is_empty()) && self.youtube.as_deref().is_none_or(|y| y.trim().is_empty())
+    }
+}
+
+/// The id of a YouTube video (11 characters) from a link or a bare id.
+pub fn youtube_id(raw: &str) -> Option<String> {
+    let raw = raw.trim();
+    let valid = |id: &str| id.len() == 11 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    if valid(raw) {
+        return Some(raw.to_string());
+    }
+    let rest = raw.strip_prefix("https://").or_else(|| raw.strip_prefix("http://")).unwrap_or(raw);
+    let rest = rest.strip_prefix("www.").or_else(|| rest.strip_prefix("m.")).or_else(|| rest.strip_prefix("music.")).unwrap_or(rest);
+    let candidate = if let Some(r) = rest.strip_prefix("youtu.be/") {
+        r.split(['?', '&', '#', '/']).next()
+    } else if let Some(r) = rest.strip_prefix("youtube.com/") {
+        if let Some(q) = r.strip_prefix("watch?").or_else(|| r.split_once("watch?").map(|(_, q)| q)) {
+            q.split(['&', '#']).find_map(|kv| kv.strip_prefix("v="))
+        } else {
+            ["shorts/", "embed/", "live/", "v/"]
+                .iter()
+                .find_map(|p| r.strip_prefix(p))
+                .and_then(|r| r.split(['?', '&', '#', '/']).next())
+        }
+    } else {
+        None
+    };
+    candidate.filter(|id| valid(id)).map(str::to_string)
+}
+
 /// A theme's terminal settings (see `CortxThemeExt::terminal`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -459,6 +510,7 @@ impl CortxThemeExt {
             && self.image_scale.is_none()
             && self.image_area.is_none()
             && self.terminal.as_ref().map_or(true, ThemeTerminal::is_empty)
+            && self.video.as_ref().map_or(true, ThemeVideo::is_empty)
             && self.window.as_ref().map_or(true, ThemeWindow::is_empty)
             && self.agent_view.as_ref().map_or(true, ThemeAgentView::is_empty)
             && self.tabs.as_ref().map_or(true, ThemeTabs::is_empty)
@@ -507,6 +559,9 @@ pub struct ThemeSummary {
     pub foreground: String,
     pub details: ThemeDetails,
     pub has_image: bool,
+    /// It has a video wallpaper (`cortx.video`): a file or a YouTube video.
+    #[serde(default)]
+    pub has_video: bool,
     /// Wallpaper opacity in percent, so a card can preview it faithfully.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_opacity: Option<f64>,
@@ -684,6 +739,18 @@ impl TerminalTheme {
                     return Err(format!("cortx.imageArea must be window or content, got '{}'", a));
                 }
             }
+            if let Some(v) = &ext.video {
+                let path = v.path.as_deref().is_some_and(|p| !p.trim().is_empty());
+                let youtube = v.youtube.as_deref().is_some_and(|y| !y.trim().is_empty());
+                if path && youtube {
+                    return Err("cortx.video takes a path or a youtube link, not both".into());
+                }
+                if let Some(y) = v.youtube.as_deref().filter(|y| !y.trim().is_empty()) {
+                    if youtube_id(y).is_none() {
+                        return Err(format!("cortx.video.youtube is not a YouTube video link: '{}'", y));
+                    }
+                }
+            }
             if let Some(t) = &ext.terminal {
                 if let Some(c) = &t.cursor_style {
                     if !["block", "underline", "bar"].contains(&c.as_str()) {
@@ -771,6 +838,7 @@ impl TerminalTheme {
             foreground: self.foreground.clone(),
             details: self.details,
             has_image,
+            has_video: self.cortx.as_ref().and_then(|c| c.video.as_ref()).is_some_and(|v| !v.is_empty()),
             image_opacity: has_image.then(|| self.background_image.as_ref().and_then(|i| i.opacity)).flatten(),
             source,
             swatches: self.terminal_colors.normal.all().iter().map(|s| s.to_string()).collect(),
@@ -1394,6 +1462,25 @@ terminal_colors:
     }
 
     #[test]
+    fn youtube_ids_are_read_from_every_kind_of_link() {
+        for link in [
+            "dQw4w9WgXcQ",
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://youtube.com/watch?feature=share&v=dQw4w9WgXcQ&t=42",
+            "https://youtu.be/dQw4w9WgXcQ?si=abc",
+            "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+            "https://www.youtube.com/shorts/dQw4w9WgXcQ",
+            "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "youtube.com/live/dQw4w9WgXcQ?feature=share",
+        ] {
+            assert_eq!(youtube_id(link).as_deref(), Some("dQw4w9WgXcQ"), "{link}");
+        }
+        for bad in ["", "https://example.com/watch?v=dQw4w9WgXcQ", "https://youtu.be/short", "https://youtube.com/watch?v=../../etc"] {
+            assert_eq!(youtube_id(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
     fn warp_repository_file_without_name_gets_pretty_name_and_key() {
         let t = TerminalTheme::from_yaml(DRACULA_WARP, "fancy_dracula").unwrap();
         assert_eq!(t.key, "fancy-dracula");
@@ -1422,6 +1509,7 @@ terminal_colors:
             image_dim: Some(20),
             image_scale: Some(150),
             image_area: Some("content".into()),
+            video: Some(ThemeVideo { path: None, youtube: Some("https://youtu.be/dQw4w9WgXcQ".into()) }),
             terminal: Some(ThemeTerminal {
                 cursor_style: Some("underline".into()),
                 cursor_blink: Some(false),
@@ -1452,6 +1540,8 @@ terminal_colors:
             .contains("agentView.card"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("opacity: 88", "opacity: 5"), "aespa_wda").unwrap_err().contains("window.opacity"));
         assert!(yaml.contains("imageDim: 20") && yaml.contains("imageArea: content"), "{yaml}");
+        assert!(yaml.contains("youtube: https://youtu.be/dQw4w9WgXcQ"), "{yaml}");
+        assert!(TerminalTheme::from_yaml(&yaml.replace("youtu.be/dQw4w9WgXcQ", "example.com/x"), "aespa_wda").unwrap_err().contains("youtube"));
         assert!(yaml.contains("cursorStyle: underline") && yaml.contains("cursorInactiveStyle: none") && yaml.contains("padding: 12"), "{yaml}");
         assert!(TerminalTheme::from_yaml(&yaml.replace("imageDim: 20", "imageDim: 95"), "aespa_wda").unwrap_err().contains("imageDim"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("imageArea: content", "imageArea: sky"), "aespa_wda").unwrap_err().contains("imageArea"));

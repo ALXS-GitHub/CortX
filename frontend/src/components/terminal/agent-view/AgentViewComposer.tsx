@@ -280,6 +280,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
 
   // Dictation writing: show where it writes (`revealCaret`) after the field has grown.
   const followCaret = useRef(false);
+  // Off once you scroll the field yourself while dictating, back on with the next dictation.
+  const dictationFollow = useRef(true);
   // The field grows with its text, up to a third of the window.
   useLayoutEffect(() => {
     const field = fieldRef.current;
@@ -300,7 +302,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     // out or tidied up): the microphone stops, and the prompt goes once the
     // text is final — tidied by Claude when that is on, its passages
     // dictated as ever.
-    if (override === undefined && (dictation.current || transcribing || tidying !== null)) {
+    if (override === undefined && (dictation.current || transcribingNow.current || tidyingNow.current !== null)) {
       setSendAfter({ now });
       dictation.current?.stop();
       return;
@@ -731,6 +733,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const [transcribing, setTranscribing] = useState(false);
   // Claude tidying the dictation up (Settings > Agents > Voice), the text dimmed meanwhile.
   const [tidying, setTidying] = useState<number | null>(null);
+  // The same two, read at once by `send` (a click can come between the
+  // dictation's end and the render that shows it is being finished).
+  const transcribingNow = useRef(false);
+  const tidyingNow = useRef<number | null>(null);
+  // "Send as is": the passage being tidied (or about to be) goes untouched.
+  const skipTidy = useRef(false);
+  const skippedTidies = useRef(new Set<number>());
   const cleanupOn = useAppStore((s) => s.settings?.terminal?.voiceCleanup === true);
   // Local modes: how loud the microphone is, for the button's ring.
   const [micLevel, setMicLevel] = useState(0);
@@ -779,6 +788,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     editField(placed.text, placed.caret);
     // No new render when the text did not change: the caret shown all the same.
     if (fieldRef.current?.value === placed.text) revealCaret(field, placed.caret);
+    // And once more after the frame's layout: a webview may reset the
+    // field's scroll while it grows (WebKit does), after the reveal above.
+    const caretNow = placed.caret;
+    requestAnimationFrame(() => {
+      const f = fieldRef.current;
+      if (f && dictationFollow.current) revealCaret(f, Math.min(caretNow, f.value.length));
+    });
   };
 
   // Dictated passages and their versions (the live preview, the model's
@@ -917,6 +933,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     if (field) setDictated((list) => list.filter((r) => !((placeOf(r, field.value)?.start ?? start) < start && start < (placeOf(r, field.value)?.end ?? 0))));
     setVersionsAt(null);
     setVersionsOpen(false);
+    dictationFollow.current = true;
+    skipTidy.current = false;
     const mode = voiceMode;
     let session: Dictation | null = null;
     try {
@@ -935,7 +953,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             spoken.current.done = joinSpoken(spoken.current.done, words);
             writeSpoken(spoken.current.done);
           },
-          onTranscribing: () => setTranscribing(true),
+          onTranscribing: () => {
+            transcribingNow.current = true;
+            setTranscribing(true);
+          },
           onComplete: (text) => {
             // The whole of it, final: in place of what showed while you spoke.
             // Nothing out of it (it heard only silence): what showed stays.
@@ -948,6 +969,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           onEnd: (error) => {
             dictation.current = null;
             setListening(false);
+            transcribingNow.current = false;
             setTranscribing(false);
             // A phrase still being heard when it stopped: keep only what was finished.
             writeSpoken(spoken.current.done);
@@ -973,12 +995,19 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             dictatedRef.current = [...dictatedRef.current, passage];
             setDictated((list) => [...list, passage]);
             if (!cleanupOn) return;
+            // Sent "as is": no tidy-up for this one.
+            if (skipTidy.current) {
+              skipTidy.current = false;
+              return;
+            }
             // Claude tidies it up; the passage stays dimmed until it is back.
+            tidyingNow.current = id;
             setTidying(id);
             invoke<string>('voice_cleanup', { text: said, cwd: cwd ?? null, project: null, preview: preview || null })
               .then((answer) => {
                 const clean = answer.trim();
-                if (!clean) return;
+                // Sent as it was meanwhile: Claude's version comes too late.
+                if (!clean || skippedTidies.current.has(id)) return;
                 setDictated((list) => list.map((r) => (r.id === id ? { ...r, versions: [...r.versions, { kind: 'tidied', label: msg().agent.composer.versions.tidied, text: clean }] } : r)));
                 // Only over the dictated text as it was: edited meanwhile, it
                 // stays yours (Claude's version is in the list).
@@ -989,7 +1018,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
                 if (now && place && now.value.slice(place.start, place.end) === said) replaceDictated(id, clean);
               })
               .catch((e) => toast.error(msg().agent.composer.tidyFailed, { description: String(e) }))
-              .finally(() => setTidying(null));
+              .finally(() => {
+                if (tidyingNow.current === id) tidyingNow.current = null;
+                setTidying((t) => (t === id ? null : t));
+              });
           },
         },
         { preview: voicePreview },
@@ -1009,6 +1041,15 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   };
   // A prompt sent while dictating: it goes once the dictation is final.
   const [sendAfter, setSendAfter] = useState<{ now: boolean } | null>(null);
+  /** "Send as is": not waiting for Claude's tidy-up (the one under way, or the one to come). */
+  const sendAsIs = () => {
+    const id = tidyingNow.current;
+    if (id !== null) {
+      skippedTidies.current.add(id);
+      tidyingNow.current = null;
+      setTidying(null);
+    } else skipTidy.current = true;
+  };
   const sendRef = useRef(send);
   useEffect(() => {
     sendRef.current = send;
@@ -1176,6 +1217,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         )}
         <textarea
           ref={fieldRef}
+          // Scrolled by hand while dictating: the field stops following the words.
+          onWheel={() => {
+            if (dictation.current) dictationFollow.current = false;
+          }}
           value={draft.text}
           rows={1}
           disabled={locked}
@@ -1313,7 +1358,18 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             <Mic className={cn('size-4', listening && 'animate-pulse')} />
           </button>
         )}
-        <div className="min-w-0 flex-1 truncate text-xs text-faint">
+        <div className="flex min-w-0 flex-1 items-center gap-2 truncate text-xs text-faint">
+          {sendAfter && cleanupOn && (transcribing || tidying !== null || listening) && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={sendAsIs}
+              className="shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground not-italic hover:bg-surface-muted hover:text-foreground"
+              title={c.mic.sendAsIsTitle}
+            >
+              {c.mic.sendAsIs}
+            </button>
+          )}
           {transcribing ? (
             <span className="italic">{c.mic.transcribing(!!sendAfter)}</span>
           ) : tidying !== null ? (
