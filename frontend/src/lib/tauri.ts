@@ -1280,3 +1280,6 @@ export const agentGitChanges = (cwd: string) => invoke<GitChanges>('agent_git_ch
 export const agentGitDiff = (root: string, path: string, untracked: boolean) => invoke<string>('agent_git_diff', { root, path, untracked });
 export const agentGitCommit = (root: string, message: string) => invoke<string>('agent_git_commit', { root, message });
 export const agentGitPush = (root: string) => invoke<string>('agent_git_push', { root });
+
+/** The tray menu in the app's language. */
+export const setTrayLabels = (show: string, palette: string, quit: string) => invoke<void>('set_tray_labels', { show, palette, quit });

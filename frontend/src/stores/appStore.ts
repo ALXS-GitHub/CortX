@@ -53,7 +53,7 @@ import { disposeTerminal, measuredTerminalSize } from '@/lib/terminalSessions';
 import type { TerminalSurface } from '@/lib/terminalLayout';
 import { focusInTerminalWindow, sendToTerminalWindow } from '@/lib/terminalWindowBridge';
 import { setRustTerminalDefaults } from '@/components/terminal/settings/terminalDefaults';
-import { resolveLocale, setLocale } from '@/i18n';
+import { msg, resolveLocale, setLocale } from '@/i18n';
 
 /**
  * `TerminalConfig::default()`, fetched once per window and handed to
@@ -2148,5 +2148,8 @@ setLocale(resolveLocale(null));
 useAppStore.subscribe((state, prev) => {
   if (state.settings && (state.settings.language !== prev.settings?.language || !prev.settings)) {
     setLocale(resolveLocale(state.settings.language));
+    // The tray menu too (it is the app's, one for every window).
+    const tray = msg().main.tray;
+    void api.setTrayLabels(tray.show, tray.palette, tray.quit).catch(() => {});
   }
 });

@@ -352,6 +352,24 @@ pub fn register_hotkey(app: &AppHandle, combo: &str) -> Result<(), String> {
 /// What `env_repair` had to fill in at start (logged once the log is up).
 static ENV_REPAIRS: std::sync::OnceLock<Vec<cortx_core::env_repair::Repair>> = std::sync::OnceLock::new();
 
+/// The tray menu in the app's language (the frontend sends its texts when
+/// the language is known or changes): Show CortX, Open Command Palette, Quit.
+#[tauri::command]
+fn set_tray_labels(app: tauri::AppHandle, show: String, palette: String, quit: String) -> Result<(), String> {
+    let Some(tray) = app.tray_by_id("main-tray") else {
+        return Ok(());
+    };
+    let build = || -> tauri::Result<Menu<tauri::Wry>> {
+        let show_item = MenuItem::with_id(&app, "tray-show", &show, true, None::<&str>)?;
+        let palette_item = MenuItem::with_id(&app, "tray-palette", &palette, true, None::<&str>)?;
+        let sep = PredefinedMenuItem::separator(&app)?;
+        let quit_item = MenuItem::with_id(&app, "tray-quit", &quit, true, None::<&str>)?;
+        Menu::with_items(&app, &[&show_item, &palette_item, &sep, &quit_item])
+    };
+    let menu = build().map_err(|e| e.to_string())?;
+    tray.set_menu(Some(menu)).map_err(|e| e.to_string())
+}
+
 pub fn run() {
     // First, before any thread: an app started by its updater (after an
     // update) can lack variables a normal start has, and its terminals then
@@ -952,6 +970,7 @@ pub fn run() {
             agent_gui::agent_gui_git_branch,
             agent_gui::agent_gui_shell,
             agent_gui::agent_claude_cli,
+            set_tray_labels,
             agent_git::agent_git_changes,
             agent_git::agent_git_diff,
             agent_git::agent_git_commit,

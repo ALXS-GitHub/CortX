@@ -63,8 +63,8 @@ To load your **CortX aliases** in your own shells too (outside CortX), add one l
 Each part of CortX has a **size** (a setting, kept) and a **zoom** (a quick adjustment on top, back to 100 % of the size with `Ctrl+0`); the two never move each other, and no part's size changes another's:
 
 - **The main window's interface** (menus, lists, settings, the dock's bars): **Settings > Appearance > Interface size** (80–150 %), zoomed with `Ctrl+=` / `Ctrl+-` / `Ctrl+0`.
-- **The Terminal windows' interface** (rail, tabs, bars, panels), apart from the main window's: **Settings > Terminal > Appearance > Interface size**, zoomed with the command palette's **Interface: zoom in / zoom out / reset zoom**.
-- **The terminals**: their font size (**Settings > Terminal > Appearance**), and the Terminal window's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0`, `Ctrl+mouse wheel`).
+- **The Terminal windows' interface** (rail, tabs, bars, panels), apart from the main window's: **Settings > Terminal > Theme & window > Interface size**, zoomed with the command palette's **Interface: zoom in / zoom out / reset zoom**.
+- **The terminals**: their font size (**Settings > Terminal > Text**), and the Terminal window's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0`, `Ctrl+mouse wheel`).
 - **The agent view (GUI mode)**: **Settings > Agents > Agent view > Size**, and each pane's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0` in the conversation).
 
 ## Projects

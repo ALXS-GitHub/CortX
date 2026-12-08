@@ -1,6 +1,8 @@
 /** The main window: dashboard, projects, project view, scripts, global scripts, command palette, layout, Info (guide, changelog). */
 export const main = {
   /** Window-level dialogs (closing, update offer). */
+  /** The menu of the icon in the system tray (set in Rust, relabelled from here). */
+  tray: { show: 'Show CortX', palette: 'Open Command Palette', quit: 'Quit CortX' },
   app: {
     closing: {
       title: 'Closing CortX',
