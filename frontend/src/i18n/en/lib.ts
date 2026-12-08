@@ -184,8 +184,8 @@ export const lib = {
     copyPath: 'Copy path',
     openPathFailed: 'Could not open that path',
     openLinkFailed: 'Could not open that link',
-    clickHint: (mac: boolean) => (mac ? '⌘ click' : 'Ctrl click'),
-    clickHintTitle: (mac: boolean) =>
+    clickHint: (mac: boolean): string => (mac ? '⌘ click' : 'Ctrl click'),
+    clickHintTitle: (mac: boolean): string =>
       mac
         ? '⌘-click the link to open it — a plain click selects text'
         : 'Ctrl-click the link to open it — a plain click selects text',
@@ -226,6 +226,7 @@ export const lib = {
     imported: (name: string) => `Imported "${name}"`,
     importedCount: (n: number) => `Imported ${n} theme${n > 1 ? 's' : ''}`,
     importFailed: 'Import failed',
+    skipped: (n: number) => `${n} file(s) skipped (not themes)`,
     noWarpTheme: 'No Warp theme found in that folder',
   },
   /** The in-app update. */

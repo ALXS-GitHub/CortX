@@ -11,6 +11,7 @@
 import { useContext, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { Bot, Check, ChevronRight, Circle, Cloud, Cog, Loader2, Plug, Square, SquareTerminal, Workflow, X } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useT, type Messages } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { backgroundPaneTasks, paneTaskOutput, stopPaneTask } from './agentGuiStore';
 import { taskActive, type BackgroundTask } from './streamJson';
@@ -28,25 +29,18 @@ const TYPE_ICON: Record<string, ComponentType<{ className?: string }>> = {
   remote_agent: Cloud,
 };
 
-const TYPE_LABEL: Record<string, string> = {
-  local_agent: 'Sub-agent',
-  local_bash: 'Command',
-  local_workflow: 'Workflow',
-  mcp_task: 'Connector task',
-  monitor_mcp: 'Connector monitor',
-  remote_agent: 'Cloud agent',
-};
+type Words = Messages['agentPanels']['tasks'];
 
-function taskTitle(task: BackgroundTask): string {
-  return task.description || task.workflowName || task.subagentType || TYPE_LABEL[task.type] || 'Task';
+function taskTitle(task: BackgroundTask, t: Words): string {
+  return task.description || task.workflowName || task.subagentType || t.types[task.type] || t.task;
 }
 
-function formatElapsed(ms: number): string {
+function formatElapsed(ms: number, t: Words): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 60) return `${s}s`;
+  if (s < 60) return t.seconds(s);
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${String(s % 60).padStart(2, '0')}s`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
+  if (m < 60) return t.minutes(m, String(s % 60).padStart(2, '0'));
+  return t.hours(Math.floor(m / 60), m % 60);
 }
 
 function formatTokens(n: number): string {
@@ -74,15 +68,16 @@ function TaskStatusIcon({ task, className }: { task: BackgroundTask; className?:
 }
 
 /** "1m 04s · 12k tokens · 8 tools" */
-function taskFacts(task: BackgroundTask, now: number): string {
-  const facts = [formatElapsed((task.endedAt ?? now) - task.startedAt)];
-  if (task.tokens) facts.push(`${formatTokens(task.tokens)} tokens`);
-  if (task.toolUses) facts.push(`${task.toolUses} tool${task.toolUses === 1 ? '' : 's'}`);
+function taskFacts(task: BackgroundTask, now: number, t: Words): string {
+  const facts = [formatElapsed((task.endedAt ?? now) - task.startedAt, t)];
+  if (task.tokens) facts.push(t.tokens(formatTokens(task.tokens)));
+  if (task.toolUses) facts.push(t.tools(task.toolUses));
   return facts.join(' · ');
 }
 
 /** What a task is doing (or how it ended), its prompt, and a command's latest output. */
 function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundTask; now: number }) {
+  const t = useT().agentPanels.tasks;
   const active = taskActive(task);
   const openSubagent = useContext(SubagentOpenerContext);
   const isCommand = task.type === 'local_bash';
@@ -108,20 +103,20 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
       <div className="flex items-center gap-1.5 text-muted-foreground">
         <TaskStatusIcon task={task} />
         <span>
-          {active ? 'Running' : task.status === 'completed' ? 'Done' : task.status === 'stopped' ? 'Stopped' : 'Failed'}
+          {active ? t.running : task.status === 'completed' ? t.done : task.status === 'stopped' ? t.stopped : t.failed}
           {task.subagentType && ` · ${task.subagentType}`}
-          {!task.backgrounded && active && ' · the turn waits for it'}
+          {!task.backgrounded && active && t.turnWaits}
         </span>
-        <span className="ml-auto font-mono tabular-nums">{taskFacts(task, now)}</span>
+        <span className="ml-auto font-mono tabular-nums">{taskFacts(task, now, t)}</span>
       </div>
-      {active && (task.summary || task.lastTool) && <p className="text-foreground">{task.summary ?? `Using ${task.lastTool}`}</p>}
+      {active && (task.summary || task.lastTool) && <p className="text-foreground">{task.summary ?? t.using(task.lastTool ?? '')}</p>}
       {!active && task.summary && <p className="whitespace-pre-wrap break-words text-foreground">{task.summary}</p>}
       {task.error && <p className="whitespace-pre-wrap break-words text-st-blocked">{task.error}</p>}
       {task.prompt && (
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center gap-1 text-muted-foreground hover:text-foreground">
             <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
-            Prompt
+            {t.prompt}
           </summary>
           <p className="av-code mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2 py-1.5">
             {task.prompt}
@@ -131,20 +126,20 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
       {task.type === 'local_agent' && openSubagent && (
         <button
           type="button"
-          onClick={() => openSubagent({ agentId: task.id, toolUseId: task.toolUseId, title: taskTitle(task) })}
+          onClick={() => openSubagent({ agentId: task.id, toolUseId: task.toolUseId, title: taskTitle(task, t) })}
           className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <Bot className="size-3.5" />
-          Open its conversation
+          {t.openConversation}
         </button>
       )}
       {isCommand && (
         <pre className="av-code max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/40 px-2 py-1.5 font-mono text-[11px]">
           {output
-            ? (output.truncated ? `…\n${output.output}` : output.output) || '(no output yet)'
+            ? (output.truncated ? `…\n${output.output}` : output.output) || t.noOutputYet
             : active
-              ? 'Reading its output…'
-              : '(output no longer available)'}
+              ? t.readingOutput
+              : t.outputGone}
         </pre>
       )}
       {active && (
@@ -153,10 +148,10 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
             <button
               type="button"
               onClick={() => void backgroundPaneTasks(paneKey, task.toolUseId ?? undefined)}
-              title="The turn goes on without waiting for it; it keeps running (Ctrl+B in the terminal)"
+              title={t.toBackgroundHint}
               className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              Move to background
+              {t.toBackground}
             </button>
           )}
           <button
@@ -165,7 +160,7 @@ function TaskDetail({ paneKey, task, now }: { paneKey: string; task: BackgroundT
             className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:border-st-blocked/60 hover:text-st-blocked"
           >
             <Square className="size-2.5 fill-current" />
-            Stop
+            {t.stop}
           </button>
         </div>
       )}
@@ -200,6 +195,7 @@ function ordered(tasks: Record<string, BackgroundTask>): { task: BackgroundTask;
  * moment). Nothing when nothing runs.
  */
 export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<string, BackgroundTask> }) {
+  const t = useT().agentPanels.tasks;
   const anyActive = Object.values(tasks).some((t) => !t.ambient && taskActive(t));
   const recent = Object.values(tasks).some((t) => !t.ambient && t.endedAt !== null);
   const now = useNow(anyActive || recent);
@@ -211,7 +207,7 @@ export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<
   const running = shown.filter(({ task }) => taskActive(task)).length;
   return (
     <div className="-mb-1 flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-      <span className="shrink-0 pl-1 text-[11px] text-faint">{running > 0 ? `${running} running` : 'Done'}</span>
+      <span className="shrink-0 pl-1 text-[11px] text-faint">{running > 0 ? t.nRunning(running) : t.done}</span>
       {shown.map(({ task }) => {
         const Icon = TYPE_ICON[task.type] ?? Cog;
         const active = taskActive(task);
@@ -224,17 +220,17 @@ export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<
                   'av-card group/chip inline-flex h-7 max-w-[16rem] shrink-0 items-center gap-1.5 rounded-full border bg-card/80 pr-1 pl-2 text-xs backdrop-blur-sm transition-colors hover:bg-accent data-[state=open]:bg-accent',
                   active ? 'border-primary/40 text-foreground' : 'border-border text-muted-foreground',
                 )}
-                title={`${TYPE_LABEL[task.type] ?? 'Task'}: ${taskTitle(task)}`}
+                title={t.chipTitle(t.types[task.type] ?? t.task, taskTitle(task, t))}
               >
                 {active ? <Icon className="size-3.5 shrink-0 text-primary" /> : <TaskStatusIcon task={task} />}
-                <span className="truncate">{taskTitle(task)}</span>
+                <span className="truncate">{taskTitle(task, t)}</span>
                 <span className="shrink-0 font-mono text-[10px] text-faint tabular-nums">
-                  {formatElapsed((task.endedAt ?? now) - task.startedAt)}
+                  {formatElapsed((task.endedAt ?? now) - task.startedAt, t)}
                 </span>
                 {active ? (
                   <span
                     aria-hidden
-                    title="Stop"
+                    title={t.stop}
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -252,7 +248,7 @@ export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<
             <PopoverContent side="top" align="start" className="w-96 max-w-[90vw]">
               <div className="mb-2 flex items-center gap-1.5 text-sm font-medium">
                 <Icon className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{taskTitle(task)}</span>
+                <span className="truncate">{taskTitle(task, t)}</span>
               </div>
               <TaskDetail paneKey={paneKey} task={task} now={now} />
             </PopoverContent>
@@ -265,6 +261,7 @@ export function TasksStrip({ paneKey, tasks }: { paneKey: string; tasks: Record<
 
 /** Every task of the session, for the side panel: a tree, each row opening on its detail. */
 export function BackgroundTaskList({ paneKey, tasks }: { paneKey: string; tasks: Record<string, BackgroundTask> }) {
+  const t = useT().agentPanels.tasks;
   const anyActive = Object.values(tasks).some((t) => !t.ambient && taskActive(t));
   const now = useNow(anyActive);
   const [open, setOpen] = useState<string | null>(null);
@@ -287,13 +284,13 @@ export function BackgroundTaskList({ paneKey, tasks }: { paneKey: string; tasks:
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1">
                   <Icon className="size-3 shrink-0 text-faint" />
-                  <span className="truncate text-foreground" title={taskTitle(task)}>
-                    {taskTitle(task)}
+                  <span className="truncate text-foreground" title={taskTitle(task, t)}>
+                    {taskTitle(task, t)}
                   </span>
                 </span>
                 <span className="block truncate text-[11px] text-faint">
-                  {taskActive(task) && (task.summary || task.lastTool) ? `${task.summary ?? `Using ${task.lastTool}`} · ` : ''}
-                  {taskFacts(task, now)}
+                  {taskActive(task) && (task.summary || task.lastTool) ? `${task.summary ?? t.using(task.lastTool ?? '')} · ` : ''}
+                  {taskFacts(task, now, t)}
                 </span>
               </span>
               <ChevronRight className={cn('mt-0.5 size-3 shrink-0 text-faint transition-transform', isOpen && 'rotate-90')} />

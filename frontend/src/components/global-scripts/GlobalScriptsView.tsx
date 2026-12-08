@@ -42,11 +42,14 @@ import { GlobalScriptForm } from './GlobalScriptForm';
 import { ViewModeToggle } from '@/components/ui/view-mode-toggle';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { GlobalScript, ScriptStatus, CreateGlobalScriptInput, UpdateGlobalScriptInput, DiscoveredScript } from '@/types';
 
 type SortOption = 'name' | 'created';
 
 export function GlobalScriptsView() {
+  const t = useT();
+  const tg = t.main.globalScripts;
   const {
     globalScripts,
     tagDefinitions,
@@ -151,22 +154,22 @@ export function GlobalScriptsView() {
 
   const handleCreateScript = async (data: CreateGlobalScriptInput | UpdateGlobalScriptInput) => {
     await createGlobalScript(data as CreateGlobalScriptInput);
-    toast.success('Script created');
+    toast.success(tg.created);
   };
 
   const handleUpdateScript = async (data: CreateGlobalScriptInput | UpdateGlobalScriptInput) => {
     if (!editingScript) return;
     await updateGlobalScript(editingScript.id, data as UpdateGlobalScriptInput);
-    toast.success('Script updated');
+    toast.success(tg.updated);
   };
 
   const handleDeleteScript = async () => {
     if (!deletingScript) return;
     try {
       await deleteGlobalScript(deletingScript.id);
-      toast.success('Script deleted');
+      toast.success(tg.deleted);
     } catch (e) {
-      toast.error('Failed to delete script', { description: String(e) });
+      toast.error(tg.deleteFailed, { description: String(e) });
     }
     setDeletingScript(null);
   };
@@ -179,7 +182,7 @@ export function GlobalScriptsView() {
     try {
       await stopGlobalScript(scriptId);
     } catch (e) {
-      toast.error('Failed to stop script', { description: String(e) });
+      toast.error(tg.stopFailed, { description: String(e) });
     }
   };
 
@@ -190,7 +193,7 @@ export function GlobalScriptsView() {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: 'Select folder to scan for scripts',
+        title: tg.pickScanFolder,
       });
       if (!selected || typeof selected !== 'string') return;
 
@@ -204,7 +207,7 @@ export function GlobalScriptsView() {
       setSelectedDiscovered(new Set(newScripts.map((s) => s.path)));
       setShowScanDialog(true);
     } catch (e) {
-      toast.error('Scan failed', { description: String(e) });
+      toast.error(tg.scanFailed, { description: String(e) });
     }
     setIsScanning(false);
   };
@@ -236,7 +239,7 @@ export function GlobalScriptsView() {
     }
     setIsImporting(false);
     setShowScanDialog(false);
-    toast.success(`Imported ${imported} script(s)`);
+    toast.success(tg.imported(imported));
   };
 
   const toggleDiscoveredScript = (path: string) => {
@@ -252,7 +255,7 @@ export function GlobalScriptsView() {
     try {
       await updateGlobalScript(script.id, { favorite: !script.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(t.main.projects.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -295,21 +298,21 @@ export function GlobalScriptsView() {
     );
   };
 
-  const subtitle = `${globalScripts.length} script${globalScripts.length !== 1 ? 's' : ''}${runningCount > 0 ? ` · ${runningCount} running` : ''}`;
+  const subtitle = t.main.scripts.subtitle(globalScripts.length, runningCount);
 
   return (
     <Screen
-      title="Scripts"
+      title={t.main.scripts.title}
       subtitle={subtitle}
       actions={
         <>
           <Button variant="outline" onClick={handleScan} disabled={isScanning}>
             {isScanning ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-            Scan folder
+            {tg.scanFolder}
           </Button>
           <Button onClick={openAddForm}>
             <Plus />
-            Add script
+            {t.main.scripts.add}
           </Button>
         </>
       }
@@ -318,7 +321,7 @@ export function GlobalScriptsView() {
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder="Search scripts…"
+              placeholder={tg.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -330,10 +333,10 @@ export function GlobalScriptsView() {
               onValueChange={(v) => setSelectedStatus(v === '__all__' ? null : v)}
             >
               <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder={t.main.dashboard.status} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all__">All statuses</SelectItem>
+                <SelectItem value="__all__">{t.main.dashboard.allStatuses}</SelectItem>
                 {allStatuses.map((s) => (
                   <SelectItem key={s} value={s}>{s}</SelectItem>
                 ))}
@@ -342,22 +345,22 @@ export function GlobalScriptsView() {
           )}
           <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder={t.main.dashboard.sortBy} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="created">Date created</SelectItem>
+              <SelectItem value="name">{t.main.dashboard.sort.name}</SelectItem>
+              <SelectItem value="created">{t.main.dashboard.sort.created}</SelectItem>
             </SelectContent>
           </Select>
           <Button
             variant="outline"
             onClick={() => setFavoritesOnly((v) => !v)}
             aria-pressed={favoritesOnly}
-            title="Show favorites only"
+            title={t.main.dashboard.favoritesOnly}
             className={cn(favoritesOnly && 'border-accent-border bg-accent')}
           >
             <Star className={favoritesOnly ? 'fill-warning text-warning' : ''} />
-            Favorites
+            {t.main.dashboard.favorites}
           </Button>
           <div className="ml-auto">
             <ViewModeToggle value={scriptsViewMode} onChange={setScriptsViewMode} />
@@ -387,7 +390,7 @@ export function GlobalScriptsView() {
                   onClick={() => setSelectedTags(new Set())}
                   className="ml-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Clear
+                  {t.main.dashboard.clearTags}
                 </button>
               )}
             </div>
@@ -399,23 +402,23 @@ export function GlobalScriptsView() {
         globalScripts.length === 0 ? (
           <EmptyState
             icon={FileCode}
-            title="No scripts yet"
-            description="Register a CLI tool, an automation task or any command you run often, with its parameters and presets."
+            title={t.main.scripts.empty.title}
+            description={tg.emptyDescription}
             action={
               <>
                 <Button variant="outline" onClick={handleScan} disabled={isScanning}>
                   {isScanning ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-                  Scan folder
+                  {tg.scanFolder}
                 </Button>
                 <Button onClick={openAddForm}>
                   <Plus />
-                  Add script
+                  {t.main.scripts.add}
                 </Button>
               </>
             }
           />
         ) : (
-          <EmptyState icon={Search} title="No matching scripts" description="Try a different search or clear the filters." />
+          <EmptyState icon={Search} title={tg.noMatch} description={t.main.dashboard.noMatch.description} />
         )
       ) : (
         renderScriptList(filteredScripts)
@@ -436,15 +439,15 @@ export function GlobalScriptsView() {
       <AlertDialog open={!!deletingScript} onOpenChange={(open) => !open && setDeletingScript(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete script</AlertDialogTitle>
+            <AlertDialogTitle>{t.main.scripts.delete}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete "{deletingScript?.name}"? This cannot be undone.
+              {tg.deleteConfirm(deletingScript?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteScript}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -454,13 +457,13 @@ export function GlobalScriptsView() {
       <Dialog open={showScanDialog} onOpenChange={setShowScanDialog}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Discovered scripts</DialogTitle>
+            <DialogTitle>{tg.scan.title}</DialogTitle>
             <DialogDescription>
               {discoveredScripts.length === 0 && scanTotal === 0
-                ? 'No script files found in the configured folder. Check your scan extensions in Settings.'
+                ? tg.scan.noneFound
                 : discoveredScripts.length === 0
-                  ? `Found ${scanTotal} script(s), but all are already imported.`
-                  : `Found ${discoveredScripts.length} new script(s)${scanTotal > discoveredScripts.length ? ` (${scanTotal - discoveredScripts.length} already imported)` : ''}. Select which ones to import.`}
+                  ? tg.scan.allImported(scanTotal)
+                  : tg.scan.foundNew(discoveredScripts.length, scanTotal - discoveredScripts.length)}
             </DialogDescription>
           </DialogHeader>
 
@@ -495,12 +498,12 @@ export function GlobalScriptsView() {
 
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowScanDialog(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             {discoveredScripts.length > 0 && (
               <Button onClick={handleImportDiscovered} disabled={selectedDiscovered.size === 0 || isImporting}>
                 {isImporting ? <Loader2 className="animate-spin" /> : <Check />}
-                Import {selectedDiscovered.size} script(s)
+                {tg.scan.import(selectedDiscovered.size)}
               </Button>
             )}
           </DialogFooter>

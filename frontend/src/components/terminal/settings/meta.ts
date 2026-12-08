@@ -50,60 +50,16 @@ export const TERMINAL_FONT_SUGGESTIONS: Record<Platform, readonly string[]> = {
   linux: ['DejaVu Sans Mono', 'Liberation Mono', 'Hack Nerd Font Mono', 'JetBrains Mono'],
 };
 
-export const TERMINAL_PRESETS: {
-  value: TerminalPreset;
-  label: string;
-  description: string;
-  platforms: Platform[];
-}[] = [
-  {
-    value: 'cortxterminal',
-    label: 'CortX Terminal',
-    description: "Services launched externally open in CortX's own Terminal window",
-    platforms: ['windows', 'macos', 'linux'],
-  },
-  {
-    value: 'windowsterminal',
-    label: 'Windows Terminal',
-    description: 'Modern Windows terminal with tabs and profiles',
-    platforms: ['windows'],
-  },
-  {
-    value: 'powershell',
-    label: 'PowerShell',
-    description: 'Windows PowerShell terminal',
-    platforms: ['windows'],
-  },
-  {
-    value: 'cmd',
-    label: 'Command Prompt',
-    description: 'Classic Windows command prompt (cmd.exe)',
-    platforms: ['windows'],
-  },
-  {
-    value: 'warp',
-    label: 'Warp',
-    description: 'Modern terminal with AI features (opens in working directory)',
-    platforms: ['windows', 'macos'],
-  },
-  {
-    value: 'macterminal',
-    label: 'Terminal.app',
-    description: 'Default macOS terminal',
-    platforms: ['macos'],
-  },
-  {
-    value: 'iterm2',
-    label: 'iTerm2',
-    description: 'Popular macOS terminal replacement',
-    platforms: ['macos'],
-  },
-  {
-    value: 'custom',
-    label: 'Custom',
-    description: 'Specify your own terminal executable and arguments',
-    platforms: ['windows', 'macos', 'linux'],
-  },
+/** The external terminals, by platform. Their names and descriptions are in the messages (`settings.terminal.external.presets`). */
+export const TERMINAL_PRESETS: { value: TerminalPreset; platforms: Platform[] }[] = [
+  { value: 'cortxterminal', platforms: ['windows', 'macos', 'linux'] },
+  { value: 'windowsterminal', platforms: ['windows'] },
+  { value: 'powershell', platforms: ['windows'] },
+  { value: 'cmd', platforms: ['windows'] },
+  { value: 'warp', platforms: ['windows', 'macos'] },
+  { value: 'macterminal', platforms: ['macos'] },
+  { value: 'iterm2', platforms: ['macos'] },
+  { value: 'custom', platforms: ['windows', 'macos', 'linux'] },
 ];
 
 // ---------------------------------------------------------------------------
@@ -126,19 +82,8 @@ export const TERMINAL_PRESETS: {
  */
 export const DEFAULT_BELL: TerminalBellStyle = 'visual';
 
-export const BELL_OPTIONS: { value: TerminalBellStyle; label: string; hint: string }[] = [
-  { value: 'off', label: 'Ignore it', hint: 'A bell does nothing, as it did before this setting existed.' },
-  {
-    value: 'visual',
-    label: 'Flash the pane',
-    hint: 'The default: the terminal that rang lights up for a quarter of a second — which says which one it was, something a sound cannot.',
-  },
-  {
-    value: 'audible',
-    label: 'Flash and beep',
-    hint: 'The flash, plus a short tone. Audible from another window; heard for every bell, wherever it came from.',
-  },
-];
+/** In the order the picker shows them; their labels and hints are in the messages (`settings.terminal.bell`). */
+export const BELL_STYLES: TerminalBellStyle[] = ['off', 'visual', 'audible'];
 
 export function resolveBellStyle(cfg?: Partial<TerminalConfig> | null): TerminalBellStyle {
   return cfg?.bell ?? DEFAULT_BELL;

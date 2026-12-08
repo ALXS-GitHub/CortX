@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { saveWindowState } from '@/lib/tauri';
+import { msg } from '@/i18n';
 
 /**
  * The in-app update, shared by the dialog shown at startup (`UpdateChecker`)
@@ -62,7 +63,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       });
     } catch (e) {
       console.error('Failed to check for updates:', e);
-      set({ phase: 'error', error: `Could not check for updates: ${message(e)}`, lastChecked: Date.now() });
+      set({ phase: 'error', error: msg().lib.update.checkFailed(message(e)), lastChecked: Date.now() });
     }
   },
 
@@ -90,7 +91,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       await relaunch();
     } catch (e) {
       console.error('Failed to install update:', e);
-      set({ phase: 'error', error: `The update failed: ${message(e)}` });
+      set({ phase: 'error', error: msg().lib.update.installFailed(message(e)) });
     }
   },
 }));

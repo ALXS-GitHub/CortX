@@ -11,6 +11,7 @@ import { distinctVersions, freshWords, joinSpoken, placeOf, placeSpoken, tagDict
 import { DictationVersions } from './DictationVersions';
 import { textEdit } from './fieldEdit';
 import { useAppStore } from '@/stores/appStore';
+import { msg, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
   AGENT_PROMPT_EVENTS,
@@ -184,6 +185,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
   ref,
 ) {
+  const t = useT();
+  const c = t.agent.composer;
   const [draft, setDraftState] = useState<AgentDraft>(() => draftOf(terminalId));
   const [sending, setSending] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
@@ -640,7 +643,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         return { text: head + after, attachments: [...d.attachments, ...added] };
       });
     } catch (error) {
-      toast.error('The image could not be attached', { description: String(error) });
+      toast.error(msg().agent.composer.imageNotAttached, { description: String(error) });
     }
   };
 
@@ -650,7 +653,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       if (!picked) return;
       addPaths(Array.isArray(picked) ? picked : [picked]);
     } catch (error) {
-      toast.error('Could not open the file picker', { description: String(error) });
+      toast.error(msg().agent.composer.pickerFailed, { description: String(error) });
     }
   };
 
@@ -812,7 +815,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       id: ++dictatedSeq.current,
       ...r,
       base: text,
-      versions: [{ kind: 'model' as const, label: 'Dictated', text: text.slice(r.start, r.end) }],
+      versions: [{ kind: 'model' as const, label: msg().agent.composer.versions.dictated, text: text.slice(r.start, r.end) }],
     }));
     dictatedRef.current = [...dictatedRef.current, ...added];
     setDictated((list) => [...list, ...added]);
@@ -943,7 +946,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             // A phrase still being heard when it stopped: keep only what was finished.
             writeSpoken(spoken.current.done);
             setPreviewRange(null);
-            if (error) toast.error('Dictation stopped', { description: error });
+            if (error) toast.error(msg().agent.composer.dictationStopped, { description: error });
             const said = spoken.current.done.trim();
             const field = fieldRef.current;
             if (error || !said || !field) return;
@@ -952,10 +955,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             if (field.value.slice(at.start, at.end) !== said) return;
             const preview = session?.previewText?.().trim() ?? '';
             const versions: DictatedVersion[] = [];
-            if (preview) versions.push({ kind: 'preview', label: voicePreview === 'local' ? 'Live preview (realtime model)' : 'Live preview (web)', text: preview });
+            if (preview) versions.push({ kind: 'preview', label: voicePreview === 'local' ? msg().agent.composer.versions.previewLocal : msg().agent.composer.versions.previewWeb, text: preview });
             versions.push({
               kind: 'model',
-              label: mode === 'offline' ? 'Written out by the offline model' : mode === 'realtime' ? 'Written by the realtime model' : 'Web dictation',
+              label: mode === 'offline' ? msg().agent.composer.versions.offline : mode === 'realtime' ? msg().agent.composer.versions.realtime : msg().agent.composer.versions.web,
               text: said,
             });
             const id = ++dictatedSeq.current;
@@ -970,16 +973,16 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               .then((answer) => {
                 const clean = answer.trim();
                 if (!clean) return;
-                setDictated((list) => list.map((r) => (r.id === id ? { ...r, versions: [...r.versions, { kind: 'tidied', label: 'Tidied up by Claude', text: clean }] } : r)));
+                setDictated((list) => list.map((r) => (r.id === id ? { ...r, versions: [...r.versions, { kind: 'tidied', label: msg().agent.composer.versions.tidied, text: clean }] } : r)));
                 // Only over the dictated text as it was: edited meanwhile, it
                 // stays yours (Claude's version is in the list).
                 const now = fieldRef.current;
                 const r = dictatedRef.current.find((x) => x.id === id);
-                if (r) dictatedRef.current = dictatedRef.current.map((x) => (x.id === id ? { ...x, versions: [...x.versions, { kind: 'tidied', label: 'Tidied up by Claude', text: clean }] } : x));
+                if (r) dictatedRef.current = dictatedRef.current.map((x) => (x.id === id ? { ...x, versions: [...x.versions, { kind: 'tidied', label: msg().agent.composer.versions.tidied, text: clean }] } : x));
                 const place = now && r ? placeOf(r, now.value) : null;
                 if (now && place && now.value.slice(place.start, place.end) === said) replaceDictated(id, clean);
               })
-              .catch((e) => toast.error('Could not tidy the dictation up', { description: String(e) }))
+              .catch((e) => toast.error(msg().agent.composer.tidyFailed, { description: String(e) }))
               .finally(() => setTidying(null));
           },
         },
@@ -992,7 +995,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       setListening(true);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      toast.error('Dictation could not start', {
+      toast.error(msg().agent.composer.dictationFailed, {
         description: message,
         duration: 12_000,
       });
@@ -1060,7 +1063,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
                 <span className="truncate">{a.name}</span>
                 <button
                   type="button"
-                  aria-label={`Remove ${a.name}`}
+                  aria-label={c.remove(a.name)}
                   onClick={() => removeAttachment(a)}
                   className="grid size-4 place-items-center rounded-[3px] hover:bg-accent hover:text-foreground"
                 >
@@ -1075,7 +1078,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         <div
           ref={mentionListRef}
           role="listbox"
-          aria-label="Files and agents"
+          aria-label={c.mentions}
           className="mx-2 mt-2 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-pop [scrollbar-width:thin]"
         >
           {mentionList.map((it, i) => (
@@ -1112,7 +1115,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         <div
           ref={listRef}
           role="listbox"
-          aria-label="Slash commands"
+          aria-label={c.slashCommands}
           className="mx-2 mt-2 max-h-72 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-pop [scrollbar-width:thin]"
         >
           {matches.map((c, i) => (
@@ -1135,7 +1138,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               <span className="min-w-0 flex-1 truncate" title={c.description}>
                 {c.description}
               </span>
-              {c.panel && <span className="shrink-0 rounded-sm bg-accent-text/10 px-1.5 text-[10px] text-accent-text">panel</span>}
+              {c.panel && <span className="shrink-0 rounded-sm bg-accent-text/10 px-1.5 text-[10px] text-accent-text">{c.panel}</span>}
             </button>
           ))}
         </div>
@@ -1144,8 +1147,9 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         <div className="flex items-center gap-1.5 px-4 pt-2 text-[11px] text-muted-foreground">
           <span className="rounded-sm bg-primary/15 px-1.5 font-mono font-semibold text-primary">!</span>
           <span className="truncate">
-            Shell command in <span className="font-mono">{(cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? 'the project'}</span> — its
-            output goes into the conversation, without starting a turn
+            {c.shell.before}
+            <span className="font-mono">{(cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? c.shell.theProject}</span>
+            {c.shell.after}
           </span>
         </div>
       )}
@@ -1169,14 +1173,14 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           disabled={locked}
           placeholder={
             locked
-              ? `Answer ${agentName} above first…`
+              ? c.placeholder.locked(agentName)
               : working
-                ? `Queue a message for ${agentName} (Ctrl+Enter sends now)…`
+                ? c.placeholder.working(agentName)
                 : suggestion
                   ? `${suggestion}   ⇥ Tab`
-                  : `Reply to ${agentName}…`
+                  : c.placeholder.reply(agentName)
           }
-          title={!working && !locked && suggestion && !draft.text ? `Suggested: ${suggestion} — Tab to take it` : undefined}
+          title={!working && !locked && suggestion && !draft.text ? c.suggested(suggestion) : undefined}
           onChange={(e) => {
             // CortX's own edits (`editField`) are not yours: the recalled
             // prompt and the dictation keep going.
@@ -1277,8 +1281,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           onClick={() => void pickFiles()}
           disabled={locked}
           className="grid size-7 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground disabled:opacity-50"
-          title="Attach files or images (or paste an image, or drop files here)"
-          aria-label="Attach files"
+          title={c.attachTitle}
+          aria-label={c.attach}
         >
           <Paperclip className="size-4" />
         </button>
@@ -1294,8 +1298,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               listening ? 'bg-st-blocked/15 text-st-blocked' : 'text-muted-foreground hover:bg-surface-muted hover:text-foreground'
             )}
             style={micLevel > 0 ? { boxShadow: `0 0 0 ${Math.round(1 + micLevel * 4)}px color-mix(in srgb, var(--st-blocked, #e5484d) 35%, transparent)` } : undefined}
-            title={transcribing ? 'Writing it out…' : listening ? 'Stop dictating' : 'Dictate (experimental)'}
-            aria-label={listening ? 'Stop dictating' : 'Dictate'}
+            title={transcribing ? c.mic.writing : listening ? c.mic.stop : c.mic.startTitle}
+            aria-label={listening ? c.mic.stop : c.mic.start}
             aria-pressed={listening}
           >
             <Mic className={cn('size-4', listening && 'animate-pulse')} />
@@ -1303,13 +1307,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         )}
         <div className="min-w-0 flex-1 truncate text-xs text-faint">
           {transcribing ? (
-            <span className="italic">Writing out what you said…{sendAfter && ' then sending it'}</span>
+            <span className="italic">{c.mic.transcribing(!!sendAfter)}</span>
           ) : tidying !== null ? (
-            <span className="italic">Claude is tidying it up…{sendAfter && ' then sending it'}</span>
+            <span className="italic">{c.mic.tidying(!!sendAfter)}</span>
           ) : listening && sendAfter ? (
-            <span className="italic">Stopping the microphone, then sending…</span>
+            <span className="italic">{c.mic.stoppingThenSend}</span>
           ) : listening ? (
-            <span className="italic">Listening… (the microphone again to stop)</span>
+            <span className="italic">{c.mic.listening}</span>
           ) : (
             status
           )}
@@ -1322,8 +1326,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             // was transparent over a wallpaper (a see-through window makes the
             // theme's background transparent), and the square vanished.
             className="grid size-7 place-items-center rounded-sm bg-primary text-primary-foreground transition-colors hover:bg-accent-hover"
-            title="Stop (Esc)"
-            aria-label="Stop the agent"
+            title={c.stopTitle}
+            aria-label={c.stop}
           >
             <Square className="size-3 fill-current" />
           </button>
@@ -1336,8 +1340,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               'grid size-7 place-items-center rounded-sm transition-colors',
               canSend ? 'bg-primary text-primary-foreground hover:bg-accent-hover' : 'bg-muted text-faint',
             )}
-            title={shellMode ? 'Run the command (Enter)' : working ? 'Send (queued until the agent is free)' : 'Send (Enter)'}
-            aria-label="Send"
+            title={shellMode ? c.sendTitle.shell : working ? c.sendTitle.queued : c.sendTitle.send}
+            aria-label={c.send}
           >
             <ArrowUp className="size-4" />
           </button>

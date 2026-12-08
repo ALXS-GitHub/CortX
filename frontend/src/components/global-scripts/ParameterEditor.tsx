@@ -27,17 +27,18 @@ import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { toast } from 'sonner';
 import type { ScriptParameter, ScriptParamType, GlobalScript, UpdateGlobalScriptInput } from '@/types';
+import { useT, type Messages } from '@/i18n';
 
 interface ParameterEditorProps {
   script: GlobalScript;
 }
 
-const PARAM_TYPES: { value: ScriptParamType; label: string }[] = [
-  { value: 'string', label: 'String' },
-  { value: 'bool', label: 'Boolean' },
-  { value: 'number', label: 'Number' },
-  { value: 'enum', label: 'Enum' },
-  { value: 'path', label: 'Path' },
+const paramTypes = (t: Messages): { value: ScriptParamType; label: string }[] => [
+  { value: 'string', label: t.main.globalScripts.params.types.string },
+  { value: 'bool', label: t.main.globalScripts.params.types.bool },
+  { value: 'number', label: t.main.globalScripts.params.types.number },
+  { value: 'enum', label: t.main.globalScripts.params.types.enum },
+  { value: 'path', label: t.main.globalScripts.params.types.path },
 ];
 
 function emptyParam(): ScriptParameter {
@@ -53,18 +54,19 @@ const AUTOSAVE_DELAY = 800;
 
 /** "Saving… / Saved" indicator shared with the preset editor. */
 export function SaveStatus({ status }: { status: 'idle' | 'saving' | 'saved' }) {
+  const t = useT();
   if (status === 'idle') return <span className="text-xs text-muted-foreground" />;
   return (
     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
       {status === 'saving' ? (
         <>
           <Loader2 className="size-3 animate-spin" />
-          Saving…
+          {t.main.globalScripts.params.saving}
         </>
       ) : (
         <>
           <Check className="size-3 text-st-done" />
-          Saved
+          {t.main.globalScripts.params.saved}
         </>
       )}
     </span>
@@ -72,11 +74,15 @@ export function SaveStatus({ status }: { status: 'idle' | 'saving' | 'saved' }) 
 }
 
 function NargsBadge({ nargs }: { nargs?: string }) {
+  const t = useT();
   if (!nargs) return null;
-  return <Badge variant="info">{nargs === '+' ? 'multi' : `${nargs} values`}</Badge>;
+  return <Badge variant="info">{nargs === '+' ? t.main.globalScripts.params.multi : t.main.globalScripts.params.nValues(nargs)}</Badge>;
 }
 
 export function ParameterEditor({ script }: ParameterEditorProps) {
+  const t = useT();
+  const tp = t.main.globalScripts.params;
+  const PARAM_TYPES = paramTypes(t);
   const { updateGlobalScript, autoDetectScriptParams } = useAppStore();
 
   const [params, setParams] = useState<ScriptParameter[]>([...script.parameters]);
@@ -154,13 +160,13 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
     try {
       const detected = await autoDetectScriptParams(script.command, script.scriptPath);
       if (detected.length === 0) {
-        toast.info('No parameters detected from --help output');
+        toast.info(tp.noneDetected);
         return;
       }
       setDetectedParams(detected);
       setShowDetectPreview(true);
     } catch (e) {
-      toast.error('Failed to detect parameters', { description: String(e) });
+      toast.error(tp.detectFailed, { description: String(e) });
     } finally {
       setIsDetecting(false);
     }
@@ -172,14 +178,14 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
     setParams([...params, ...newParams]);
     setShowDetectPreview(false);
     setDetectedParams([]);
-    toast.success(`Added ${newParams.length} parameter(s)`);
+    toast.success(tp.added(newParams.length));
   };
 
   const handleReplaceWithDetected = () => {
     setParams([...detectedParams]);
     setShowDetectPreview(false);
     setDetectedParams([]);
-    toast.success(`Replaced with ${detectedParams.length} parameter(s)`);
+    toast.success(tp.replaced(detectedParams.length));
   };
 
   const fieldLabel = 'text-xs font-medium text-muted-foreground';
@@ -190,21 +196,21 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
       {/* Header row */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold">Parameters</h2>
+          <h2 className="font-display text-base font-semibold">{tp.title}</h2>
           <p className="text-xs text-muted-foreground">
-            {params.length === 0 ? 'No parameter configured' : `${params.length} parameter${params.length !== 1 ? 's' : ''}`}
-            {' · '}changes are saved automatically
+            {params.length === 0 ? tp.noneConfigured : tp.count(params.length)}
+            {' · '}{tp.autosave}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <SaveStatus status={saveStatus} />
           <Button variant="outline" size="sm" onClick={handleDetect} disabled={isDetecting}>
             {isDetecting ? <Loader2 className="animate-spin" /> : <Wand2 />}
-            Import from --help
+            {tp.importHelp}
           </Button>
           <Button size="sm" variant={params.length === 0 ? 'default' : 'outline'} onClick={handleAddParam}>
             <Plus />
-            Add parameter
+            {tp.add}
           </Button>
         </div>
       </div>
@@ -215,17 +221,17 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
           <EmptyState
             compact
             icon={Settings2}
-            title="No parameters configured"
-            description="Add parameters manually or import them from the script's --help output."
+            title={tp.empty.title}
+            description={tp.empty.description}
             action={
               <>
                 <Button variant="outline" onClick={handleDetect} disabled={isDetecting}>
                   {isDetecting ? <Loader2 className="animate-spin" /> : <Wand2 />}
-                  Import from --help
+                  {tp.importHelp}
                 </Button>
                 <Button onClick={handleAddParam}>
                   <Plus />
-                  Add parameter
+                  {tp.add}
                 </Button>
               </>
             }
@@ -236,7 +242,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
           {params.map((param, index) => {
             const isExpanded = expandedParams.has(index);
             const flagSummary = [param.shortFlag, param.longFlag].filter(Boolean).join(', ');
-            const typeBadge = PARAM_TYPES.find((t) => t.value === param.paramType)?.label || param.paramType;
+            const typeBadge = PARAM_TYPES.find((pt) => pt.value === param.paramType)?.label || param.paramType;
 
             return (
               <Card key={index} size="sm" className={cn('group py-0', isExpanded && 'border-accent-border')}>
@@ -256,7 +262,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         <ChevronRight className="size-4 shrink-0 text-faint" />
                       )}
                       <span className="truncate font-mono text-[13px] font-medium">
-                        {param.name || <span className="italic text-muted-foreground">unnamed</span>}
+                        {param.name || <span className="italic text-muted-foreground">{tp.unnamed}</span>}
                       </span>
                       <Badge variant="secondary">{typeBadge}</Badge>
                       <NargsBadge nargs={param.nargs} />
@@ -264,7 +270,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         <code className="truncate font-mono text-[11px] text-faint">{flagSummary}</code>
                       )}
                       {param.required && (
-                        <span className="shrink-0 text-xs font-medium text-destructive">required</span>
+                        <span className="shrink-0 text-xs font-medium text-destructive">{tp.required}</span>
                       )}
                     </CollapsibleTrigger>
                     <Button
@@ -272,7 +278,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                       size="icon-sm"
                       className="shrink-0 text-muted-foreground opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100"
                       onClick={() => handleRemoveParam(index)}
-                      aria-label="Remove parameter"
+                      aria-label={tp.remove}
                     >
                       <Trash2 className="size-3.5" />
                     </Button>
@@ -282,7 +288,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                       <div className="grid grid-cols-2 gap-3">
                         {/* Name */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Name</Label>
+                          <Label className={fieldLabel}>{tp.fields.name}</Label>
                           <Input
                             value={param.name}
                             onChange={(e) => handleUpdateParam(index, 'name', e.target.value)}
@@ -292,7 +298,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         </div>
                         {/* Type */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Type</Label>
+                          <Label className={fieldLabel}>{tp.fields.type}</Label>
                           <Select
                             value={param.paramType}
                             onValueChange={(v) => handleUpdateParam(index, 'paramType', v)}
@@ -301,9 +307,9 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {PARAM_TYPES.map((t) => (
-                                <SelectItem key={t.value} value={t.value}>
-                                  {t.label}
+                              {PARAM_TYPES.map((pt) => (
+                                <SelectItem key={pt.value} value={pt.value}>
+                                  {pt.label}
                                 </SelectItem>
                               ))}
                             </SelectContent>
@@ -311,7 +317,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         </div>
                         {/* Short flag */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Short flag</Label>
+                          <Label className={fieldLabel}>{tp.fields.shortFlag}</Label>
                           <Input
                             value={param.shortFlag || ''}
                             onChange={(e) => handleUpdateParam(index, 'shortFlag', e.target.value || undefined)}
@@ -321,7 +327,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         </div>
                         {/* Long flag */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Long flag</Label>
+                          <Label className={fieldLabel}>{tp.fields.longFlag}</Label>
                           <Input
                             value={param.longFlag || ''}
                             onChange={(e) => handleUpdateParam(index, 'longFlag', e.target.value || undefined)}
@@ -331,27 +337,27 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         </div>
                         {/* Description */}
                         <div className="col-span-2 space-y-1">
-                          <Label className={fieldLabel}>Description</Label>
+                          <Label className={fieldLabel}>{tp.fields.description}</Label>
                           <Input
                             value={param.description || ''}
                             onChange={(e) => handleUpdateParam(index, 'description', e.target.value || undefined)}
-                            placeholder="What this parameter does"
+                            placeholder={tp.fields.descriptionPlaceholder}
                             className={fieldInput}
                           />
                         </div>
                         {/* Default value */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Default value</Label>
+                          <Label className={fieldLabel}>{tp.fields.defaultValue}</Label>
                           <Input
                             value={param.defaultValue || ''}
                             onChange={(e) => handleUpdateParam(index, 'defaultValue', e.target.value || undefined)}
-                            placeholder="default"
+                            placeholder={tp.fields.defaultPlaceholder}
                             className={cn(fieldInput, 'font-mono')}
                           />
                         </div>
                         {/* Required */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Required</Label>
+                          <Label className={fieldLabel}>{tp.fields.required}</Label>
                           <div className="flex h-8 items-center">
                             <Switch
                               checked={param.required}
@@ -361,19 +367,19 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                         </div>
                         {/* Nargs */}
                         <div className="space-y-1">
-                          <Label className={fieldLabel}>Expected values</Label>
+                          <Label className={fieldLabel}>{tp.fields.expectedValues}</Label>
                           <Input
                             value={param.nargs || ''}
                             onChange={(e) => handleUpdateParam(index, 'nargs', e.target.value || undefined)}
                             placeholder="1"
                             className={cn(fieldInput, 'font-mono')}
                           />
-                          <p className="text-xs text-faint">Number or + for variadic</p>
+                          <p className="text-xs text-faint">{tp.fields.expectedHint}</p>
                         </div>
                         {/* Enum values */}
                         {param.paramType === 'enum' && (
                           <div className="col-span-2 space-y-1">
-                            <Label className={fieldLabel}>Enum values (comma-separated)</Label>
+                            <Label className={fieldLabel}>{tp.fields.enumValues}</Label>
                             <Input
                               value={param.enumValues.join(', ')}
                               onChange={(e) =>
@@ -386,7 +392,7 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
                                     .filter(Boolean)
                                 )
                               }
-                              placeholder="value1, value2, value3"
+                              placeholder={tp.fields.enumPlaceholder}
                               className={cn(fieldInput, 'font-mono')}
                             />
                           </div>
@@ -405,9 +411,9 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
       <Dialog open={showDetectPreview} onOpenChange={setShowDetectPreview}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Detected parameters</DialogTitle>
+            <DialogTitle>{tp.detect.title}</DialogTitle>
             <DialogDescription>
-              Found {detectedParams.length} parameter(s) from --help output.
+              {tp.detect.found(detectedParams.length)}
             </DialogDescription>
           </DialogHeader>
           <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
@@ -429,13 +435,13 @@ export function ParameterEditor({ script }: ParameterEditorProps) {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowDetectPreview(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button variant="outline" onClick={handleApplyDetected}>
-              Merge (add new)
+              {tp.detect.merge}
             </Button>
             <Button onClick={handleReplaceWithDetected}>
-              Replace all
+              {tp.detect.replaceAll}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -30,6 +30,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useViewPrefsStore } from '@/stores/viewPrefsStore';
 import { formatRelativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { AgentSession, Project } from '@/types';
 import { ensureTerminalAgents } from '@/components/terminal/agentsStore';
 import { openAgentSession } from '@/components/terminal/actions';
@@ -85,6 +86,8 @@ function groupByProject(sessions: AgentSession[], projects: Project[]): Group[] 
  * default mode); the menu has the rest.
  */
 export function AgentsView({ projectId }: AgentsViewProps) {
+  const t = useT();
+  const m = t.tools.agents;
   const embedded = projectId !== undefined;
   const { agentSessions, isLoadingAgents, agentsLoaded, projects, settings, refreshAgentSessions, selectedAgentSessionId, selectAgentSession } =
     useAppStore();
@@ -123,7 +126,7 @@ export function AgentsView({ projectId }: AgentsViewProps) {
     try {
       await refreshAgentSessions();
     } catch (e) {
-      toast.error('Failed to refresh sessions', { description: String(e) });
+      toast.error(m.refreshFailed, { description: String(e) });
     }
   };
 
@@ -150,13 +153,13 @@ export function AgentsView({ projectId }: AgentsViewProps) {
     </div>
   ) : visible.length === 0 ? (
     <p className="py-10 text-center text-sm text-muted-foreground">
-      {search ? 'No session matches.' : `No agent session${scope === 'recent' ? ` in the last ${recentDays} days` : ''}.`}
+      {search ? m.noMatch : scope === 'recent' ? m.noRecentSessions(recentDays) : m.noSessions}
     </p>
   ) : (
     <div className="flex flex-col gap-5">
       {live.length > 0 && (
         <section>
-          <h3 className="eyebrow mb-1 px-2">Running</h3>
+          <h3 className="eyebrow mb-1 px-2">{m.running}</h3>
           <div className="flex flex-col">{live.map(row)}</div>
         </section>
       )}
@@ -185,7 +188,7 @@ export function AgentsView({ projectId }: AgentsViewProps) {
     <>
       <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
-        <Input placeholder="Search sessions…" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+        <Input placeholder={m.searchPlaceholder} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
       </div>
       <div className="ml-auto flex items-center gap-2">
         <Segmented<Scope>
@@ -193,11 +196,11 @@ export function AgentsView({ projectId }: AgentsViewProps) {
           value={scope}
           onChange={setScope}
           options={[
-            { value: 'recent', label: 'Recent', title: `The last ${recentDays} days` },
-            { value: 'all', label: 'All' },
+            { value: 'recent', label: m.recent, title: m.recentTitle(recentDays) },
+            { value: 'all', label: m.all },
           ]}
         />
-        <Button variant="ghost" size="icon-sm" onClick={handleRefresh} disabled={isLoadingAgents} title="Rescan the sessions">
+        <Button variant="ghost" size="icon-sm" onClick={handleRefresh} disabled={isLoadingAgents} title={m.rescan}>
           <RefreshCw className={cn(isLoadingAgents && 'animate-spin')} />
         </Button>
       </div>
@@ -218,7 +221,7 @@ export function AgentsView({ projectId }: AgentsViewProps) {
 
   return (
     <div className="h-full min-h-0" data-agents-list>
-      <Screen title="Agents" subtitle="Your Claude Code sessions, by project" toolbar={toolbar} narrow>
+      <Screen title={m.title} subtitle={m.subtitle} toolbar={toolbar} narrow>
         {body}
         {dialogs}
       </Screen>
@@ -244,6 +247,8 @@ function SessionRow({ session, now, selected, onOpen, onRename, onPin, onHide, o
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'center' });
   }, [selected]);
+  const t = useT();
+  const m = t.tools.agents;
   const claude = session.provider === 'claude-code';
   return (
     <div
@@ -271,7 +276,7 @@ function SessionRow({ session, now, selected, onOpen, onRename, onPin, onHide, o
           <button
             type="button"
             className="hidden size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-background/60 hover:text-foreground group-hover/row:grid data-[state=open]:grid"
-            aria-label="Session actions"
+            aria-label={m.sessionActions}
           >
             <MoreHorizontal className="size-4" />
           </button>
@@ -280,34 +285,34 @@ function SessionRow({ session, now, selected, onOpen, onRename, onPin, onHide, o
           {claude && (
             <DropdownMenuItem onSelect={() => onOpen('gui')}>
               <MessagesSquare />
-              Open in GUI mode
+              {m.openGui}
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onSelect={() => onOpen('tui')}>
             <SquareTerminal />
-            Open in the terminal
+            {m.openTerminal}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onRename}>
             <Pencil />
-            Rename
+            {m.rename}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onPin}>
             {session.annotations.pinned ? <PinOff /> : <Pin />}
-            {session.annotations.pinned ? 'Unpin' : 'Pin'}
+            {session.annotations.pinned ? m.unpin : m.pin}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onCopy}>
             <Copy />
-            Copy the resume command
+            {m.copyResume}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={onFolder}>
             <FolderOpen />
-            Open the folder
+            {m.openFolder}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onHide}>
             <EyeOff />
-            Hide
+            {m.hide}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -27,6 +27,7 @@ import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { toast } from 'sonner';
 import type { TagDefinition } from '@/types';
+import { useT } from '@/i18n';
 
 const TAG_COLORS = [
   '#6b7280', '#3b82f6', '#22c55e', '#f97316',
@@ -40,6 +41,8 @@ interface TagDefinitionManagerProps {
 }
 
 export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefinitionManagerProps) {
+  const t = useT();
+  const tt = t.main.tags;
   const { tagDefinitions, deleteTagDefinition } = useAppStore();
 
   const [showForm, setShowForm] = useState(false);
@@ -71,9 +74,9 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
     if (!deletingTag) return;
     try {
       await deleteTagDefinition(deletingTag.name);
-      toast.success(`Tag "${deletingTag.name}" deleted`);
+      toast.success(tt.deleted(deletingTag.name));
     } catch (e) {
-      toast.error('Failed to delete tag', { description: String(e) });
+      toast.error(tt.deleteFailed, { description: String(e) });
     }
     setDeletingTag(null);
   };
@@ -87,16 +90,16 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
       <Dialog open={open} onOpenChange={handleClose}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Manage tags</DialogTitle>
+            <DialogTitle>{tt.manage}</DialogTitle>
             <DialogDescription>
-              Create and edit tag definitions. Tags can be applied to scripts, groups, and tools.
+              {tt.manageDescription}
             </DialogDescription>
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
             {sortedTags.length === 0 ? (
               <div className="rounded-lg border border-dashed border-border-strong">
-                <EmptyState compact icon={Tag} title="No tags defined yet" description="Tags colour-code your scripts and projects." />
+                <EmptyState compact icon={Tag} title={tt.empty.title} description={tt.empty.description} />
               </div>
             ) : (
               <div className="overflow-hidden rounded-lg border border-border bg-card/60">
@@ -114,7 +117,7 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={`Edit tag ${tag.name}`}
+                        aria-label={tt.editTag(tag.name)}
                         onClick={() => {
                           setFormTag(tag);
                           setShowForm(true);
@@ -126,7 +129,7 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
                         variant="ghost"
                         size="icon-sm"
                         className="text-destructive hover:text-destructive"
-                        aria-label={`Delete tag ${tag.name}`}
+                        aria-label={tt.deleteTag(tag.name)}
                         onClick={() => setDeletingTag(tag)}
                       >
                         <Trash2 className="size-3.5" />
@@ -140,7 +143,7 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
 
           <DialogFooter>
             <Button variant="ghost" onClick={handleClose}>
-              Close
+              {t.common.close}
             </Button>
             <Button
               onClick={() => {
@@ -149,7 +152,7 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
               }}
             >
               <Plus />
-              New tag
+              {tt.newTag}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -169,15 +172,15 @@ export function TagDefinitionManager({ open, onOpenChange, editingTag }: TagDefi
       <AlertDialog open={!!deletingTag} onOpenChange={(o) => !o && setDeletingTag(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete tag</AlertDialogTitle>
+            <AlertDialogTitle>{tt.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete the tag "{deletingTag?.name}"? This will remove the tag definition but won't remove it from existing scripts.
+              {tt.deleteConfirm(deletingTag?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteTag}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -195,6 +198,8 @@ interface TagFormProps {
 }
 
 function TagForm({ open, onOpenChange, tag }: TagFormProps) {
+  const t = useT();
+  const tt = t.main.tags;
   const { createTagDefinition, updateTagDefinition } = useAppStore();
 
   const [name, setName] = useState('');
@@ -220,13 +225,13 @@ function TagForm({ open, onOpenChange, tag }: TagFormProps) {
 
     const trimmed = name.trim().toLowerCase();
     if (!trimmed) {
-      setError('Tag name is required');
+      setError(tt.nameRequired);
       return;
     }
 
     const order = orderStr.trim() !== '' ? parseInt(orderStr, 10) : undefined;
     if (order !== undefined && isNaN(order)) {
-      setError('Order must be a number');
+      setError(tt.orderNumber);
       return;
     }
 
@@ -234,10 +239,10 @@ function TagForm({ open, onOpenChange, tag }: TagFormProps) {
     try {
       if (isEditing) {
         await updateTagDefinition(tag!.name, { name: trimmed, color, order });
-        toast.success('Tag updated');
+        toast.success(tt.updated);
       } else {
         await createTagDefinition({ name: trimmed, color, order });
-        toast.success('Tag created');
+        toast.success(tt.created);
       }
       onOpenChange(false);
     } catch (e) {
@@ -252,35 +257,35 @@ function TagForm({ open, onOpenChange, tag }: TagFormProps) {
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit tag' : 'New tag'}</DialogTitle>
+            <DialogTitle>{isEditing ? tt.editTitle : tt.newTag}</DialogTitle>
             <DialogDescription>
-              {isEditing ? 'Update the tag definition.' : 'Create a tag to organize your items.'}
+              {isEditing ? tt.editDescription : tt.newDescription}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="tag-name">Name *</Label>
+              <Label htmlFor="tag-name">{t.main.globalScripts.form.name}</Label>
               <Input
                 id="tag-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., devops, utils"
+                placeholder={tt.namePlaceholder}
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                Tag names are lowercased automatically.
+                {tt.nameHint}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label>Color</Label>
+              <Label>{t.main.service.form.color}</Label>
               <div className="flex items-center gap-2">
                 {TAG_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    aria-label={`Use colour ${c}`}
+                    aria-label={t.main.scripts.form.useColor(c)}
                     aria-pressed={color === c}
                     className={cn(
                       'size-6 rounded-full transition-[box-shadow,transform] hover:scale-110',
@@ -291,23 +296,23 @@ function TagForm({ open, onOpenChange, tag }: TagFormProps) {
                   />
                 ))}
                 <span className="ml-auto">
-                  <Chip color={color} dot={false}>{name.trim().toLowerCase() || 'preview'}</Chip>
+                  <Chip color={color} dot={false}>{name.trim().toLowerCase() || tt.preview}</Chip>
                 </span>
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="tag-order">Order</Label>
+              <Label htmlFor="tag-order">{tt.order}</Label>
               <Input
                 id="tag-order"
                 type="number"
                 min="0"
                 value={orderStr}
                 onChange={(e) => setOrderStr(e.target.value)}
-                placeholder="Auto (last)"
+                placeholder={tt.orderPlaceholder}
               />
               <p className="text-xs text-muted-foreground">
-                Lower numbers appear first. Leave empty for auto.
+                {tt.orderHint}
               </p>
             </div>
 
@@ -316,10 +321,10 @@ function TagForm({ open, onOpenChange, tag }: TagFormProps) {
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEditing ? 'Save' : 'Create'}
+              {isSubmitting ? t.main.scripts.form.saving : isEditing ? t.common.save : t.common.create}
             </Button>
           </DialogFooter>
         </form>

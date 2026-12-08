@@ -14,12 +14,15 @@ import {
 import { saveLaunchConfig } from '@/lib/tauri';
 import { captureLaunchConfig } from '@/lib/launchConfigs';
 import { describeLaunchConfig } from './useLaunchConfigs';
+import { msg, useT } from '@/i18n';
 
 /**
  * Tiny dialog of the Terminal window: name the current tabs and save them as
  * a launch configuration (working directories only, no command).
  */
 export function SaveLaunchConfigDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
+  const tl = t.terminal.launch;
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -34,14 +37,14 @@ export function SaveLaunchConfigDialog({ open, onOpenChange }: { open: boolean; 
     try {
       const config = captureLaunchConfig(trimmed);
       if (config.tabs.length === 0) {
-        toast.error('No terminal to save in this scope');
+        toast.error(msg().terminal.launch.nothingToSave);
         return;
       }
       await saveLaunchConfig(config);
-      toast.success(`Saved "${trimmed}"`, { description: describeLaunchConfig(config) });
+      toast.success(msg().terminal.launch.saved(trimmed), { description: describeLaunchConfig(config) });
       onOpenChange(false);
     } catch (e) {
-      toast.error('Failed to save the launch configuration', { description: String(e) });
+      toast.error(msg().terminal.launch.saveFailed, { description: String(e) });
     } finally {
       setSaving(false);
     }
@@ -51,9 +54,9 @@ export function SaveLaunchConfigDialog({ open, onOpenChange }: { open: boolean; 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Save as launch configuration</DialogTitle>
+          <DialogTitle>{tl.saveTitle}</DialogTitle>
           <DialogDescription>
-            The tabs and splits of this window, with their directories. Commands are not recorded — add them later in Settings.
+            {tl.saveDescription}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -63,15 +66,15 @@ export function SaveLaunchConfigDialog({ open, onOpenChange }: { open: boolean; 
             void handleSave();
           }}
         >
-          <Label htmlFor="launch-save-name">Name</Label>
-          <Input id="launch-save-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Full stack dev" autoFocus />
+          <Label htmlFor="launch-save-name">{tl.name}</Label>
+          <Input id="launch-save-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={tl.namePlaceholder} autoFocus />
         </form>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button onClick={() => void handleSave()} disabled={saving || !name.trim()}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? tl.saving : t.common.save}
           </Button>
         </DialogFooter>
       </DialogContent>

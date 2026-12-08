@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CornerDownLeft, Download, Loader2, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { msg, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
   Detail,
@@ -41,10 +42,11 @@ import {
 import { loadPlugins, pluginAction, PLUGIN_SCOPES, type InstalledPlugin, type PluginCatalog } from './pluginsCli';
 import type { GuiAgentState, McpServerInfo } from './streamJson';
 
-function Loading({ what = 'Asking Claude Code…' }: { what?: string }) {
+function Loading({ what }: { what?: string }) {
+  const t = useT();
   return (
     <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" /> {what}
+      <Loader2 className="size-4 animate-spin" /> {what ?? t.agentPanels.panels.asking}
     </div>
   );
 }
@@ -64,7 +66,7 @@ function groupBy<T>(items: readonly T[], key: (item: T) => string): [string, T[]
 function filtersOf<T>(items: readonly T[], value: (item: T) => string, label: (v: string) => string, extra: Filter[] = []): Filter[] {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(value(item), (counts.get(value(item)) ?? 0) + 1);
-  return [{ id: 'all', label: 'All', count: items.length }, ...extra, ...[...counts].map(([v, count]) => ({ id: `scope:${v}`, label: label(v), count }))];
+  return [{ id: 'all', label: msg().common.all, count: items.length }, ...extra, ...[...counts].map(([v, count]) => ({ id: `scope:${v}`, label: label(v), count }))];
 }
 
 function formatTokens(n: number): string {
@@ -75,20 +77,8 @@ function formatTokens(n: number): string {
 // /skills
 // ---------------------------------------------------------------------------
 
-const SKILL_STATES: { id: SkillState; label: string; hint: string }[] = [
-  { id: 'on', label: 'On', hint: 'Claude sees it and uses it when it fits; you can type it' },
-  { id: 'name-only', label: 'Name only', hint: 'Claude sees only its name (fewer tokens); you can type it' },
-  { id: 'user-invocable-only', label: 'Only when you type it', hint: 'Claude does not use it by itself' },
-  { id: 'off', label: 'Off', hint: 'Not loaded at all' },
-];
-
-const LOCKS: Record<string, string> = {
-  author: "Its own file turns Claude's use off: it cannot be changed here",
-  plugin: 'It comes with a plugin: turn the plugin on or off in /plugins',
-  policy: "Your organization's settings decide",
-  flag: 'Set on the command line',
-  'reserved-name': 'Its name cannot be stored in the settings: rename its folder or file',
-};
+/** The states of a skill, in the order the menu offers them (labels in `agentPanels.catalog.skills.states`). */
+const SKILL_STATES: SkillState[] = ['on', 'name-only', 'user-invocable-only', 'off'];
 
 export function SkillsPanel({
   paneKey,
@@ -101,6 +91,8 @@ export function SkillsPanel({
   cwd: string;
   onInsert: (text: string) => void;
 }) {
+  const t = useT();
+  const ts = t.agentPanels.catalog.skills;
   const [rows, setRows] = useState<SkillRow[] | null | undefined>(undefined);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -138,7 +130,7 @@ export function SkillsPanel({
   const set = async (row: SkillRow, next: SkillState) => {
     setBusy(row.name);
     const error = await setPaneSkillState(paneKey, cwd, row, next);
-    if (error) toast.error(`${row.displayName} could not be changed`, { description: error });
+    if (error) toast.error(msg().agentPanels.catalog.skills.changeFailed(row.displayName), { description: error });
     setRows(await loadPaneSkills(paneKey));
     setBusy(null);
   };
@@ -149,18 +141,18 @@ export function SkillsPanel({
       <SearchBar
         query={query}
         onQuery={setQuery}
-        placeholder={`Search ${all.length} skills`}
+        placeholder={ts.search(all.length)}
         filter={filter}
         onFilter={setFilter}
-        filters={filtersOf(all, (r) => r.source || 'other', scopeLabel, editable ? [{ id: 'on', label: 'On', count: all.length - off }, { id: 'off', label: 'Off', count: off }] : [])}
+        filters={filtersOf(all, (r) => r.source || 'other', scopeLabel, editable ? [{ id: 'on', label: t.common.on, count: all.length - off }, { id: 'off', label: t.common.off, count: off }] : [])}
       />
       {shown.length === 0 && <NoMatch query={query} />}
       {groupBy(shown, (r) => r.source || 'other').map(([source, list]) => (
         <div key={source}>
           <GroupHeading count={list.length}>{scopeLabel(source)}</GroupHeading>
           {list.map((r) => {
-            const lock = r.lockedBy ? (LOCKS[r.lockedBy] ?? 'Cannot be changed here') : null;
-            const partial = SKILL_STATES.find((s) => s.id === r.state && s.id !== 'on' && s.id !== 'off');
+            const lock = r.lockedBy ? (ts.locks[r.lockedBy] ?? ts.cannotChange) : null;
+            const partial = r.state !== 'on' && r.state !== 'off' ? ts.states[r.state] : undefined;
             return (
               <ItemRow
                 key={`${r.source}:${r.name}`}
@@ -184,7 +176,7 @@ export function SkillsPanel({
                 trail={
                   <>
                     {r.tokens > 0 && (
-                      <span className="shrink-0 font-mono text-[10.5px] text-faint" title="Tokens its listing takes in Claude's system prompt">
+                      <span className="shrink-0 font-mono text-[10.5px] text-faint" title={ts.tokensHint}>
                         {formatTokens(r.tokens)}
                       </span>
                     )}
@@ -196,7 +188,7 @@ export function SkillsPanel({
                           onInsert(`/${r.displayName} `);
                         }}
                         className="grid size-6 shrink-0 place-items-center rounded-sm text-faint opacity-0 group-hover/item:opacity-100 hover:bg-accent hover:text-foreground"
-                        title={`Type /${r.displayName} in the composer`}
+                        title={ts.typeIt(r.displayName)}
                       >
                         <CornerDownLeft className="size-3.5" />
                       </button>
@@ -208,28 +200,28 @@ export function SkillsPanel({
                     {r.description && <p className="whitespace-pre-wrap text-foreground/90">{r.description}</p>}
                     {editable && !lock && (
                       <div className="flex flex-wrap gap-1 pt-0.5">
-                        {SKILL_STATES.map((s) => (
+                        {SKILL_STATES.map((id) => (
                           <button
-                            key={s.id}
+                            key={id}
                             type="button"
                             disabled={busy === r.name}
-                            onClick={() => void set(r, s.id)}
-                            title={s.hint}
+                            onClick={() => void set(r, id)}
+                            title={ts.states[id].hint}
                             className={cn(
                               'h-6 rounded-sm border px-2 text-[11px] transition-colors',
-                              r.state === s.id
+                              r.state === id
                                 ? 'border-accent-text/50 bg-accent-text/10 text-foreground'
                                 : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
                             )}
                           >
-                            {s.label}
+                            {ts.states[id].label}
                           </button>
                         ))}
                       </div>
                     )}
-                    {lock && <Detail label="Locked">{lock}</Detail>}
-                    {r.name !== r.displayName && <Detail label="Settings key">{r.name}</Detail>}
-                    {editable && !lock && <p className="text-[11px] text-faint">Saved for you in this project (.claude/settings.local.json), as the terminal's /skills does.</p>}
+                    {lock && <Detail label={ts.locked}>{lock}</Detail>}
+                    {r.name !== r.displayName && <Detail label={ts.settingsKey}>{r.name}</Detail>}
+                    {editable && !lock && <p className="text-[11px] text-faint">{ts.savedNote}</p>}
                   </>
                 }
               />
@@ -246,6 +238,8 @@ export function SkillsPanel({
 // ---------------------------------------------------------------------------
 
 export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
+  const t = useT();
+  const tp = t.agentPanels.catalog.plugins;
   const [catalog, setCatalog] = useState<PluginCatalog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<'installed' | 'discover'>('installed');
@@ -275,18 +269,18 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
   const act = async (p: { id: string; name: string }, verb: 'enable' | 'disable' | 'install' | 'uninstall' | 'update', scope?: string | null) => {
     setBusy(p.id);
     const failed = await pluginAction(cwd, verb, p.id, scope);
-    if (failed) toast.error(`${p.name}: ${verb} failed`, { description: failed });
+    if (failed) toast.error(msg().agentPanels.catalog.plugins.actionFailed(p.name, verb), { description: failed });
     else {
       // The session takes it at once.
       await reloadPanePlugins(paneKey, true);
-      if (verb === 'install') toast.success(`${p.name} installed`);
+      if (verb === 'install') toast.success(msg().agentPanels.catalog.plugins.installed(p.name));
     }
     await load();
     setBusy(null);
   };
 
   if (error) return <p className="px-3 py-4 text-center text-xs break-words text-st-blocked">{error}</p>;
-  if (!catalog) return <Loading what="Reading your plugins…" />;
+  if (!catalog) return <Loading what={tp.reading} />;
 
   const enabledCount = installed.filter((p) => p.enabled).length;
   const shownInstalled = searchedInstalled.filter((p) =>
@@ -298,27 +292,27 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
       <SearchBar
         query={query}
         onQuery={setQuery}
-        placeholder={tab === 'installed' ? `Search ${installed.length} installed plugins` : `Search ${available.length} plugins to install`}
+        placeholder={tab === 'installed' ? tp.searchInstalled(installed.length) : tp.searchAvailable(available.length)}
         filter={tab === 'installed' ? filter : undefined}
         onFilter={setFilter}
         filters={
           tab === 'installed'
             ? filtersOf(installed, (p) => p.scope, scopeLabel, [
-                { id: 'on', label: 'On', count: enabledCount },
-                { id: 'off', label: 'Off', count: installed.length - enabledCount },
+                { id: 'on', label: t.common.on, count: enabledCount },
+                { id: 'off', label: t.common.off, count: installed.length - enabledCount },
               ])
             : undefined
         }
         right={
           <div className="flex shrink-0 items-center rounded-md border border-border p-0.5 text-[11px]">
-            {(['installed', 'discover'] as const).map((t) => (
+            {(['installed', 'discover'] as const).map((x) => (
               <button
-                key={t}
+                key={x}
                 type="button"
-                onClick={() => setTab(t)}
-                className={cn('h-6 rounded-sm px-2', tab === t ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground')}
+                onClick={() => setTab(x)}
+                className={cn('h-6 rounded-sm px-2', tab === x ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground')}
               >
-                {t === 'installed' ? `Installed ${installed.length}` : `Discover ${available.length}`}
+                {x === 'installed' ? tp.tabInstalled(installed.length) : tp.tabDiscover(available.length)}
               </button>
             ))}
           </div>
@@ -339,15 +333,15 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
       ) : (
         <>
           <div className="flex items-center justify-end gap-1.5 px-2 pb-1 text-[11px] text-muted-foreground">
-            Install for
+            {tp.installFor}
             <select
               value={installScope}
               onChange={(e) => setInstallScope(e.target.value)}
               className="h-6 rounded-sm border border-border bg-background px-1 text-[11px] text-foreground"
             >
-              <option value="user">you, everywhere (user)</option>
-              <option value="project">this project, shared (project)</option>
-              <option value="local">you, this project (local)</option>
+              <option value="user">{tp.installScopes.user}</option>
+              <option value="project">{tp.installScopes.project}</option>
+              <option value="local">{tp.installScopes.local}</option>
             </select>
           </div>
           {searchedAvailable.length === 0 && <NoMatch query={query} />}
@@ -364,15 +358,15 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
                     busy === p.id ? (
                       <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
                     ) : (
-                      <SmallButton onClick={() => void act(p, 'install', installScope)} title={`Install it (${installScope})`}>
-                        <Download className="size-3" /> Install
+                      <SmallButton onClick={() => void act(p, 'install', installScope)} title={tp.installHint(installScope)}>
+                        <Download className="size-3" /> {tp.install}
                       </SmallButton>
                     )
                   }
                   details={
                     <>
                       {p.description && <p className="whitespace-pre-wrap text-foreground/90">{p.description}</p>}
-                      <Detail label="Id">{p.id}</Detail>
+                      <Detail label={tp.id}>{p.id}</Detail>
                     </>
                   }
                 />
@@ -382,7 +376,7 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
         </>
       )}
       <div className="flex items-center justify-between gap-2 border-t border-border/60 px-2 pt-1.5 text-[11px] text-faint">
-        <span>Changes go through `claude plugin`, as in the terminal.</span>
+        <span>{tp.cliNote}</span>
         <button
           type="button"
           disabled={reloading}
@@ -394,7 +388,7 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
           }}
           className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
         >
-          {reloading ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />} Reload plugins and skills
+          {reloading ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />} {tp.reload}
         </button>
       </div>
     </>
@@ -410,6 +404,7 @@ function PluginRow({
   busy: boolean;
   onAct: (verb: 'enable' | 'disable' | 'uninstall' | 'update') => void;
 }) {
+  const tp = useT().agentPanels.catalog.plugins;
   return (
     <ItemRow
       name={p.name}
@@ -424,23 +419,23 @@ function PluginRow({
       trail={p.version ? <span className="shrink-0 font-mono text-[10.5px] text-faint">v{p.version}</span> : undefined}
       details={
         <>
-          <Detail label="Id">{p.id}</Detail>
-          <Detail label="Scope">{scopeLabel(p.scope)}</Detail>
+          <Detail label={tp.id}>{p.id}</Detail>
+          <Detail label={tp.scope}>{scopeLabel(p.scope)}</Detail>
           {p.installPath && (
-            <Detail label="Folder">
+            <Detail label={tp.folder}>
               <span className="font-mono text-[11px]">{p.installPath}</span>
             </Detail>
           )}
-          {p.hasUserConfig && <Detail label="Options">It has options of its own (set with `claude plugin install --config`).</Detail>}
+          {p.hasUserConfig && <Detail label={tp.options}>{tp.optionsNote}</Detail>}
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {(PLUGIN_SCOPES as readonly string[]).includes(p.scope) && (
-              <SmallButton onClick={() => onAct('update')} disabled={busy} title="Update it from its marketplace">
-                <RotateCw className="size-3" /> Update
+              <SmallButton onClick={() => onAct('update')} disabled={busy} title={tp.updateHint}>
+                <RotateCw className="size-3" /> {tp.update}
               </SmallButton>
             )}
             {(PLUGIN_SCOPES as readonly string[]).includes(p.scope) && (
-              <SmallButton onClick={() => onAct('uninstall')} disabled={busy} danger title={`Uninstall it (${p.scope})`}>
-                <Trash2 className="size-3" /> Uninstall
+              <SmallButton onClick={() => onAct('uninstall')} disabled={busy} danger title={tp.uninstallHint(p.scope)}>
+                <Trash2 className="size-3" /> {tp.uninstall}
               </SmallButton>
             )}
           </div>
@@ -462,15 +457,9 @@ const STATUS_DOT: Record<string, string> = {
   disabled: 'bg-faint',
 };
 
-const STATUS_WORD: Record<string, string> = {
-  connected: 'connected',
-  pending: 'connecting…',
-  'needs-auth': 'needs you to sign in',
-  failed: 'failed',
-  disabled: 'off',
-};
-
 export function McpPanel({ paneKey }: { paneKey: string }) {
+  const t = useT();
+  const tm = t.agentPanels.catalog.mcp;
   const [servers, setServers] = useState<McpServerInfo[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -502,25 +491,25 @@ export function McpPanel({ paneKey }: { paneKey: string }) {
       <SearchBar
         query={query}
         onQuery={setQuery}
-        placeholder={`Search ${list.length} connectors`}
+        placeholder={tm.search(list.length)}
         filter={filter}
         onFilter={setFilter}
         filters={filtersOf(list, (m) => m.scope ?? 'other', scopeLabel, [
-          ...(failed > 0 ? [{ id: 'problem', label: 'Need attention', count: failed }] : []),
-          ...(off > 0 ? [{ id: 'off', label: 'Off', count: off }] : []),
+          ...(failed > 0 ? [{ id: 'problem', label: tm.needAttention, count: failed }] : []),
+          ...(off > 0 ? [{ id: 'off', label: t.common.off, count: off }] : []),
         ])}
         right={
           <button
             type="button"
             onClick={load}
             className="grid size-7 shrink-0 place-items-center rounded-md border border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-            title="Refresh"
+            title={t.common.refresh}
           >
             <RefreshCw className="size-3.5" />
           </button>
         }
       />
-      {list.length === 0 && <p className="px-3 py-4 text-center text-xs text-muted-foreground">No MCP server in this session.</p>}
+      {list.length === 0 && <p className="px-3 py-4 text-center text-xs text-muted-foreground">{tm.none}</p>}
       {list.length > 0 && shown.length === 0 && <NoMatch query={query} />}
       {groupBy(shown, (m) => m.scope ?? 'other').map(([scope, group]) => (
         <div key={scope}>
@@ -539,11 +528,11 @@ export function McpPanel({ paneKey }: { paneKey: string }) {
               }
               badges={
                 <>
-                  <span className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[m.status] ?? 'bg-faint')} title={m.status} />
+                  <span className={cn('size-1.5 shrink-0 rounded-full', STATUS_DOT[m.status] ?? 'bg-faint')} title={tm.status[m.status] ?? m.status} />
                   <ScopeBadge scope={m.scope} />
                 </>
               }
-              description={m.error ? m.error.split('\n')[0] : [STATUS_WORD[m.status] ?? m.status, m.transport].filter(Boolean).join(' · ')}
+              description={m.error ? m.error.split('\n')[0] : [tm.status[m.status] ?? m.status, m.transport].filter(Boolean).join(' · ')}
               trail={
                 m.status !== 'disabled' && (
                   <button
@@ -553,7 +542,7 @@ export function McpPanel({ paneKey }: { paneKey: string }) {
                       void act(m.name, () => reconnectPaneMcp(paneKey, m.name));
                     }}
                     className="grid size-6 shrink-0 place-items-center rounded-sm text-faint opacity-0 group-hover/item:opacity-100 hover:bg-accent hover:text-foreground"
-                    title={m.status === 'needs-auth' ? 'Sign in / reconnect' : 'Reconnect'}
+                    title={m.status === 'needs-auth' ? tm.signIn : tm.reconnect}
                   >
                     <RotateCw className="size-3.5" />
                   </button>
@@ -561,10 +550,10 @@ export function McpPanel({ paneKey }: { paneKey: string }) {
               }
               details={
                 <>
-                  <Detail label="Status">{STATUS_WORD[m.status] ?? m.status}</Detail>
-                  {m.transport && <Detail label="Transport">{m.transport}</Detail>}
-                  {m.scope && <Detail label="Scope">{scopeLabel(m.scope)}</Detail>}
-                  {m.source && <Detail label="From">{m.source}</Detail>}
+                  <Detail label={tm.statusLabel}>{tm.status[m.status] ?? m.status}</Detail>
+                  {m.transport && <Detail label={tm.transport}>{m.transport}</Detail>}
+                  {m.scope && <Detail label={tm.scope}>{scopeLabel(m.scope)}</Detail>}
+                  {m.source && <Detail label={tm.from}>{m.source}</Detail>}
                   {m.error && (
                     <pre className="max-h-40 overflow-auto rounded-md bg-destructive/10 px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap text-destructive">{m.error}</pre>
                   )}
@@ -585,19 +574,20 @@ export function McpPanel({ paneKey }: { paneKey: string }) {
 const BUILT_IN_AGENTS = new Set(['general-purpose', 'Explore', 'Plan', 'statusline-setup', 'claude-code-guide', 'output-style-setup']);
 
 export function AgentsPanel({ state, onInsert }: { state: GuiAgentState; onInsert: (text: string) => void }) {
+  const ta = useT().agentPanels.catalog.agents;
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const sourceOf = (name: string) => (name.includes(':') ? 'plugin' : BUILT_IN_AGENTS.has(name) ? 'built-in' : 'yours');
   const searched = useSearch(state.agents, (a) => `${a.name} ${a.description}`, query);
-  if (state.agents.length === 0) return <p className="px-3 py-4 text-center text-xs text-muted-foreground">No sub-agent known yet.</p>;
+  if (state.agents.length === 0) return <p className="px-3 py-4 text-center text-xs text-muted-foreground">{ta.none}</p>;
   const shown = searched.filter((a) => filter === 'all' || `scope:${sourceOf(a.name)}` === filter);
-  const label = (s: string) => (s === 'yours' ? 'yours (user or project)' : scopeLabel(s));
+  const label = (s: string) => (s === 'yours' ? ta.yours : scopeLabel(s));
   return (
     <>
       <SearchBar
         query={query}
         onQuery={setQuery}
-        placeholder={`Search ${state.agents.length} sub-agents`}
+        placeholder={ta.search(state.agents.length)}
         filter={filter}
         onFilter={setFilter}
         filters={filtersOf(state.agents, (a) => sourceOf(a.name), label)}
@@ -620,7 +610,7 @@ export function AgentsPanel({ state, onInsert }: { state: GuiAgentState; onInser
                     onInsert(`Use the ${a.name} agent to `);
                   }}
                   className="grid size-6 shrink-0 place-items-center rounded-sm text-faint opacity-0 group-hover/item:opacity-100 hover:bg-accent hover:text-foreground"
-                  title="Ask Claude to use it"
+                  title={ta.useIt}
                 >
                   <CornerDownLeft className="size-3.5" />
                 </button>

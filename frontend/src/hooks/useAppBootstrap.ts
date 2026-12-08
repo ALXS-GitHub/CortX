@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { AGENT_COLOR_VAR, agentColor, type AgentColorKey } from '@/components/terminal/agentColors';
 import { toast } from 'sonner';
+import { msg } from '@/i18n';
 import { registerTerminalWindowView, useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves, tabsInScope } from '@/lib/terminalLayout';
@@ -193,17 +194,18 @@ export function useAppBootstrap() {
         const agent = agents.get(t.terminalId);
         const { name, projectName } = terminalDisplayName(t.terminalId, store);
         const title = `${agent?.name || name}${projectName ? ` · ${projectName}` : ''}`;
+        const words = msg().lib.notifications;
         const body =
           event === 'needs-you'
             ? agent?.needsInput === 'question'
-              ? 'Asks you something'
-              : `Needs your permission${agent?.pendingTool ? ` · ${agent.pendingTool}` : ''}`
-            : agent?.lastReply || 'Done';
+              ? words.asksYou
+              : words.needsPermission(agent?.pendingTool || null)
+            : agent?.lastReply || words.agentDone;
         if (decision.toast) {
           (event === 'needs-you' ? toast.warning : toast.message)(title, {
             description: body,
             position: resolveAgentNotifyPosition(cfg),
-            action: { label: 'Open', onClick: () => revealTerminal(t.terminalId) },
+            action: { label: words.open, onClick: () => revealTerminal(t.terminalId) },
           });
         }
         if (decision.system) sendOsNotification(title, body, t.terminalId).catch(() => {});
@@ -328,9 +330,12 @@ export function useAppBootstrap() {
         if (!decision) return;
         const { name, projectName } = terminalDisplayName(payload.terminalId, store);
         const title = projectName ? `${name} · ${projectName}` : name;
-        const body = `${finished.command ?? 'Command'} ${
-          decision.failed ? `failed (exit ${finished.exitCode})` : 'finished'
-        } in ${formatDuration(finished.durationMs)}`;
+        const body = msg().lib.notifications.commandFinished(
+          finished.command ?? msg().lib.notifications.command,
+          decision.failed,
+          String(finished.exitCode),
+          formatDuration(finished.durationMs)
+        );
         if (decision.toast) (decision.failed ? toast.error : toast.success)(title, { description: body });
         if (decision.system) sendOsNotification(title, body, payload.terminalId).catch(() => {});
       });

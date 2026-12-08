@@ -22,6 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppWindow, ChevronDown, Loader2 } from 'lucide-react';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
+import { msg, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { ToolCallPart, ToolResultPart } from './conversationModel';
 import { askPane } from './agentGuiStore';
@@ -44,6 +45,7 @@ export function McpAppFrame({
   call: ToolCallPart;
   result: ToolResultPart | null;
 }) {
+  const t = useT().agentPanels.mcpApp;
   const [doc, setDoc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [height, setHeight] = useState(320);
@@ -59,7 +61,7 @@ export function McpAppFrame({
       if (!alive) return;
       const html = resourceHtml(response);
       if (!html) {
-        setError(err ?? 'The app sent no HTML.');
+        setError(err ?? msg().agentPanels.mcpApp.noHtml);
         return;
       }
       setDoc(withCsp(html, appCsp(resourceCsp(response))));
@@ -128,11 +130,10 @@ export function McpAppFrame({
         case 'tools/call': {
           const name = typeof params.name === 'string' ? params.name : '';
           void (async () => {
+            const words = msg();
             const okToRun = await ask(
-              `The interface of ${app.server} wants to run its tool “${name}”${
-                params.arguments ? ` with:\n${JSON.stringify(params.arguments).slice(0, 400)}` : '.'
-              }`,
-              { title: 'Run an MCP tool?', kind: 'warning', okLabel: 'Run it', cancelLabel: 'Cancel' }
+              words.agentPanels.mcpApp.runTool(app.server, name, params.arguments ? JSON.stringify(params.arguments).slice(0, 400) : null),
+              { title: words.agentPanels.mcpApp.runTitle, kind: 'warning', okLabel: words.agentPanels.mcpApp.runIt, cancelLabel: words.common.cancel }
             );
             if (!okToRun) return reply(id, { error: { code: -32000, message: 'Refused by the user.' } });
             const { response, error: err } = await askPane(paneKey, 'mcp_call', {
@@ -149,7 +150,12 @@ export function McpAppFrame({
           const url = typeof params.url === 'string' ? params.url : '';
           void (async () => {
             if (!/^https?:\/\//i.test(url)) return reply(id, { error: { code: -32602, message: 'Only http(s) links.' } });
-            const go = await ask(`Open ${url}?`, { title: `A link from ${app.server}`, okLabel: 'Open', cancelLabel: 'Cancel' });
+            const words = msg();
+            const go = await ask(words.agentPanels.mcpApp.openLink(url), {
+              title: words.agentPanels.mcpApp.linkFrom(app.server),
+              okLabel: words.common.open,
+              cancelLabel: words.common.cancel,
+            });
             if (go) await openExternal(url).catch(() => {});
             reply(id, { result: {} });
           })();
@@ -185,19 +191,19 @@ export function McpAppFrame({
         type="button"
         onClick={() => setShown((v) => !v)}
         className="flex w-full items-center gap-1.5 px-2.5 py-1 text-left text-xs text-muted-foreground hover:text-foreground"
-        title="The tool's own interface (MCP App), sandboxed"
+        title={t.frameHint}
       >
         <AppWindow className="size-3.5" />
         <span className="font-medium">{app.tool}</span>
-        <span className="text-faint">· {app.server} · app</span>
+        <span className="text-faint">· {app.server} · {t.app}</span>
         <ChevronDown className={cn('ml-auto size-3.5 transition-transform', !shown && '-rotate-90')} />
       </button>
       {shown &&
         (error ? (
-          <p className="border-t border-border px-2.5 py-2 text-xs text-st-blocked">The app could not be loaded: {error}</p>
+          <p className="border-t border-border px-2.5 py-2 text-xs text-st-blocked">{t.failed(error)}</p>
         ) : !doc ? (
           <p className="flex items-center gap-1.5 border-t border-border px-2.5 py-2 text-xs text-faint">
-            <Loader2 className="size-3.5 animate-spin" /> Loading the app…
+            <Loader2 className="size-3.5 animate-spin" /> {t.loading}
           </p>
         ) : (
           <iframe

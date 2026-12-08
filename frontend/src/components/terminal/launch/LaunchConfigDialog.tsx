@@ -20,6 +20,7 @@ import { useAppStore } from '@/stores/appStore';
 import { launchConfigToYaml, saveLaunchConfig, saveLaunchConfigYaml } from '@/lib/tauri';
 import { launchIdFromName } from '@/lib/launchConfigs';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { isLaunchSplit, type LaunchConfig, type LaunchNode, type LaunchSplitDirection, type LaunchTab } from '@/types';
 
 // ---------------------------------------------------------------------------
@@ -113,6 +114,8 @@ export interface LaunchConfigDialogProps {
  * hand it becomes the source of truth until saved.
  */
 export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: LaunchConfigDialogProps) {
+  const t = useT();
+  const tl = t.terminal.launch;
   const projects = useAppStore((s) => s.projects);
   const [mode, setMode] = useState<'form' | 'yaml'>('form');
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -187,11 +190,11 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
       } else {
         saved = await saveLaunchConfig(configFromForm(form, currentId()));
       }
-      toast.success(config ? 'Launch configuration saved' : 'Launch configuration created');
+      toast.success(config ? tl.savedToast : tl.createdToast);
       onSaved(saved);
       onOpenChange(false);
     } catch (e) {
-      toast.error('Failed to save the launch configuration', { description: String(e) });
+      toast.error(tl.saveFailed, { description: String(e) });
     } finally {
       setSaving(false);
     }
@@ -201,9 +204,9 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{config ? 'Edit launch configuration' : 'New launch configuration'}</DialogTitle>
+          <DialogTitle>{config ? tl.editTitle : tl.newTitle}</DialogTitle>
           <DialogDescription>
-            A set of terminals opened together in a project — tabs and splits — with an optional command typed in each.
+            {tl.dialogDescription}
           </DialogDescription>
         </DialogHeader>
 
@@ -211,15 +214,15 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
           <div className="flex items-center gap-3">
             <TabsList>
               <TabsTrigger value="form" disabled={yamlDirty || !formSupported} className="flex-none px-4">
-                Form
+                {tl.form}
               </TabsTrigger>
               <TabsTrigger value="yaml" className="flex-none px-4">
                 YAML
               </TabsTrigger>
             </TabsList>
-            {yamlDirty && <span className="text-xs text-muted-foreground">YAML edited by hand — the form is disabled until saved.</span>}
+            {yamlDirty && <span className="text-xs text-muted-foreground">{tl.yamlDirty}</span>}
             {!formSupported && !yamlDirty && (
-              <span className="text-xs text-muted-foreground">This layout has nested splits; edit it as YAML.</span>
+              <span className="text-xs text-muted-foreground">{tl.nestedSplits}</span>
             )}
           </div>
 
@@ -227,17 +230,17 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
             <div className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-[1fr_180px_150px]">
                 <div className="grid gap-2">
-                  <Label htmlFor="launch-name">Name</Label>
+                  <Label htmlFor="launch-name">{tl.name}</Label>
                   <Input
                     id="launch-name"
                     value={form.name}
                     onChange={(e) => update({ name: e.target.value })}
-                    placeholder="e.g. Full stack dev"
+                    placeholder={tl.namePlaceholder}
                     autoFocus
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="launch-project">Project</Label>
+                  <Label htmlFor="launch-project">{tl.project}</Label>
                   <Select
                     value={form.projectId ?? GLOBAL_VALUE}
                     onValueChange={(v) => update({ projectId: v === GLOBAL_VALUE ? undefined : v })}
@@ -246,7 +249,7 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={GLOBAL_VALUE}>Global</SelectItem>
+                      <SelectItem value={GLOBAL_VALUE}>{tl.global}</SelectItem>
                       {projects.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.name}
@@ -256,29 +259,30 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
                   </Select>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="launch-window">Opens in</Label>
+                  <Label htmlFor="launch-window">{tl.opensIn}</Label>
                   <Select value={form.window} onValueChange={(v: LaunchConfig['window']) => update({ window: v })}>
                     <SelectTrigger id="launch-window" className="w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="terminal">Terminal window</SelectItem>
-                      <SelectItem value="dock">Dock</SelectItem>
+                      <SelectItem value="terminal">{tl.terminalWindow}</SelectItem>
+                      <SelectItem value="dock">{tl.dock}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Directories are relative to the project root (<code className="font-mono">.</code> = root); absolute paths work too.
-                Commands are typed into the shell once its prompt is up.
+                {tl.directoriesHintBefore}
+                <code className="font-mono">.</code>
+                {tl.directoriesHintAfter}
               </p>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="eyebrow">Tabs</span>
+                  <span className="eyebrow">{tl.tabsHeader}</span>
                   <Button variant="outline" size="xs" onClick={() => update({ tabs: [...form.tabs, newTab()] })}>
                     <Plus />
-                    Add tab
+                    {tl.addTab}
                   </Button>
                 </div>
                 {form.tabs.map((tab, index) => (
@@ -315,8 +319,17 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
                 <p className="whitespace-pre-wrap font-mono text-xs text-destructive">{yamlError}</p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Validated on save. A tab's <code className="font-mono">layout</code> is either a terminal (<code className="font-mono">cwd</code>,{' '}
-                  <code className="font-mono">command</code>) or a <code className="font-mono">split</code> with <code className="font-mono">children</code>.
+                  {tl.yamlHint.p1}
+                  <code className="font-mono">layout</code>
+                  {tl.yamlHint.p2}
+                  <code className="font-mono">cwd</code>
+                  {tl.yamlHint.p3}
+                  <code className="font-mono">command</code>
+                  {tl.yamlHint.p4}
+                  <code className="font-mono">split</code>
+                  {tl.yamlHint.p5}
+                  <code className="font-mono">children</code>
+                  {tl.yamlHint.p6}
                 </p>
               )}
             </div>
@@ -325,10 +338,10 @@ export function LaunchConfigDialog({ open, onOpenChange, config, onSaved }: Laun
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button onClick={() => void handleSave()} disabled={!canSave}>
-            {saving ? 'Saving…' : config ? 'Save' : 'Create'}
+            {saving ? tl.saving : config ? t.common.save : t.common.create}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -359,38 +372,39 @@ function TabEditor({
   onAddTerminal: () => void;
   onRemoveTerminal: (termKey: string) => void;
 }) {
+  const tl = useT().terminal.launch;
   const multi = tab.terminals.length > 1;
   return (
     <div className="space-y-2 rounded-lg border border-border bg-background/40 p-3">
       <div className="flex items-center gap-2">
-        <span className="w-12 shrink-0 text-xs text-faint">Tab {index + 1}</span>
+        <span className="w-12 shrink-0 text-xs text-faint">{tl.tabN(index + 1)}</span>
         <Input
           value={tab.title}
           onChange={(e) => onChange({ title: e.target.value })}
-          placeholder="Title (optional — defaults to the terminal name)"
+          placeholder={tl.titlePlaceholder}
           className="h-8 flex-1 text-[13px]"
         />
         {multi && (
           <div className="flex items-center rounded-sm border border-border p-0.5">
             <DirectionButton
-              label="Side by side"
+              label={tl.sideBySide}
               active={tab.direction === 'horizontal'}
               onClick={() => onChange({ direction: 'horizontal' })}
             >
               <Columns2 className="size-3.5" />
             </DirectionButton>
-            <DirectionButton label="Stacked" active={tab.direction === 'vertical'} onClick={() => onChange({ direction: 'vertical' })}>
+            <DirectionButton label={tl.stacked} active={tab.direction === 'vertical'} onClick={() => onChange({ direction: 'vertical' })}>
               <Rows2 className="size-3.5" />
             </DirectionButton>
           </div>
         )}
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-sm" onClick={onRemove} disabled={!canRemove} aria-label="Remove tab" className="hover:text-destructive">
+            <Button variant="ghost" size="icon-sm" onClick={onRemove} disabled={!canRemove} aria-label={tl.removeTab} className="hover:text-destructive">
               <Trash2 />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Remove tab</TooltipContent>
+          <TooltipContent>{tl.removeTab}</TooltipContent>
         </Tooltip>
       </div>
 
@@ -401,21 +415,21 @@ function TabEditor({
               value={t.cwd}
               onChange={(e) => onTerminalChange(t.key, { cwd: e.target.value })}
               placeholder="."
-              aria-label="Working directory"
+              aria-label={tl.workingDirectory}
               className="h-8 w-[38%] font-mono text-[12px]"
             />
             <Input
               value={t.command}
               onChange={(e) => onTerminalChange(t.key, { command: e.target.value })}
-              placeholder="Command (optional), e.g. bun dev"
-              aria-label="Command"
+              placeholder={tl.commandPlaceholder}
+              aria-label={tl.command}
               className="h-8 flex-1 font-mono text-[12px]"
             />
             <button
               type="button"
               onClick={() => onRemoveTerminal(t.key)}
               disabled={!multi}
-              aria-label="Remove terminal"
+              aria-label={tl.removeTerminal}
               className="grid size-7 shrink-0 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
             >
               <X className="size-3.5" />
@@ -424,7 +438,7 @@ function TabEditor({
         ))}
         <Button variant="ghost" size="xs" onClick={onAddTerminal} className="-ml-2">
           <Plus />
-          Add a terminal to this tab
+          {tl.addTerminal}
         </Button>
       </div>
     </div>

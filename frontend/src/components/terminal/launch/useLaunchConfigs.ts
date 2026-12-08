@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { listLaunchConfigs } from '@/lib/tauri';
+import { msg } from '@/i18n';
 import { runLaunchConfig } from '@/lib/launchConfigs';
 import { isLaunchSplit, type LaunchConfig, type LaunchNode, type Project } from '@/types';
 
@@ -42,14 +43,14 @@ export function countLaunchLeaves(node: LaunchNode): number {
 export function describeLaunchConfig(config: LaunchConfig): string {
   const tabs = config.tabs.length;
   const terminals = config.tabs.reduce((n, t) => n + countLaunchLeaves(t.layout), 0);
-  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  return terminals === tabs ? plural(tabs, 'tab') : `${plural(tabs, 'tab')} · ${plural(terminals, 'terminal')}`;
+  const t = msg().terminal.launch;
+  return terminals === tabs ? t.tabs(tabs) : `${t.tabs(tabs)} · ${t.terminals(terminals)}`;
 }
 
 /** Project name of a configuration, or "Global". */
 export function launchProjectName(config: LaunchConfig, projects: Project[]): string {
-  if (!config.projectId) return 'Global';
-  return projects.find((p) => p.id === config.projectId)?.name ?? 'Unknown project';
+  if (!config.projectId) return msg().terminal.launch.global;
+  return projects.find((p) => p.id === config.projectId)?.name ?? msg().terminal.model.unknownProject;
 }
 
 /** Sort: the given project's configurations first, then by name. */
@@ -68,9 +69,9 @@ export function sortLaunchConfigs(configs: LaunchConfig[], projectId?: string | 
 export async function runLaunchConfigWithToast(config: LaunchConfig, target?: 'window' | 'dock'): Promise<void> {
   try {
     await runLaunchConfig(config, target);
-    toast.success(`Opened "${config.name}"`);
+    toast.success(msg().terminal.launch.opened(config.name));
   } catch (error) {
     console.error('Failed to run the launch configuration:', error);
-    toast.error(`Failed to open "${config.name}"`, { description: String(error) });
+    toast.error(msg().terminal.launch.openFailed(config.name), { description: String(error) });
   }
 }

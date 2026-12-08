@@ -1,6 +1,7 @@
 import { toast } from 'sonner';
 import { useAppStore } from '@/stores/appStore';
 import { getAgentResumeCommand, openInExplorer, resumeAgentSession } from '@/lib/tauri';
+import { msg } from '@/i18n';
 import type { AgentSession } from '@/types';
 import type { AgentActionHandlers } from './agentUtils';
 
@@ -20,18 +21,18 @@ export function useAgentActions(onRename: (session: AgentSession) => void): Agen
       });
       if (okMessage) toast.success(okMessage);
     } catch (e) {
-      toast.error('Failed to update session', { description: String(e) });
+      toast.error(msg().tools.agents.actions.updateFailed, { description: String(e) });
     }
   };
 
   const launch = async (session: AgentSession, fork: boolean) => {
     try {
       await resumeAgentSession(session.id, fork);
-      toast.success(fork ? 'Forked session in a new terminal' : 'Resumed session in a new terminal', {
+      toast.success(fork ? msg().tools.agents.actions.forked : msg().tools.agents.actions.resumed, {
         description: session.title,
       });
     } catch (e) {
-      toast.error(fork ? 'Failed to fork session' : 'Failed to resume session', { description: String(e) });
+      toast.error(fork ? msg().tools.agents.actions.forkFailed : msg().tools.agents.actions.resumeFailed, { description: String(e) });
     }
   };
 
@@ -42,9 +43,9 @@ export function useAgentActions(onRename: (session: AgentSession) => void): Agen
       try {
         const cmd = await getAgentResumeCommand(session.id, false);
         await navigator.clipboard.writeText(cmd);
-        toast.success('Resume command copied', { description: cmd });
+        toast.success(msg().tools.agents.actions.resumeCopied, { description: cmd });
       } catch (e) {
-        toast.error('Failed to copy resume command', { description: String(e) });
+        toast.error(msg().tools.agents.actions.copyResumeFailed, { description: String(e) });
       }
     },
     togglePin: (session) => void patch(session, { pinned: !session.annotations.pinned }),
@@ -52,11 +53,11 @@ export function useAgentActions(onRename: (session: AgentSession) => void): Agen
       void patch(
         session,
         { hidden: !session.annotations.hidden },
-        session.annotations.hidden ? 'Session unhidden' : 'Session hidden',
+        session.annotations.hidden ? msg().tools.agents.actions.unhidden : msg().tools.agents.actions.hidden,
       ),
     rename: onRename,
     openFolder: (session) => {
-      openInExplorer(session.cwd).catch((e) => toast.error('Failed to open folder', { description: String(e) }));
+      openInExplorer(session.cwd).catch((e) => toast.error(msg().tools.agents.actions.openFolderFailed, { description: String(e) }));
     },
   };
 }

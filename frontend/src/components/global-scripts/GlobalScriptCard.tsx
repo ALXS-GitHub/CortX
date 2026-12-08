@@ -16,6 +16,7 @@ import { Play, Square, MoreVertical, FileCode, Pencil, Trash2 } from 'lucide-rea
 import { cn, formatCommandDisplay } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import type { GlobalScript, ScriptStatus } from '@/types';
+import { useT } from '@/i18n';
 
 export interface GlobalScriptCardProps {
   script: GlobalScript;
@@ -30,13 +31,14 @@ export interface GlobalScriptCardProps {
 
 /** Runtime state of a script as a tinted pill (nothing when idle). */
 export function ScriptRunBadge({ status, className }: { status: ScriptStatus; className?: string }) {
+  const t = useT();
   switch (status) {
     case 'running':
-      return <Badge variant="info" className={cn('shrink-0', className)}>Running</Badge>;
+      return <Badge variant="info" className={cn('shrink-0', className)}>{t.main.scripts.status.running}</Badge>;
     case 'completed':
-      return <Badge variant="success" className={cn('shrink-0', className)}>Done</Badge>;
+      return <Badge variant="success" className={cn('shrink-0', className)}>{t.main.globalScripts.statusDone}</Badge>;
     case 'failed':
-      return <Badge variant="destructive" className={cn('shrink-0', className)}>Failed</Badge>;
+      return <Badge variant="destructive" className={cn('shrink-0', className)}>{t.main.scripts.status.failed}</Badge>;
     default:
       return null;
   }
@@ -80,22 +82,23 @@ export function ScriptMenu({
   onDelete: () => void;
   className?: string;
 }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <Button variant="ghost" size="icon-sm" className={className} aria-label="Script actions">
+        <Button variant="ghost" size="icon-sm" className={className} aria-label={t.main.scripts.actions}>
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}>
           <Pencil />
-          Edit script
+          {t.main.scripts.edit}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
           <Trash2 />
-          Delete script
+          {t.main.scripts.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -115,16 +118,17 @@ export function ScriptRunButton({
   /** `icon` for the compact row, `button` (with label) elsewhere. */
   variant?: 'button' | 'icon';
 }) {
+  const t = useT();
   const stop = (e: React.MouseEvent) => { e.stopPropagation(); onStop(); };
   const run = (e: React.MouseEvent) => { e.stopPropagation(); onRun(); };
 
   if (variant === 'icon') {
     return isRunning ? (
-      <Button variant="ghost" size="icon-sm" onClick={stop} title="Stop" className="text-destructive hover:text-destructive">
+      <Button variant="ghost" size="icon-sm" onClick={stop} title={t.common.stop} className="text-destructive hover:text-destructive">
         <Square className="size-3.5" />
       </Button>
     ) : (
-      <Button variant="ghost" size="icon-sm" onClick={run} title="Run">
+      <Button variant="ghost" size="icon-sm" onClick={run} title={t.common.run}>
         <Play className="size-3.5" />
       </Button>
     );
@@ -133,12 +137,12 @@ export function ScriptRunButton({
   return isRunning ? (
     <Button size="sm" variant="outline" onClick={stop} className="text-destructive hover:text-destructive">
       <Square className="size-3.5" />
-      Stop
+      {t.common.stop}
     </Button>
   ) : (
     <Button size="sm" onClick={run}>
       <Play className="size-3.5" />
-      Run
+      {t.common.run}
     </Button>
   );
 }

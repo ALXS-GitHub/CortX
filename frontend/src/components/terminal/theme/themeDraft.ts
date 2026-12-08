@@ -14,6 +14,7 @@
  */
 import { readFile } from '@tauri-apps/plugin-fs';
 import { isDarkBackground, parseHex } from '@/lib/color';
+import { msg } from '@/i18n';
 import type { AnsiSet, ThemeDraft as Generated } from '@/lib/terminalThemeGen';
 import type { ChromeMaterialKind, TerminalTheme, TerminalThemeAgentView, TerminalThemeImageFit, TerminalThemeTabs } from '@/types';
 
@@ -65,17 +66,17 @@ export interface Draft {
   bright: AnsiSet;
 }
 
-/** The finer colours a theme may set, in the studio's order. */
+/** The finer colours a theme may set, in the studio's order (named by `t.terminal.theme.studio.extraColors`). */
 export const EXTRA_COLORS = [
-  { key: 'cursorText', label: 'Text under the cursor', alpha: false },
-  { key: 'selectionText', label: 'Selected text', alpha: false },
-  { key: 'selectionInactive', label: 'Selection, unfocused', alpha: true },
-  { key: 'scrollbar', label: 'Scrollbar', alpha: true },
-  { key: 'surface', label: 'Panels and menus', alpha: false },
-  { key: 'chrome', label: 'Title bar and rail', alpha: false },
-  { key: 'border', label: 'Borders', alpha: true },
-  { key: 'mutedText', label: 'Secondary text', alpha: false },
-  { key: 'tabActive', label: 'Active tab', alpha: true },
+  { key: 'cursorText', alpha: false },
+  { key: 'selectionText', alpha: false },
+  { key: 'selectionInactive', alpha: true },
+  { key: 'scrollbar', alpha: true },
+  { key: 'surface', alpha: false },
+  { key: 'chrome', alpha: false },
+  { key: 'border', alpha: true },
+  { key: 'mutedText', alpha: false },
+  { key: 'tabActive', alpha: true },
 ] as const;
 
 export type ExtraColor = (typeof EXTRA_COLORS)[number]['key'];
@@ -286,7 +287,7 @@ export async function loadImage(path: string): Promise<LoadedImage> {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) {
     bitmap.close();
-    throw new Error('This build cannot decode images.');
+    throw new Error(msg().terminal.theme.studio.cannotDecode);
   }
   ctx.drawImage(bitmap, 0, 0, w, h);
   const pixels = ctx.getImageData(0, 0, w, h).data;

@@ -1,6 +1,7 @@
 import type { EnvComparison } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, AlertTriangle, Info } from 'lucide-react';
+import { useT } from '@/i18n';
 
 interface EnvComparisonBannerProps {
   comparison: EnvComparison;
@@ -13,6 +14,7 @@ export function EnvComparisonBanner({
   baseFileName,
   exampleFileName,
 }: EnvComparisonBannerProps) {
+  const m = useT().tools.env.comparison;
   const hasMissing = comparison.missingInBase.length > 0;
   const hasExtra = comparison.extraInBase.length > 0;
 
@@ -21,7 +23,7 @@ export function EnvComparisonBanner({
       <div className="flex items-center gap-2 rounded-lg bg-success/10 px-3 py-2 text-xs text-st-done">
         <CheckCircle className="size-4 shrink-0" />
         <span>
-          All variables from <span className="font-mono">{exampleFileName}</span> are present
+          {m.allPresentBefore}<span className="font-mono">{exampleFileName}</span>{m.allPresentAfter}
         </span>
       </div>
     );
@@ -34,7 +36,7 @@ export function EnvComparisonBanner({
           <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-st-progress">
             <AlertTriangle className="size-4 shrink-0" />
             <span>
-              Missing in <span className="font-mono">{baseFileName}</span> ({comparison.missingInBase.length})
+              {m.missingBefore}<span className="font-mono">{baseFileName}</span>{m.count(comparison.missingInBase.length)}
             </span>
           </div>
           <div className="flex flex-wrap gap-1">
@@ -52,7 +54,7 @@ export function EnvComparisonBanner({
           <div className="mb-1.5 flex items-center gap-2 text-xs font-medium text-st-open">
             <Info className="size-4 shrink-0" />
             <span>
-              Extra in <span className="font-mono">{baseFileName}</span> ({comparison.extraInBase.length})
+              {m.extraBefore}<span className="font-mono">{baseFileName}</span>{m.count(comparison.extraInBase.length)}
             </span>
           </div>
           <div className="flex flex-wrap gap-1">

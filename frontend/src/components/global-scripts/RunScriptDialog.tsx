@@ -23,6 +23,7 @@ import { toast } from 'sonner';
 import * as api from '@/lib/tauri';
 import { activeTerminalId, terminalCwd } from '@/components/terminal/actions';
 import type { GlobalScript, PreparedRun, RunChoices, WorkingDirChoice } from '@/types';
+import { msg, useT } from '@/i18n';
 
 /** Before CORT-61 the app kept the last run here; read once, then the backend keeps it. */
 const OLD_PREFIX = 'cortx-run:';
@@ -76,6 +77,8 @@ function choiceKey(choice: WorkingDirChoice, projects: { id: string; rootPath: s
 }
 
 export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScriptDialogProps) {
+  const t = useT();
+  const tr = t.main.globalScripts.run;
   const projects = useAppStore((s) => s.projects);
   const openTerminal = useAppStore((s) => s.openTerminal);
   const [choices, setChoices] = useState<RunChoices | null>(null);
@@ -100,7 +103,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
     api
       .globalScriptRunChoices(script.id)
       .then(setChoices)
-      .catch((e) => toast.error('Could not read the script', { description: String(e) }));
+      .catch((e) => toast.error(msg().main.globalScripts.run.readFailed, { description: String(e) }));
   }, [isOpen, script]);
 
   // The command it would run, and where — or what stops it — as you change things.
@@ -154,7 +157,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
 
   const browse = async (apply: (path: string) => void, directory = true) => {
     try {
-      const selected = await open({ directory, multiple: false, title: directory ? 'Choose a folder' : 'Choose a file' });
+      const selected = await open({ directory, multiple: false, title: directory ? tr.chooseFolder : tr.chooseFile });
       if (selected && typeof selected === 'string') apply(selected);
     } catch {
       // ignore
@@ -174,7 +177,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
       await openTerminal('global-script', script.id);
       onOpenChange(false);
     } catch (e) {
-      toast.error('Failed to run script', { description: String(e) });
+      toast.error(tr.runFailed, { description: String(e) });
     } finally {
       setIsRunning(false);
     }
@@ -189,7 +192,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Play className="size-4 text-primary" />
-            Run {script.name}
+            {tr.title(script.name)}
           </DialogTitle>
           <DialogDescription asChild>
             <div className="mt-1 space-y-1">
@@ -198,7 +201,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
               </code>
               {preview && (
                 <span className="block truncate text-[11px] text-muted-foreground" title={preview.workingDir}>
-                  in <code className="font-mono">{preview.workingDir}</code>
+                  {tr.inFolder}<code className="font-mono">{preview.workingDir}</code>
                 </span>
               )}
             </div>
@@ -206,31 +209,31 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
         </DialogHeader>
 
         {!choices ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">{t.common.loading}</p>
         ) : (
           <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
             {/* Where it runs */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Runs in</Label>
+              <Label className="text-xs font-medium text-muted-foreground">{tr.runsIn}</Label>
               <Select value={runsInKey} onValueChange={onRunsIn}>
                 <SelectTrigger size="sm" className="w-full text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="script">
-                    The script's folder
-                    <span className="ml-1.5 font-mono text-[11px] text-faint">{ownFolder || 'none set — your home folder'}</span>
+                    {tr.scriptFolder}
+                    <span className="ml-1.5 font-mono text-[11px] text-faint">{ownFolder || tr.noneSet}</span>
                   </SelectItem>
                   {here && (
                     <SelectItem value="here">
-                      The active terminal's folder <span className="ml-1.5 font-mono text-[11px] text-faint">{here}</span>
+                      {tr.terminalFolder} <span className="ml-1.5 font-mono text-[11px] text-faint">{here}</span>
                     </SelectItem>
                   )}
                   {projectChoices.length > 0 && (
                     <>
                       <SelectSeparator />
                       <SelectGroup>
-                        <SelectLabel>Projects</SelectLabel>
+                        <SelectLabel>{tr.projects}</SelectLabel>
                         {projectChoices.map((p) => (
                           <SelectItem key={p.id} value={`project:${p.id}`}>
                             {p.name} <span className="ml-1.5 font-mono text-[11px] text-faint">{p.rootPath}</span>
@@ -240,7 +243,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                     </>
                   )}
                   <SelectSeparator />
-                  <SelectItem value="other">Another folder…</SelectItem>
+                  <SelectItem value="other">{tr.otherFolder}</SelectItem>
                 </SelectContent>
               </Select>
               {runsInKey === 'other' && (
@@ -248,15 +251,15 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                   <Input
                     value={choices.workingDir.kind === 'path' ? choices.workingDir.path : ''}
                     onChange={(e) => update({ workingDir: { kind: 'path', path: e.target.value } })}
-                    placeholder="/path/to/folder"
+                    placeholder={tr.pathPlaceholder}
                     className="font-mono text-[12px]"
                   />
                   <Button
                     variant="outline"
                     size="icon"
                     onClick={() => void browse((path) => update({ workingDir: { kind: 'path', path } }))}
-                    title="Browse"
-                    aria-label="Browse for a folder"
+                    title={t.common.browse}
+                    aria-label={t.main.globalScripts.form.browseFolder}
                   >
                     <FolderOpen />
                   </Button>
@@ -268,19 +271,19 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
             {script.parameters.length > 0 && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="eyebrow">Parameters</span>
+                  <span className="eyebrow">{t.main.globalScripts.params.title}</span>
                   <div className="flex items-center gap-1">
                     {script.parameterPresets.length > 0 && (
                       <Select value={choices.presetId ?? '__none__'} onValueChange={applyPreset}>
                         <SelectTrigger size="sm" className="w-[170px] text-xs">
-                          <SelectValue placeholder="Preset…" />
+                          <SelectValue placeholder={tr.presetPlaceholder} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="__none__">No preset</SelectItem>
+                          <SelectItem value="__none__">{tr.noPreset}</SelectItem>
                           {script.parameterPresets.map((p) => (
                             <SelectItem key={p.id} value={p.id}>
                               {p.name}
-                              {p.id === script.defaultPresetId ? ' (default)' : ''}
+                              {p.id === script.defaultPresetId ? tr.defaultSuffix : ''}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -290,8 +293,8 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => applyPreset(script.defaultPresetId ?? '__none__')}
-                      title="Back to the defaults"
-                      aria-label="Back to the defaults"
+                      title={tr.backToDefaults}
+                      aria-label={tr.backToDefaults}
                     >
                       <RotateCcw />
                     </Button>
@@ -316,7 +319,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                           <Label className="flex-1 flex-wrap gap-x-1.5 gap-y-0.5 text-xs">
                             <span className="font-medium">{param.name}</span>
                             {param.required && <span className="-ml-1 text-destructive">*</span>}
-                            {param.nargs && <Badge variant="info">{param.nargs === '+' ? 'multi' : `${param.nargs} values`}</Badge>}
+                            {param.nargs && <Badge variant="info">{param.nargs === '+' ? t.main.globalScripts.params.multi : t.main.globalScripts.params.nValues(param.nargs)}</Badge>}
                             {(param.longFlag || param.shortFlag) && (
                               <code className="font-mono text-[11px] text-faint">{param.longFlag || param.shortFlag}</code>
                             )}
@@ -329,12 +332,12 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                             {param.paramType === 'bool' ? (
                               <div className="flex items-center gap-2">
                                 <Switch checked={value === 'true'} onCheckedChange={(checked) => setValue(param.name, checked ? 'true' : 'false')} />
-                                <span className="text-xs text-muted-foreground">{value === 'true' ? 'on' : 'off'}</span>
+                                <span className="text-xs text-muted-foreground">{value === 'true' ? tr.on : tr.off}</span>
                               </div>
                             ) : param.paramType === 'enum' && param.enumValues.length > 0 && !param.nargs ? (
                               <Select value={value} onValueChange={(v) => setValue(param.name, v)}>
                                 <SelectTrigger size="sm" className="w-full text-xs">
-                                  <SelectValue placeholder="Choose…" />
+                                  <SelectValue placeholder={tr.choose} />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {param.enumValues.map((v) => (
@@ -354,7 +357,7 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                                     param.paramType === 'enum' && param.enumValues.length
                                       ? param.enumValues.join(' ')
                                       : param.nargs
-                                        ? 'Values separated by spaces…'
+                                        ? tr.valuesPlaceholder
                                         : param.defaultValue || `${param.name}…`
                                   }
                                   className="h-8 font-mono text-xs"
@@ -364,8 +367,8 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
                                     variant="outline"
                                     size="icon-sm"
                                     onClick={() => void browse((p) => setValue(param.name, p), false)}
-                                    title="Browse"
-                                    aria-label={`Browse for ${param.name}`}
+                                    title={t.common.browse}
+                                    aria-label={tr.browseFor(param.name)}
                                   >
                                     <FolderOpen />
                                   </Button>
@@ -383,11 +386,11 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
 
             {/* Extra Arguments */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Extra arguments</Label>
+              <Label className="text-xs font-medium text-muted-foreground">{tr.extraArgs}</Label>
               <Textarea
                 value={choices.extraArgs}
                 onChange={(e) => update({ extraArgs: e.target.value })}
-                placeholder="Appended to the command, split as a shell would…"
+                placeholder={tr.extraArgsPlaceholder}
                 className="resize-none font-mono text-[12px]"
                 rows={2}
               />
@@ -404,11 +407,11 @@ export function RunScriptDialog({ script, open: isOpen, onOpenChange }: RunScrip
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t.common.cancel}
           </Button>
           <Button onClick={() => void handleRun()} disabled={isRunning || !choices || !!problem}>
             <Play />
-            {isRunning ? 'Starting…' : 'Run'}
+            {isRunning ? tr.starting : t.common.run}
           </Button>
         </DialogFooter>
       </DialogContent>

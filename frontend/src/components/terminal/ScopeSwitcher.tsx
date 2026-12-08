@@ -12,6 +12,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { AGENTS_SCOPE, isAgentsScope, projectIdOfWorkspace } from '@/lib/terminalLayout';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { projectColor, useAgentTabCount } from './model';
 
 function ProjectDot({ projectId, className }: { projectId: string; className?: string }) {
@@ -43,6 +44,8 @@ const MAX_PROJECT_PILLS = 4;
  * itself, which would make no sense here.
  */
 export function ScopeSwitcher() {
+  const t = useT();
+  const tsc = t.terminal.scope;
   const scope = useTerminalLayoutStore((s) => s.doc.window.scope);
   const win = useTerminalLayoutStore((s) => s.doc.window);
   const tabs = win.tabs;
@@ -155,19 +158,19 @@ export function ScopeSwitcher() {
 
   return (
     <div className="flex h-7 min-w-0 max-w-[min(100%,560px)] items-center gap-0.5 rounded-md bg-surface-muted p-0.5">
-      <button type="button" className={cn(pillClass(scope === 'global'), 'shrink-0')} onClick={() => setScope('global')} title="Every terminal">
+      <button type="button" className={cn(pillClass(scope === 'global'), 'shrink-0')} onClick={() => setScope('global')} title={tsc.everyTerminal}>
         <Globe className="size-3.5" />
-        Global
+        {tsc.global}
       </button>
       {(agentCount > 0 || isAgentsScope(scope)) && (
         <button
           type="button"
           className={cn(pillClass(isAgentsScope(scope)), 'shrink-0')}
           onClick={() => setScope(AGENTS_SCOPE)}
-          title="Only the sessions an agent is running in"
+          title={tsc.agentsTitle}
         >
           <Bot className="size-3.5" />
-          Agents
+          {tsc.agents}
           <span className="tabular-nums opacity-60">{agentCount}</span>
         </button>
       )}
@@ -195,11 +198,11 @@ export function ScopeSwitcher() {
             'flex h-6 min-w-6 shrink-0 items-center justify-center gap-0.5 rounded-sm px-1 text-muted-foreground transition-colors hover:text-foreground focus:outline-none aria-expanded:bg-surface aria-expanded:text-foreground',
             currentHidden && 'bg-surface text-foreground shadow-sm ring-1 ring-inset ring-border'
           )}
-          aria-label={overflow.length > 0 ? `Scope to a project (${overflow.length} more active)` : 'Scope to a project'}
+          aria-label={overflow.length > 0 ? tsc.scopeToProjectMore(overflow.length) : tsc.scopeToProject}
           title={
             overflow.length > 0
-              ? `${overflow.length} more active project${overflow.length === 1 ? '' : 's'}: ${overflow.map((p) => p.name).join(', ')}`
-              : 'Scope to a project'
+              ? tsc.moreActive(overflow.length, overflow.map((p) => p.name).join(', '))
+              : tsc.scopeToProject
           }
         >
           <Ellipsis className="size-3.5" />
@@ -234,21 +237,21 @@ export function ScopeSwitcher() {
                 // Typed letters are for the search, not the menu's typeahead.
                 e.stopPropagation();
               }}
-              placeholder="Search projects"
+              placeholder={tsc.searchProjects}
               className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
             />
           </div>
           {!searching && (
             <>
-              <DropdownMenuLabel>Scope</DropdownMenuLabel>
+              <DropdownMenuLabel>{tsc.scope}</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => setScope('global')}>
                 <Globe />
-                Global
+                {tsc.global}
                 {scope === 'global' && <Check className="ml-auto size-3.5 text-primary" />}
               </DropdownMenuItem>
               <DropdownMenuItem disabled={agentCount === 0} onClick={() => setScope(AGENTS_SCOPE)}>
                 <Bot />
-                Agents
+                {tsc.agents}
                 <span className="ml-auto flex items-center gap-2">
                   <span className="text-xs tabular-nums opacity-70">{agentCount}</span>
                   {isAgentsScope(scope) && <Check className="size-3.5 text-primary" />}
@@ -259,7 +262,7 @@ export function ScopeSwitcher() {
           {activeShown.length > 0 && (
             <>
               {!searching && <DropdownMenuSeparator />}
-              <DropdownMenuLabel>Active</DropdownMenuLabel>
+              <DropdownMenuLabel>{tsc.active}</DropdownMenuLabel>
               {activeShown.map((p) => (
                 <DropdownMenuItem key={`active-${p.id}`} onClick={() => setScope({ projectId: p.id })} title={p.rootPath}>
                   <ProjectDot projectId={p.id} className="ml-1 mr-1" />
@@ -275,7 +278,7 @@ export function ScopeSwitcher() {
           {othersShown.length > 0 && (
             <>
               {(!searching || activeShown.length > 0) && <DropdownMenuSeparator />}
-              <DropdownMenuLabel>{active.length > 0 ? 'Other projects' : 'Projects'}</DropdownMenuLabel>
+              <DropdownMenuLabel>{active.length > 0 ? tsc.otherProjects : tsc.projects}</DropdownMenuLabel>
               {othersShown.map((p) => (
                 <DropdownMenuItem key={p.id} onClick={() => setScope({ projectId: p.id })} title={p.rootPath}>
                   <ProjectDot projectId={p.id} className="ml-1 mr-1" />
@@ -285,9 +288,9 @@ export function ScopeSwitcher() {
               ))}
             </>
           )}
-          {projects.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">No project yet</div>}
+          {projects.length === 0 && <div className="px-2.5 py-2 text-xs text-faint">{tsc.noProject}</div>}
           {searching && activeShown.length + othersShown.length === 0 && (
-            <div className="px-2.5 py-3 text-center text-xs text-faint">No project matches “{query.trim()}”</div>
+            <div className="px-2.5 py-3 text-center text-xs text-faint">{tsc.noMatch(query.trim())}</div>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

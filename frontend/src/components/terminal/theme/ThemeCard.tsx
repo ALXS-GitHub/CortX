@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { themeAccentCss, themeCanvasCss } from '@/lib/terminalTheme';
 import { loadThemeThumbnail, useTerminalThemeStore } from '@/stores/terminalThemeStore';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { TerminalThemeSummary } from '@/types';
 
 /** True once the element has been (or is) near the viewport. */
@@ -83,6 +84,7 @@ export interface ThemeCardProps {
  * gallery still reads as a gallery.
  */
 export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onLeave, onEdit }: ThemeCardProps) {
+  const tc = useT().terminal.theme.card;
   const ref = useRef<HTMLDivElement>(null);
   const near = useNearViewport(ref);
   const image = useThemeImage(theme.key, near && theme.hasImage);
@@ -102,8 +104,8 @@ export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onL
             e.stopPropagation();
             onEdit(bundled ? 'duplicate' : 'edit');
           }}
-          title={bundled ? 'Duplicate this theme and edit the copy' : 'Edit this theme'}
-          aria-label={bundled ? `Duplicate ${theme.name}` : `Edit ${theme.name}`}
+          title={bundled ? tc.duplicateTitle : tc.editTitle}
+          aria-label={bundled ? tc.duplicateLabel(theme.name) : tc.editLabel(theme.name)}
           className="absolute right-1.5 top-1.5 z-10 grid size-6 place-items-center rounded-[6px] border border-border-strong bg-popover text-foreground opacity-0 backdrop-blur transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
         >
           {bundled ? <Copy className="size-3" /> : <Pencil className="size-3" />}
@@ -163,7 +165,7 @@ export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onL
         </div>
         <div className="flex items-center gap-1.5 border-t border-border bg-card px-2.5 py-1.5">
           {selected ? (
-            <Check className="size-3.5 shrink-0 text-primary" aria-label="Chosen" />
+            <Check className="size-3.5 shrink-0 text-primary" aria-label={tc.chosen} />
           ) : (
             <span
               className="size-2.5 shrink-0 rounded-full border border-border-strong"
@@ -173,18 +175,18 @@ export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onL
           )}
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium">{theme.name}</span>
           {usedElsewhere && !selected && (
-            <span className="text-[11px] text-faint" title="Used by the other mode">
-              in use
+            <span className="text-[11px] text-faint" title={tc.usedByOther}>
+              {tc.inUse}
             </span>
           )}
-          {theme.hasImage && <ImageIcon className="size-3 shrink-0 text-faint" aria-label="Has a wallpaper" />}
+          {theme.hasImage && <ImageIcon className="size-3 shrink-0 text-faint" aria-label={tc.hasWallpaper} />}
           {dark ? (
-            <Moon className="size-3 shrink-0 text-faint" aria-label="Dark theme" />
+            <Moon className="size-3 shrink-0 text-faint" aria-label={tc.darkTheme} />
           ) : (
-            <Sun className="size-3 shrink-0 text-faint" aria-label="Light theme" />
+            <Sun className="size-3 shrink-0 text-faint" aria-label={tc.lightTheme} />
           )}
           <Badge variant={theme.source === 'bundled' ? 'secondary' : 'outline'} className="shrink-0">
-            {theme.source === 'bundled' ? 'bundled' : 'user'}
+            {theme.source === 'bundled' ? tc.bundled : tc.user}
           </Badge>
         </div>
       </button>

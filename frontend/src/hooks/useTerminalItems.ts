@@ -3,6 +3,7 @@ import { useAppStore } from '@/stores/appStore';
 import { shellTabName } from '@/lib/terminalNames';
 import { ensureTerminalAgents, useTerminalAgentsStore } from '@/components/terminal/agentsStore';
 import type { TerminalItem } from '@/components/layout/terminal-dnd/types';
+import { useT } from '@/i18n';
 
 /**
  * Every known terminal (services, project scripts, global scripts, shells)
@@ -14,6 +15,7 @@ export function useTerminalItems(): TerminalItem[] {
   // Agents running inside the terminals (DEV-13); the subscription is shared
   // by every consumer of this hook and starts on first mount.
   const terminalAgents = useTerminalAgentsStore((s) => s.agents);
+  const unknownScript = useT().lib.items.unknownScript;
   useEffect(() => {
     ensureTerminalAgents();
   }, []);
@@ -107,7 +109,7 @@ export function useTerminalItems(): TerminalItem[] {
       items.push({
         id: `global-script:${scriptId}`,
         type: 'global-script',
-        name: script?.name || 'Unknown Script',
+        name: script?.name || unknownScript,
         projectName: 'Global',
         projectId: '',
         status: runtime.status,
@@ -148,7 +150,7 @@ export function useTerminalItems(): TerminalItem[] {
     }
 
     return items;
-  }, [serviceRuntimes, scriptRuntimes, globalScriptRuntimes, shellRuntimes, globalScripts, projects, getServiceInfo, getScriptInfo, terminalStates, terminalAttention, terminalAgents]);
+  }, [serviceRuntimes, scriptRuntimes, globalScriptRuntimes, shellRuntimes, globalScripts, projects, getServiceInfo, getScriptInfo, terminalStates, terminalAttention, terminalAgents, unknownScript]);
 
   return allTerminals;
 }

@@ -8,9 +8,12 @@
 import { useState, type ReactNode } from 'react';
 import { SCOPE } from './catalogSearch';
 import { ChevronRight, Lock, Search, X } from 'lucide-react';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 export function ScopeBadge({ scope, className }: { scope: string | null | undefined; className?: string }) {
+  // Its hint is read in the current language.
+  useT();
   if (!scope) return null;
   const s = SCOPE[scope] ?? { label: scope, hint: scope, tone: 'bg-muted text-muted-foreground' };
   return (
@@ -34,6 +37,7 @@ export function Switch({
   locked?: string | null;
   title?: string;
 }) {
+  const t = useT().agentPanels.catalog;
   if (locked) {
     return (
       <span className="grid size-6 shrink-0 place-items-center text-faint" title={locked}>
@@ -51,7 +55,7 @@ export function Switch({
         e.stopPropagation();
         onChange?.(!on);
       }}
-      title={title ?? (on ? 'On — click to turn off' : 'Off — click to turn on')}
+      title={title ?? (on ? t.switchOn : t.switchOff)}
       className={cn(
         'relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors disabled:opacity-50',
         on ? 'bg-primary' : 'bg-border-strong'
@@ -86,6 +90,7 @@ export function SearchBar({
   onFilter?: (id: string) => void;
   right?: ReactNode;
 }) {
+  const t = useT().agentPanels.catalog;
   return (
     <div className="sticky -top-2 z-10 -mx-2 -mt-2 mb-1 space-y-1.5 border-b border-border/60 bg-card px-2 pt-2 pb-1.5">
       <div className="flex items-center gap-2">
@@ -106,7 +111,7 @@ export function SearchBar({
             className="min-w-0 flex-1 bg-transparent text-xs text-foreground outline-none placeholder:text-faint"
           />
           {query && (
-            <button type="button" onClick={() => onQuery('')} className="text-faint hover:text-foreground" aria-label="Clear the search">
+            <button type="button" onClick={() => onQuery('')} className="text-faint hover:text-foreground" aria-label={t.clearSearch}>
               <X className="size-3" />
             </button>
           )}
@@ -245,5 +250,6 @@ export function SmallButton({ children, onClick, disabled, title, danger }: { ch
 }
 
 export function NoMatch({ query }: { query: string }) {
-  return <p className="px-3 py-4 text-center text-xs text-muted-foreground">{query ? `Nothing matches “${query}”.` : 'Nothing here.'}</p>;
+  const t = useT();
+  return <p className="px-3 py-4 text-center text-xs text-muted-foreground">{t.common.noMatch(query)}</p>;
 }

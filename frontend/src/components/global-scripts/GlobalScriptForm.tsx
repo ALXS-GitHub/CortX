@@ -18,6 +18,7 @@ import { FileSearch, FolderOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import type { GlobalScript, CreateGlobalScriptInput, UpdateGlobalScriptInput } from '@/types';
+import { useT } from '@/i18n';
 
 const SCRIPT_COLORS = [
   '#8b5cf6', '#06b6d4', '#f97316', '#22c55e',
@@ -32,6 +33,8 @@ interface GlobalScriptFormProps {
 }
 
 export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: GlobalScriptFormProps) {
+  const tr = useT();
+  const tf = tr.main.globalScripts.form;
   const { tagDefinitions, statusDefinitions } = useAppStore();
 
   const [name, setName] = useState('');
@@ -57,10 +60,10 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
       const selected = await openDialog({
         directory: false,
         multiple: false,
-        title: 'Select Script File',
+        title: tr.main.scripts.form.pickFile,
         filters: [
           {
-            name: 'Scripts',
+            name: tr.main.scripts.title,
             extensions: ['sh', 'ps1', 'bat', 'cmd', 'py', 'js', 'ts', 'rb', 'pl', '*'],
           },
         ],
@@ -149,11 +152,11 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
     setError(null);
 
     if (!name.trim()) {
-      setError('Script name is required');
+      setError(tr.main.scripts.form.nameRequired);
       return;
     }
     if (!command.trim()) {
-      setError('Command is required');
+      setError(tr.main.scripts.form.commandRequired);
       return;
     }
     const envVars: Record<string, string> = {};
@@ -162,7 +165,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
       if (!t || t.startsWith('#')) continue;
       const eq = t.indexOf('=');
       if (eq <= 0) {
-        setError(`Environment: "${t}" is not KEY=value`);
+        setError(tf.envInvalid(t));
         return;
       }
       envVars[t.slice(0, eq).trim()] = t.slice(eq + 1);
@@ -197,90 +200,90 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit script' : 'Add script'}</DialogTitle>
+            <DialogTitle>{isEditing ? tr.main.scripts.edit : tr.main.scripts.add}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update the script configuration.'
-                : 'Add a global script for common tasks, automation, or CLI tools.'}
+                ? tr.main.scripts.form.editDescription
+                : tf.addDescription}
             </DialogDescription>
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
             <div className="space-y-2">
-              <Label htmlFor="gs-name">Name *</Label>
+              <Label htmlFor="gs-name">{tf.name}</Label>
               <Input
                 id="gs-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Docker Cleanup, Deploy Staging"
+                placeholder={tf.namePlaceholder}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-description">Description</Label>
+              <Label htmlFor="gs-description">{tr.main.scripts.form.description}</Label>
               <Textarea
                 id="gs-description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="What does this script do?"
+                placeholder={tr.main.scripts.form.descriptionPlaceholder}
                 rows={2}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-command">Command *</Label>
+              <Label htmlFor="gs-command">{tr.main.scripts.form.command}</Label>
               <Input
                 id="gs-command"
                 value={command}
                 onChange={(e) => setCommand(e.target.value)}
-                placeholder="e.g., python {{SCRIPT_FILE}} --verbose"
+                placeholder={tf.commandPlaceholder}
                 className="font-mono text-[12px]"
               />
               {scriptPath && command.includes('{{SCRIPT_FILE}}') && (
                 <p className="text-xs text-muted-foreground">
-                  <code className="rounded-xs bg-muted px-1 font-mono">{'{{SCRIPT_FILE}}'}</code> will be replaced with the script file path at runtime.
+                  {tf.scriptFileReplaced.before}<code className="rounded-xs bg-muted px-1 font-mono">{'{{SCRIPT_FILE}}'}</code>{tf.scriptFileReplaced.after}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-script-path">Script file (optional)</Label>
+              <Label htmlFor="gs-script-path">{tf.scriptFile}</Label>
               <div className="flex gap-2">
                 <Input
                   id="gs-script-path"
                   value={scriptPath}
                   onChange={(e) => setScriptPath(e.target.value)}
-                  placeholder="Path to script file"
+                  placeholder={tf.scriptFilePlaceholder}
                   className="flex-1 font-mono text-[12px]"
                 />
-                <Button type="button" variant="outline" size="icon" onClick={handleBrowseScriptPath} title="Browse" aria-label="Browse for script file">
+                <Button type="button" variant="outline" size="icon" onClick={handleBrowseScriptPath} title={tr.common.browse} aria-label={tr.main.scripts.form.browseFile}>
                   <FileSearch />
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Use <code className="rounded-xs bg-muted px-1 font-mono">{'{{SCRIPT_FILE}}'}</code> in the command to reference this path.
+                {tf.scriptFileHint.before}<code className="rounded-xs bg-muted px-1 font-mono">{'{{SCRIPT_FILE}}'}</code>{tf.scriptFileHint.after}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-working-dir">Runs in (optional)</Label>
+              <Label htmlFor="gs-working-dir">{tf.runsIn}</Label>
               <div className="flex gap-2">
                 <Input
                   id="gs-working-dir"
                   value={workingDir}
                   onChange={(e) => setWorkingDir(e.target.value)}
-                  placeholder={scriptPath.trim() ? "The script file's folder" : 'Where it is launched from'}
+                  placeholder={scriptPath.trim() ? tf.runsInScriptFolder : tf.runsInLaunch}
                   className="flex-1 font-mono text-[12px]"
                 />
                 <Button
                   type="button"
                   variant="outline"
                   size="icon"
-                  title="Browse"
-                  aria-label="Browse for a folder"
+                  title={tr.common.browse}
+                  aria-label={tf.browseFolder}
                   onClick={async () => {
                     try {
-                      const selected = await openDialog({ directory: true, multiple: false, title: 'The folder it runs in' });
+                      const selected = await openDialog({ directory: true, multiple: false, title: tf.pickRunsIn });
                       if (selected && typeof selected === 'string') setWorkingDir(selected);
                     } catch {
                       // ignore
@@ -291,12 +294,12 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Its own folder, used by default; each run can still choose another (the active terminal's, a project's…).
+                {tf.runsInHint}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-env">Environment variables</Label>
+              <Label htmlFor="gs-env">{tf.env}</Label>
               <Textarea
                 id="gs-env"
                 value={envText}
@@ -307,12 +310,12 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
                 className="font-mono text-[12px]"
               />
               <p className="text-xs text-muted-foreground">
-                One <code className="rounded-xs bg-muted px-1 font-mono">KEY=value</code> a line, on top of your shell's environment (which the script gets too). Kept in CortX's data, in plain text.
+                {tf.envHint.before}<code className="rounded-xs bg-muted px-1 font-mono">KEY=value</code>{tf.envHint.after}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-tags">Tags</Label>
+              <Label htmlFor="gs-tags">{tr.main.projects.form.tags}</Label>
               <div className="relative">
                 <div className="flex min-h-9 flex-wrap items-center gap-1 rounded-sm border border-input bg-[var(--bg-input)] px-2 py-1.5 shadow-soft transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:ring-2 focus-within:ring-ring/40">
                   {tags.map((tag) => (
@@ -332,7 +335,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
                       setTimeout(() => setShowTagSuggestions(false), 150);
                     }}
                     onKeyDown={handleTagInputKeyDown}
-                    placeholder={tags.length === 0 ? 'Type to add tags…' : ''}
+                    placeholder={tags.length === 0 ? tf.tagsPlaceholder : ''}
                     className="min-w-[80px] flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
                   />
                 </div>
@@ -359,29 +362,29 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Press Enter or comma to add a tag. Type to see suggestions.
+                {tf.tagsHint}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="gs-status">Status</Label>
+              <Label htmlFor="gs-status">{tr.main.projects.form.status}</Label>
               <ComboboxInput
                 id="gs-status"
                 value={status}
                 onChange={setStatus}
                 options={statusDefinitions.map((d) => d.name)}
-                placeholder="e.g., Active, Archived"
+                placeholder={tf.statusPlaceholder}
               />
             </div>
 
             <div className="space-y-2">
-              <Label>Color</Label>
+              <Label>{tr.main.service.form.color}</Label>
               <div className="flex gap-2">
                 {SCRIPT_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    aria-label={`Use colour ${c}`}
+                    aria-label={tr.main.scripts.form.useColor(c)}
                     aria-pressed={color === c}
                     className={cn(
                       'size-6 rounded-full transition-[box-shadow,transform] hover:scale-110',
@@ -399,10 +402,10 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {tr.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Add script'}
+              {isSubmitting ? tr.main.scripts.form.saving : isEditing ? tr.main.projects.form.saveChanges : tr.main.scripts.add}
             </Button>
           </DialogFooter>
         </form>

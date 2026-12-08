@@ -5,6 +5,7 @@
  *
  * Pure functions, tested in `pendingTool.test.ts`.
  */
+import { msg } from '../../../i18n/index.ts';
 
 /** What these helpers read of a tool call. */
 export interface ToolCall {
@@ -68,26 +69,25 @@ export function toolPreview(call: ToolCall): ToolPreview {
 
 /** The card's title for a tool waiting on you, in the desktop app's words. */
 export function toolCardTitle(call: ToolCall | null, agentName: string): string {
-  if (!call) return `${agentName} needs your input`;
+  const m = msg().agent.prompt.title;
+  if (!call) return m.input(agentName);
   switch (call.name) {
     case 'Bash':
     case 'PowerShell':
-      return `Allow ${agentName} to run this command?`;
+      return m.command(agentName);
     case 'Edit':
     case 'MultiEdit':
-      return `Allow ${agentName} to edit this file?`;
+      return m.edit(agentName);
     case 'Write':
-      return `Allow ${agentName} to write this file?`;
+      return m.write(agentName);
     case 'ExitPlanMode':
-      return `${agentName} has a plan for you`;
+      return m.plan(agentName);
     case 'AskUserQuestion':
-      return `${agentName} has a question`;
+      return m.question(agentName);
     case 'WebFetch':
-      return `Allow ${agentName} to fetch this page?`;
+      return m.fetch(agentName);
     default:
-      return call.name.startsWith('mcp__')
-        ? `Allow ${agentName} to use ${call.name.split('__').slice(2).join('__') || call.name}?`
-        : `Allow ${agentName} to use ${call.name}?`;
+      return m.use(agentName, call.name.startsWith('mcp__') ? call.name.split('__').slice(2).join('__') || call.name : call.name);
   }
 }
 

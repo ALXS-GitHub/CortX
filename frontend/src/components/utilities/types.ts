@@ -17,14 +17,8 @@ import type { LucideIcon } from 'lucide-react';
 
 export type UtilityCategory = 'text' | 'color' | 'image' | 'media' | 'files' | 'dev';
 
-export const UTILITY_CATEGORY_LABELS: Record<UtilityCategory, string> = {
-  text: 'Text & data',
-  color: 'Color',
-  image: 'Image',
-  media: 'Media',
-  files: 'Files',
-  dev: 'Dev',
-};
+/** In display order; their names are in the messages (`tools.utilities.categories`). */
+export const UTILITY_CATEGORIES: UtilityCategory[] = ['text', 'color', 'image', 'media', 'files', 'dev'];
 
 export interface UtilityMeta {
   /** Must match the folder name under `modules/`. */

@@ -11,7 +11,9 @@ import { cn } from '@/lib/utils';
 import { useUtilityContext } from './context';
 import { useUtilitySelection } from './selection';
 import { UTILITIES, getUtility, type RegisteredUtility } from './registry';
-import { UTILITY_CATEGORY_LABELS, type UtilityCategory } from './types';
+import { useT } from '@/i18n';
+
+import { UTILITY_CATEGORIES, type UtilityCategory } from './types';
 
 function UtilityCard({ utility, onOpen }: { utility: RegisteredUtility; onOpen: () => void }) {
   const { meta } = utility;
@@ -48,14 +50,16 @@ function UtilityCard({ utility, onOpen }: { utility: RegisteredUtility; onOpen: 
 }
 
 function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
+  const t = useT();
+  const m = t.tools.utilities;
   const utility = getUtility(id);
   // Hooks must run unconditionally, so build the context before the guard.
   const ctx = useUtilityContext(id);
 
   if (!utility) {
     return (
-      <Screen title="Unknown utility" eyebrow="Utilities" onBack={onBack} backLabel="Back to utilities">
-        <p className="text-sm text-muted-foreground">Unknown utility: <span className="font-mono text-[11px]">{id}</span></p>
+      <Screen title={m.unknownTitle} eyebrow={m.title} onBack={onBack} backLabel={m.back}>
+        <p className="text-sm text-muted-foreground">{m.unknown}<span className="font-mono text-[11px]">{id}</span></p>
       </Screen>
     );
   }
@@ -65,7 +69,7 @@ function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
 
   return (
     <Screen
-      eyebrow="Utilities"
+      eyebrow={m.title}
       title={
         <span className="inline-flex items-center gap-2">
           <Icon className="size-4 shrink-0 text-primary" />
@@ -74,13 +78,13 @@ function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
       }
       subtitle={meta.description}
       onBack={onBack}
-      backLabel="Back to utilities"
+      backLabel={m.back}
     >
       <Suspense
         fallback={
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
-            Loading…
+            {t.common.loading}
           </div>
         }
       >
@@ -91,15 +95,15 @@ function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
 }
 
 export function UtilitiesView() {
+  const t = useT();
+  const m = t.tools.utilities;
   const { openId, openUtility } = useUtilitySelection();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<UtilityCategory | null>(null);
 
   const categories = useMemo(() => {
     const present = new Set(UTILITIES.map((u) => u.meta.category));
-    return (Object.keys(UTILITY_CATEGORY_LABELS) as UtilityCategory[]).filter((c) =>
-      present.has(c),
-    );
+    return UTILITY_CATEGORIES.filter((c) => present.has(c));
   }, []);
 
   const filtered = useMemo(() => {
@@ -119,8 +123,11 @@ export function UtilitiesView() {
       );
     }
 
-    return result;
-  }, [search, category]);
+    // By name in the current language (the registry sorts by the English one).
+    return result.slice().sort((a, b) => a.meta.name.localeCompare(b.meta.name));
+    // `t` is read through the localized meta: a change of language re-sorts and re-filters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, category, t]);
 
   if (openId) {
     return <UtilityHost id={openId} onBack={() => openUtility(null)} />;
@@ -130,14 +137,14 @@ export function UtilitiesView() {
 
   return (
     <Screen
-      title="Utilities"
-      subtitle={`${count} module${count !== 1 ? 's' : ''} · small offline tools, no upload, no online converter`}
+      title={m.title}
+      subtitle={m.subtitle(count)}
       toolbar={
         <>
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder="Search utilities…"
+              placeholder={m.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -159,7 +166,7 @@ export function UtilitiesView() {
                     )}
                   >
                     <Chip dot={false} neutral={!isActive}>
-                      {UTILITY_CATEGORY_LABELS[c]}
+                      {m.categories[c]}
                     </Chip>
                   </button>
                 );
@@ -174,8 +181,8 @@ export function UtilitiesView() {
           <EmptyState
             compact
             icon={Wand2}
-            title={UTILITIES.length === 0 ? 'No utility installed yet' : 'No utility matches'}
-            description={UTILITIES.length === 0 ? undefined : 'Try a different search or clear the category filter.'}
+            title={UTILITIES.length === 0 ? m.noneInstalled : m.noMatch}
+            description={UTILITIES.length === 0 ? undefined : m.noMatchDescription}
           />
         </div>
       ) : (

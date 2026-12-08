@@ -36,6 +36,7 @@
  * of a sunset comes back with four browns and no sky. See `color.ts` for the
  * longer version of that argument.
  */
+import { msg } from '../i18n/index.ts';
 import {
   CONTRAST,
   contrast,
@@ -240,12 +241,25 @@ function mergeAlike(swatches: Swatch[], threshold = 0.03): Swatch[] {
 /** The five ways one image can become a theme. */
 export type VariantKind = 'dark' | 'light' | 'vivid' | 'muted' | 'contrast';
 
-export const VARIANTS: ReadonlyArray<{ kind: VariantKind; label: string; hint: string }> = [
-  { kind: 'dark', label: 'Dark', hint: "The image's own shadows as the canvas" },
-  { kind: 'light', label: 'Light', hint: 'Its lightest tone as the canvas' },
-  { kind: 'vivid', label: 'Vivid', hint: 'Dark, with the boldest colour as accent' },
-  { kind: 'muted', label: 'Muted', hint: 'Dark, with a quieter accent' },
-  { kind: 'contrast', label: 'High contrast', hint: 'Pushed apart for legibility' },
+/** One variant. Its label and hint are read when shown, so they follow the language. */
+function variant(kind: VariantKind) {
+  return {
+    kind,
+    get label(): string {
+      return msg().lib.themeGen.variants[kind].label;
+    },
+    get hint(): string {
+      return msg().lib.themeGen.variants[kind].hint;
+    },
+  };
+}
+
+export const VARIANTS: ReadonlyArray<{ kind: VariantKind; readonly label: string; readonly hint: string }> = [
+  variant('dark'),
+  variant('light'),
+  variant('vivid'),
+  variant('muted'),
+  variant('contrast'),
 ];
 
 /** What the generator produces: the fields a theme file carries. */
@@ -483,38 +497,39 @@ export function auditTheme(theme: {
   normal?: Partial<AnsiSet>;
   bright?: Partial<AnsiSet>;
 }): ThemeWarning[] {
+  const t = msg().lib.themeGen;
   const bg = parseHex(theme.background);
   const out: ThemeWarning[] = [];
-  if (!bg) return [{ field: 'background', message: 'Not a colour.', severity: 'error' }];
+  if (!bg) return [{ field: 'background', message: t.notAColour, severity: 'error' }];
 
   const check = (field: string, hex: string | undefined, floor: number, what: string) => {
     const c = hex ? parseHex(hex) : null;
     if (!c) {
-      if (hex) out.push({ field, message: 'Not a colour.', severity: 'error' });
+      if (hex) out.push({ field, message: t.notAColour, severity: 'error' });
       return;
     }
     const ratio = contrast(c, bg);
     if (ratio < floor) {
       out.push({
         field,
-        message: `${ratio.toFixed(2)}:1 against the background; ${what} needs ${floor}:1.`,
+        message: t.lowContrast(ratio.toFixed(2), what, floor),
         severity: ratio < floor * 0.8 ? 'error' : 'warning',
       });
     }
   };
 
-  check('foreground', theme.foreground, CONTRAST.text, 'body text');
+  check('foreground', theme.foreground, CONTRAST.text, t.what.bodyText);
   // The accent is the trap: CortX paints it as text (a running command, an
   // agent's glyph, the spinner), so it is held to the text floor and not to
   // the icon one, whatever it is also used to fill.
-  check('accent', theme.accent, CONTRAST.text, 'the accent (CortX paints it as text too)');
+  check('accent', theme.accent, CONTRAST.text, t.what.accent);
   const dark = isDarkBackground(bg);
   for (const set of ['normal', 'bright'] as const) {
     const colors = theme[set];
     if (!colors) continue;
     for (const [name, hex] of Object.entries(colors)) {
       const floor = ansiFloor(name as keyof AnsiSet, dark, set === 'bright');
-      const what = floor < CONTRAST.ui ? 'a dim tone, which still has to be visible,' : 'a terminal colour';
+      const what = floor < CONTRAST.ui ? t.what.dimTone : t.what.terminalColour;
       check(`${set}.${name}`, hex, floor, what);
     }
   }
@@ -524,7 +539,7 @@ export function auditTheme(theme: {
     if (actuallyDark !== (theme.details === 'darker')) {
       out.push({
         field: 'details',
-        message: `The background is ${actuallyDark ? 'dark' : 'light'} but the theme says "${theme.details}". Surfaces will be lifted the wrong way.`,
+        message: t.wrongDetails(actuallyDark, theme.details),
         severity: 'error',
       });
     }

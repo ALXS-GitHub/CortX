@@ -30,8 +30,11 @@ import { TruncatedText } from '@/components/ui/TruncatedText';
 import { toast } from 'sonner';
 import type { ScriptStatus, UpdateGlobalScriptInput } from '@/types';
 import { formatCommandDisplay } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 export function GlobalScriptDetail() {
+  const t = useT();
+  const td = t.main.globalScripts.detail;
   const {
     globalScripts,
     tagDefinitions,
@@ -55,7 +58,7 @@ export function GlobalScriptDetail() {
     try {
       await updateGlobalScript(script.id, { favorite: !script.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(t.main.projects.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -75,29 +78,29 @@ export function GlobalScriptDetail() {
     try {
       await stopGlobalScript(script.id);
     } catch (e) {
-      toast.error('Failed to stop script', { description: String(e) });
+      toast.error(t.main.globalScripts.stopFailed, { description: String(e) });
     }
   };
 
   const handleUpdate = async (data: UpdateGlobalScriptInput) => {
     if (!script) return;
     await updateGlobalScript(script.id, data);
-    toast.success('Script updated');
+    toast.success(t.main.globalScripts.updated);
   };
 
   const handleBack = () => setCurrentView('scripts');
 
   if (!script) {
     return (
-      <Screen eyebrow="Scripts" title="Script" onBack={handleBack} backLabel="Back to scripts">
+      <Screen eyebrow={t.main.scripts.title} title={td.script} onBack={handleBack} backLabel={td.backToScripts}>
         <EmptyState
           icon={FileCode}
-          title="Script not found"
-          description="It may have been deleted from another window or from the CLI."
+          title={td.notFound.title}
+          description={td.notFound.description}
           action={
             <Button onClick={handleBack}>
               <ArrowLeft />
-              Back to scripts
+              {td.backToScripts}
             </Button>
           }
         />
@@ -109,7 +112,7 @@ export function GlobalScriptDetail() {
 
   return (
     <Screen
-      eyebrow="Scripts"
+      eyebrow={t.main.scripts.title}
       title={
         <span className="inline-flex items-center gap-2">
           {isRunning && <StatusDot tone="running" size={8} />}
@@ -126,7 +129,7 @@ export function GlobalScriptDetail() {
       }
       subtitle={<span className="font-mono">{commandDisplay}</span>}
       onBack={handleBack}
-      backLabel="Back to scripts"
+      backLabel={td.backToScripts}
       actions={
         <>
           <Button
@@ -134,23 +137,23 @@ export function GlobalScriptDetail() {
             size="icon"
             aria-pressed={script.favorite}
             onClick={handleToggleFavorite}
-            title={script.favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={script.favorite ? t.main.project.removeFavorite : t.main.project.addFavorite}
           >
             <Star className={script.favorite ? 'fill-warning text-warning' : ''} />
           </Button>
           <Button variant="outline" onClick={() => setShowEditForm(true)}>
             <Pencil />
-            Edit
+            {t.common.edit}
           </Button>
           {isRunning ? (
             <Button variant="outline" onClick={handleStop} className="text-destructive hover:text-destructive">
               <Square />
-              Stop
+              {t.common.stop}
             </Button>
           ) : (
             <Button onClick={handleRun}>
               <Play />
-              Run
+              {t.common.run}
             </Button>
           )}
         </>
@@ -174,29 +177,29 @@ export function GlobalScriptDetail() {
         <TabsList variant="line" className="w-full justify-start">
           <TabsTrigger value="overview" className="flex-none">
             <Terminal />
-            Overview
+            {td.tabs.overview}
           </TabsTrigger>
           <TabsTrigger value="parameters" className="flex-none">
             <Settings2 />
-            Parameters
+            {td.tabs.parameters}
             {script.parameters.length > 0 && <TabsCount>{script.parameters.length}</TabsCount>}
           </TabsTrigger>
           <TabsTrigger value="presets" className="flex-none">
             <Layers />
-            Presets
+            {td.tabs.presets}
             {script.parameterPresets.length > 0 && <TabsCount>{script.parameterPresets.length}</TabsCount>}
           </TabsTrigger>
           <TabsTrigger value="history" className="flex-none">
             <History />
-            History
+            {td.tabs.history}
           </TabsTrigger>
         </TabsList>
 
         {/* Overview tab */}
         <TabsContent value="overview" className="space-y-4">
           <div>
-            <h2 className="font-display text-base font-semibold">Configuration</h2>
-            <p className="text-xs text-muted-foreground">How this script is launched.</p>
+            <h2 className="font-display text-base font-semibold">{td.configuration}</h2>
+            <p className="text-xs text-muted-foreground">{td.configurationHint}</p>
           </div>
           <Card size="sm" className="py-0">
             <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
@@ -218,15 +221,15 @@ export function GlobalScriptDetail() {
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {script.parameters.length > 0 ? (
                   <>
-                    <Badge variant="secondary">{script.parameters.length} configured</Badge>
+                    <Badge variant="secondary">{td.paramsConfigured(script.parameters.length)}</Badge>
                     {script.parameterPresets.length > 0 && (
                       <Badge variant="secondary">
-                        {script.parameterPresets.length} preset{script.parameterPresets.length > 1 ? 's' : ''}
+                        {td.presetsCount(script.parameterPresets.length)}
                       </Badge>
                     )}
                   </>
                 ) : (
-                  'None'
+                  t.common.none
                 )}
               </span>
             </div>

@@ -20,7 +20,7 @@
  * The terminal wrappers in `components/terminal/settings/controls.tsx` add
  * the "changed" dot and the reset gesture on top of `SettingRow`.
  */
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { useSectionVisible } from './settingsNav';
@@ -165,6 +165,25 @@ export function PageHeading({
       </div>
       {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
     </div>
+  );
+}
+
+/**
+ * A translated sentence with elements in it (a `<Code>`, a key): the
+ * message's pieces of text, with `nodes[i]` between `parts[i]` and
+ * `parts[i + 1]`. The messages keep the pieces in an order both languages
+ * can read naturally.
+ */
+export function Interleave({ parts, nodes }: { parts: readonly string[]; nodes: readonly ReactNode[] }) {
+  return (
+    <>
+      {parts.map((part, i) => (
+        <Fragment key={i}>
+          {part}
+          {i < nodes.length && nodes[i]}
+        </Fragment>
+      ))}
+    </>
   );
 }
 

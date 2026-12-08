@@ -7,6 +7,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import type { AgentSession } from '@/types';
 
 interface AgentRenameDialogProps {
@@ -25,6 +26,8 @@ export function AgentRenameDialog({ session, onOpenChange }: AgentRenameDialogPr
 }
 
 function RenameForm({ session, onDone }: { session: AgentSession; onDone: () => void }) {
+  const t = useT();
+  const m = t.tools.agents.renameDialog;
   const updateAgentAnnotations = useAppStore((s) => s.updateAgentAnnotations);
   const [name, setName] = useState(session.annotations.customName ?? session.title);
   const [saving, setSaving] = useState(false);
@@ -38,10 +41,10 @@ function RenameForm({ session, onDone }: { session: AgentSession; onDone: () => 
         customName: trimmed || undefined,
         updatedAt: new Date().toISOString(),
       });
-      toast.success(trimmed ? 'Session renamed' : 'Custom name cleared');
+      toast.success(trimmed ? m.renamed : m.cleared);
       onDone();
     } catch (e) {
-      toast.error('Failed to rename session', { description: String(e) });
+      toast.error(m.failed, { description: String(e) });
     } finally {
       setSaving(false);
     }
@@ -50,11 +53,11 @@ function RenameForm({ session, onDone }: { session: AgentSession; onDone: () => 
   return (
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
-        <DialogTitle>Rename session</DialogTitle>
-        <DialogDescription>Only changes the name shown in CortX. Leave empty to use the provider's title.</DialogDescription>
+        <DialogTitle>{m.title}</DialogTitle>
+        <DialogDescription>{m.description}</DialogDescription>
       </DialogHeader>
       <div className="space-y-1.5">
-        <Label htmlFor="agent-rename" className="text-xs font-medium text-muted-foreground">Name</Label>
+        <Label htmlFor="agent-rename" className="text-xs font-medium text-muted-foreground">{m.name}</Label>
         <Input
           id="agent-rename"
           value={name}
@@ -64,8 +67,8 @@ function RenameForm({ session, onDone }: { session: AgentSession; onDone: () => 
         />
       </div>
       <DialogFooter>
-        <Button variant="ghost" onClick={onDone} disabled={saving}>Cancel</Button>
-        <Button onClick={() => void save()} disabled={saving}>Save</Button>
+        <Button variant="ghost" onClick={onDone} disabled={saving}>{t.common.cancel}</Button>
+        <Button onClick={() => void save()} disabled={saving}>{t.common.save}</Button>
       </DialogFooter>
     </DialogContent>
   );

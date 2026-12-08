@@ -4,6 +4,7 @@ import { TagBadge } from '@/components/ui/TagBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { cn, formatCommandDisplay } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import {
   ScriptGlyph,
   ScriptMenu,
@@ -23,6 +24,7 @@ export function GlobalScriptCardView({
   onClick,
   onToggleFavorite,
 }: GlobalScriptCardProps) {
+  const t = useT();
   const { tagDefinitions } = useAppStore();
   const isRunning = status === 'running';
 
@@ -74,7 +76,7 @@ export function GlobalScriptCardView({
           <ScriptRunBadge status={status} />
           {status === 'idle' && (
             <span className="truncate font-mono text-[11px] text-faint" title={script.workingDir}>
-              {script.workingDir || 'Idle'}
+              {script.workingDir || t.main.globalScripts.idle}
             </span>
           )}
         </span>

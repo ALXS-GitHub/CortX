@@ -1,3 +1,4 @@
+import { msg } from '@/i18n';
 import type { AgentProvider, AgentSession, AgentState, Project, TagDefinition } from '@/types';
 
 // ---------------------------------------------------------------------------
@@ -12,15 +13,27 @@ export const STATE_RANK: Record<AgentState, number> = {
   stopped: 3,
 };
 
+/**
+ * The state words, in the current language: getters, so each read (when the
+ * label is shown) follows a change of language.
+ */
 export const STATE_LABEL: Record<AgentState, string> = {
   // "Working", not "Running": a shell is "running" the whole time it is
   // open, an agent only while it is busy (ticket #48).
-  running: 'Working',
+  get running() {
+    return msg().tools.agents.states.running;
+  },
   // The turn ended and the agent waits for your next prompt. "Needs you"
   // (a question, a permission prompt) is the terminal's to tell.
-  waiting: 'Your turn',
-  stopped: 'Stopped',
-  unknown: 'Unknown',
+  get waiting() {
+    return msg().tools.agents.states.waiting;
+  },
+  get stopped() {
+    return msg().tools.agents.states.stopped;
+  },
+  get unknown() {
+    return msg().tools.agents.states.unknown;
+  },
 };
 
 
@@ -85,10 +98,10 @@ export function lastExchange(session: AgentSession): LastExchange {
   const prompt = session.lastUserPrompt?.trim();
   const reply = session.lastAssistantText?.trim();
   if (session.state === 'running' && session.currentTool) {
-    return { kind: 'tool', text: `Running ${session.currentTool}` };
+    return { kind: 'tool', text: msg().tools.agents.runningTool(session.currentTool) };
   }
   if (session.state === 'waiting') {
-    return { kind: 'waiting', text: reply || 'Waiting for your reply' };
+    return { kind: 'waiting', text: reply || msg().tools.agents.waitingForReply };
   }
   if (prompt) return { kind: 'prompt', text: prompt };
   if (reply) return { kind: 'assistant', text: reply };

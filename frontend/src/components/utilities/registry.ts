@@ -1,5 +1,7 @@
 import { lazy, type LazyExoticComponent } from 'react';
 
+import { msg } from '@/i18n';
+
 import type { UtilityMeta, UtilityPanel } from './types';
 
 /**
@@ -26,6 +28,32 @@ function folderOf(path: string): string {
   return path.split('/')[2] ?? '';
 }
 
+/**
+ * The meta in the current language: name, description and keywords are read
+ * from the messages (`tools.utilities.modules[id]`) each time they are shown,
+ * so the grid and the command palette follow a change of language. A module
+ * the messages do not know keeps its own English texts.
+ */
+function localize(meta: UtilityMeta): UtilityMeta {
+  const texts = () =>
+    (msg().tools.utilities.modules as Record<string, { name: string; description: string; keywords: string[] } | undefined>)[
+      meta.id
+    ];
+  return {
+    ...meta,
+    get name() {
+      return texts()?.name ?? meta.name;
+    },
+    get description() {
+      return texts()?.description ?? meta.description;
+    },
+    // The English keywords stay searchable in every language.
+    get keywords() {
+      return [...(meta.keywords ?? []), ...(texts()?.keywords ?? [])];
+    },
+  };
+}
+
 function build(): RegisteredUtility[] {
   const utilities: RegisteredUtility[] = [];
 
@@ -49,7 +77,7 @@ function build(): RegisteredUtility[] {
       continue;
     }
 
-    utilities.push({ meta, Panel: lazy(loadPanel) });
+    utilities.push({ meta: localize(meta), Panel: lazy(loadPanel) });
   }
 
   return utilities.sort((a, b) => a.meta.name.localeCompare(b.meta.name));

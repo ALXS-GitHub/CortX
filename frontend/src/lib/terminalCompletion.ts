@@ -17,6 +17,7 @@
  */
 import type { CommandSpec, CommandSuggestion, PathCompletion, SpecItem } from '@/types';
 import type { OutputCandidate } from '@/lib/terminalCompletionOutput';
+import { msg } from '../i18n/index.ts';
 
 /** Where a completion comes from; the menu shows it as a small tag. */
 export type CompletionKind =
@@ -476,14 +477,19 @@ function aliasBoost(entry: AliasEntry, runs: Map<string, number>): number {
 }
 
 /** Second column of an output candidate in the menu. */
-const OUTPUT_DETAIL: Record<OutputCandidate['reason'], string> = {
-  quoted: 'from the output above',
-  indented: 'from the output above',
-  sentence: 'from the output above',
-  prompt: 'from the output above',
-  correction: 'what the program suggested',
-  resume: 'session printed above',
-};
+/** Read when the list is built, so it follows the language. */
+function outputDetail(reason: OutputCandidate['reason']): string {
+  const t = msg().lib.input.completion;
+  const details: Record<OutputCandidate['reason'], string> = {
+    quoted: t.fromOutput,
+    indented: t.fromOutput,
+    sentence: t.fromOutput,
+    prompt: t.fromOutput,
+    correction: t.programSuggested,
+    resume: t.sessionAbove,
+  };
+  return details[reason];
+}
 
 /**
  * Rank every completion available for `line` given the data at hand.
@@ -503,7 +509,7 @@ export function completeLine(line: string, data: CompletionData, limit = 40): Co
     items.push({
       value: c.command,
       label: c.command,
-      detail: OUTPUT_DETAIL[c.reason],
+      detail: outputDetail(c.reason),
       kind: 'output',
       from: offset,
       score: SCORE.output + c.confidence,
@@ -559,7 +565,7 @@ export function completeLine(line: string, data: CompletionData, limit = 40): Co
           a.name,
           'alias',
           SCORE.alias + aliasBoost(a, runs),
-          a.description ?? (a.expansion ? shorten(a.expansion, EXPANSION_MAX) : 'shell function')
+          a.description ?? (a.expansion ? shorten(a.expansion, EXPANSION_MAX) : msg().lib.input.completion.shellFunction)
         );
       }
     }

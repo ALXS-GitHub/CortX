@@ -22,6 +22,7 @@ import { ResumePanel } from './ResumePanel';
 import { RemoteControlPanel } from './RemoteControlPanel';
 import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } from './SettingsPanels';
 import { AgentsPanel, McpPanel, PluginsPanel, SkillsPanel } from './CatalogPanels';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
   loadPaneUsage,
@@ -34,23 +35,24 @@ import type { GuiAgentState } from './streamJson';
 import { ContextRing } from './StatusBar';
 import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName } from './statusItems';
 
-const TITLES: Record<NativePanel, { title: string; icon: typeof Plug }> = {
-  mcp: { title: 'Connectors', icon: Plug },
-  model: { title: 'Model', icon: Sparkles },
-  effort: { title: 'Effort', icon: Zap },
-  context: { title: 'Context', icon: Gauge },
-  skills: { title: 'Skills', icon: Sparkles },
-  plugins: { title: 'Plugins', icon: Plug },
-  agents: { title: 'Sub-agents', icon: Bot },
-  usage: { title: 'Usage', icon: Wallet },
-  memory: { title: 'Memory (CLAUDE.md)', icon: Brain },
-  permissions: { title: 'Permissions', icon: ShieldCheck },
-  hooks: { title: 'Hooks', icon: Webhook },
-  config: { title: 'Settings', icon: Settings2 },
-  fast: { title: 'Fast mode', icon: Zap },
-  resume: { title: 'Resume a conversation', icon: History },
-  remote: { title: 'Remote Control', icon: Smartphone },
-  btw: { title: 'Side chat', icon: Bot },
+/** Each panel's icon; its title is `agentPanels.panels.titles`. */
+const ICONS: Record<NativePanel, typeof Plug> = {
+  mcp: Plug,
+  model: Sparkles,
+  effort: Zap,
+  context: Gauge,
+  skills: Sparkles,
+  plugins: Plug,
+  agents: Bot,
+  usage: Wallet,
+  memory: Brain,
+  permissions: ShieldCheck,
+  hooks: Webhook,
+  config: Settings2,
+  fast: Zap,
+  resume: History,
+  remote: Smartphone,
+  btw: Bot,
 };
 
 /**
@@ -76,8 +78,10 @@ export function NativePanelView({
   /** Put a command in the composer (a skill, an agent). */
   onInsert: (text: string) => void;
 }) {
+  const t = useT();
   const cwd = state.info.cwd ?? '';
-  const { title, icon: Icon } = TITLES[panel];
+  const title = t.agentPanels.panels.titles[panel];
+  const Icon = ICONS[panel];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -99,8 +103,8 @@ export function NativePanelView({
           type="button"
           onClick={onClose}
           className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-          aria-label="Close"
-          title="Close (Esc)"
+          aria-label={t.common.close}
+          title={t.agentPanels.panels.closeEsc}
         >
           <X className="size-3.5" />
         </button>
@@ -143,9 +147,10 @@ function Row({ children, active, onClick, disabled }: { children: ReactNode; act
 }
 
 function Loading() {
+  const t = useT();
   return (
     <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" /> Asking Claude Code…
+      <Loader2 className="size-4 animate-spin" /> {t.agentPanels.panels.asking}
     </div>
   );
 }
@@ -155,8 +160,9 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 function ModelPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAgentState; onDone: () => void }) {
+  const t = useT().agentPanels.panels.model;
   const current = currentModel(state);
-  if (state.models.length === 0) return <Empty>The models are known once Claude has started.</Empty>;
+  if (state.models.length === 0) return <Empty>{t.unknown}</Empty>;
   return (
     <>
       {state.models.map((m) => {
@@ -174,7 +180,7 @@ function ModelPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAge
             <span className="min-w-0 flex-1">
               <span className="block text-foreground">
                 {modelName(m, state.models)}
-                {isDefaultModel(m) && <span className="ml-1.5 text-[11px] text-faint">default</span>}
+                {isDefaultModel(m) && <span className="ml-1.5 text-[11px] text-faint">{t.default}</span>}
               </span>
               {m.description && <span className="block text-xs text-muted-foreground">{m.description}</span>}
             </span>
@@ -185,15 +191,8 @@ function ModelPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAge
   );
 }
 
-const EFFORT_HINT: Record<string, string> = {
-  low: 'Quick answers, little thinking',
-  medium: 'Balanced',
-  high: 'Thinks it through',
-  xhigh: 'Thinks a lot',
-  max: 'As much as it takes (this session only)',
-};
-
 function EffortPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAgentState; onDone: () => void }) {
+  const hints = useT().agentPanels.panels.effortHints;
   const model = currentModel(state);
   const levels = model && model.efforts.length > 0 ? model.efforts : DEFAULT_EFFORTS;
   return (
@@ -210,7 +209,7 @@ function EffortPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAg
           <span className="mt-0.5 w-4 shrink-0">{state.effort === level && <Check className="size-4 text-accent-text" />}</span>
           <span className="min-w-0 flex-1">
             <span className="block text-foreground capitalize">{level}</span>
-            <span className="block text-xs text-muted-foreground">{EFFORT_HINT[level] ?? ''}</span>
+            <span className="block text-xs text-muted-foreground">{hints[level] ?? ''}</span>
           </span>
         </Row>
       ))}
@@ -219,6 +218,7 @@ function EffortPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAg
 }
 
 function ContextPanel({ paneKey, state }: { paneKey: string; state: GuiAgentState }) {
+  const t = useT().agentPanels.panels.context;
   useEffect(() => void refreshPaneStatus(paneKey), [paneKey]);
   const ctx = state.context;
   if (!ctx) return <Loading />;
@@ -229,10 +229,11 @@ function ContextPanel({ paneKey, state }: { paneKey: string; state: GuiAgentStat
         <ContextRing percentage={ctx.percentage} size={44} stroke={5} />
         <div>
           <p className="text-sm text-foreground">
-            {formatTokens(ctx.total)} of {formatTokens(ctx.max)} tokens
+            {t.tokens(formatTokens(ctx.total), formatTokens(ctx.max))}
           </p>
           <p className="text-xs text-muted-foreground">
-            {ctx.percentage}% used{state.model ? ` · ${state.model}` : ''}
+            {t.used(ctx.percentage)}
+            {state.model ? ` · ${state.model}` : ''}
           </p>
         </div>
       </div>
@@ -257,6 +258,7 @@ function ContextPanel({ paneKey, state }: { paneKey: string; state: GuiAgentStat
 }
 
 function UsagePanel({ paneKey, state }: { paneKey: string; state: GuiAgentState }) {
+  const t = useT().agentPanels.panels.usage;
   const [data, setData] = useState<{ cost: string | null; usage: Record<string, unknown> | null } | null>(null);
   useEffect(() => void loadPaneUsage(paneKey).then(setData), [paneKey]);
   if (!data) return <Loading />;
@@ -265,7 +267,7 @@ function UsagePanel({ paneKey, state }: { paneKey: string; state: GuiAgentState 
     <div className="space-y-2 p-2">
       {plan && (
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <CircleDot className="size-3.5 text-accent-text" /> Plan: <span className="text-foreground">{plan}</span>
+          <CircleDot className="size-3.5 text-accent-text" /> {t.plan} <span className="text-foreground">{plan}</span>
         </p>
       )}
       {state.limits && (state.limits.sevenDay || state.limits.fiveHour) && (
@@ -278,9 +280,9 @@ function UsagePanel({ paneKey, state }: { paneKey: string; state: GuiAgentState 
           {data.cost}
         </pre>
       ) : (
-        <Empty>Nothing to show yet.</Empty>
+        <Empty>{t.nothing}</Empty>
       )}
-      <p className="text-[11px] text-faint">On a Claude plan, the cost is what the same usage would cost on the API: it is not billed.</p>
+      <p className="text-[11px] text-faint">{t.note}</p>
     </div>
   );
 }

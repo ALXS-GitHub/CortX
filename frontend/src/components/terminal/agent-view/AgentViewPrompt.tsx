@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { MessageResponse } from '@/components/ai-elements/message';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { PermissionRequest } from './streamJson';
 import { questionAnswers, setModeUpdate } from './streamJson';
 import { answerPermission, type PermissionDecision } from './agentGuiStore';
@@ -171,6 +172,8 @@ export function PermissionCard({ paneKey, request }: PermissionCardProps) {
  * name, its phases, a word on what it may cost — Once, Always, Deny.
  */
 function WorkflowCard({ paneKey, request }: PermissionCardProps) {
+  const t = useT();
+  const p = t.agent.prompt;
   const meta = workflowMeta(request.input);
   // "Always": Claude Code's own suggestion when it made one, else workflows
   // allowed for the rest of this session.
@@ -182,7 +185,7 @@ function WorkflowCard({ paneKey, request }: PermissionCardProps) {
           updatedPermissions: [{ type: 'addRules', rules: [{ toolName: 'Workflow' }], behavior: 'allow', destination: 'session' }],
         };
   return (
-    <CardFrame icon={Workflow} title={`Run the workflow “${meta.name}”?`}>
+    <CardFrame icon={Workflow} title={p.workflow.title(meta.name)}>
       {(meta.description ?? request.description) && (
         <p className="text-xs text-muted-foreground">{meta.description ?? request.description}</p>
       )}
@@ -199,19 +202,19 @@ function WorkflowCard({ paneKey, request }: PermissionCardProps) {
         </ol>
       )}
       <p className="flex items-start gap-1.5 rounded-md bg-st-progress/10 px-2.5 py-1.5 text-xs text-muted-foreground">
-        <TriangleAlert className="mt-px size-3.5 shrink-0 text-st-progress" />A workflow runs several agents at once: it can use a large
-        share of your usage.
+        <TriangleAlert className="mt-px size-3.5 shrink-0 text-st-progress" />
+        {p.workflow.warning}
       </p>
       <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
         <ActionButton
           variant="ghost"
           onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to run this workflow.' })}
         >
-          Deny
+          {p.deny}
         </ActionButton>
-        <ActionButton onClick={() => void answerPermission(paneKey, request, always)}>Always</ActionButton>
+        <ActionButton onClick={() => void answerPermission(paneKey, request, always)}>{p.workflow.always}</ActionButton>
         <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
-          Once
+          {p.workflow.once}
         </ActionButton>
       </div>
     </CardFrame>
@@ -219,6 +222,7 @@ function WorkflowCard({ paneKey, request }: PermissionCardProps) {
 }
 
 function ToolCard({ paneKey, request }: PermissionCardProps) {
+  const p = useT().agent.prompt;
   const preview = toolPreview({ name: request.toolName, input: request.input });
   const title = request.title ?? toolCardTitle({ name: request.toolName, input: request.input }, 'Claude');
   const canAlways = request.suggestions.length > 0 && !request.suppressAlways;
@@ -232,13 +236,13 @@ function ToolCard({ paneKey, request }: PermissionCardProps) {
           variant="ghost"
           onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user denied this tool call.' })}
         >
-          Deny
+          {p.deny}
         </ActionButton>
         {canAlways && (
-          <ActionButton onClick={() => void answerPermission(paneKey, request, { kind: 'allow', always: true })}>Always allow</ActionButton>
+          <ActionButton onClick={() => void answerPermission(paneKey, request, { kind: 'allow', always: true })}>{p.alwaysAllow}</ActionButton>
         )}
         <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
-          Allow once
+          {p.allowOnce}
         </ActionButton>
       </div>
     </CardFrame>
@@ -262,6 +266,7 @@ function questionsOf(input: unknown): AskQuestion[] {
 
 /** AskUserQuestion: the questions with their options, answered in place. */
 function QuestionCard({ paneKey, request }: PermissionCardProps) {
+  const p = useT().agent.prompt;
   const questions = questionsOf(request.input);
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const [other, setOther] = useState<Record<string, string>>({});
@@ -303,7 +308,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
   };
 
   return (
-    <CardFrame icon={MessageCircleQuestion} title={questions.length > 1 ? 'Claude has a few questions' : 'Claude has a question'}>
+    <CardFrame icon={MessageCircleQuestion} title={questions.length > 1 ? p.questions.several : p.questions.one}>
       {questions.map((q) => (
         <div key={q.question} className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -356,7 +361,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
                   submit();
                 }
               }}
-              placeholder="Something else…"
+              placeholder={p.questions.other}
               className="h-8 rounded-sm border border-border-control bg-background/40 px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent-text/60"
             />
           </div>
@@ -367,7 +372,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
           variant="ghost"
           onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to answer.' })}
         >
-          Skip
+          {p.questions.skip}
         </ActionButton>
         {(questions.length > 1 || questions.some((q) => q.multiSelect || other[q.question])) && (
           <button
@@ -376,7 +381,7 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
             onClick={() => submit()}
             className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-accent-hover disabled:opacity-50"
           >
-            Submit
+            {p.questions.submit}
             <CornerDownLeft className="size-3.5" />
           </button>
         )}
@@ -387,10 +392,11 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
 
 /** ExitPlanMode: the plan, to approve (and how edits go next) or to keep refining. */
 function PlanCard({ paneKey, request }: PermissionCardProps) {
+  const p = useT().agent.prompt;
   const [feedback, setFeedback] = useState('');
   const plan = (request.input as { plan?: unknown } | null)?.plan;
   return (
-    <CardFrame icon={ListChecks} title="Claude has a plan for you">
+    <CardFrame icon={ListChecks} title={p.plan.title}>
       {typeof plan === 'string' && plan.trim() && (
         <div className="agent-prose max-h-[24rem] overflow-auto rounded-md border border-border bg-background/40 px-4 py-3 text-sm leading-7">
           <MessageResponse>{plan}</MessageResponse>
@@ -399,7 +405,7 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
       <input
         value={feedback}
         onChange={(e) => setFeedback(e.target.value)}
-        placeholder="Tell Claude what to change, to keep planning…"
+        placeholder={p.plan.feedback}
         className="h-8 w-full rounded-sm border border-border-control bg-background/40 px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent-text/60"
       />
       <div className="flex flex-wrap items-center justify-end gap-2">
@@ -412,18 +418,18 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
             })
           }
         >
-          Keep planning
+          {p.plan.keepPlanning}
         </ActionButton>
         <ActionButton
           onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('default')] })}
         >
-          Approve, ask before edits
+          {p.plan.approveAsk}
         </ActionButton>
         <ActionButton
           variant="primary"
           onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('acceptEdits')] })}
         >
-          Approve, auto-accept edits
+          {p.plan.approveAccept}
         </ActionButton>
       </div>
     </CardFrame>

@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 type ViewMode = 'parsed' | 'raw';
 
@@ -35,17 +36,6 @@ interface EnvFileCardProps {
   services: Service[];
   exampleFile?: EnvFile;
 }
-
-const variantLabels: Record<string, string> = {
-  base: 'Base',
-  local: 'Local',
-  development: 'Dev',
-  production: 'Prod',
-  test: 'Test',
-  staging: 'Staging',
-  example: 'Example',
-  other: 'Other',
-};
 
 type BadgeVariant = 'default' | 'secondary' | 'success' | 'warning' | 'info' | 'destructive';
 
@@ -61,6 +51,8 @@ const variantBadge: Record<string, BadgeVariant> = {
 };
 
 export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFileCardProps) {
+  const t = useT();
+  const m = t.tools.env.card;
   const [isOpen, setIsOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [comparison, setComparison] = useState<EnvComparison | null>(null);
@@ -95,9 +87,9 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
         const newComparison = await compareEnvFiles(projectId, envFile.id, exampleFile.id);
         setComparison(newComparison);
       }
-      toast.success('File refreshed');
+      toast.success(m.refreshed);
     } catch (error) {
-      toast.error(`Failed to refresh: ${error}`);
+      toast.error(m.refreshFailed(String(error)));
     } finally {
       setIsRefreshing(false);
     }
@@ -106,9 +98,9 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
   const handleRemove = async () => {
     try {
       await removeEnvFile(projectId, envFile.id);
-      toast.success('File removed from tracking');
+      toast.success(m.removed);
     } catch (error) {
-      toast.error(`Failed to remove: ${error}`);
+      toast.error(m.removeFailed(String(error)));
     }
   };
 
@@ -121,7 +113,7 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
           const content = await getEnvFileContent(projectId, envFile.id);
           setRawContent(content);
         } catch (error) {
-          toast.error(`Failed to load file content: ${error}`);
+          toast.error(m.loadFailed(String(error)));
           return;
         } finally {
           setIsLoadingRaw(false);
@@ -143,9 +135,9 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
     }
     try {
       await navigator.clipboard.writeText(content);
-      toast.success('Content copied to clipboard');
+      toast.success(m.contentCopied);
     } catch (error) {
-      toast.error(`Failed to copy: ${error}`);
+      toast.error(m.copyFailed(String(error)));
     }
   };
 
@@ -154,8 +146,8 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
       const savePath = await save({
         defaultPath: envFile.filename,
         filters: [
-          { name: 'Environment Files', extensions: ['env'] },
-          { name: 'All Files', extensions: ['*'] },
+          { name: t.tools.env.addDialog.filesFilter, extensions: ['env'] },
+          { name: m.allFilesFilter, extensions: ['*'] },
         ],
       });
 
@@ -170,9 +162,9 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
       }
 
       await writeTextFile(savePath, content);
-      toast.success('File exported successfully');
+      toast.success(m.exported);
     } catch (error) {
-      toast.error(`Failed to export: ${error}`);
+      toast.error(m.exportFailed(String(error)));
     }
   };
 
@@ -201,15 +193,15 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <TruncatedText className="min-w-0 font-mono text-[13px] font-medium">{envFile.filename}</TruncatedText>
                 <Badge variant={variantBadge[envFile.variant] ?? 'secondary'} className="shrink-0">
-                  {variantLabels[envFile.variant]}
+                  {m.variants[envFile.variant]}
                 </Badge>
                 {envFile.isManuallyAdded && (
                   <Badge variant="outline" className="shrink-0">
-                    Manual
+                    {m.manual}
                   </Badge>
                 )}
                 <span className="shrink-0 text-xs text-faint">
-                  {varCount} var{varCount !== 1 ? 's' : ''}
+                  {m.vars(varCount)}
                 </span>
               </div>
               <div className="mt-0.5 flex min-w-0 items-center gap-2 font-mono text-[11px] text-faint">
@@ -217,7 +209,7 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                 {linkedService && (
                   <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
                     <Link className="size-3" />
-                    <span className="font-sans">Linked to {linkedService.name}</span>
+                    <span className="font-sans">{m.linkedTo(linkedService.name)}</span>
                   </span>
                 )}
               </div>
@@ -233,7 +225,7 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                   size="icon-sm"
                   onClick={handleToggleView}
                   disabled={isLoadingRaw}
-                  aria-label={viewMode === 'parsed' ? 'View raw content' : 'View parsed variables'}
+                  aria-label={viewMode === 'parsed' ? m.viewRaw : m.viewParsed}
                 >
                   {viewMode === 'parsed' ? (
                     <Code className="size-3.5" />
@@ -243,26 +235,26 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                 </Button>
               </TooltipTrigger>
               <TooltipContent>
-                {viewMode === 'parsed' ? 'View raw content' : 'View parsed variables'}
+                {viewMode === 'parsed' ? m.viewRaw : m.viewParsed}
               </TooltipContent>
             </Tooltip>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" onClick={handleCopyContent} aria-label="Copy content">
+                <Button variant="ghost" size="icon-sm" onClick={handleCopyContent} aria-label={m.copyContent}>
                   <Copy className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Copy content</TooltipContent>
+              <TooltipContent>{m.copyContent}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" onClick={handleExport} aria-label="Export file">
+                <Button variant="ghost" size="icon-sm" onClick={handleExport} aria-label={m.exportFile}>
                   <Download className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Export file</TooltipContent>
+              <TooltipContent>{m.exportFile}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -272,12 +264,12 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                   size="icon-sm"
                   onClick={handleRefreshWithClear}
                   disabled={isRefreshing}
-                  aria-label="Refresh file contents"
+                  aria-label={m.refreshContents}
                 >
                   <RefreshCw className={cn('size-3.5', isRefreshing && 'animate-spin')} />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Refresh file contents</TooltipContent>
+              <TooltipContent>{m.refreshContents}</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -287,12 +279,12 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                   size="icon-sm"
                   onClick={handleRemove}
                   className="text-destructive hover:text-destructive"
-                  aria-label="Remove from tracking"
+                  aria-label={m.removeFromTracking}
                 >
                   <Trash2 className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Remove from tracking</TooltipContent>
+              <TooltipContent>{m.removeFromTracking}</TooltipContent>
             </Tooltip>
           </div>
         </div>
@@ -323,7 +315,7 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                 </div>
               ) : (
                 <p className="py-4 text-center text-xs text-muted-foreground">
-                  No variables found in this file
+                  {m.noVariables}
                 </p>
               )
             ) : (
@@ -341,7 +333,7 @@ export function EnvFileCard({ envFile, projectId, services, exampleFile }: EnvFi
                   </ScrollArea>
                 ) : (
                   <p className="py-4 text-center text-xs text-muted-foreground">
-                    Failed to load content
+                    {m.loadContentFailed}
                   </p>
                 )}
               </div>

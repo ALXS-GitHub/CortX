@@ -14,80 +14,95 @@
  * Control key becomes `control`.
  */
 
+import { msg } from '../i18n/index.ts';
+
 export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
 
 export type KeybindingCategory = 'Tabs' | 'Panes' | 'Terminal' | 'Window';
 
-export const KEYBINDING_ACTIONS = [
+const ACTIONS = [
   // --- Tabs
-  { id: 'tab.new', label: 'New terminal', category: 'Tabs', defaults: ['ctrl+shift+t'] },
+  { id: 'tab.new', category: 'Tabs', defaults: ['ctrl+shift+t'] },
   // A new terminal that starts the agent command of the settings (`claude`
   // by default, or an alias such as `cc`).
-  { id: 'tab.newAgent', label: 'New agent', category: 'Tabs', defaults: ['ctrl+shift+a'] },
-  { id: 'tab.close', label: 'Close pane (last pane closes the tab)', category: 'Tabs', defaults: ['ctrl+shift+w'] },
-  { id: 'tab.next', label: 'Next tab', category: 'Tabs', defaults: ['ctrl+tab'] },
-  { id: 'tab.prev', label: 'Previous tab', category: 'Tabs', defaults: ['ctrl+shift+tab'] },
-  { id: 'tab.goto1', label: 'Go to tab 1', category: 'Tabs', defaults: ['ctrl+1'] },
-  { id: 'tab.goto2', label: 'Go to tab 2', category: 'Tabs', defaults: ['ctrl+2'] },
-  { id: 'tab.goto3', label: 'Go to tab 3', category: 'Tabs', defaults: ['ctrl+3'] },
-  { id: 'tab.goto4', label: 'Go to tab 4', category: 'Tabs', defaults: ['ctrl+4'] },
-  { id: 'tab.goto5', label: 'Go to tab 5', category: 'Tabs', defaults: ['ctrl+5'] },
-  { id: 'tab.goto6', label: 'Go to tab 6', category: 'Tabs', defaults: ['ctrl+6'] },
-  { id: 'tab.goto7', label: 'Go to tab 7', category: 'Tabs', defaults: ['ctrl+7'] },
-  { id: 'tab.goto8', label: 'Go to tab 8', category: 'Tabs', defaults: ['ctrl+8'] },
-  { id: 'tab.goto9', label: 'Go to last tab', category: 'Tabs', defaults: ['ctrl+9'] },
-  { id: 'tab.rename', label: 'Rename tab', category: 'Tabs', defaults: ['ctrl+shift+r'] },
-  { id: 'tab.duplicate', label: 'Duplicate tab', category: 'Tabs', defaults: [] },
-  { id: 'tab.reopen', label: 'Reopen closed tab', category: 'Tabs', defaults: ['ctrl+shift+o'] },
+  { id: 'tab.newAgent', category: 'Tabs', defaults: ['ctrl+shift+a'] },
+  { id: 'tab.close', category: 'Tabs', defaults: ['ctrl+shift+w'] },
+  { id: 'tab.next', category: 'Tabs', defaults: ['ctrl+tab'] },
+  { id: 'tab.prev', category: 'Tabs', defaults: ['ctrl+shift+tab'] },
+  { id: 'tab.goto1', category: 'Tabs', defaults: ['ctrl+1'] },
+  { id: 'tab.goto2', category: 'Tabs', defaults: ['ctrl+2'] },
+  { id: 'tab.goto3', category: 'Tabs', defaults: ['ctrl+3'] },
+  { id: 'tab.goto4', category: 'Tabs', defaults: ['ctrl+4'] },
+  { id: 'tab.goto5', category: 'Tabs', defaults: ['ctrl+5'] },
+  { id: 'tab.goto6', category: 'Tabs', defaults: ['ctrl+6'] },
+  { id: 'tab.goto7', category: 'Tabs', defaults: ['ctrl+7'] },
+  { id: 'tab.goto8', category: 'Tabs', defaults: ['ctrl+8'] },
+  { id: 'tab.goto9', category: 'Tabs', defaults: ['ctrl+9'] },
+  { id: 'tab.rename', category: 'Tabs', defaults: ['ctrl+shift+r'] },
+  { id: 'tab.duplicate', category: 'Tabs', defaults: [] },
+  { id: 'tab.reopen', category: 'Tabs', defaults: ['ctrl+shift+o'] },
   // --- Panes
-  { id: 'pane.splitRight', label: 'Split right', category: 'Panes', defaults: ['ctrl+shift+d'] },
-  { id: 'pane.splitDown', label: 'Split down', category: 'Panes', defaults: ['ctrl+shift+e'] },
+  { id: 'pane.splitRight', category: 'Panes', defaults: ['ctrl+shift+d'] },
+  { id: 'pane.splitDown', category: 'Panes', defaults: ['ctrl+shift+e'] },
   // Ctrl+Alt+arrow only: a bare Alt+arrow is Option/Alt + arrow for the
   // program under the PTY (word by word in Claude Code, zsh and PSReadLine),
   // and a split pane in that direction used to swallow it.
-  { id: 'pane.focusLeft', label: 'Focus pane left', category: 'Panes', defaults: ['ctrl+alt+left'] },
-  { id: 'pane.focusRight', label: 'Focus pane right', category: 'Panes', defaults: ['ctrl+alt+right'] },
-  { id: 'pane.focusUp', label: 'Focus pane above', category: 'Panes', defaults: ['ctrl+alt+up'] },
-  { id: 'pane.focusDown', label: 'Focus pane below', category: 'Panes', defaults: ['ctrl+alt+down'] },
-  { id: 'pane.resizeLeft', label: 'Resize pane left', category: 'Panes', defaults: ['ctrl+alt+shift+left'] },
-  { id: 'pane.resizeRight', label: 'Resize pane right', category: 'Panes', defaults: ['ctrl+alt+shift+right'] },
-  { id: 'pane.resizeUp', label: 'Resize pane up', category: 'Panes', defaults: ['ctrl+alt+shift+up'] },
-  { id: 'pane.resizeDown', label: 'Resize pane down', category: 'Panes', defaults: ['ctrl+alt+shift+down'] },
-  { id: 'pane.maximize', label: 'Maximize / restore pane', category: 'Panes', defaults: ['ctrl+shift+enter'] },
+  { id: 'pane.focusLeft', category: 'Panes', defaults: ['ctrl+alt+left'] },
+  { id: 'pane.focusRight', category: 'Panes', defaults: ['ctrl+alt+right'] },
+  { id: 'pane.focusUp', category: 'Panes', defaults: ['ctrl+alt+up'] },
+  { id: 'pane.focusDown', category: 'Panes', defaults: ['ctrl+alt+down'] },
+  { id: 'pane.resizeLeft', category: 'Panes', defaults: ['ctrl+alt+shift+left'] },
+  { id: 'pane.resizeRight', category: 'Panes', defaults: ['ctrl+alt+shift+right'] },
+  { id: 'pane.resizeUp', category: 'Panes', defaults: ['ctrl+alt+shift+up'] },
+  { id: 'pane.resizeDown', category: 'Panes', defaults: ['ctrl+alt+shift+down'] },
+  { id: 'pane.maximize', category: 'Panes', defaults: ['ctrl+shift+enter'] },
   // --- Terminal
-  { id: 'block.previous', label: 'Previous block', category: 'Terminal', defaults: ['ctrl+up'] },
-  { id: 'block.next', label: 'Next block', category: 'Terminal', defaults: ['ctrl+down'] },
+  { id: 'block.previous', category: 'Terminal', defaults: ['ctrl+up'] },
+  { id: 'block.next', category: 'Terminal', defaults: ['ctrl+down'] },
   // As in Warp. Only taken while an agent runs in the pane (and the agent
   // prompt is on): anywhere else Ctrl+G still reaches the program.
-  { id: 'agent.prompt', label: 'Agent prompt (write to the running agent)', category: 'Terminal', defaults: ['ctrl+g'] },
+  { id: 'agent.prompt', category: 'Terminal', defaults: ['ctrl+g'] },
   // Ticket CORT-62. Only taken while an agent runs in the pane (or the pane
   // shows its agent view): anywhere else the key reaches the program.
-  { id: 'agent.view', label: 'Agent view (Claude in GUI mode in this pane — a new session if none runs — / back to the terminal)', category: 'Terminal', defaults: ['ctrl+shift+m'] },
-  { id: 'terminal.find', label: 'Find in terminal', category: 'Terminal', defaults: ['ctrl+shift+f'] },
-  { id: 'terminal.clear', label: 'Clear terminal', category: 'Terminal', defaults: ['ctrl+shift+l'] },
-  { id: 'terminal.zoomIn', label: 'Zoom in', category: 'Terminal', defaults: ['ctrl+='] },
-  { id: 'terminal.zoomOut', label: 'Zoom out', category: 'Terminal', defaults: ['ctrl+-'] },
-  { id: 'terminal.zoomReset', label: 'Reset zoom', category: 'Terminal', defaults: ['ctrl+0'] },
-  { id: 'terminal.copyCwd', label: 'Copy working directory', category: 'Terminal', defaults: [] },
-  { id: 'terminal.openCwd', label: 'Open working directory in Explorer', category: 'Terminal', defaults: [] },
+  { id: 'agent.view', category: 'Terminal', defaults: ['ctrl+shift+m'] },
+  { id: 'terminal.find', category: 'Terminal', defaults: ['ctrl+shift+f'] },
+  { id: 'terminal.clear', category: 'Terminal', defaults: ['ctrl+shift+l'] },
+  { id: 'terminal.zoomIn', category: 'Terminal', defaults: ['ctrl+='] },
+  { id: 'terminal.zoomOut', category: 'Terminal', defaults: ['ctrl+-'] },
+  { id: 'terminal.zoomReset', category: 'Terminal', defaults: ['ctrl+0'] },
+  { id: 'terminal.copyCwd', category: 'Terminal', defaults: [] },
+  { id: 'terminal.openCwd', category: 'Terminal', defaults: [] },
   // --- Window
-  { id: 'window.palette', label: 'Command palette', category: 'Window', defaults: ['ctrl+k', 'ctrl+shift+p'] },
+  { id: 'window.palette', category: 'Window', defaults: ['ctrl+k', 'ctrl+shift+p'] },
   // Ctrl+Shift+H, not Ctrl+R: a bare Ctrl+R is the shell's own reverse search
   // (and is what the input editor will bind when its history palette lands —
   // this same view, opened to pick a command). Shift keeps it out of the PTY.
-  { id: 'window.history', label: 'Command history', category: 'Window', defaults: ['ctrl+shift+h'] },
-  { id: 'window.rail', label: 'Toggle the sessions rail', category: 'Window', defaults: ['ctrl+b'] },
+  { id: 'window.history', category: 'Window', defaults: ['ctrl+shift+h'] },
+  { id: 'window.rail', category: 'Window', defaults: ['ctrl+b'] },
   // Ticket #55. Also the way back from an opened tile to the grid: Esc
   // belongs to the program in the pane (it interrupts Claude Code).
-  { id: 'window.grid', label: 'Agent mode (grid of every terminal)', category: 'Window', defaults: ['ctrl+shift+g'] },
-  { id: 'agents.next', label: 'Next agent that needs you', category: 'Window', defaults: ['ctrl+shift+j'] },
-  { id: 'window.scopeGlobal', label: 'Scope: global', category: 'Window', defaults: [] },
-] as const satisfies readonly { id: string; label: string; category: KeybindingCategory; defaults: readonly string[] }[];
+  { id: 'window.grid', category: 'Window', defaults: ['ctrl+shift+g'] },
+  { id: 'agents.next', category: 'Window', defaults: ['ctrl+shift+j'] },
+  { id: 'window.scopeGlobal', category: 'Window', defaults: [] },
+] as const satisfies readonly { id: string; category: KeybindingCategory; defaults: readonly string[] }[];
 
-export type KeybindingActionId = (typeof KEYBINDING_ACTIONS)[number]['id'];
-export type KeybindingAction = (typeof KEYBINDING_ACTIONS)[number];
+export type KeybindingActionId = (typeof ACTIONS)[number]['id'];
+/** An action; its `label` is read when shown, so it follows the language. */
+export type KeybindingAction = (typeof ACTIONS)[number] & { readonly label: string };
+
+export const KEYBINDING_ACTIONS: readonly KeybindingAction[] = ACTIONS.map((action) =>
+  Object.defineProperty({ ...action }, 'label', {
+    get: () => msg().lib.keybindings.actions[action.id],
+    enumerable: true,
+  }) as KeybindingAction
+);
 
 export const KEYBINDING_CATEGORIES: readonly KeybindingCategory[] = ['Tabs', 'Panes', 'Terminal', 'Window'];
+
+/** What a category is called on screen (the category itself is an id). */
+export function keybindingCategoryLabel(category: KeybindingCategory): string {
+  return msg().lib.keybindings.categories[category];
+}
 
 /** User overrides: action id → combo(s) (`"Ctrl+Shift+D"`, `"Ctrl+K, Ctrl+P"`, `""` = none). */
 export type KeybindingOverrides = Record<string, string>;

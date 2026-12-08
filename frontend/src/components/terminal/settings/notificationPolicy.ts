@@ -63,22 +63,10 @@ export const DEFAULT_MUTED_COMMANDS: readonly string[] = [
  */
 const CANCELLED_EXIT_CODES = new Set([130, 143, -1073741510, 3221225786]);
 
-export const NOTIFY_WHEN_OPTIONS: { value: TerminalNotifyWhen; label: string; hint: string }[] = [
-  { value: 'never', label: 'Never', hint: 'No notification when a command ends. The tab badges still show what happened.' },
-  { value: 'failed', label: 'A command fails', hint: 'Only a non-zero exit code — usually the only case worth interrupting you.' },
-  {
-    value: 'failed-or-long',
-    label: 'A command fails, or takes long',
-    hint: 'Failures, plus any command that succeeded after the threshold below.',
-  },
-  { value: 'all', label: 'Any command ends', hint: 'Every command, however short. Noisy.' },
-];
+/** In the order the picker shows them; their labels and hints are in the messages (`settings.terminal.notifications`). */
+export const NOTIFY_WHEN_VALUES: TerminalNotifyWhen[] = ['never', 'failed', 'failed-or-long', 'all'];
 
-export const NOTIFY_STYLE_OPTIONS: { value: TerminalNotifyStyle; label: string; hint: string }[] = [
-  { value: 'toast', label: 'Toast', hint: 'A toast inside CortX only — nothing when CortX is in the background.' },
-  { value: 'system', label: 'System', hint: 'A desktop notification only, whether CortX is in front or not.' },
-  { value: 'both', label: 'Both', hint: 'A toast, plus a desktop notification when the window is in the background.' },
-];
+export const NOTIFY_STYLE_VALUES: TerminalNotifyStyle[] = ['toast', 'system', 'both'];
 
 // ---------------------------------------------------------------------------
 // Resolving the settings
@@ -226,18 +214,18 @@ export interface AgentEventFacts {
 export const DEFAULT_AGENT_NOTIFY_POSITION: ToastPosition = 'top-right';
 
 /** In reading order, for the picker (a 2×3 grid: the top row, then the bottom one). */
-export const TOAST_POSITION_OPTIONS: { value: ToastPosition; label: string }[] = [
-  { value: 'top-left', label: 'Top left' },
-  { value: 'top-center', label: 'Top centre' },
-  { value: 'top-right', label: 'Top right' },
-  { value: 'bottom-left', label: 'Bottom left' },
-  { value: 'bottom-center', label: 'Bottom centre' },
-  { value: 'bottom-right', label: 'Bottom right' },
+export const TOAST_POSITIONS: ToastPosition[] = [
+  'top-left',
+  'top-center',
+  'top-right',
+  'bottom-left',
+  'bottom-center',
+  'bottom-right',
 ];
 
 export function resolveAgentNotifyPosition(cfg?: Partial<TerminalConfig> | null): ToastPosition {
   const raw = cfg?.agentNotifyPosition;
-  return TOAST_POSITION_OPTIONS.some((o) => o.value === raw) ? (raw as ToastPosition) : DEFAULT_AGENT_NOTIFY_POSITION;
+  return TOAST_POSITIONS.some((p) => p === raw) ? (raw as ToastPosition) : DEFAULT_AGENT_NOTIFY_POSITION;
 }
 
 /**

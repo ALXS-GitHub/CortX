@@ -14,6 +14,7 @@ import {
 import { open } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 import { FolderOpen } from 'lucide-react';
+import { useT } from '@/i18n';
 
 interface AddEnvFileDialogProps {
   projectId: string;
@@ -28,6 +29,8 @@ export function AddEnvFileDialog({
   open: isOpen,
   onOpenChange,
 }: AddEnvFileDialogProps) {
+  const t = useT();
+  const m = t.tools.env.addDialog;
   const [path, setPath] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,7 +44,7 @@ export function AddEnvFileDialog({
         defaultPath: projectPath,
         filters: [
           {
-            name: 'Environment Files',
+            name: m.filesFilter,
             extensions: ['env', '*'],
           },
         ],
@@ -59,18 +62,18 @@ export function AddEnvFileDialog({
     e.preventDefault();
 
     if (!path.trim()) {
-      toast.error('Please select a file');
+      toast.error(m.selectFile);
       return;
     }
 
     setIsSubmitting(true);
     try {
       await addEnvFile(projectId, { path: path.trim() });
-      toast.success('Environment file added');
+      toast.success(m.added);
       setPath('');
       onOpenChange(false);
     } catch (error) {
-      toast.error(`Failed to add file: ${error}`);
+      toast.error(m.addFailed(String(error)));
     } finally {
       setIsSubmitting(false);
     }
@@ -85,17 +88,16 @@ export function AddEnvFileDialog({
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add environment file</DialogTitle>
+          <DialogTitle>{m.title}</DialogTitle>
           <DialogDescription>
-            Manually add an .env file to track. The file will be parsed and its
-            variables displayed.
+            {m.description}
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="contents">
           <div className="space-y-4">
             <div className="grid gap-2">
-              <Label htmlFor="path" className="text-xs font-medium text-muted-foreground">File path</Label>
+              <Label htmlFor="path" className="text-xs font-medium text-muted-foreground">{m.filePath}</Label>
               <div className="flex gap-2">
                 <Input
                   id="path"
@@ -110,11 +112,11 @@ export function AddEnvFileDialog({
                   onClick={handleBrowse}
                 >
                   <FolderOpen />
-                  Browse
+                  {t.common.browse}
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground">
-                Select an .env file from anywhere on your system
+                {m.hint}
               </p>
             </div>
           </div>
@@ -126,10 +128,10 @@ export function AddEnvFileDialog({
               onClick={handleClose}
               disabled={isSubmitting}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting || !path.trim()}>
-              {isSubmitting ? 'Adding...' : 'Add file'}
+              {isSubmitting ? m.adding : t.tools.env.addFile}
             </Button>
           </DialogFooter>
         </form>

@@ -34,6 +34,7 @@ import { useAppStore } from '@/stores/appStore';
 import { toast } from 'sonner';
 import { SaveStatus } from './ParameterEditor';
 import type { ParameterPreset, GlobalScript, UpdateGlobalScriptInput } from '@/types';
+import { useT } from '@/i18n';
 
 interface PresetEditorProps {
   script: GlobalScript;
@@ -42,6 +43,8 @@ interface PresetEditorProps {
 const AUTOSAVE_DELAY = 800;
 
 export function PresetEditor({ script }: PresetEditorProps) {
+  const t = useT();
+  const tp = t.main.globalScripts.presets;
   const { updateGlobalScript } = useAppStore();
 
   const [presets, setPresets] = useState<ParameterPreset[]>([...script.parameterPresets]);
@@ -154,7 +157,7 @@ export function PresetEditor({ script }: PresetEditorProps) {
 
   const handleSavePreset = () => {
     if (!presetName.trim()) {
-      toast.error('Preset name is required');
+      toast.error(tp.nameRequired);
       return;
     }
 
@@ -184,8 +187,8 @@ export function PresetEditor({ script }: PresetEditorProps) {
         <EmptyState
           compact
           icon={Settings2}
-          title="No parameters configured"
-          description="Add parameters first in the Parameters tab to create presets."
+          title={t.main.globalScripts.params.empty.title}
+          description={tp.needParams}
         />
       </div>
     );
@@ -211,16 +214,16 @@ export function PresetEditor({ script }: PresetEditorProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold">Presets</h2>
+          <h2 className="font-display text-base font-semibold">{tp.title}</h2>
           <p className="text-xs text-muted-foreground">
-            Save sets of parameter values for quick reuse when running this script.
+            {tp.hint}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <SaveStatus status={saveStatus} />
           <Button size="sm" variant={presets.length === 0 ? 'default' : 'outline'} onClick={handleAddPreset}>
             <Plus />
-            Add preset
+            {tp.add}
           </Button>
         </div>
       </div>
@@ -230,12 +233,12 @@ export function PresetEditor({ script }: PresetEditorProps) {
           <EmptyState
             compact
             icon={Layers}
-            title="No presets yet"
-            description="Create one to save a set of parameter values."
+            title={tp.empty.title}
+            description={tp.empty.description}
             action={
               <Button onClick={handleAddPreset}>
                 <Plus />
-                Add preset
+                {tp.add}
               </Button>
             }
           />
@@ -252,7 +255,7 @@ export function PresetEditor({ script }: PresetEditorProps) {
               >
                 <Layers className={cn('size-4 shrink-0', isDefault ? 'text-primary' : 'text-faint')} />
                 <span className="shrink-0 text-sm font-medium">{preset.name}</span>
-                {isDefault && <Badge>Default</Badge>}
+                {isDefault && <Badge>{t.common.default}</Badge>}
                 <span className="hidden min-w-0 flex-1 truncate font-mono text-[11px] text-faint md:block" title={summary}>
                   {summary}
                 </span>
@@ -260,27 +263,27 @@ export function PresetEditor({ script }: PresetEditorProps) {
                 <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 has-[[aria-expanded=true]]:opacity-100">
                   <Button variant="ghost" size="sm" onClick={() => handleEditPreset(preset)}>
                     <Pencil className="size-3.5" />
-                    Edit
+                    {t.common.edit}
                   </Button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon-sm" aria-label="Preset actions">
+                      <Button variant="ghost" size="icon-sm" aria-label={tp.actions}>
                         <MoreVertical className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={() => editDefaultPresetId(isDefault ? '' : preset.id)}>
                         {isDefault ? <StarOff /> : <Star />}
-                        {isDefault ? 'Unset default' : 'Set as default'}
+                        {isDefault ? tp.unsetDefault : tp.setDefault}
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => handleEditPreset(preset)}>
                         <Pencil />
-                        Edit preset
+                        {tp.editPreset}
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem variant="destructive" onClick={() => handleDeletePreset(preset.id)}>
                         <Trash2 />
-                        Delete preset
+                        {tp.deletePreset}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -295,21 +298,21 @@ export function PresetEditor({ script }: PresetEditorProps) {
       <Dialog open={showPresetForm} onOpenChange={setShowPresetForm}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingPreset ? 'Edit preset' : 'New preset'}</DialogTitle>
+            <DialogTitle>{editingPreset ? tp.editPreset : tp.newPreset}</DialogTitle>
             <DialogDescription>
-              Set the parameter values for this preset.
+              {tp.formDescription}
             </DialogDescription>
           </DialogHeader>
           <div className="-mx-6 min-h-0 flex-1 space-y-3 overflow-y-auto px-6">
             <div className="space-y-1.5">
-              <Label className="text-xs font-medium text-muted-foreground">Preset name</Label>
+              <Label className="text-xs font-medium text-muted-foreground">{tp.name}</Label>
               <Input
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
-                placeholder="e.g., Production, Debug"
+                placeholder={tp.namePlaceholder}
               />
             </div>
-            <span className="eyebrow block pt-1">Parameters</span>
+            <span className="eyebrow block pt-1">{t.main.globalScripts.params.title}</span>
             {params.map((param) => {
               const isEnabled = presetEnabled[param.name] ?? false;
               const isOptional = !param.required;
@@ -357,7 +360,7 @@ export function PresetEditor({ script }: PresetEditorProps) {
                           onValueChange={(v) => setPresetValues((prev) => ({ ...prev, [param.name]: v }))}
                         >
                           <SelectTrigger size="sm" className="w-full text-xs">
-                            <SelectValue placeholder="Select…" />
+                            <SelectValue placeholder={tp.select} />
                           </SelectTrigger>
                           <SelectContent>
                             {param.enumValues.map((v) => (
@@ -385,10 +388,10 @@ export function PresetEditor({ script }: PresetEditorProps) {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setShowPresetForm(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button onClick={handleSavePreset}>
-              {editingPreset ? 'Update' : 'Create'}
+              {editingPreset ? tp.update : t.common.create}
             </Button>
           </DialogFooter>
         </DialogContent>

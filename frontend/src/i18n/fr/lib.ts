@@ -126,25 +126,25 @@ export const lib: typeof en = {
       'window.rail': 'Afficher / masquer le rail des sessions',
       'window.grid': 'Mode agent (grille de tous les terminaux)',
       'agents.next': 'Agent suivant qui a besoin de vous',
-      'window.scopeGlobal': 'Portée : globale',
+      'window.scopeGlobal': 'Portée\u00a0: globale',
     },
   },
   closeReach: {
     inWindow: (count: number, name: string) => `${count} dans ${name}`,
     and: ' et ',
     inOtherWindows: (total: number, windows: number) => `${total} dans ${windows} autres fenêtres Terminal`,
-    question: (subject: string, reach: string | null) => (reach ? `${subject}, dont ${reach} ?` : `${subject} ?`),
+    question: (subject: string, reach: string | null) => (reach ? `${subject}, dont ${reach}\u00a0?` : `${subject}\u00a0?`),
   },
   materials: {
     theme: { label: 'Par défaut', hint: 'L’apparence propre de CortX, aux couleurs du thème — rien de personnalisé.' },
-    clear: { label: 'Transparent', hint: 'Aucun fond : ce qui est derrière apparaît tel quel.' },
-    tint: { label: 'Teinté', hint: 'La couleur avec une opacité ; ce qui est derrière reste net.' },
-    blur: { label: 'Flouté', hint: 'La couleur avec une opacité ; ce qui est derrière est flouté.' },
+    clear: { label: 'Transparent', hint: 'Aucun fond\u00a0: ce qui est derrière apparaît tel quel.' },
+    tint: { label: 'Teinté', hint: 'La couleur avec une opacité\u00a0; ce qui est derrière reste net.' },
+    blur: { label: 'Flouté', hint: 'La couleur avec une opacité\u00a0; ce qui est derrière est flouté.' },
     frosted: {
       label: 'Givré',
-      hint: 'Un flou laiteux : ce qui est derrière est flouté et éclairci, avec un liseré clair en haut.',
+      hint: 'Un flou laiteux\u00a0: ce qui est derrière est flouté et éclairci, avec un liseré clair en haut.',
     },
-    solid: { label: 'Uni', hint: 'La couleur, opaque : rien ne transparaît.' },
+    solid: { label: 'Uni', hint: 'La couleur, opaque\u00a0: rien ne transparaît.' },
   },
   themeGen: {
     variants: {
@@ -155,7 +155,7 @@ export const lib: typeof en = {
       contrast: { label: 'Contraste élevé', hint: 'Tons écartés pour la lisibilité' },
     },
     notAColour: 'Couleur invalide.',
-    lowContrast: (ratio: string, what: string, floor: number) => `${ratio}:1 sur le fond ; ${what} demande ${floor}:1.`,
+    lowContrast: (ratio: string, what: string, floor: number) => `${ratio}:1 sur le fond\u00a0; ${what} demande ${floor}:1.`,
     what: {
       bodyText: 'le texte courant',
       accent: 'l’accent (CortX l’affiche aussi en texte)',
@@ -163,18 +163,18 @@ export const lib: typeof en = {
       terminalColour: 'une couleur du terminal',
     },
     wrongDetails: (dark: boolean, details: string) =>
-      `Le fond est ${dark ? 'sombre' : 'clair'} mais le thème indique « ${details} ». Les surfaces seront décalées dans le mauvais sens.`,
+      `Le fond est ${dark ? 'sombre' : 'clair'} mais le thème indique «\u00a0${details}\u00a0». Les surfaces seront décalées dans le mauvais sens.`,
   },
   voice: {
     errors: {
       notAllowed: 'Le micro ou la reconnaissance vocale a été refusé (réglages du système).',
       serviceNotAllowed: 'La reconnaissance vocale n’est pas autorisée ici.',
-      network: 'Le service vocal est injoignable (sous Windows, le mode web échoue souvent : essayez le mode intégré).',
+      network: 'Le service vocal est injoignable (sous Windows, le mode web échoue souvent\u00a0: essayez le mode intégré).',
       audioCapture: 'Aucun micro trouvé.',
       languageNotSupported: 'Cette langue n’est pas prise en charge par la dictée web.',
       failed: (code: string) => `La dictée a échoué (${code}).`,
       noWebRecognition: 'Cette fenêtre n’a pas de reconnaissance vocale web (Linux, ou un système plus ancien).',
-      noNative: 'Pas de dictée intégrée sur ce système : essayez le mode web.',
+      noNative: 'Pas de dictée intégrée sur ce système\u00a0: essayez le mode web.',
       off: 'La dictée est désactivée (Réglages > Agents > Voix).',
     },
     spoken: {
@@ -199,7 +199,7 @@ export const lib: typeof en = {
     ariaLabel: 'Saisie du terminal',
     firstLineKept: 'Seule la première ligne a été conservée',
     firstLinePasted: 'Seule la première ligne a été collée',
-    multiLineLater: 'La saisie multiligne arrivera avec U2 ; rien n’est jamais lancé par accident.',
+    multiLineLater: 'La saisie multiligne arrivera avec U2\u00a0; rien n’est jamais lancé par accident.',
     completion: {
       fromOutput: 'depuis la sortie ci-dessus',
       programSuggested: 'ce que le programme a suggéré',
@@ -210,9 +210,9 @@ export const lib: typeof en = {
   clipboard: {
     blocked: 'Accès au presse-papiers bloqué',
     description: (command: string | null, read: boolean) =>
-      `${command ? `« ${command} »` : 'Un programme'} a tenté de ${read ? 'lire' : 'modifier'} le presse-papiers via une séquence d’échappement OSC 52. ` +
+      `${command ? `«\u00a0${command}\u00a0»` : 'Un programme'} a tenté de ${read ? 'lire' : 'modifier'} le presse-papiers via une séquence d’échappement OSC 52. ` +
       'Réglages du terminal → Terminal intégré → Accès des programmes au presse-papiers (OSC 52). ' +
-      '« Écriture seule » est le niveau qui convient à tmux et neovim.',
+      '«\u00a0Écriture seule\u00a0» est le niveau qui convient à tmux et neovim.',
   },
   time: {
     justNow: 'à l’instant',
@@ -224,14 +224,15 @@ export const lib: typeof en = {
     loadFailed: 'Impossible de charger les thèmes du terminal',
     saveFailed: 'Impossible d’enregistrer le thème',
     deleteFailed: 'Impossible de supprimer le thème',
-    imported: (name: string) => `« ${name} » importé`,
+    imported: (name: string) => `«\u00a0${name}\u00a0» importé`,
     importedCount: (n: number) => (n <= 1 ? `${n} thème importé` : `${n} thèmes importés`),
     importFailed: 'Échec de l’import',
+    skipped: (n: number) => (n <= 1 ? `${n} fichier ignoré (pas un thème)` : `${n} fichiers ignorés (pas des thèmes)`),
     noWarpTheme: 'Aucun thème Warp trouvé dans ce dossier',
   },
   update: {
-    checkFailed: (reason: string) => `Impossible de vérifier les mises à jour : ${reason}`,
-    installFailed: (reason: string) => `La mise à jour a échoué : ${reason}`,
+    checkFailed: (reason: string) => `Impossible de vérifier les mises à jour\u00a0: ${reason}`,
+    installFailed: (reason: string) => `La mise à jour a échoué\u00a0: ${reason}`,
   },
   notifications: {
     asksYou: 'Vous pose une question',
@@ -240,7 +241,7 @@ export const lib: typeof en = {
     open: 'Ouvrir',
     command: 'Commande',
     commandFinished: (command: string, failed: boolean, exitCode: string, duration: string) =>
-      `${command} : ${failed ? `échec (code ${exitCode})` : 'terminé'} en ${duration}`,
+      `${command}\u00a0: ${failed ? `échec (code ${exitCode})` : 'terminé'} en ${duration}`,
   },
   items: {
     unknownScript: 'Script inconnu',

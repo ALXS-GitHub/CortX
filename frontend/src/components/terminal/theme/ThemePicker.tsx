@@ -22,6 +22,7 @@ import {
   themeSlotForMode,
 } from '@/lib/terminalTheme';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { TerminalConfig, TerminalThemeSummary } from '@/types';
 
 /** Colour strip of one theme: canvas + accent dot, then the 8 ANSI colours. */
@@ -88,6 +89,8 @@ interface ThemePickerProps {
 const PREVIEW_DWELL_MS = 180;
 
 export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerProps) {
+  const t = useT();
+  const tp = t.terminal.theme.picker;
   const open_ = useTerminalThemeStore((s) => s.pickerOpen);
   const themes = useTerminalThemeStore((s) => s.themes);
   const loading = useTerminalThemeStore((s) => s.loading);
@@ -183,9 +186,9 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
       const picked = await open({
         multiple: false,
         directory: false,
-        title: 'Import a Warp theme',
+        title: tp.importFileTitle,
         defaultPath: await guessWarpThemesDir(),
-        filters: [{ name: 'Warp theme', extensions: ['yaml', 'yml'] }],
+        filters: [{ name: tp.warpTheme, extensions: ['yaml', 'yml'] }],
       });
       if (typeof picked !== 'string') return;
       const theme = await importFile(picked);
@@ -201,7 +204,7 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
       const picked = await open({
         multiple: false,
         directory: true,
-        title: 'Import every Warp theme in a folder',
+        title: tp.importFolderTitle,
         defaultPath: await guessWarpThemesDir(),
       });
       if (typeof picked !== 'string') return;
@@ -219,7 +222,7 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
     try {
       await openTerminalThemesDir();
     } catch (err) {
-      toast.error('Could not open the themes folder', { description: String(err) });
+      toast.error(tp.openFolderFailed, { description: String(err) });
     }
   };
 
@@ -247,18 +250,18 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
       <div key={title} className="grid gap-2">
         <div className="eyebrow">{title}</div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((t) => (
+          {list.map((theme) => (
             <ThemeCard
-              key={t.key}
-              theme={t}
-              selected={t.key === chosenKey}
-              usedElsewhere={t.key === otherKey}
-              onPick={() => void choose(t.key, target, onChoose)}
-              onHover={() => onHover(t.key)}
+              key={theme.key}
+              theme={theme}
+              selected={theme.key === chosenKey}
+              usedElsewhere={theme.key === otherKey}
+              onPick={() => void choose(theme.key, target, onChoose)}
+              onHover={() => onHover(theme.key)}
               onLeave={onLeave}
               // A bundled theme opens as a copy: its file is compiled in and
               // saving over it would be undone by the next materialisation.
-              onEdit={(mode) => openStudio(mode === 'duplicate' ? `copy:${t.key}` : t.key)}
+              onEdit={(mode) => openStudio(mode === 'duplicate' ? `copy:${theme.key}` : theme.key)}
             />
           ))}
         </div>
@@ -273,15 +276,15 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
             <div>
               <DialogTitle className="flex items-center gap-2">
                 <Palette className="size-4 text-faint" />
-                Terminal theme
+                {tp.title}
               </DialogTitle>
               <DialogDescription className="mt-1">
-                Warp&apos;s YAML format. Pick the theme for each mode — the pictures below are the real thing.
+                {tp.description}
               </DialogDescription>
             </div>
             <label className="flex items-center gap-2 text-xs text-muted-foreground" htmlFor="picker-follows">
               <Switch id="picker-follows" checked={follows} onCheckedChange={setFollows} />
-              Follow the app&apos;s mode
+              {tp.followApp}
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -290,30 +293,30 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
               value={target}
               onChange={switchTarget}
               options={[
-                { value: 'themeDark', label: 'Dark mode', icon: Moon },
-                { value: 'themeLight', label: 'Light mode', icon: Sun },
+                { value: 'themeDark', label: tp.darkMode, icon: Moon },
+                { value: 'themeLight', label: tp.lightMode, icon: Sun },
               ]}
             />
             <div className="relative min-w-[180px] flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" />
               <Input
                 autoFocus
-                placeholder="Search themes…"
+                placeholder={tp.searchPlaceholder}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="h-8 pl-9"
-                aria-label="Search themes"
+                aria-label={tp.searchLabel}
               />
             </div>
           </div>
           <p className="text-xs text-faint">
             {target === 'themeDark'
               ? follows
-                ? 'Used while the app is in dark mode.'
-                : 'Used all the time (the app mode is not followed).'
+                ? tp.usedDark
+                : tp.usedAlways
               : follows
-                ? 'Used while the app is in light mode.'
-                : 'Not used right now — turn "Follow the app’s mode" back on to use it.'}
+                ? tp.usedLight
+                : tp.notUsed}
           </p>
         </div>
 
@@ -325,16 +328,16 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
           {loading && themes.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-10 text-xs text-faint">
               <Loader2 className="size-3.5 animate-spin" />
-              Loading themes…
+              {tp.loading}
             </div>
           ) : filtered.length === 0 ? (
             <div className="grid place-items-center rounded-lg border border-dashed border-border-strong py-10 text-xs text-faint">
-              No theme matches “{query}”.
+              {tp.noMatch(query)}
             </div>
           ) : (
             <>
-              {section('Bundled', bundled)}
-              {section('Imported', imported)}
+              {section(tp.bundled, bundled)}
+              {section(tp.imported, imported)}
             </>
           )}
         </div>
@@ -342,33 +345,33 @@ export function ThemePicker({ onChoose, onFollowsChange, config }: ThemePickerPr
         <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--footer-border)] bg-[var(--footer-bg)] px-5 py-3">
           <Button variant="ghost" size="xs" onClick={() => openStudio(null)}>
             <Plus />
-            New theme…
+            {tp.newTheme}
           </Button>
           <Button variant="ghost" size="xs" onClick={() => void doImportFile()} disabled={busy}>
             <FileDown />
-            Import file…
+            {tp.importFile}
           </Button>
           <Button variant="ghost" size="xs" onClick={() => void doImportFolder()} disabled={busy}>
             <FolderOpen />
-            Import folder…
+            {tp.importFolder}
           </Button>
           <Button
             variant="ghost"
             size="xs"
             onClick={() => void doOpenFolder()}
-            title="Open data/terminal/themes — edit, rename or delete a theme there"
+            title={tp.themesFolderTitle}
           >
             <FolderSymlink />
-            Themes folder
+            {tp.themesFolder}
           </Button>
           <span className="ml-auto flex items-center gap-2 text-xs text-faint">
-            <span>Drop a .yaml in the themes folder and it shows up here.</span>
+            <span>{tp.dropHint}</span>
             <span>
-              <span className="kbd">Esc</span> close
+              <span className="kbd">Esc</span> {tp.close}
             </span>
           </span>
           <Button variant="outline" size="xs" onClick={closePicker}>
-            Done
+            {t.common.done}
           </Button>
         </div>
       </DialogContent>

@@ -10,11 +10,13 @@ import { open as openExternal } from '@tauri-apps/plugin-shell';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { Copy, ExternalLink, Loader2, Power } from 'lucide-react';
 import { toast } from 'sonner';
+import { msg, useT } from '@/i18n';
 import { buildMatrix } from '@/components/utilities/modules/qr-code/qr';
 import { setPaneRemoteControl, useAgentGuiStore } from './agentGuiStore';
 
 /** The QR code of a link, as an SVG (dark modules on a light plate, as phones read best). */
 function QrCode({ text, size = 132 }: { text: string; size?: number }) {
+  const t = useT().agentPanels.remote;
   const path = useMemo(() => {
     const m = buildMatrix(text, 'M');
     let d = '';
@@ -24,7 +26,7 @@ function QrCode({ text, size = 132 }: { text: string; size?: number }) {
   const margin = 2;
   const box = path.size + margin * 2;
   return (
-    <svg width={size} height={size} viewBox={`${-margin} ${-margin} ${box} ${box}`} className="shrink-0 rounded-md" shapeRendering="crispEdges" role="img" aria-label="QR code of the session's link">
+    <svg width={size} height={size} viewBox={`${-margin} ${-margin} ${box} ${box}`} className="shrink-0 rounded-md" shapeRendering="crispEdges" role="img" aria-label={t.qr}>
       <rect x={-margin} y={-margin} width={box} height={box} fill="#fff" />
       <path d={path.d} fill="#000" />
     </svg>
@@ -32,6 +34,8 @@ function QrCode({ text, size = 132 }: { text: string; size?: number }) {
 }
 
 export function RemoteControlPanel({ paneKey, name, onDone }: { paneKey: string; name: string; onDone: () => void }) {
+  const words = useT();
+  const t = words.agentPanels.remote;
   const remote = useAgentGuiStore((s) => s.panes[paneKey]?.remoteControl ?? null);
   // Off when opened: it is being turned on (below).
   const [busy, setBusy] = useState(() => !useAgentGuiStore.getState().panes[paneKey]?.remoteControl);
@@ -59,16 +63,16 @@ export function RemoteControlPanel({ paneKey, name, onDone }: { paneKey: string;
   if (busy && !remote) {
     return (
       <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Turning Remote Control on…
+        <Loader2 className="size-4 animate-spin" /> {t.turningOn}
       </div>
     );
   }
   if (!remote) {
     return (
       <div className="space-y-2 px-3 py-3 text-sm">
-        <p className="text-destructive">{error ?? 'Remote Control is off.'}</p>
+        <p className="text-destructive">{error ?? t.off}</p>
         <p className="text-xs text-muted-foreground">
-          It needs a Claude account signed in to Claude Code (not an API key), and a version of Claude Code that has it.
+          {t.needs}
         </p>
         <button
           type="button"
@@ -82,7 +86,7 @@ export function RemoteControlPanel({ paneKey, name, onDone }: { paneKey: string;
           }}
           className="rounded-md border border-border px-2.5 py-1 text-xs hover:bg-accent"
         >
-          Try again
+          {t.tryAgain}
         </button>
       </div>
     );
@@ -93,10 +97,10 @@ export function RemoteControlPanel({ paneKey, name, onDone }: { paneKey: string;
       <div className="min-w-0 flex-1 space-y-2 text-sm">
         <p className="text-foreground">
           <span className="mr-1.5 inline-block size-2 rounded-full bg-st-done align-middle" aria-hidden />
-          Remote Control is on
+          {t.on}
         </p>
         <p className="text-xs text-muted-foreground">
-          Continue this session from claude.ai/code, or scan the code with the Claude app on your phone. It stays on while this pane's agent runs.
+          {t.hint}
         </p>
         <p className="truncate font-mono text-xs text-muted-foreground" title={remote.sessionUrl}>
           {remote.sessionUrl}
@@ -107,18 +111,18 @@ export function RemoteControlPanel({ paneKey, name, onDone }: { paneKey: string;
             onClick={() => void openExternal(remote.sessionUrl).catch(() => {})}
             className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-accent"
           >
-            <ExternalLink className="size-3.5" /> Open
+            <ExternalLink className="size-3.5" /> {words.common.open}
           </button>
           <button
             type="button"
             onClick={() =>
               void writeText(remote.sessionUrl)
-                .then(() => toast.success('Link copied'))
+                .then(() => toast.success(msg().agentPanels.remote.copied))
                 .catch(() => {})
             }
             className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs hover:bg-accent"
           >
-            <Copy className="size-3.5" /> Copy link
+            <Copy className="size-3.5" /> {t.copyLink}
           </button>
           <button
             type="button"
@@ -126,7 +130,7 @@ export function RemoteControlPanel({ paneKey, name, onDone }: { paneKey: string;
             onClick={() => void turnOff()}
             className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Power className="size-3.5" />} Turn off
+            {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Power className="size-3.5" />} {t.turnOff}
           </button>
         </div>
         {error && <p className="text-xs text-destructive">{error}</p>}

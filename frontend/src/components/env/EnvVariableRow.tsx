@@ -6,29 +6,32 @@ import type { EnvVariable } from '@/types';
 import { Eye, EyeOff, Copy, ClipboardCopy } from 'lucide-react';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 interface EnvVariableRowProps {
   variable: EnvVariable;
 }
 
 export function EnvVariableRow({ variable }: EnvVariableRowProps) {
+  const t = useT();
+  const m = t.tools.env.variable;
   const [isValueVisible, setIsValueVisible] = useState(false);
 
   const handleCopyKey = async () => {
     try {
       await writeText(variable.key);
-      toast.success('Key copied');
+      toast.success(m.keyCopied);
     } catch {
-      toast.error('Failed to copy key');
+      toast.error(m.copyKeyFailed);
     }
   };
 
   const handleCopyValue = async () => {
     try {
       await writeText(variable.value);
-      toast.success('Value copied');
+      toast.success(m.valueCopied);
     } catch {
-      toast.error('Failed to copy value');
+      toast.error(m.copyValueFailed);
     }
   };
 
@@ -38,7 +41,7 @@ export function EnvVariableRow({ variable }: EnvVariableRowProps) {
       <Input
         value={variable.key}
         readOnly
-        aria-label="Variable name"
+        aria-label={m.name}
         className="h-8 bg-muted/40 font-mono text-[12px] font-medium shadow-none"
       />
 
@@ -48,7 +51,7 @@ export function EnvVariableRow({ variable }: EnvVariableRowProps) {
           type={isValueVisible ? 'text' : 'password'}
           value={variable.value}
           readOnly
-          aria-label="Variable value"
+          aria-label={m.value}
           className="h-8 bg-muted/40 pr-9 font-mono text-[12px] shadow-none"
         />
         <Button
@@ -56,7 +59,7 @@ export function EnvVariableRow({ variable }: EnvVariableRowProps) {
           size="icon-xs"
           className="absolute right-1 top-1/2 -translate-y-1/2 text-faint hover:text-foreground"
           onClick={() => setIsValueVisible(!isValueVisible)}
-          aria-label={isValueVisible ? 'Hide value' : 'Show value'}
+          aria-label={isValueVisible ? m.hideValue : m.showValue}
         >
           {isValueVisible ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
         </Button>
@@ -66,20 +69,20 @@ export function EnvVariableRow({ variable }: EnvVariableRowProps) {
       <div className="flex items-center gap-0.5">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-sm" onClick={handleCopyKey} aria-label="Copy key" className="text-faint hover:text-foreground">
+            <Button variant="ghost" size="icon-sm" onClick={handleCopyKey} aria-label={m.copyKey} className="text-faint hover:text-foreground">
               <Copy className="size-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Copy key</TooltipContent>
+          <TooltipContent>{m.copyKey}</TooltipContent>
         </Tooltip>
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-sm" onClick={handleCopyValue} aria-label="Copy value" className="text-faint hover:text-foreground">
+            <Button variant="ghost" size="icon-sm" onClick={handleCopyValue} aria-label={m.copyValue} className="text-faint hover:text-foreground">
               <ClipboardCopy className="size-3.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Copy value</TooltipContent>
+          <TooltipContent>{m.copyValue}</TooltipContent>
         </Tooltip>
       </div>
     </div>

@@ -19,6 +19,7 @@
  *
  * Pure, tested in `materials.test.ts`.
  */
+import { msg } from '../i18n/index.ts';
 
 export type MaterialKind = 'theme' | 'clear' | 'tint' | 'blur' | 'frosted' | 'solid';
 /** What the Terminal window's title bar and rail can be: no "theme" — they are the theme's own chrome. */
@@ -37,55 +38,34 @@ export interface Material {
   blur: number;
 }
 
+/** One kind. Its label and hint are read when shown, so they follow the language. */
+function kindEntry(kind: MaterialKind, opacity: boolean, blur: boolean) {
+  return {
+    kind,
+    get label(): string {
+      return msg().lib.materials[kind].label;
+    },
+    get hint(): string {
+      return msg().lib.materials[kind].hint;
+    },
+    opacity,
+    blur,
+  };
+}
+
 export const MATERIAL_KINDS: readonly {
   kind: MaterialKind;
-  label: string;
-  hint: string;
+  readonly label: string;
+  readonly hint: string;
   opacity: boolean;
   blur: boolean;
 }[] = [
-  {
-    kind: 'theme',
-    label: 'Default',
-    hint: "CortX's own look for it, in the theme's colours — nothing of yours set.",
-    opacity: false,
-    blur: false,
-  },
-  {
-    kind: 'clear',
-    label: 'Transparent',
-    hint: 'No background: what is behind shows as it is.',
-    opacity: false,
-    blur: false,
-  },
-  {
-    kind: 'tint',
-    label: 'Tinted',
-    hint: 'The colour at an opacity; what is behind stays sharp.',
-    opacity: true,
-    blur: false,
-  },
-  {
-    kind: 'blur',
-    label: 'Blurred',
-    hint: 'The colour at an opacity; what is behind is blurred.',
-    opacity: true,
-    blur: true,
-  },
-  {
-    kind: 'frosted',
-    label: 'Frosted',
-    hint: 'A milky blur: what is behind blurred and brightened, a light edge on top.',
-    opacity: true,
-    blur: true,
-  },
-  {
-    kind: 'solid',
-    label: 'Solid',
-    hint: 'The colour, opaque: nothing shows through.',
-    opacity: false,
-    blur: false,
-  },
+  kindEntry('theme', false, false),
+  kindEntry('clear', false, false),
+  kindEntry('tint', true, false),
+  kindEntry('blur', true, true),
+  kindEntry('frosted', true, true),
+  kindEntry('solid', false, false),
 ];
 
 export function materialKind(kind: MaterialKind) {

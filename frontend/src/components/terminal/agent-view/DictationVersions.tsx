@@ -10,6 +10,7 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Layers } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { DictatedVersion } from './dictationText';
 
 interface Props {
@@ -30,6 +31,7 @@ interface Props {
 const BUTTON = 20;
 
 export function DictationVersions({ rect, field, versions, current, open, onOpen, onChoose, onPointer }: Props) {
+  const title = useT().agent.composer.versions.title;
   const listRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   // Right after the passage's last word, on its line; above its end when the
@@ -76,8 +78,8 @@ export function DictationVersions({ rect, field, versions, current, open, onOpen
           open ? 'border-accent-text/60 text-accent-text' : 'border-border',
         )}
         style={{ left, top, width: BUTTON, height: BUTTON }}
-        title="Versions of this dictation"
-        aria-label="Versions of this dictation"
+        title={title}
+        aria-label={title}
         aria-expanded={open}
       >
         <Layers className="size-3" />
@@ -86,7 +88,7 @@ export function DictationVersions({ rect, field, versions, current, open, onOpen
         <div
           ref={listRef}
           role="listbox"
-          aria-label="Versions of this dictation"
+          aria-label={title}
           onMouseEnter={() => onPointer(true)}
           onMouseLeave={() => onPointer(false)}
           className="fixed z-50 flex max-h-80 flex-col gap-0.5 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-pop [scrollbar-width:thin]"

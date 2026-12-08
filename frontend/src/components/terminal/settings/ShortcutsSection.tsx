@@ -23,7 +23,8 @@ import {
   type KeybindingOverrides,
 } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
-import { TERMINAL_GROUPS } from './terminalPages';
+import { useT } from '@/i18n';
+import { terminalGroup } from './terminalPages';
 
 interface ShortcutsSectionProps {
   /** The user's overrides (`settings.terminal.keybindings`); undefined = all defaults. */
@@ -53,6 +54,8 @@ function ShortcutRow({
   onRecord: () => void;
   onReset: () => void;
 }) {
+  const t = useT();
+  const k = t.settings.terminal.shortcuts;
   const action = keybindingAction(id);
   const combos = effectiveCombos(id, overrides);
   const overridden = isOverridden(id, overrides);
@@ -63,16 +66,16 @@ function ShortcutRow({
           {action.label}
           {overridden && (
             <>
-              <span aria-hidden title="Changed from the default" className="inline-block size-1.5 shrink-0 rounded-full bg-primary" />
-              <span className="sr-only">(changed from the default)</span>
+              <span aria-hidden title={k.changed} className="inline-block size-1.5 shrink-0 rounded-full bg-primary" />
+              <span className="sr-only">{t.settings.terminal.controls.changedSr}</span>
             </>
           )}
         </span>
         <div className="flex min-w-0 shrink items-center gap-1">
           {recording ? (
-            <span className="animate-pulse text-xs text-accent-text">Press the new shortcut… (Esc cancels, Backspace clears)</span>
+            <span className="animate-pulse text-xs text-accent-text">{k.recording}</span>
           ) : combos.length === 0 ? (
-            <span className="text-xs text-faint">None</span>
+            <span className="text-xs text-faint">{t.common.none}</span>
           ) : (
             combos.map((c) => (
               <kbd key={c} className="kbd">
@@ -86,21 +89,21 @@ function ShortcutRow({
             variant="ghost"
             size="icon-xs"
             onClick={onReset}
-            title="Back to the default"
-            aria-label={`Reset ${action.label} to its default`}
+            title={k.backToDefault}
+            aria-label={k.resetOne(action.label)}
             className={cn('text-faint hover:text-foreground', !overridden && 'pointer-events-none invisible')}
           >
             <RotateCcw />
           </Button>
           <Button variant="outline" size="xs" onClick={onRecord} disabled={recording} className="min-w-16">
-            {recording ? 'Listening' : 'Change'}
+            {recording ? k.listening : k.change}
           </Button>
         </div>
       </div>
       {conflictsWith.length > 0 && (
         <p className="flex items-center gap-1.5 text-xs text-st-progress">
           <TriangleAlert className="size-3.5 shrink-0" />
-          Also bound to {conflictsWith.join(', ')}. Only the first one in this list runs.
+          {k.conflict(conflictsWith.join(', '))}
         </p>
       )}
     </div>
@@ -108,6 +111,8 @@ function ShortcutRow({
 }
 
 export function ShortcutsSection({ value, onChange }: ShortcutsSectionProps) {
+  const t = useT();
+  const k = t.settings.terminal.shortcuts;
   const overrides = useMemo(() => value ?? {}, [value]);
   const [recording, setRecording] = useState<KeybindingActionId | null>(null);
 
@@ -170,12 +175,12 @@ export function ShortcutsSection({ value, onChange }: ShortcutsSectionProps) {
   return (
     <Section
       id="keybindings"
-      title={TERMINAL_GROUPS.keybindings.title}
-      description={`Click Change, then press the keys you want${IS_MAC ? ' (⌘ stands in for Ctrl)' : ''}. They apply the next time you press them.`}
+      title={terminalGroup(t, 'keybindings').title}
+      description={k.description(IS_MAC)}
       action={
         <Button variant="ghost" size="xs" onClick={() => onChange({})} disabled={overriddenCount === 0}>
           <RotateCcw />
-          {overriddenCount > 0 ? `Reset all (${overriddenCount})` : 'Reset all'}
+          {overriddenCount > 0 ? k.resetAllCount(overriddenCount) : k.resetAll}
         </Button>
       }
       className="divide-y-0"

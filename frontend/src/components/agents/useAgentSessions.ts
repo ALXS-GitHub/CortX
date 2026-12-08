@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { msg } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { onAgentSessionsChanged } from '@/lib/tauri';
 
@@ -24,7 +25,7 @@ export function useAgentSessions({ sinceDays, includeHidden }: UseAgentSessionsO
   // (Re)load when the backend-side options change.
   useEffect(() => {
     loadAgentSessions({ sinceDays, includeHidden }).catch((e) => {
-      toast.error('Failed to load agent sessions', { description: String(e) });
+      toast.error(msg().tools.agents.loadFailed, { description: String(e) });
     });
   }, [loadAgentSessions, sinceDays, includeHidden]);
 

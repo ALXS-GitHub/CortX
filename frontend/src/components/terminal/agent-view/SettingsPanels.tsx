@@ -13,15 +13,17 @@ import { homeDir, join } from '@tauri-apps/api/path';
 import { Ban, Check, CircleHelp, ExternalLink, FileText, Loader2, Zap } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { openInEditor } from '@/lib/tauri';
+import { useT, type Messages } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { askPane, setPaneFastMode } from './agentGuiStore';
 import type { GuiAgentState } from './streamJson';
 import { ScopeBadge, SearchBar } from './CatalogList';
 
 function Loading() {
+  const t = useT();
   return (
     <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" /> Asking Claude Code…
+      <Loader2 className="size-4 animate-spin" /> {t.agentPanels.panels.asking}
     </div>
   );
 }
@@ -50,14 +52,15 @@ function useAsk(paneKey: string, subtype: string, request?: Record<string, unkno
 
 /** The settings files of a session: yours, the project's (shared), the project's local one (yours only). */
 function useSettingsFiles(cwd: string): { label: string; path: string }[] {
+  const t = useT().agentPanels.settings.files;
   const [home, setHome] = useState<string | null>(null);
   useEffect(() => void homeDir().then(setHome), []);
   const sep = cwd.includes('\\') ? '\\' : '/';
   const files: { label: string; path: string }[] = [];
-  if (home) files.push({ label: 'Yours (every project)', path: [home.replace(/[\\/]$/, ''), '.claude', 'settings.json'].join(sep) });
+  if (home) files.push({ label: t.yours, path: [home.replace(/[\\/]$/, ''), '.claude', 'settings.json'].join(sep) });
   if (cwd) {
-    files.push({ label: 'This project (shared)', path: [cwd, '.claude', 'settings.json'].join(sep) });
-    files.push({ label: 'This project (yours only)', path: [cwd, '.claude', 'settings.local.json'].join(sep) });
+    files.push({ label: t.projectShared, path: [cwd, '.claude', 'settings.json'].join(sep) });
+    files.push({ label: t.projectLocal, path: [cwd, '.claude', 'settings.local.json'].join(sep) });
   }
   return files;
 }
@@ -85,46 +88,36 @@ function OpenFiles({ cwd, title }: { cwd: string; title: string }) {
   );
 }
 
-const SOURCE_LABEL: Record<string, string> = {
-  userSettings: 'Your settings',
-  projectSettings: 'Project settings',
-  localSettings: 'Project local settings',
-  flagSettings: 'This session (flags)',
-  policySettings: 'Managed policy',
-  cliArg: 'Command line',
-  command: 'Slash command',
-  session: 'This session',
-  mcpMount: 'Connector',
-  toolsNarrowing: 'Tool list',
-  mcpServerPolicy: 'Connector policy',
-  hostCredential: 'Host',
-};
-
 // ---------------------------------------------------------------------------
 // /memory
 // ---------------------------------------------------------------------------
 
+type MemoryWord = keyof Messages['agentPanels']['settings']['memory'];
+
 interface MemoryFile {
-  label: string;
-  hint: string;
+  /** Keys of `agentPanels.settings.memory`, read when shown. */
+  label: MemoryWord;
+  hint: MemoryWord;
   path: string;
   /** Its first lines, null when it does not exist (or cannot be read). */
   preview: string | null;
 }
 
 export function MemoryPanel({ paneKey, cwd, onInsert }: { paneKey: string; cwd: string; onInsert: (text: string) => void }) {
+  const t = useT();
+  const tm = t.agentPanels.settings.memory;
   const [files, setFiles] = useState<MemoryFile[] | null>(null);
   useEffect(() => {
     let alive = true;
     void (async () => {
       const home = await homeDir();
-      const wanted = [
-        { label: 'Yours', hint: 'every project', path: await join(home, '.claude', 'CLAUDE.md') },
+      const wanted: Omit<MemoryFile, 'preview'>[] = [
+        { label: 'yours', hint: 'everyProject', path: await join(home, '.claude', 'CLAUDE.md') },
         ...(cwd
           ? [
-              { label: 'Project', hint: 'shared with the repository', path: await join(cwd, 'CLAUDE.md') },
-              { label: 'Project', hint: 'in .claude/', path: await join(cwd, '.claude', 'CLAUDE.md') },
-              { label: 'Project, local', hint: 'yours only, not committed', path: await join(cwd, 'CLAUDE.local.md') },
+              { label: 'project', hint: 'sharedWithRepo', path: await join(cwd, 'CLAUDE.md') },
+              { label: 'project', hint: 'inClaudeDir', path: await join(cwd, '.claude', 'CLAUDE.md') },
+              { label: 'projectLocal', hint: 'yoursNotCommitted', path: await join(cwd, 'CLAUDE.local.md') },
             ]
           : []),
       ];
@@ -148,16 +141,16 @@ export function MemoryPanel({ paneKey, cwd, onInsert }: { paneKey: string; cwd: 
           <FileText className={cn('mt-0.5 size-4 shrink-0', f.preview !== null ? 'text-accent-text' : 'text-faint')} />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-sm">
-              <span className="text-foreground">{f.label}</span>
-              <span className="text-xs text-faint">{f.hint}</span>
+              <span className="text-foreground">{tm[f.label]}</span>
+              <span className="text-xs text-faint">{tm[f.hint]}</span>
             </div>
             <p className="truncate font-mono text-[11px] text-muted-foreground" title={f.path}>
               {f.path}
             </p>
             {f.preview !== null ? (
-              <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap text-muted-foreground">{f.preview.trim() || '(empty)'}</p>
+              <p className="mt-1 line-clamp-2 text-xs whitespace-pre-wrap text-muted-foreground">{f.preview.trim() || tm.empty}</p>
             ) : (
-              <p className="mt-1 text-xs text-faint">Not there yet.</p>
+              <p className="mt-1 text-xs text-faint">{tm.notThere}</p>
             )}
           </div>
           <button
@@ -166,13 +159,13 @@ export function MemoryPanel({ paneKey, cwd, onInsert }: { paneKey: string; cwd: 
             className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ExternalLink className="size-3" />
-            {f.preview !== null ? 'Open' : 'Create'}
+            {f.preview !== null ? t.common.open : t.common.create}
           </button>
         </div>
       ))}
       <div className="mt-1 border-t border-border/60 px-3 pt-2 pb-1">
         <button type="button" onClick={() => onInsert('Remember in CLAUDE.md: ')} className="text-xs text-primary hover:underline">
-          Ask Claude to remember something…
+          {tm.askRemember}
         </button>
       </div>
     </div>
@@ -198,13 +191,17 @@ function matches(text: string, query: string): boolean {
   return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => t.includes(w));
 }
 
-const BEHAVIOR: Record<RuleEntry['behavior'], { title: string; icon: typeof Check; tone: string }> = {
-  allow: { title: 'Allowed', icon: Check, tone: 'text-st-done' },
-  ask: { title: 'Asks first', icon: CircleHelp, tone: 'text-st-progress' },
-  deny: { title: 'Denied', icon: Ban, tone: 'text-st-blocked' },
+/** Each behavior's look; its title is `agentPanels.settings.permissions[behavior]`. */
+const BEHAVIOR: Record<RuleEntry['behavior'], { icon: typeof Check; tone: string }> = {
+  allow: { icon: Check, tone: 'text-st-done' },
+  ask: { icon: CircleHelp, tone: 'text-st-progress' },
+  deny: { icon: Ban, tone: 'text-st-blocked' },
 };
 
 export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
+  const t = useT();
+  const tp = t.agentPanels.settings.permissions;
+  const sourceLabel = t.agentPanels.settings.sources;
   const answer = useAsk(paneKey, 'list_permission_rules');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -229,25 +226,26 @@ export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: strin
         <SearchBar
           query={query}
           onQuery={setQuery}
-          placeholder={`Search ${allRules.length} rules`}
+          placeholder={tp.search(allRules.length)}
           filter={filter}
           onFilter={setFilter}
           filters={[
-            { id: 'all', label: 'All', count: allRules.length },
+            { id: 'all', label: t.common.all, count: allRules.length },
             ...(['allow', 'ask', 'deny'] as const)
-              .map((b) => ({ id: b, label: BEHAVIOR[b].title, count: allRules.filter((r) => r.behavior === b).length }))
+              .map((b) => ({ id: b, label: tp[b], count: allRules.filter((r) => r.behavior === b).length }))
               .filter((f) => f.count > 0),
-            ...sources.map((src) => ({ id: `scope:${src}`, label: SOURCE_LABEL[src] ?? src, count: allRules.filter((r) => r.source === src).length })),
+            ...sources.map((src) => ({ id: `scope:${src}`, label: sourceLabel[src] ?? src, count: allRules.filter((r) => r.source === src).length })),
           ]}
         />
       )}
-      {allRules.length > 0 && rules.length === 0 && <Note>Nothing matches.</Note>}
-      {state.managedOnly && <p className="px-3 py-1 text-xs text-st-progress">Your organization's policy applies its own rules only.</p>}
-      {allRules.length === 0 && <Note>No rules: Claude asks before anything that needs a permission.</Note>}
+      {allRules.length > 0 && rules.length === 0 && <Note>{tp.nothingMatches}</Note>}
+      {state.managedOnly && <p className="px-3 py-1 text-xs text-st-progress">{tp.managedOnly}</p>}
+      {allRules.length === 0 && <Note>{tp.none}</Note>}
       {(['allow', 'ask', 'deny'] as const).map((behavior) => {
         const list = rules.filter((r) => r.behavior === behavior);
         if (list.length === 0) return null;
-        const { title, icon: Icon, tone } = BEHAVIOR[behavior];
+        const { icon: Icon, tone } = BEHAVIOR[behavior];
+        const title = tp[behavior];
         return (
           <div key={behavior}>
             <Heading>
@@ -269,7 +267,7 @@ export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: strin
                     </p>
                   )}
                 </div>
-                <span className="shrink-0" title={r.notInEffect ? 'Ignored: the managed policy decides' : r.editability}>
+                <span className="shrink-0" title={r.notInEffect ? tp.ignored : r.editability}>
                   <ScopeBadge scope={r.source} />
                 </span>
               </div>
@@ -279,18 +277,18 @@ export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: strin
       })}
       {dirs.length > 0 && (
         <div>
-          <Heading>Other folders Claude may work in</Heading>
+          <Heading>{tp.otherFolders}</Heading>
           {dirs.map((d) => (
             <div key={d.path} className="flex items-center gap-2 px-3 py-1 text-xs">
               <span className="min-w-0 flex-1 truncate font-mono text-foreground" title={d.path}>
                 {d.path}
               </span>
-              <span className="shrink-0 text-[11px] text-faint">{SOURCE_LABEL[d.source] ?? d.source}</span>
+              <span className="shrink-0 text-[11px] text-faint">{sourceLabel[d.source] ?? d.source}</span>
             </div>
           ))}
         </div>
       )}
-      <OpenFiles cwd={cwd} title="Rules are kept in the settings files (permissions.allow / ask / deny):" />
+      <OpenFiles cwd={cwd} title={tp.filesNote} />
     </div>
   );
 }
@@ -311,6 +309,7 @@ interface HookEntry {
 }
 
 export function HooksPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
+  const th = useT().agentPanels.settings.hooks;
   const answer = useAsk(paneKey, 'get_hooks_listing');
   const [query, setQuery] = useState('');
   if (!answer) return <Loading />;
@@ -322,10 +321,10 @@ export function HooksPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
   const blocked = Object.entries(policy).some(([, v]) => v === true);
   return (
     <div>
-      {blocked && <p className="px-3 py-1 text-xs text-st-progress">A policy keeps some hooks from running.</p>}
-      {allHooks.length > 0 && <SearchBar query={query} onQuery={setQuery} placeholder={`Search ${allHooks.length} hooks`} />}
-      {allHooks.length === 0 && <Note>No hooks: nothing runs on Claude's events.</Note>}
-      {allHooks.length > 0 && hooks.length === 0 && <Note>Nothing matches.</Note>}
+      {blocked && <p className="px-3 py-1 text-xs text-st-progress">{th.policy}</p>}
+      {allHooks.length > 0 && <SearchBar query={query} onQuery={setQuery} placeholder={th.search(allHooks.length)} />}
+      {allHooks.length === 0 && <Note>{th.none}</Note>}
+      {allHooks.length > 0 && hooks.length === 0 && <Note>{th.nothingMatches}</Note>}
       {events.map((e) => {
         const list = hooks.filter((h) => h.event === e.name);
         if (list.length === 0) return null;
@@ -341,8 +340,8 @@ export function HooksPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
                   <span className="min-w-0 flex-1 truncate font-mono text-foreground">{h.displayText}</span>
                   <span className="shrink-0 text-[11px] text-faint">
                     {h.type} · {h.sourceLabel}
-                    {h.runsInBackground ? ' · background' : ''}
-                    {h.disabled ? ' · not run' : ''}
+                    {h.runsInBackground ? th.background : ''}
+                    {h.disabled ? th.notRun : ''}
                   </span>
                 </div>
               </div>
@@ -350,7 +349,7 @@ export function HooksPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
           </div>
         );
       })}
-      <OpenFiles cwd={cwd} title="Hooks are kept in the settings files (hooks):" />
+      <OpenFiles cwd={cwd} title={th.filesNote} />
     </div>
   );
 }
@@ -359,62 +358,52 @@ export function HooksPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
 // /config and /fast
 // ---------------------------------------------------------------------------
 
-const FAST_REASON: Record<string, string> = {
-  free: 'Not on a free plan',
-  preference: 'Turned off by your organization',
-  extra_usage_disabled: 'Needs extra usage, which is off for your account',
-  network_error: 'Could not check its availability (network)',
-  not_first_party: 'Not available with this API provider',
-  disabled_by_env: 'Turned off by an environment variable',
-  model_not_allowed: 'Not available for this model',
-  sdk_opt_in_required: 'Off until you turn it on here',
-  pending: 'Checking whether it is available…',
-  unknown: 'Not available right now',
-};
-
 export function FastModeRow({ paneKey, state }: { paneKey: string; state: GuiAgentState }) {
+  const t = useT().agentPanels.settings.fast;
   const on = state.fast.requested ?? state.fast.state === 'on';
   const status =
     state.fast.state === 'cooldown'
-      ? 'Paused after a rate limit; back soon'
+      ? t.cooldown
       : state.fast.reason && state.fast.reason !== 'sdk_opt_in_required'
-        ? (FAST_REASON[state.fast.reason] ?? state.fast.reason)
+        ? (t.reasons[state.fast.reason] ?? state.fast.reason)
         : on
           ? state.fast.state === 'on'
-            ? 'On: answers come faster'
-            : 'On from the next answer'
-          : 'Faster answers from the same model, at a higher usage rate';
+            ? t.on
+            : t.onNext
+          : t.off;
   return (
     <div className="flex items-start gap-3 rounded-md px-3 py-2">
       <Zap className={cn('mt-0.5 size-4 shrink-0', on ? 'text-st-progress' : 'text-faint')} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-foreground">Fast mode</p>
+        <p className="text-sm text-foreground">{t.title}</p>
         <p className="text-xs text-muted-foreground">{status}</p>
       </div>
-      <Switch checked={on} onCheckedChange={(v) => void setPaneFastMode(paneKey, v)} aria-label="Fast mode" />
+      <Switch checked={on} onCheckedChange={(v) => void setPaneFastMode(paneKey, v)} aria-label={t.title} />
     </div>
   );
 }
 
 export function ConfigPanel({ paneKey, state, cwd }: { paneKey: string; state: GuiAgentState; cwd: string }) {
+  const words = useT().agentPanels.settings;
+  const t = words.config;
   const answer = useAsk(paneKey, 'get_settings');
   if (!answer) return <Loading />;
   if (answer.error) return <Note error>{answer.error}</Note>;
   const applied = (answer.response?.applied ?? {}) as Record<string, unknown>;
   const sources = (answer.response?.sources ?? []) as { source: string }[];
   const facts: [string, ReactNode][] = [
-    ['Model', applied.model ? <span className="font-mono">{String(applied.model)}</span> : '—'],
-    ['Effort', applied.effort ? String(applied.effort) : '—'],
-    ['Permission mode', state.permissionMode ?? 'default'],
-    ['Output style', state.info.outputStyle ?? 'default'],
-    ['API', applied.apiProvider === 'firstParty' ? 'Anthropic' : String(applied.apiProvider ?? '—')],
+    [t.model, applied.model ? <span className="font-mono">{String(applied.model)}</span> : '—'],
+    [t.effort, applied.effort ? String(applied.effort) : '—'],
+    [t.permissionMode, state.permissionMode ?? 'default'],
+    [t.outputStyle, state.info.outputStyle ?? 'default'],
+    [t.api, applied.apiProvider === 'firstParty' ? 'Anthropic' : String(applied.apiProvider ?? '—')],
     ['Claude Code', state.info.version ?? '—'],
-    ['Settings read', sources.length > 0 ? sources.map((s) => SOURCE_LABEL[s.source] ?? s.source).join(', ') : 'none'],
+    [t.settingsRead, sources.length > 0 ? sources.map((s) => words.sources[s.source] ?? s.source).join(', ') : t.none],
   ];
   return (
     <div>
       <FastModeRow paneKey={paneKey} state={state} />
-      <Heading>This session</Heading>
+      <Heading>{t.thisSession}</Heading>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 px-3 pb-1 text-xs">
         {facts.map(([k, v]) => (
           <div key={k} className="contents">
@@ -423,7 +412,7 @@ export function ConfigPanel({ paneKey, state, cwd }: { paneKey: string; state: G
           </div>
         ))}
       </dl>
-      <OpenFiles cwd={cwd} title="Change the rest in the settings files:" />
+      <OpenFiles cwd={cwd} title={t.filesNote} />
     </div>
   );
 }

@@ -8,12 +8,15 @@ import { AddEnvFileDialog } from './AddEnvFileDialog';
 import { RefreshCw, Plus, FileSearch, FolderOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 interface EnvironmentTabProps {
   project: Project;
 }
 
 export function EnvironmentTab({ project }: EnvironmentTabProps) {
+  const t = useT();
+  const m = t.tools.env;
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
 
   const { discoverEnvFiles, isDiscoveringEnvFiles } = useAppStore();
@@ -28,9 +31,9 @@ export function EnvironmentTab({ project }: EnvironmentTabProps) {
   const handleRescan = async () => {
     try {
       await discoverEnvFiles(project.id, true);
-      toast.success('Environment files rescanned');
+      toast.success(m.rescanned);
     } catch (error) {
-      toast.error(`Failed to rescan: ${error}`);
+      toast.error(m.rescanFailed(String(error)));
     }
   };
 
@@ -92,10 +95,9 @@ export function EnvironmentTab({ project }: EnvironmentTabProps) {
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold">Environment files</h2>
+          <h2 className="font-display text-base font-semibold">{m.title}</h2>
           <p className="text-xs text-muted-foreground">
-            {total} file{total !== 1 ? 's' : ''} tracked
-            {total > 0 && ` · ${variables} variable${variables !== 1 ? 's' : ''}`}
+            {m.summary(total, variables)}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -106,11 +108,11 @@ export function EnvironmentTab({ project }: EnvironmentTabProps) {
             disabled={isDiscoveringEnvFiles}
           >
             <RefreshCw className={cn(isDiscoveringEnvFiles && 'animate-spin')} />
-            Rescan
+            {m.rescan}
           </Button>
           <Button size="sm" variant={total === 0 ? 'default' : 'outline'} onClick={() => setIsAddDialogOpen(true)}>
             <Plus />
-            Add file
+            {m.addFile}
           </Button>
         </div>
       </div>
@@ -121,8 +123,8 @@ export function EnvironmentTab({ project }: EnvironmentTabProps) {
           <EmptyState
             compact
             icon={FileSearch}
-            title="Scanning for environment files..."
-            description="Looking for .env files in the project tree."
+            title={m.scanningTitle}
+            description={m.scanningDescription}
             className="[&_svg]:animate-pulse"
           />
         </div>
@@ -131,12 +133,12 @@ export function EnvironmentTab({ project }: EnvironmentTabProps) {
           <EmptyState
             compact
             icon={FolderOpen}
-            title="No environment files found"
-            description='Click "Rescan" to search again or add a file manually.'
+            title={m.noneTitle}
+            description={m.noneDescription}
             action={
               <Button variant="outline" size="sm" onClick={() => setIsAddDialogOpen(true)}>
                 <Plus />
-                Add file manually
+                {m.addManually}
               </Button>
             }
           />
@@ -150,7 +152,7 @@ export function EnvironmentTab({ project }: EnvironmentTabProps) {
                 <div className="mb-2 flex items-center gap-1.5">
                   <FolderOpen className="size-3.5 text-faint" />
                   <span className="eyebrow font-mono normal-case tracking-normal">
-                    {dir === '.' ? 'Root' : dir}
+                    {dir === '.' ? m.root : dir}
                   </span>
                 </div>
               )}

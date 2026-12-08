@@ -44,18 +44,19 @@ import {
 } from '@/components/ui/alert-dialog';
 import { CONTROL_WIDTH, Section, SettingRow } from '@/components/settings/SettingsPrimitives';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { useTerminalSettings } from './useTerminalSettings';
-import { TERMINAL_GROUPS } from './terminalPages';
+import { terminalGroup } from './terminalPages';
 import {
   CARD_KEYS,
   GROUP_KEYS,
-  TERMINAL_SETTINGS,
   formatSettingValue,
   modifiedSettings,
   resetPatch,
   restorePatch,
   settingChanges,
   settingDefault,
+  settingLabel,
   type CardId,
   type GroupId,
   type TerminalSettingKey,
@@ -75,6 +76,7 @@ function asKeys(k: SettingKeys): readonly TerminalSettingKey[] {
 /** A dot beside the label of a setting that is not at its default. */
 export function SettingMark({ k }: { k: SettingKeys }) {
   const { terminal } = useTerminalSettings();
+  const t = useT();
   const changed = modifiedSettings(terminal, asKeys(k));
   if (changed.length === 0) return null;
   const fallback = changed.map((key) => formatSettingValue(settingDefault(key, terminal))).join(', ');
@@ -82,10 +84,10 @@ export function SettingMark({ k }: { k: SettingKeys }) {
     <>
       <span
         aria-hidden
-        title={`Changed — the default is ${fallback}`}
+        title={t.settings.terminal.controls.changedTitle(fallback)}
         className="inline-block size-1.5 shrink-0 rounded-full bg-primary"
       />
-      <span className="sr-only">(changed from the default)</span>
+      <span className="sr-only">{t.settings.terminal.controls.changedSr}</span>
     </>
   );
 }
@@ -109,6 +111,7 @@ export function MarkedLabel({ k, children }: { k: SettingKeys; children: ReactNo
  */
 export function ResetSetting({ k, className }: { k: SettingKeys; className?: string }) {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
   const keys = asKeys(k);
   const changed = modifiedSettings(terminal, keys);
   if (changed.length === 0) return null;
@@ -118,8 +121,8 @@ export function ResetSetting({ k, className }: { k: SettingKeys; className?: str
       variant="ghost"
       size="icon-xs"
       className={cn('shrink-0 text-faint hover:text-foreground', className)}
-      title={`Back to the default (${fallback})`}
-      aria-label={`Reset ${TERMINAL_SETTINGS[keys[0]].label} to its default (${fallback})`}
+      title={t.settings.terminal.controls.backToDefault(fallback)}
+      aria-label={t.settings.terminal.controls.resetOne(settingLabel(keys[0]), fallback)}
       onClick={() => patch(resetPatch(terminal, changed))}
     >
       <RotateCcw />
@@ -140,18 +143,19 @@ export function ResetSetting({ k, className }: { k: SettingKeys; className?: str
  */
 function ResetScope({ keys, title }: { keys: readonly TerminalSettingKey[]; title: string }) {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const c = t.settings.terminal.controls;
   const [open, setOpen] = useState(false);
   const changed = modifiedSettings(terminal, keys);
   if (changed.length === 0) return null;
   const changes = settingChanges(terminal, changed);
-  const plural = changed.length > 1;
 
   const apply = () => {
     // Captured before the patch lands: this is the exact undo.
     const undo = restorePatch(terminal, changed);
     patch(resetPatch(terminal, changed));
-    toast.success(`${title}: ${changed.length} setting${plural ? 's' : ''} back to default`, {
-      action: { label: 'Undo', onClick: () => patch(undo) },
+    toast.success(c.resetDone(title, changed.length), {
+      action: { label: c.undo, onClick: () => patch(undo) },
     });
   };
 
@@ -162,19 +166,16 @@ function ResetScope({ keys, title }: { keys: readonly TerminalSettingKey[]; titl
         size="xs"
         className="shrink-0 text-muted-foreground hover:text-foreground"
         onClick={() => setOpen(true)}
-        title={`${changed.length} setting${plural ? 's' : ''} changed from the default`}
+        title={c.changedCountTitle(changed.length)}
       >
         <RotateCcw />
-        {changed.length} changed
+        {c.changedCount(changed.length)}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Reset {title}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {changed.length} setting{plural ? 's go' : ' goes'} back to the default. Nothing else in your settings is
-              touched, and the toast that follows offers an undo.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{c.resetTitle(title)}</AlertDialogTitle>
+            <AlertDialogDescription>{c.resetDescription(changed.length)}</AlertDialogDescription>
           </AlertDialogHeader>
           <ul className="max-h-64 space-y-1 overflow-y-auto text-sm">
             {changes.map((c) => (
@@ -192,8 +193,8 @@ function ResetScope({ keys, title }: { keys: readonly TerminalSettingKey[]; titl
             ))}
           </ul>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={apply}>Reset {changed.length}</AlertDialogAction>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={apply}>{c.resetCount(changed.length)}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -208,11 +209,12 @@ export function ResetCard({ card, title }: { card: CardId; title: string }) {
 
 /**
  * One titled card of terminal settings. The title and description come from
- * `TERMINAL_GROUPS`, the same table the search reads, so a card is always
- * found under the name it shows.
+ * the group's messages (`terminalGroup`), the same the search reads, so a card
+ * is always found under the name it shows.
  */
 export function Group({ group, action, children }: { group: GroupId; action?: ReactNode; children: ReactNode }) {
-  const meta = TERMINAL_GROUPS[group];
+  const t = useT();
+  const meta = terminalGroup(t, group);
   return (
     <Section
       id={group}

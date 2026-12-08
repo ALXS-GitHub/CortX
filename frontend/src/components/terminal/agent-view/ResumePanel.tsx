@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { GitBranch, Loader2, MessageSquare, Search } from 'lucide-react';
 import { listAgentSessions } from '@/lib/tauri';
+import { msg, useT } from '@/i18n';
 import { formatRelativeTime } from '@/lib/time';
 import { cn } from '@/lib/utils';
 import { collectLeaves } from '@/lib/terminalLayout';
@@ -35,6 +36,7 @@ function openElsewhere(sessionId: string, paneKey: string): boolean {
 }
 
 export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string; initialQuery: string; onDone: () => void }) {
+  const t = useT().agentPanels.resume;
   const pane = useAgentGuiStore((s) => s.panes[paneKey]);
   // Where the agent says it runs, else the pane's folder, else its shell's.
   const cwd = pane?.state.info.cwd || pane?.cwd || paneResumeFolder(paneKey);
@@ -76,8 +78,8 @@ export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string
       return;
     }
     if (useAgentGuiStore.getState().panes[paneKey]?.state.busy) {
-      const ok = await ask('Claude is in the middle of a turn. Stop it and resume the other conversation?', {
-        title: 'Resume a conversation',
+      const ok = await ask(msg().agentPanels.resume.confirm, {
+        title: msg().agentPanels.resume.title,
         kind: 'warning',
       });
       if (!ok) return;
@@ -107,7 +109,7 @@ export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string
             setPick(0);
           }}
           onKeyDown={onKey}
-          placeholder="Search the conversations"
+          placeholder={t.search}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
         />
         <button
@@ -120,9 +122,9 @@ export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string
             'shrink-0 rounded-full border px-2 py-0.5 text-xs transition-colors',
             all ? 'border-accent-text/40 bg-accent-text/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'
           )}
-          title={`${cwd || 'No folder known for this pane'} — Tab: every project`}
+          title={t.scopeHint(cwd)}
         >
-          {all ? 'All projects' : `${cwd ? folderName(cwd) : 'This folder'}${elsewhere > 0 ? ` · ${elsewhere} elsewhere` : ''}`}
+          {all ? t.allProjects : `${cwd ? folderName(cwd) : t.thisFolder}${elsewhere > 0 ? t.elsewhere(elsewhere) : ''}`}
         </button>
       </div>
 
@@ -130,11 +132,11 @@ export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string
         <p className="px-3 py-4 text-center text-sm text-destructive">{error}</p>
       ) : !sessions ? (
         <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" /> Reading your conversations…
+          <Loader2 className="size-4 animate-spin" /> {t.reading}
         </div>
       ) : shown.length === 0 ? (
         <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-          {query ? `No conversation matches “${query}”.` : all ? 'No other conversation yet.' : 'No other conversation in this folder yet.'}
+          {query ? t.noMatch(query) : all ? t.noneOther : t.noneHere}
         </p>
       ) : (
         <div ref={listRef} role="listbox">
@@ -156,19 +158,19 @@ export function ResumePanel({ paneKey, initialQuery, onDone }: { paneKey: string
                   <span className="flex items-baseline gap-2">
                     <span className="min-w-0 flex-1 truncate text-foreground">{s.annotations?.customName || s.title}</span>
                     {(s.state === 'running' || s.state === 'waiting') && (
-                      <span className="shrink-0 text-[11px] text-st-progress">{s.state === 'running' ? 'running' : 'waiting'}</span>
+                      <span className="shrink-0 text-[11px] text-st-progress">{s.state === 'running' ? t.running : t.waiting}</span>
                     )}
                     <span className="shrink-0 text-xs text-faint">{formatRelativeTime(s.lastActivityAt)}</span>
                   </span>
                   <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>{s.messageCount} messages</span>
+                    <span>{t.messages(s.messageCount)}</span>
                     {s.gitBranch && (
                       <span className="flex min-w-0 items-center gap-1 truncate">
                         <GitBranch className="size-3 shrink-0" />
                         {s.gitBranch}
                       </span>
                     )}
-                    {!here && <span className="truncate text-faint">in {folderName(s.cwd)} · opens in a new tab</span>}
+                    {!here && <span className="truncate text-faint">{t.otherFolder(folderName(s.cwd))}</span>}
                   </span>
                 </span>
               </button>

@@ -11,14 +11,15 @@
 import { useState } from 'react';
 import { Segmented } from '@/components/ui/Segmented';
 import { Textarea } from '@/components/ui/textarea';
-import { Code, SectionNote } from '@/components/settings/SettingsPrimitives';
+import { Code, Interleave, SectionNote } from '@/components/settings/SettingsPrimitives';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { Group, NumberField, SelectField, SettingField, SwitchField } from './controls';
 import {
   DEFAULT_LONG_COMMAND_SECONDS,
-  NOTIFY_STYLE_OPTIONS,
-  NOTIFY_WHEN_OPTIONS,
-  TOAST_POSITION_OPTIONS,
+  NOTIFY_STYLE_VALUES,
+  NOTIFY_WHEN_VALUES,
+  TOAST_POSITIONS,
   formatMutedCommands,
   parseMutedCommands,
   resolveAgentNotifyPosition,
@@ -28,7 +29,7 @@ import {
   resolveNotifyStyle,
   resolveNotifyWhen,
 } from './notificationPolicy';
-import { BELL_OPTIONS, resolveBellStyle } from './meta';
+import { BELL_STYLES, resolveBellStyle } from './meta';
 import { useTerminalSettings } from './useTerminalSettings';
 import type { PopMaterialKind, TerminalBellStyle, TerminalNotifyStyle, TerminalNotifyWhen, ToastPosition } from '@/types';
 import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
@@ -36,6 +37,8 @@ import { POP_KINDS, readMaterial } from '@/lib/materials';
 
 export function TerminalNotificationsSection() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const n = t.settings.terminal.notifications;
   const off = !terminal;
 
   const when = resolveNotifyWhen(terminal);
@@ -69,10 +72,10 @@ export function TerminalNotificationsSection() {
         <SelectField<TerminalNotifyWhen>
           k="notifyWhen"
           id="terminal-notify-when"
-          label="Notify me when"
-          hint={NOTIFY_WHEN_OPTIONS.find((o) => o.value === when)?.hint}
+          label={n.notifyWhen}
+          hint={n.when[when].hint}
           value={when}
-          options={NOTIFY_WHEN_OPTIONS}
+          options={NOTIFY_WHEN_VALUES.map((value) => ({ value, label: n.when[value].label }))}
           onChange={(v) => patch({ notifyWhen: v })}
           disabled={off}
         />
@@ -80,11 +83,11 @@ export function TerminalNotificationsSection() {
           <NumberField
             k="longCommandSeconds"
             id="terminal-long-command-seconds"
-            label="“Long” starts at"
+            label={n.longStartsAt}
             value={seconds}
             min={1}
             max={3600}
-            unit="s"
+            unit={n.secondsUnit}
             onCommit={(v) => patch({ longCommandSeconds: v ?? DEFAULT_LONG_COMMAND_SECONDS })}
             disabled={commandsOff}
             indent
@@ -92,16 +95,15 @@ export function TerminalNotificationsSection() {
         )}
         <SettingField
           k="notifyMutedCommands"
-          label="Never notify for these commands"
+          label={n.muted}
           htmlFor="terminal-notify-muted"
           wide
           disabled={commandsOff}
           hint={
-            <>
-              One per line or separated by commas. A name matches the program (<Code>claude</Code> covers{' '}
-              <Code>claude --resume</Code>), a longer entry the start of the command line (<Code>npm run dev</Code>).
-              Agents, editors and remote shells belong here: their exit code only says you closed them.
-            </>
+            <Interleave
+              parts={n.mutedHint}
+              nodes={[<Code key="a">claude</Code>, <Code key="b">claude --resume</Code>, <Code key="c">npm run dev</Code>]}
+            />
           }
         >
           <Textarea
@@ -122,18 +124,15 @@ export function TerminalNotificationsSection() {
             disabled={commandsOff}
           />
         </SettingField>
-        <SectionNote>
-          CortX cannot tell that a program is waiting for a password: shell integration reports where commands start and
-          end, not what a running program asks for.
-        </SectionNote>
+        <SectionNote>{n.passwordNote}</SectionNote>
       </Group>
 
       <Group group="agentNotify">
         <SwitchField
           k="agentNotifyNeedsYou"
           id="agent-notify-needs-you"
-          label="When an agent needs you"
-          hint="A question, a plan to approve, a permission prompt."
+          label={n.agentNeedsYou}
+          hint={n.agentNeedsYouHint}
           checked={agentNeedsYou}
           onChange={(v) => patch({ agentNotifyNeedsYou: v })}
           disabled={off}
@@ -141,8 +140,8 @@ export function TerminalNotificationsSection() {
         <SwitchField
           k="agentNotifyDone"
           id="agent-notify-done"
-          label="When an agent is done"
-          hint="Its turn ended."
+          label={n.agentDone}
+          hint={n.agentDoneHint}
           checked={agentDone}
           onChange={(v) => patch({ agentNotifyDone: v })}
           disabled={off}
@@ -152,15 +151,15 @@ export function TerminalNotificationsSection() {
       <Group group="delivery">
         <SettingField
           k="notifyStyle"
-          label="Show it as"
-          hint={NOTIFY_STYLE_OPTIONS.find((o) => o.value === style)?.hint}
+          label={n.showAs}
+          hint={n.style[style].hint}
           disabled={nothing}
         >
           <div className={cn(nothing && 'pointer-events-none opacity-50')}>
             <Segmented<TerminalNotifyStyle>
               value={style}
               onChange={(v) => patch({ notifyStyle: v })}
-              options={NOTIFY_STYLE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              options={NOTIFY_STYLE_VALUES.map((value) => ({ value, label: n.style[value].label }))}
               size="sm"
             />
           </div>
@@ -168,34 +167,30 @@ export function TerminalNotificationsSection() {
         <SwitchField
           k={['notifyOnlyWhenHidden', 'agentNotifyOnlyWhenHidden']}
           id="terminal-notify-hidden-only"
-          label="Only when out of sight"
-          hint={
-            hiddenMixed
-              ? `Currently on for ${commandsHidden ? 'commands' : 'agents'} only. Switching it sets both.`
-              : 'Nothing for the terminal or the agent you are looking at.'
-          }
+          label={n.onlyHidden}
+          hint={hiddenMixed ? (commandsHidden ? n.onlyHiddenCommands : n.onlyHiddenAgents) : n.onlyHiddenHint}
           checked={commandsHidden && agentsHidden}
           onChange={(v) => patch({ notifyOnlyWhenHidden: v, agentNotifyOnlyWhenHidden: v })}
           disabled={nothing}
         />
         <SettingField
           k="agentNotifyPosition"
-          label="Agent toasts appear"
-          hint={`${TOAST_POSITION_OPTIONS.find((o) => o.value === position)?.label ?? ''} of the window. The other toasts stay bottom right.`}
+          label={n.agentToasts}
+          hint={n.agentToastsHint(n.positions[position])}
           disabled={agentsOff}
         >
           <ToastPositionPicker value={position} onChange={(v) => patch({ agentNotifyPosition: v })} disabled={agentsOff} />
         </SettingField>
         <SettingField
           k={['toastMaterial', 'toastOpacity', 'toastBlur']}
-          label="Toasts"
-          hint="What a toast is made of, over what it covers. Opaque reads best over a busy wallpaper."
+          label={n.toasts}
+          hint={n.toastsHint}
           wide
         >
           <div className="flex w-full items-start gap-3">
             <div className="min-w-0 flex-1">
               <MaterialPicker
-                label="Toasts"
+                label={n.toasts}
                 kinds={POP_KINDS}
                 colorable={false}
                 minOpacity={40}
@@ -224,11 +219,11 @@ export function TerminalNotificationsSection() {
       <Group group="bell">
         <SettingField
           k="bell"
-          label="When a program rings the bell"
+          label={n.bellLabel}
           hint={
             <>
-              {BELL_OPTIONS.find((o) => o.value === bell)?.hint} A <Code>BEL</Code> never becomes a toast, and one that
-              follows a command already being reported is dropped.
+              {t.settings.terminal.bell[bell].hint}{' '}
+              <Interleave parts={n.bellHint} nodes={[<Code key="bel">BEL</Code>]} />
             </>
           }
           disabled={off}
@@ -237,7 +232,7 @@ export function TerminalNotificationsSection() {
             <Segmented<TerminalBellStyle>
               value={bell}
               onChange={(v) => patch({ bell: v })}
-              options={BELL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              options={BELL_STYLES.map((value) => ({ value, label: t.settings.terminal.bell[value].label }))}
               size="sm"
             />
           </div>
@@ -260,29 +255,31 @@ function ToastPositionPicker({
   onChange: (value: ToastPosition) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
+  const n = t.settings.terminal.notifications;
   return (
     <div
       role="radiogroup"
-      aria-label="Where agent notifications appear"
+      aria-label={n.positionLabel}
       className={cn(
         'relative grid h-[72px] w-[120px] grid-cols-3 grid-rows-2 gap-1 rounded-sm border border-border-control bg-surface p-1.5 pt-3.5',
         'before:absolute before:inset-x-0 before:top-0 before:h-2 before:rounded-t-sm before:border-b before:border-border before:bg-surface-muted',
         disabled && 'pointer-events-none opacity-50'
       )}
     >
-      {TOAST_POSITION_OPTIONS.map((o) => {
-        const on = o.value === value;
-        const [row, col] = o.value.split('-') as ['top' | 'bottom', 'left' | 'center' | 'right'];
+      {TOAST_POSITIONS.map((p) => {
+        const on = p === value;
+        const [row, col] = p.split('-') as ['top' | 'bottom', 'left' | 'center' | 'right'];
         return (
           <button
-            key={o.value}
+            key={p}
             type="button"
             role="radio"
             aria-checked={on}
-            aria-label={o.label}
-            title={o.label}
+            aria-label={n.positions[p]}
+            title={n.positions[p]}
             disabled={disabled}
-            onClick={() => onChange(o.value)}
+            onClick={() => onChange(p)}
             className={cn(
               'group flex rounded-xs transition-colors hover:bg-surface-muted',
               row === 'top' ? 'items-start' : 'items-end',

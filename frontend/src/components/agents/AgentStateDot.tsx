@@ -2,7 +2,7 @@ import { AgentPhaseDot } from '@/components/terminal/TerminalStatusGlyph';
 import type { AgentPhase } from '@/components/terminal/agentPhase';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { AgentState } from '@/types';
-import { STATE_LABEL } from './agentUtils';
+import { useT } from '@/i18n';
 
 /**
  * A session's state drawn in the agents' own colours (`agentColors.ts`),
@@ -34,6 +34,7 @@ interface AgentStateDotProps {
 }
 
 export function AgentStateDot({ state, withLabel = false, size = 9, className }: AgentStateDotProps) {
+  const label = useT().tools.agents.states[state];
   const dot = (
     <AgentPhaseDot phase={PHASE[state]} size={size} className={className} />
   );
@@ -42,7 +43,7 @@ export function AgentStateDot({ state, withLabel = false, size = 9, className }:
     return (
       <span className="inline-flex items-center gap-1.5 text-xs">
         {dot}
-        <span className={LABEL_CLASS[state]}>{STATE_LABEL[state]}</span>
+        <span className={LABEL_CLASS[state]}>{label}</span>
       </span>
     );
   }
@@ -52,7 +53,7 @@ export function AgentStateDot({ state, withLabel = false, size = 9, className }:
       <TooltipTrigger asChild>
         <span className="inline-flex shrink-0">{dot}</span>
       </TooltipTrigger>
-      <TooltipContent>{STATE_LABEL[state]}</TooltipContent>
+      <TooltipContent>{label}</TooltipContent>
     </Tooltip>
   );
 }

@@ -179,10 +179,10 @@ export function actionLabel(tool: string, input: Input, done: boolean, m: AgentM
     case 'read_network_requests':
       return { verb: v(a.network), target: '' };
     case 'gif_creator': {
-      const a = str(input, 'action');
-      if (a === 'start_recording') return { verb: v(a.gifStart), target: '' };
-      if (a === 'stop_recording') return { verb: v(a.gifStop), target: '' };
-      if (a === 'export') return { verb: v(a.gifSave), target: str(input, 'filename') ?? '' };
+      const gif = str(input, 'action');
+      if (gif === 'start_recording') return { verb: v(a.gifStart), target: '' };
+      if (gif === 'stop_recording') return { verb: v(a.gifStop), target: '' };
+      if (gif === 'export') return { verb: v(a.gifSave), target: str(input, 'filename') ?? '' };
       return { verb: v(a.gifClear), target: '' };
     }
     case 'upload_image':

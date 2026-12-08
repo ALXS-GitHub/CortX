@@ -1,3 +1,5 @@
+import { msg } from '../i18n/index.ts';
+
 /**
  * An answer's markdown as text worth hearing (experimental voice, reading
  * answers aloud): the prose only. Code blocks and tables are named, not read
@@ -6,8 +8,6 @@
  *
  * Pure, tested in `speakable.test.ts`.
  */
-import { msg } from '../i18n/index.ts';
-
 export function speakableText(markdown: string): string {
   const spoken = msg().lib.voice.spoken;
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');

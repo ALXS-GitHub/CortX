@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import { deleteLaunchConfig, saveLaunchConfig } from '@/lib/tauri';
 import { launchIdFromName } from '@/lib/launchConfigs';
 import { projectColor } from '@/components/terminal/model';
@@ -35,6 +36,8 @@ import { describeLaunchConfig, launchProjectName, runLaunchConfigWithToast, sort
  * duplicate / delete and a "New configuration" button.
  */
 export function LaunchConfigsSection() {
+  const t = useT();
+  const tl = t.terminal.launch;
   const projects = useAppStore((s) => s.projects);
   const { configs, loadedOnce, reload } = useLaunchConfigs();
   const [editing, setEditing] = useState<LaunchConfig | null>(null);
@@ -54,10 +57,10 @@ export function LaunchConfigsSection() {
     const name = `${config.name} copy`;
     try {
       await saveLaunchConfig({ ...config, id: launchIdFromName(name), name });
-      toast.success(`Duplicated as "${name}"`);
+      toast.success(tl.duplicated(name));
       await reload();
     } catch (e) {
-      toast.error('Failed to duplicate the configuration', { description: String(e) });
+      toast.error(tl.duplicateFailed, { description: String(e) });
     }
   };
 
@@ -70,7 +73,7 @@ export function LaunchConfigsSection() {
       toast.success(`Deleted "${target.name}"`);
       await reload();
     } catch (e) {
-      toast.error('Failed to delete the configuration', { description: String(e) });
+      toast.error(tl.deleteFailed, { description: String(e) });
     }
   };
 
@@ -80,18 +83,19 @@ export function LaunchConfigsSection() {
     <>
       <Section
         id="launch"
-        title="Launch configurations"
+        title={tl.sectionTitle}
         description={
           <>
-            Tabs and splits in a project, optionally typing a command in each. Stored as YAML under{' '}
-            <Code>data/terminal/launch</Code>, synced by the git backup.
+            {tl.sectionDescriptionBefore}
+            <Code>data/terminal/launch</Code>
+            {tl.sectionDescriptionAfter}
           </>
         }
         action={
           sorted.length > 0 && (
             <Button variant="outline" size="sm" onClick={openNew}>
               <Plus />
-              New configuration
+              {tl.newConfiguration}
             </Button>
           )
         }
@@ -101,17 +105,17 @@ export function LaunchConfigsSection() {
             <EmptyState
               compact
               icon={Rocket}
-              title={loadedOnce ? 'No launch configuration yet' : 'Loading…'}
+              title={loadedOnce ? tl.emptyTitle : t.common.loading}
               description={
                 loadedOnce
-                  ? 'Create one here, or save the tabs of the Terminal window from its sessions rail.'
+                  ? tl.emptyHint
                   : undefined
               }
               action={
                 loadedOnce ? (
                   <Button onClick={openNew}>
                     <Plus />
-                    New configuration
+                    {tl.newConfiguration}
                   </Button>
                 ) : undefined
               }
@@ -129,7 +133,7 @@ export function LaunchConfigsSection() {
                   </Chip>
                 ) : (
                   <Chip neutral dot={false} className="shrink-0">
-                    Global
+                    {tl.global}
                   </Chip>
                 )}
                 <span className="shrink-0 text-xs text-faint">
@@ -139,27 +143,27 @@ export function LaunchConfigsSection() {
               </div>
               <Button variant="outline" size="xs" onClick={() => void runLaunchConfigWithToast(config)}>
                 <Play />
-                Run
+                {t.common.run}
               </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-xs" aria-label={`Actions for ${config.name}`}>
+                  <Button variant="ghost" size="icon-xs" aria-label={tl.actionsFor(config.name)}>
                     <MoreVertical />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => openEdit(config)}>
                     <Pencil />
-                    Edit
+                    {t.common.edit}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => void handleDuplicate(config)}>
                     <Copy />
-                    Duplicate
+                    {tl.duplicate}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => setDeleting(config)}>
                     <Trash2 />
-                    Delete
+                    {t.common.delete}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -173,15 +177,15 @@ export function LaunchConfigsSection() {
       <AlertDialog open={!!deleting} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete launch configuration</AlertDialogTitle>
+            <AlertDialogTitle>{tl.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{deleting?.name}"? The YAML file is removed; terminals already open are not affected.
+              {tl.deleteDescription(deleting?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => void handleDelete()}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

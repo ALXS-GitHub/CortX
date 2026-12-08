@@ -8,7 +8,8 @@ import { FolderOpen } from 'lucide-react';
 import { open } from '@tauri-apps/plugin-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Code, SectionNote } from '@/components/settings/SettingsPrimitives';
+import { Code, Interleave, SectionNote } from '@/components/settings/SettingsPrimitives';
+import { useT } from '@/i18n';
 import { Group, SelectField, SettingField } from './controls';
 import { TERMINAL_PRESETS, getPlatform } from './meta';
 import { useTerminalSettings } from './useTerminalSettings';
@@ -16,6 +17,8 @@ import type { TerminalPreset } from '@/types';
 
 export function ExternalTerminalSection() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const x = t.settings.terminal.external;
   const platform = getPlatform();
   const availablePresets = TERMINAL_PRESETS.filter((p) => p.platforms.includes(platform));
 
@@ -23,7 +26,6 @@ export function ExternalTerminalSection() {
   const preset = terminal?.preset ?? 'cortxterminal';
   const customPath = terminal?.customPath ?? '';
   const customArgs = (terminal?.customArgs ?? []).join(' ');
-  const selectedPresetInfo = TERMINAL_PRESETS.find((p) => p.value === preset);
 
   // The arguments are stored as a list but typed as one line: while the field
   // has the focus it shows the raw text, so the spaces being typed survive.
@@ -34,8 +36,8 @@ export function ExternalTerminalSection() {
     try {
       const selected = await open({
         multiple: false,
-        title: 'Select the terminal executable',
-        filters: [{ name: 'Executables', extensions: platform === 'windows' ? ['exe'] : ['app', ''] }],
+        title: x.picker,
+        filters: [{ name: x.executables, extensions: platform === 'windows' ? ['exe'] : ['app', ''] }],
       });
       if (selected && typeof selected === 'string') patch({ customPath: selected });
     } catch (e) {
@@ -48,17 +50,17 @@ export function ExternalTerminalSection() {
       <SelectField<TerminalPreset>
         k="preset"
         id="terminal-preset"
-        label="Terminal application"
-        hint={selectedPresetInfo?.description}
+        label={x.application}
+        hint={x.presets[preset]?.description}
         value={preset}
-        options={availablePresets.map((p) => ({ value: p.value, label: p.label }))}
+        options={availablePresets.map((p) => ({ value: p.value, label: x.presets[p.value].label }))}
         onChange={(v) => patch({ preset: v })}
         disabled={!terminal}
       />
 
       {preset === 'custom' && (
         <>
-          <SettingField k="customPath" label="Custom terminal path" htmlFor="custom-path" hint="Path to the terminal executable." wide indent>
+          <SettingField k="customPath" label={x.customPath} htmlFor="custom-path" hint={x.customPathHint} wide indent>
             <div className="flex gap-2">
               <Input
                 id="custom-path"
@@ -67,22 +69,22 @@ export function ExternalTerminalSection() {
                 placeholder={platform === 'windows' ? 'C:\\Program Files\\Terminal\\terminal.exe' : '/usr/bin/terminal'}
                 className="flex-1"
               />
-              <Button variant="outline" size="icon" onClick={handleBrowseTerminal} aria-label="Browse">
+              <Button variant="outline" size="icon" onClick={handleBrowseTerminal} aria-label={t.common.browse}>
                 <FolderOpen />
               </Button>
             </div>
           </SettingField>
           <SettingField
             k="customArgs"
-            label="Custom arguments"
+            label={x.customArgs}
             htmlFor="custom-args"
             wide
             indent
             hint={
-              <>
-                Placeholders: <Code>{'{dir}'}</Code> (working directory), <Code>{'{command}'}</Code> (the service
-                command), <Code>{'{full_command}'}</Code> (cd + command).
-              </>
+              <Interleave
+                parts={x.customArgsHint}
+                nodes={[<Code key="d">{'{dir}'}</Code>, <Code key="c">{'{command}'}</Code>, <Code key="f">{'{full_command}'}</Code>]}
+              />
             }
           >
             <Input
@@ -104,10 +106,7 @@ export function ExternalTerminalSection() {
       )}
 
       {preset === 'warp' && (
-        <SectionNote>
-          Warp opens in the service&apos;s working directory but cannot run the command by itself: run it there by hand,
-          or use the integrated terminal.
-        </SectionNote>
+        <SectionNote>{x.warpNote}</SectionNote>
       )}
     </Group>
   );

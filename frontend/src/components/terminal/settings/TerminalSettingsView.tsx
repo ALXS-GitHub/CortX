@@ -35,6 +35,7 @@ import { Button } from '@/components/ui/button';
 import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import { readStoredPage, resolvePage, storePage, type SettingsPageDef } from '@/components/settings/settingsNav';
 import { showMainWindow } from '@/lib/tauri';
+import { useT } from '@/i18n';
 import { TerminalPageAction, TerminalSettingsPage } from './TerminalSettingsPanel';
 import { agentTerminalSections, notificationsPage, terminalSubPages } from './terminalPages';
 
@@ -52,20 +53,23 @@ export interface TerminalSettingsViewProps {
 }
 
 export function TerminalSettingsView({ onClose }: TerminalSettingsViewProps) {
+  const t = useT();
+  const v = t.settings.terminal.view;
+  // Built from the messages: the titles and the search follow the language.
   const pages = useMemo<SettingsPageDef[]>(
     () => [
-      ...terminalSubPages(),
-      notificationsPage(Bell),
+      ...terminalSubPages(t),
+      notificationsPage(t, Bell),
       {
         id: 'agents',
-        title: 'Agents',
-        description: 'How agents start and show in the terminal: the agent view, the prompt, the grid.',
+        title: t.settings.terminal.pages.agents.title,
+        description: t.settings.terminal.pages.agents.description,
         icon: Bot,
         beta: true,
-        sections: agentTerminalSections(),
+        sections: agentTerminalSections(t),
       },
     ],
-    []
+    [t]
   );
   const [selected, setSelected] = useState(() => resolvePage(pages, readStoredPage(PAGE_KEY))?.id ?? '');
   const [query, setQuery] = useState('');
@@ -102,7 +106,7 @@ export function TerminalSettingsView({ onClose }: TerminalSettingsViewProps) {
 
   return (
     <section
-      aria-label="Terminal settings"
+      aria-label={v.title}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
       // See the module header: the app canvas is transparent in a themed
       // window, and this panel must not show the wallpaper.
@@ -111,16 +115,14 @@ export function TerminalSettingsView({ onClose }: TerminalSettingsViewProps) {
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-3">
         <SlidersHorizontal className="size-4 shrink-0 text-faint" />
         <div className="min-w-0 flex-1">
-          <h2 className="zn-section-title">Terminal settings</h2>
-          <p className="truncate text-xs text-muted-foreground">
-            The same settings as CortX › Settings, saved to the same file. Changes show in the other window at once.
-          </p>
+          <h2 className="zn-section-title">{v.title}</h2>
+          <p className="truncate text-xs text-muted-foreground">{v.description}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void openSettingsPage()}>
           <ExternalLink />
-          Open in CortX
+          {v.openInCortx}
         </Button>
-        <Button variant="ghost" size="icon-sm" onClick={onClose} title="Close settings (Esc)" aria-label="Close settings">
+        <Button variant="ghost" size="icon-sm" onClick={onClose} title={v.closeTitle} aria-label={v.closeLabel}>
           <X />
         </Button>
       </header>

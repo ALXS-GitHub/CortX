@@ -43,6 +43,7 @@ import { parseHex, type Rgb } from '@/lib/color';
 import { auditTheme, paletteFromColor, quantize, variants, VARIANTS, type AnsiSet, type Swatch } from '@/lib/terminalThemeGen';
 import { useTerminalThemeStore } from '@/stores/terminalThemeStore';
 import { cn } from '@/lib/utils';
+import { msg, useT } from '@/i18n';
 import type { TerminalThemeImageFit } from '@/types';
 import { MaterialPicker } from '@/components/settings/MaterialPicker';
 import { MATERIAL_KINDS, readMaterial, type MaterialKind } from '@/lib/materials';
@@ -63,7 +64,7 @@ import {
 
 const ANSI_ORDER: Array<keyof AnsiSet> = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
 
-const IMAGE_FILTER = { name: 'Image', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] };
+const imageFilter = () => ({ name: msg().terminal.theme.studio.imageFilter, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] });
 
 /** A labelled row of the form. */
 function Row({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
@@ -96,10 +97,11 @@ function SuggestedNumber({
   value: number | null;
   onChange: (v: number | null) => void;
 }) {
+  const t = useT();
   return (
     <Row label={value === null ? label : `${label} — ${value} ${unit}`}>
       <div className="flex items-center gap-2">
-        <input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? fallback : null)} aria-label={`Suggest a ${label.toLowerCase()}`} />
+        <input type="checkbox" checked={value !== null} onChange={(e) => onChange(e.target.checked ? fallback : null)} aria-label={t.terminal.theme.studio.suggestA(label)} />
         <input
           type="range"
           min={min}
@@ -129,13 +131,14 @@ function AddColor({ onAdd }: { onAdd: (hex: string) => void }) {
     el.addEventListener('change', onChange);
     return () => el.removeEventListener('change', onChange);
   }, []);
+  const t = useT();
   return (
     <label
       className="grid size-5 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-xs text-faint hover:text-foreground"
-      title="Add a colour"
+      title={t.terminal.theme.studio.addColour}
     >
       +
-      <input ref={ref} type="color" className="sr-only" defaultValue="#0d9488" aria-label="Add a tab colour" />
+      <input ref={ref} type="color" className="sr-only" defaultValue="#0d9488" aria-label={t.terminal.theme.studio.addTabColour} />
     </label>
   );
 }
@@ -236,6 +239,8 @@ function Preview({ draft }: { draft: Draft }) {
 }
 
 export function ThemeStudio() {
+  const t = useT();
+  const ts = t.terminal.theme.studio;
   const open_ = useTerminalThemeStore((s) => s.studioOpen);
   const editingKey = useTerminalThemeStore((s) => s.studioKey);
   const closeStudio = useTerminalThemeStore((s) => s.closeStudio);
@@ -279,7 +284,7 @@ export function ThemeStudio() {
         if (!alive) return;
         setDraft(draftFromTheme(theme, url, copy));
       } catch (err) {
-        toast.error('Could not open the theme', { description: String(err) });
+        toast.error(msg().terminal.theme.studio.openFailed, { description: String(err) });
       } finally {
         if (alive) setLoading(false);
       }
@@ -316,7 +321,7 @@ export function ThemeStudio() {
   }, [draft]);
 
   const chooseImage = useCallback(async () => {
-    const picked = await open({ multiple: false, filters: [IMAGE_FILTER] });
+    const picked = await open({ multiple: false, filters: [imageFilter()] });
     if (typeof picked !== 'string') return;
     setBusy(true);
     try {
@@ -328,7 +333,7 @@ export function ThemeStudio() {
         image: { path: img.path, url: img.url, opacity: d.image?.opacity ?? 30, blur: d.image?.blur ?? 0, fit: d.image?.fit ?? 'cover' },
       }));
     } catch (err) {
-      toast.error('Could not read that image', { description: String(err) });
+      toast.error(msg().terminal.theme.studio.readImageFailed, { description: String(err) });
     } finally {
       setBusy(false);
     }
@@ -341,14 +346,14 @@ export function ThemeStudio() {
 
   const onSave = useCallback(async () => {
     if (!draft.name.trim()) {
-      toast.error('The theme needs a name');
+      toast.error(msg().terminal.theme.studio.needsName);
       return;
     }
     setBusy(true);
     const saved = await saveTheme(draftToTheme(draft));
     setBusy(false);
     if (!saved) return;
-    toast.success(`Saved "${saved.name}"`);
+    toast.success(msg().terminal.launch.saved(saved.name));
     closeStudio(true);
   }, [draft, saveTheme, closeStudio]);
 
@@ -375,37 +380,37 @@ export function ThemeStudio() {
           <Palette className="size-4 shrink-0 text-faint" />
           <div className="min-w-0 shrink-0">
             <DialogTitle className="whitespace-nowrap text-sm">
-              {draft.key ? 'Edit theme' : 'New theme'}
+              {draft.key ? ts.editTitle : ts.newTitle}
             </DialogTitle>
             <DialogDescription className="whitespace-nowrap text-xs">
-              Saved to data/terminal/themes as Warp-format YAML.
+              {ts.savedTo}
             </DialogDescription>
           </div>
           <Input
             value={draft.name}
             onChange={(e) => patch({ name: e.target.value })}
-            placeholder="Theme name"
-            aria-label="Theme name"
+            placeholder={ts.themeName}
+            aria-label={ts.themeName}
             className="ml-2 h-8 w-56"
           />
           <div className="ml-auto flex items-center gap-1.5">
             {draft.key && (
               <Button variant="ghost" size="xs" onClick={() => void onDelete()} disabled={busy}>
                 <Trash2 />
-                Delete
+                {t.common.delete}
               </Button>
             )}
             <Button variant="outline" size="xs" onClick={() => closeStudio(true)} disabled={busy}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button size="xs" onClick={() => void onSave()} disabled={busy || loading}>
               {busy && <Loader2 className="animate-spin" />}
-              Save
+              {t.common.save}
             </Button>
             <button
               type="button"
               onClick={() => closeStudio(true)}
-              aria-label="Close"
+              aria-label={t.common.close}
               className="ml-1 grid size-6 place-items-center rounded-[6px] text-muted-foreground hover:bg-accent hover:text-foreground"
             >
               <X className="size-3.5" />
@@ -416,18 +421,18 @@ export function ThemeStudio() {
         <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {/* ---- the form ---- */}
           <div className="flex min-h-0 flex-col gap-3 overflow-y-auto pr-1">
-            <Group title="Start from">
+            <Group title={ts.startFrom}>
               <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="xs" onClick={() => void chooseImage()} disabled={busy}>
                   <ImageIcon />
-                  An image…
+                  {ts.anImage}
                 </Button>
                 <Button variant="outline" size="xs" onClick={fromColour} disabled={busy}>
                   <Wand2 />
-                  The background colour
+                  {ts.backgroundColour}
                 </Button>
                 <span className="text-xs text-faint">
-                  Five readings are offered; every one is checked for contrast before you see it.
+                  {ts.readingsHint}
                 </span>
               </div>
               {generated && (
@@ -464,54 +469,53 @@ export function ThemeStudio() {
               )}
             </Group>
 
-            <Group title="Core colours">
-              <Row label="Background" hint="The canvas everything else is judged against.">
-                <ColorField value={draft.background} onChange={(v) => patch({ background: v })} swatches={swatches} className="w-40" aria-label="Background" />
+            <Group title={ts.coreColours}>
+              <Row label={ts.background} hint={ts.backgroundHint}>
+                <ColorField value={draft.background} onChange={(v) => patch({ background: v })} swatches={swatches} className="w-40" aria-label={ts.background} />
               </Row>
-              <Row label="Text" hint={warningFor('foreground')?.message}>
-                <ColorField value={draft.foreground} onChange={(v) => patch({ foreground: v })} swatches={swatches} className="w-40" aria-label="Text colour" />
+              <Row label={ts.text} hint={warningFor('foreground')?.message}>
+                <ColorField value={draft.foreground} onChange={(v) => patch({ foreground: v })} swatches={swatches} className="w-40" aria-label={ts.textColour} />
               </Row>
               <Row
-                label="Accent"
-                hint={warningFor('accent')?.message ?? 'CortX paints it as text too — a running command, an agent glyph.'}
+                label={ts.accent}
+                hint={warningFor('accent')?.message ?? ts.accentHint}
               >
-                <ColorField value={draft.accent} onChange={(v) => patch({ accent: v })} swatches={swatches} className="w-40" aria-label="Accent" />
+                <ColorField value={draft.accent} onChange={(v) => patch({ accent: v })} swatches={swatches} className="w-40" aria-label={ts.accent} />
               </Row>
-              <Row label="Cursor" hint="Empty = the text colour.">
-                <ColorField value={draft.cursor} onChange={(v) => patch({ cursor: v })} swatches={swatches} clearable placeholder="text colour" className="w-40" aria-label="Cursor" />
+              <Row label={ts.cursor} hint={ts.cursorHint}>
+                <ColorField value={draft.cursor} onChange={(v) => patch({ cursor: v })} swatches={swatches} clearable placeholder={ts.cursorPlaceholder} className="w-40" aria-label={ts.cursor} />
               </Row>
-              <Row label="Selection" hint="A wash: give it an opacity.">
-                <ColorField value={draft.selection} onChange={(v) => patch({ selection: v })} swatches={swatches} allowAlpha clearable placeholder="from accent" className="w-40" aria-label="Selection" />
+              <Row label={ts.selection} hint={ts.selectionHint}>
+                <ColorField value={draft.selection} onChange={(v) => patch({ selection: v })} swatches={swatches} allowAlpha clearable placeholder={ts.selectionPlaceholder} className="w-40" aria-label={ts.selection} />
               </Row>
             </Group>
 
-            <Group title="More colours">
+            <Group title={ts.moreColours}>
               <p className="mb-2 text-xs leading-snug text-faint">
-                Empty: worked out from the colours above. Set one to choose it yourself.
+                {ts.moreColoursHint}
               </p>
               {EXTRA_COLORS.map((c) => (
-                <Row key={c.key} label={c.label}>
+                <Row key={c.key} label={ts.extraColors[c.key]}>
                   <ColorField
                     value={draft.extra[c.key]}
                     onChange={(v) => patch({ extra: { ...draft.extra, [c.key]: v } })}
                     swatches={swatches}
                     allowAlpha={c.alpha}
                     clearable
-                    placeholder="automatic"
+                    placeholder={ts.automatic}
                     className="w-40"
-                    aria-label={c.label}
+                    aria-label={ts.extraColors[c.key]}
                   />
                 </Row>
               ))}
             </Group>
 
-            <Group title="Window (suggested)">
+            <Group title={ts.windowSuggested}>
               <p className="mb-2 text-xs leading-snug text-faint">
-                What the theme suggests for the window. A suggestion, not a rule: in Settings › Appearance › Window look,
-                each user picks the theme&apos;s suggestions or their own settings. Leave one unset to keep the user&apos;s.
+                {ts.windowHint}
               </p>
               <SuggestedNumber
-                label="Window opacity"
+                label={ts.windowOpacity}
                 unit="%"
                 min={20}
                 max={100}
@@ -519,22 +523,22 @@ export function ThemeStudio() {
                 value={draft.window.opacity}
                 onChange={(v) => patch({ window: { ...draft.window, opacity: v } })}
               />
-              <Row label="Backdrop effect">
+              <Row label={ts.backdropEffect}>
                 <select
                   value={draft.window.effect ?? ''}
                   onChange={(e) => patch({ window: { ...draft.window, effect: (e.target.value || null) as DraftWindow['effect'] } })}
                   className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
-                  aria-label="Suggested backdrop effect"
+                  aria-label={ts.suggestedBackdropEffect}
                 >
-                  <option value="">Not set</option>
-                  <option value="none">None</option>
-                  <option value="acrylic">Acrylic (Windows)</option>
-                  <option value="mica">Mica (Windows 11)</option>
-                  <option value="vibrancy">Vibrancy (macOS)</option>
+                  <option value="">{ts.notSet}</option>
+                  <option value="none">{t.common.none}</option>
+                  <option value="acrylic">{ts.acrylic}</option>
+                  <option value="mica">{ts.mica}</option>
+                  <option value="vibrancy">{ts.vibrancy}</option>
                 </select>
               </Row>
               <SuggestedNumber
-                label="Title bar and rail opacity"
+                label={ts.chromeOpacity}
                 unit="%"
                 min={0}
                 max={100}
@@ -543,7 +547,7 @@ export function ThemeStudio() {
                 onChange={(v) => patch({ window: { ...draft.window, chromeOpacity: v } })}
               />
               <SuggestedNumber
-                label="Title bar and rail blur"
+                label={ts.chromeBlur}
                 unit="px"
                 min={0}
                 max={60}
@@ -551,16 +555,16 @@ export function ThemeStudio() {
                 value={draft.window.chromeBlur}
                 onChange={(v) => patch({ window: { ...draft.window, chromeBlur: v } })}
               />
-              <Row label="Title bar and rail material" hint="Opacity and blur above count where it uses them.">
+              <Row label={ts.chromeMaterial} hint={ts.chromeMaterialHint}>
                 <select
                   value={draft.window.chromeMaterial ?? ''}
                   onChange={(e) =>
                     patch({ window: { ...draft.window, chromeMaterial: (e.target.value || null) as DraftWindow['chromeMaterial'] } })
                   }
                   className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
-                  aria-label="Suggested title bar and rail material"
+                  aria-label={ts.suggestedChromeMaterial}
                 >
-                  <option value="">Not set</option>
+                  <option value="">{ts.notSet}</option>
                   {MATERIAL_KINDS.filter((k) => k.kind !== 'theme').map((k) => (
                     <option key={k.kind} value={k.kind}>
                       {k.label}
@@ -570,10 +574,9 @@ export function ThemeStudio() {
               </Row>
             </Group>
 
-            <Group title="Tabs (suggested)">
+            <Group title={ts.tabsSuggested}>
               <p className="mb-2 text-xs leading-snug text-faint">
-                What the tabs are made of, and the colours a tab can be given (else CortX's). Optional; each user
-                applies them or not in Settings › Tabs › Tab look.
+                {ts.tabsHint}
               </p>
               {TAB_SURFACES.map((sf) => {
                 const sug = draft.tabs[sf.id] ?? null;
@@ -599,9 +602,9 @@ export function ThemeStudio() {
                           set(e.target.value ? readMaterial({ ...(m ?? {}), kind: e.target.value as MaterialKind }, { opacity: sf.defaultOpacity }) : null)
                         }
                         className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
-                        aria-label={`Suggested material for ${sf.label}`}
+                        aria-label={ts.suggestedMaterialFor(sf.label)}
                       >
-                        <option value="">Not set</option>
+                        <option value="">{ts.notSet}</option>
                         {MATERIAL_KINDS.map((k) => (
                           <option key={k.kind} value={k.kind}>
                             {k.label}
@@ -617,7 +620,7 @@ export function ThemeStudio() {
                   </div>
                 );
               })}
-              <Row label="Tab colours" hint="Empty: CortX's palette.">
+              <Row label={ts.tabColours} hint={ts.tabColoursHint}>
                 <div className="flex max-w-56 flex-wrap items-center justify-end gap-1">
                   {(draft.tabs.palette ?? []).map((c, i) => (
                     <button
@@ -626,8 +629,8 @@ export function ThemeStudio() {
                       onClick={() => patch({ tabs: { ...draft.tabs, palette: (draft.tabs.palette ?? []).filter((_, j) => j !== i) } })}
                       className="size-5 rounded-full border border-border"
                       style={{ backgroundColor: c }}
-                      title={`${c} — click to remove`}
-                      aria-label={`Remove ${c}`}
+                      title={ts.clickToRemove(c)}
+                      aria-label={ts.removeColour(c)}
                     />
                   ))}
                   <AddColor onAdd={(hex) => patch({ tabs: { ...draft.tabs, palette: [...(draft.tabs.palette ?? []), hex] } })} />
@@ -635,11 +638,9 @@ export function ThemeStudio() {
               </Row>
             </Group>
 
-            <Group title="Agent view (suggested)">
+            <Group title={ts.agentViewSuggested}>
               <p className="mb-2 text-xs leading-snug text-faint">
-                What the theme suggests for the surfaces of the GUI agent view. Optional, surface by surface: in
-                Settings › Agents › Agent view surfaces, each user picks the theme&apos;s suggestions or their own
-                settings — apart from the window&apos;s.
+                {ts.agentViewHint}
               </p>
               {SURFACES.map((sf) => {
                 const sug = draft.agentView[sf.id] ?? null;
@@ -667,9 +668,9 @@ export function ThemeStudio() {
                           set(e.target.value ? readMaterial({ ...(m ?? {}), kind: e.target.value as MaterialKind }, { opacity: sf.defaultOpacity }) : null)
                         }
                         className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
-                        aria-label={`Suggested material for ${sf.label}`}
+                        aria-label={ts.suggestedMaterialFor(sf.label)}
                       >
-                        <option value="">Not set</option>
+                        <option value="">{ts.notSet}</option>
                         {MATERIAL_KINDS.map((k) => (
                           <option key={k.kind} value={k.kind}>
                             {k.label}
@@ -687,11 +688,11 @@ export function ThemeStudio() {
               })}
             </Group>
 
-            <Group title="Light or dark">
+            <Group title={ts.lightOrDark}>
               <p className="mb-2 text-xs leading-snug text-faint">
-                This is what decides how far surfaces are lifted towards white — 6 % on a dark theme, 45 % on a light
-                one. It does <em>not</em> change the text colour, so a theme that declares the wrong side paints pale
-                cards under light text.
+                {ts.lightOrDarkHint.before}
+                <em>{ts.lightOrDarkHint.not}</em>
+                {ts.lightOrDarkHint.after}
               </p>
               <div className="flex items-center gap-2">
                 <Segmented
@@ -703,18 +704,18 @@ export function ThemeStudio() {
                       : patch({ detailsAuto: false, details: v as 'darker' | 'lighter' })
                   }
                   options={[
-                    { value: 'auto', label: 'From the background' },
-                    { value: 'darker', label: 'Dark' },
-                    { value: 'lighter', label: 'Light' },
+                    { value: 'auto', label: ts.fromBackground },
+                    { value: 'darker', label: ts.dark },
+                    { value: 'lighter', label: ts.light },
                   ]}
                 />
                 <span className="text-xs text-faint">
-                  {draft.detailsAuto ? `Derived: ${resolvedDetails(draft)}` : 'Set by hand'}
+                  {draft.detailsAuto ? ts.derived(ts.details[resolvedDetails(draft)]) : ts.setByHand}
                 </span>
               </div>
             </Group>
 
-            <Group title="Wallpaper">
+            <Group title={ts.wallpaper}>
               {draft.image ? (
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center gap-2">
@@ -725,10 +726,10 @@ export function ThemeStudio() {
                     />
                     <span className="min-w-0 flex-1 truncate font-mono text-xs text-faint">{draft.image.path}</span>
                     <Button variant="ghost" size="xs" onClick={() => patch({ image: null })}>
-                      Remove
+                      {t.common.remove}
                     </Button>
                   </div>
-                  <Row label={`Opacity — ${draft.image.opacity}%`}>
+                  <Row label={ts.opacityValue(draft.image.opacity)}>
                     <input
                       type="range"
                       min={0}
@@ -736,10 +737,10 @@ export function ThemeStudio() {
                       value={draft.image.opacity}
                       onChange={(e) => patch({ image: { ...draft.image!, opacity: Number(e.target.value) } })}
                       className="w-40"
-                      aria-label="Wallpaper opacity"
+                      aria-label={ts.wallpaperOpacity}
                     />
                   </Row>
-                  <Row label={`Blur — ${draft.image.blur}px`}>
+                  <Row label={ts.blurValue(draft.image.blur)}>
                     <input
                       type="range"
                       min={0}
@@ -747,42 +748,42 @@ export function ThemeStudio() {
                       value={draft.image.blur}
                       onChange={(e) => patch({ image: { ...draft.image!, blur: Number(e.target.value) } })}
                       className="w-40"
-                      aria-label="Wallpaper blur"
+                      aria-label={ts.wallpaperBlur}
                     />
                   </Row>
-                  <Row label="Fit">
+                  <Row label={ts.fit}>
                     <select
                       value={draft.image.fit}
                       onChange={(e) => patch({ image: { ...draft.image!, fit: e.target.value as TerminalThemeImageFit } })}
                       className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
-                      aria-label="Wallpaper fit"
+                      aria-label={ts.wallpaperFit}
                     >
-                      <option value="cover">Cover</option>
-                      <option value="contain">Contain</option>
-                      <option value="stretch">Stretch</option>
-                      <option value="fit-width">Fit width</option>
-                      <option value="fit-height">Fit height</option>
-                      <option value="tile">Tile</option>
-                      <option value="center">Centre</option>
+                      <option value="cover">{ts.fits.cover}</option>
+                      <option value="contain">{ts.fits.contain}</option>
+                      <option value="stretch">{ts.fits.stretch}</option>
+                      <option value="fit-width">{ts.fits.fitWidth}</option>
+                      <option value="fit-height">{ts.fits.fitHeight}</option>
+                      <option value="tile">{ts.fits.tile}</option>
+                      <option value="center">{ts.fits.center}</option>
                     </select>
                   </Row>
                 </div>
               ) : (
                 <Button variant="outline" size="xs" onClick={() => void chooseImage()} disabled={busy}>
                   <ImageIcon />
-                  Choose a picture…
+                  {ts.choosePicture}
                 </Button>
               )}
             </Group>
 
-            <Group title="Terminal colours">
+            <Group title={ts.terminalColours}>
               <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-x-3 gap-y-1">
                 <span />
-                <span className="eyebrow">Normal</span>
-                <span className="eyebrow">Bright</span>
+                <span className="eyebrow">{ts.normal}</span>
+                <span className="eyebrow">{ts.bright}</span>
                 {ANSI_ORDER.map((name) => (
                   <div key={name} className="contents">
-                    <span className="text-xs capitalize text-muted-foreground">{name}</span>
+                    <span className="text-xs capitalize text-muted-foreground">{ts.ansi[name]}</span>
                     {(['normal', 'bright'] as const).map((set) => {
                       const w = warningFor(`${set}.${name}`);
                       return (
@@ -792,7 +793,7 @@ export function ThemeStudio() {
                             onChange={(v) => setAnsi(set, name, v)}
                             swatches={swatches}
                             className="w-full"
-                            aria-label={`${set} ${name}`}
+                            aria-label={ts.ansiLabel(set === 'normal' ? ts.normal : ts.bright, ts.ansi[name])}
                           />
                           {w && <AlertTriangle className="size-3 shrink-0 text-warning" aria-label={w.message} />}
                         </div>
@@ -808,10 +809,10 @@ export function ThemeStudio() {
           <div className="flex min-h-0 flex-col gap-3">
             <Preview draft={draft} />
             <div className="max-h-[30%] shrink-0 overflow-y-auto rounded-md border border-border bg-card p-3">
-              <h3 className="eyebrow mb-1.5">Legibility</h3>
+              <h3 className="eyebrow mb-1.5">{ts.legibility}</h3>
               {warnings.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  Every colour clears its contrast floor against the background.
+                  {ts.allClear}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-1">
@@ -828,8 +829,8 @@ export function ThemeStudio() {
                 </ul>
               )}
               <p className="mt-2 text-xs text-faint">
-                Text needs 4.5:1, a glyph 3:1. The accent is held to the text floor because CortX paints it as text.
-                {draft.image && ' A wallpaper varies the real contrast by zone, so leave some margin.'}
+                {ts.contrastRule}
+                {draft.image && ts.wallpaperMargin}
               </p>
             </div>
           </div>

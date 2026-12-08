@@ -33,6 +33,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import { speakableText } from './speakable';
+import { msg } from '../i18n/index.ts';
 
 export type VoiceInputMode = 'off' | 'web' | 'native' | 'realtime' | 'offline';
 export type VoicePreview = 'web' | 'local' | 'off';
@@ -222,13 +223,18 @@ class WebPreview {
   }
 }
 
-const WEB_ERRORS: Record<string, string> = {
-  'not-allowed': 'The microphone or speech recognition was refused (system settings).',
-  'service-not-allowed': 'Speech recognition is not allowed here.',
-  network: 'The speech service could not be reached (on Windows the web mode often fails: try Built-in).',
-  'audio-capture': 'No microphone found.',
-  'language-not-supported': 'This language is not supported by the web dictation.',
-};
+/** The readable reason of a web recognition error (read when it happens: it follows the language). */
+function webError(code: string): string {
+  const t = msg().lib.voice.errors;
+  const known: Record<string, string> = {
+    'not-allowed': t.notAllowed,
+    'service-not-allowed': t.serviceNotAllowed,
+    network: t.network,
+    'audio-capture': t.audioCapture,
+    'language-not-supported': t.languageNotSupported,
+  };
+  return known[code] ?? t.failed(code);
+}
 
 /** Start dictating; the promise rejects with a readable reason when it cannot. */
 export async function startDictation(
@@ -239,7 +245,7 @@ export async function startDictation(
 ): Promise<Dictation> {
   if (mode === 'web') {
     const Ctor = recognitionCtor();
-    if (!Ctor) throw new Error('This window has no web speech recognition (Linux, or an older system).');
+    if (!Ctor) throw new Error(msg().lib.voice.errors.noWebRecognition);
     const rec = new Ctor();
     rec.lang = lang || DEFAULT_VOICE_LANGUAGE;
     rec.continuous = true;
@@ -255,7 +261,7 @@ export async function startDictation(
       h.onPartial(partial);
     };
     rec.onerror = (e) => {
-      if (e.error !== 'aborted' && e.error !== 'no-speech') error = WEB_ERRORS[e.error] ?? `Dictation failed (${e.error}).`;
+      if (e.error !== 'aborted' && e.error !== 'no-speech') error = webError(e.error);
     };
     rec.onend = () => h.onEnd(error);
     rec.start();
@@ -274,7 +280,7 @@ export async function startDictation(
       await invoke('voice_windows_typing');
       return { stop: () => {}, typesItself: true };
     }
-    throw new Error('No built-in dictation on this system: try the web mode.');
+    throw new Error(msg().lib.voice.errors.noNative);
   }
   if (mode === 'realtime' || mode === 'offline') {
     const offline = mode === 'offline';
@@ -371,7 +377,7 @@ export async function startDictation(
       },
     };
   }
-  throw new Error('Dictation is off (Settings > Agents > Voice).');
+  throw new Error(msg().lib.voice.errors.off);
 }
 
 // ---------------------------------------------------------------------------

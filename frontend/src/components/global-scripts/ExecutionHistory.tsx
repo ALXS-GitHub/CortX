@@ -6,6 +6,7 @@ import { History, Trash2, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { getExecutionHistory, clearExecutionHistory } from '@/lib/tauri';
 import type { ExecutionRecord } from '@/types';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 function formatDuration(ms?: number): string {
   if (!ms) return '-';
@@ -31,6 +32,8 @@ interface ExecutionHistoryProps {
 }
 
 export function ExecutionHistory({ scriptId }: ExecutionHistoryProps) {
+  const t = useT();
+  const th = t.main.globalScripts.history;
   // The records **and the script they belong to**, in one piece of state: what
   // we hold is either this script's history or it is not, and "not" is exactly
   // what "loading" means. Two separate flags meant the effect had to raise one
@@ -64,9 +67,9 @@ export function ExecutionHistory({ scriptId }: ExecutionHistoryProps) {
     try {
       await clearExecutionHistory(scriptId);
       setLoaded({ scriptId, records: [] });
-      toast.success('History cleared');
+      toast.success(th.cleared);
     } catch (e) {
-      toast.error('Failed to clear history', { description: String(e) });
+      toast.error(th.clearFailed, { description: String(e) });
     }
   };
 
@@ -74,32 +77,32 @@ export function ExecutionHistory({ scriptId }: ExecutionHistoryProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold">Execution history</h2>
+          <h2 className="font-display text-base font-semibold">{th.title}</h2>
           <p className="text-xs text-muted-foreground">
             {isLoading
-              ? 'Loading…'
+              ? t.common.loading
               : records.length === 0
-                ? 'No execution recorded'
-                : `Last ${records.length} run${records.length !== 1 ? 's' : ''}`}
+                ? th.noneRecorded
+                : th.lastRuns(records.length)}
           </p>
         </div>
         {records.length > 0 && (
           <Button variant="outline" size="sm" onClick={handleClear}>
             <Trash2 />
-            Clear
+            {th.clear}
           </Button>
         )}
       </div>
 
       {isLoading ? (
-        <div className="flex h-24 items-center justify-center text-sm text-muted-foreground">Loading…</div>
+        <div className="flex h-24 items-center justify-center text-sm text-muted-foreground">{t.common.loading}</div>
       ) : records.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border-strong">
           <EmptyState
             compact
             icon={History}
-            title="No executions yet"
-            description="Each run of this script is recorded here with its duration and exit code."
+            title={th.empty.title}
+            description={th.empty.description}
           />
         </div>
       ) : (

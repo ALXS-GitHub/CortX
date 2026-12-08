@@ -18,6 +18,7 @@
  */
 import { create } from 'zustand';
 import { toast } from 'sonner';
+import { msg } from '@/i18n';
 import * as api from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
 import { useThemeStore } from '@/lib/theme';
@@ -379,7 +380,7 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
         } while (listStale);
       } catch (err) {
         console.error('Failed to list terminal themes:', err);
-        toast.error('Could not load the terminal themes', { description: String(err) });
+        toast.error(msg().lib.themes.loadFailed, { description: String(err) });
       } finally {
         set({ loading: false });
       }
@@ -429,7 +430,7 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
           terminal: { ...settings.terminal, [target]: key },
         });
       } catch (err) {
-        toast.error('Could not save the theme', { description: String(err) });
+        toast.error(msg().lib.themes.saveFailed, { description: String(err) });
         await resolveActive();
       }
     },
@@ -444,7 +445,7 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
       try {
         saved = await api.saveTerminalTheme(theme);
       } catch (err) {
-        toast.error('Could not save the theme', { description: String(err) });
+        toast.error(msg().lib.themes.saveFailed, { description: String(err) });
         return null;
       }
       // The file changed under the watcher's nose; drop every cached asset
@@ -500,10 +501,10 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
         const theme = await api.importTerminalThemeFile(path);
         invalidate(theme.key);
         await get().load();
-        toast.success(`Imported "${theme.name}"`);
+        toast.success(msg().lib.themes.imported(theme.name));
         return theme;
       } catch (err) {
-        toast.error('Import failed', { description: String(err) });
+        toast.error(msg().lib.themes.importFailed, { description: String(err) });
         return null;
       }
     },
@@ -514,15 +515,15 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
         invalidate();
         await get().load();
         if (report.imported === 0) {
-          toast.info('No Warp theme found in that folder');
+          toast.info(msg().lib.themes.noWarpTheme);
         } else {
-          toast.success(`Imported ${report.imported} theme${report.imported > 1 ? 's' : ''}`, {
-            description: report.skipped > 0 ? `${report.skipped} file(s) skipped (not themes)` : undefined,
+          toast.success(msg().lib.themes.importedCount(report.imported), {
+            description: report.skipped > 0 ? msg().lib.themes.skipped(report.skipped) : undefined,
           });
         }
         return report;
       } catch (err) {
-        toast.error('Import failed', { description: String(err) });
+        toast.error(msg().lib.themes.importFailed, { description: String(err) });
         return null;
       }
     },
@@ -531,7 +532,7 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
       try {
         await api.deleteTerminalTheme(key);
       } catch (err) {
-        toast.error('Could not delete the theme', { description: String(err) });
+        toast.error(msg().lib.themes.deleteFailed, { description: String(err) });
         return false;
       }
       invalidate(key);
