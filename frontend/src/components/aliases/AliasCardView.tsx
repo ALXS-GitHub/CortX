@@ -5,6 +5,7 @@ import { TagBadge } from '@/components/ui/TagBadge';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { AliasTypeIcon, AliasMenu, ShimMark, hoverMenuClass } from './AliasCard';
+import { useT } from '@/i18n';
 import type { ShellAlias, TagDefinition } from '@/types';
 
 interface AliasCardViewProps {
@@ -18,6 +19,7 @@ interface AliasCardViewProps {
 
 /** Card (the "card" view mode). */
 export function AliasCardView({ alias, tagDefinitions, onEdit, onDelete, onClick, onToggleFavorite }: AliasCardViewProps) {
+  const t = useT();
   const type = alias.aliasType || 'function';
 
   return (
@@ -40,7 +42,7 @@ export function AliasCardView({ alias, tagDefinitions, onEdit, onDelete, onClick
 
       <div className="px-4">
         <p className="line-clamp-2 break-all rounded-sm bg-muted/60 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed text-muted-foreground" title={alias.command}>
-          {alias.command || '(no command)'}
+          {alias.command || t.tools.aliases.noCommand}
         </p>
       </div>
 
@@ -53,15 +55,15 @@ export function AliasCardView({ alias, tagDefinitions, onEdit, onDelete, onClick
       )}
 
       <div className="mt-auto flex items-center gap-2 border-t border-border px-4 pt-3">
-        <Badge variant="outline">{type}</Badge>
+        <Badge variant="outline">{t.tools.aliases.typeBadge[type]}</Badge>
         {alias.shim && (
-          <Badge variant="secondary" title="Shim enabled — callable from any process">
+          <Badge variant="secondary" title={t.tools.aliases.shimTitle}>
             <Globe />
             shim
           </Badge>
         )}
         {alias.executionOrder != null && (
-          <span className="ml-auto font-mono text-[11px] text-faint" title="Execution order">
+          <span className="ml-auto font-mono text-[11px] text-faint" title={t.tools.aliases.executionOrder}>
             #{alias.executionOrder}
           </span>
         )}

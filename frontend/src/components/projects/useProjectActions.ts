@@ -2,6 +2,7 @@ import { useAppStore } from '@/stores/appStore';
 import { openInExplorer, openInVscode } from '@/lib/tauri';
 import { toast } from 'sonner';
 import type { Project } from '@/types';
+import { msg } from '@/i18n';
 
 /** Shared by the project list items and cards: start / stop everything, open folder / editor. */
 export function useProjectActions(project: Project) {
@@ -44,7 +45,7 @@ export function useProjectActions(project: Project) {
   const openEditor = (e?: React.MouseEvent) => {
     e?.stopPropagation();
     openInVscode(project.rootPath).catch((error) => {
-      toast.error('Failed to open VSCode', { description: String(error) });
+      toast.error(msg().main.projects.vscodeFailed, { description: String(error) });
     });
   };
 

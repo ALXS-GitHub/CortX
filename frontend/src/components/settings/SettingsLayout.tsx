@@ -16,6 +16,7 @@ import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { BetaBadge } from '@/components/ui/BetaBadge';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { PageHeading } from './SettingsPrimitives';
 import { SectionFilterContext, searchSettings, type SettingsPageDef } from './settingsNav';
 
@@ -45,10 +46,12 @@ export function SettingsLayout({
   renderPage,
   renderPageAction,
   searchRef,
-  searchPlaceholder = 'Search settings…',
+  searchPlaceholder,
   className,
   footer,
 }: SettingsLayoutProps) {
+  const t = useT();
+  const l = t.settings.layout;
   const searching = query.trim() !== '';
   const hits = useMemo(() => searchSettings(pages, query), [pages, query]);
   const page = pages.find((p) => p.id === selected) ?? pages[0];
@@ -68,13 +71,13 @@ export function SettingsLayout({
               ref={searchRef}
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={searchPlaceholder}
+              placeholder={searchPlaceholder ?? l.searchPlaceholder}
               className="pl-8"
-              aria-label="Search settings"
+              aria-label={l.searchLabel}
             />
           </div>
         </div>
-        <nav aria-label="Settings pages" className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        <nav aria-label={l.pagesLabel} className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
           <ul className="flex flex-col gap-0.5">
             {pages.map((p, i) => {
               const parent = p.parent;
@@ -127,7 +130,7 @@ export function SettingsLayout({
         <div className="mx-auto w-full max-w-3xl px-8 py-6">
           {searching ? (
             hits.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">No setting matches “{query.trim()}”.</p>
+              <p className="py-10 text-center text-sm text-muted-foreground">{l.noMatch(query.trim())}</p>
             ) : (
               <div className="space-y-10">
                 {hits.map(({ page: hit, sectionIds }) => (
@@ -139,7 +142,7 @@ export function SettingsLayout({
                         onQueryChange('');
                         onSelect(hit.id);
                       }}
-                      title={`Open ${hit.title}`}
+                      title={l.open(hit.title)}
                     >
                       {hit.parent ? `${hit.parent.title} › ${hit.title}` : hit.title}
                     </button>

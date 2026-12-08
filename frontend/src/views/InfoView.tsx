@@ -9,6 +9,8 @@
  * - The changelog is a timeline: the version and its date in a column on
  *   the left, what changed on the right, the installed version marked.
  *
+ * Both come in English and in French (`*.fr.md`); the app's language picks.
+ *
  * Typography in `styles/info-view.css`.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -19,12 +21,21 @@ import { Screen } from '@/components/layout/Screen';
 import { Segmented } from '@/components/ui/Segmented';
 import { searchSections, slug, splitSections, type MarkdownSection } from '@/lib/markdownSections';
 import { cn } from '@/lib/utils';
+import { useLocale, useT, type Locale } from '@/i18n';
 import changelogMd from '@/content/changelog.md?raw';
+import changelogFrMd from '@/content/changelog.fr.md?raw';
 import guideMd from '@/content/guide.md?raw';
+import guideFrMd from '@/content/guide.fr.md?raw';
 import '@/styles/info-view.css';
 
-const GUIDE = splitSections(guideMd);
-const CHANGELOG = splitSections(changelogMd);
+const GUIDES: Record<Locale, ReturnType<typeof splitSections>> = {
+  en: splitSections(guideMd),
+  fr: splitSections(guideFrMd),
+};
+const CHANGELOGS: Record<Locale, ReturnType<typeof splitSections>> = {
+  en: splitSections(changelogMd),
+  fr: splitSections(changelogFrMd),
+};
 
 /** The `### ` headings of a section, for the table of contents. */
 function subHeadings(s: MarkdownSection): { id: string; title: string }[] {
@@ -48,12 +59,14 @@ function useAppVersion(): string | null {
   return version;
 }
 
-function Guide() {
+function Guide({ locale }: { locale: Locale }) {
+  const t = useT();
+  const GUIDE = GUIDES[locale];
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState<string | null>(GUIDE.sections[0]?.id ?? null);
   const [currentSub, setCurrentSub] = useState<string | null>(null);
-  const shown = useMemo(() => searchSections(GUIDE.sections, query), [query]);
-  const subs = useMemo(() => new Map(GUIDE.sections.map((s) => [s.id, subHeadings(s)])), []);
+  const shown = useMemo(() => searchSections(GUIDE.sections, query), [GUIDE, query]);
+  const subs = useMemo(() => new Map(GUIDE.sections.map((s) => [s.id, subHeadings(s)])), [GUIDE]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Streamdown's headings have no ids: the `### ` ones get theirs, so the
@@ -117,7 +130,7 @@ function Guide() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
-              placeholder="Search the guide"
+              placeholder={t.main.info.searchGuide}
               className="h-8 w-full rounded-sm border border-border bg-transparent pr-7 pl-8 text-[13px] outline-none placeholder:text-faint focus:border-ring"
             />
             {query && (
@@ -125,7 +138,7 @@ function Guide() {
                 type="button"
                 onClick={() => setQuery('')}
                 className="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-sm text-faint hover:text-foreground"
-                aria-label="Clear the search"
+                aria-label={t.main.info.clearSearch}
               >
                 <X className="size-3" />
               </button>
@@ -133,7 +146,7 @@ function Guide() {
           </div>
           {query && (
             <p className="mt-2 px-1 text-[11px] text-faint">
-              {shown.length === 0 ? 'Nothing matches.' : `${shown.length} section${shown.length > 1 ? 's' : ''} mention “${query}”.`}
+              {shown.length === 0 ? t.main.info.nothingMatches : t.main.info.sectionsMention(shown.length, query)}
             </p>
           )}
         </div>
@@ -191,14 +204,16 @@ function Guide() {
               <MessageResponse>{s.body}</MessageResponse>
             </section>
           ))}
-          {shown.length === 0 && <p className="text-sm text-muted-foreground">Nothing in the guide mentions “{query}”.</p>}
+          {shown.length === 0 && <p className="text-sm text-muted-foreground">{t.main.info.nothingInGuide(query)}</p>}
         </article>
       </div>
     </div>
   );
 }
 
-function Changelog({ installed }: { installed: string | null }) {
+function Changelog({ installed, locale }: { installed: string | null; locale: Locale }) {
+  const t = useT();
+  const CHANGELOG = CHANGELOGS[locale];
   return (
     <div className="h-full min-h-0 overflow-y-auto">
       <div className="mx-auto max-w-[52rem] px-8 pt-8 pb-24">
@@ -213,7 +228,7 @@ function Changelog({ installed }: { installed: string | null }) {
                   <h2 className="font-display text-[17px] font-semibold tracking-tight text-foreground">{version}</h2>
                   {date && <time className="text-xs text-faint">{date}</time>}
                   {isInstalled && (
-                    <span className="mt-1 w-fit rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-medium text-primary">Installed</span>
+                    <span className="mt-1 w-fit rounded-full bg-primary/12 px-2 py-0.5 text-[11px] font-medium text-primary">{t.main.info.installed}</span>
                   )}
                 </header>
                 <div className="info-prose info-release-body min-w-0">
@@ -231,25 +246,27 @@ function Changelog({ installed }: { installed: string | null }) {
 type Page = 'guide' | 'changelog';
 
 export function InfoView() {
+  const t = useT();
+  const locale = useLocale();
   const version = useAppVersion();
   const [page, setPage] = useState<Page>('guide');
   return (
     <Screen
-      title="Info"
+      title={t.main.info.title}
       subtitle={version ? `CortX ${version}` : 'CortX'}
       actions={
         <Segmented<Page>
           value={page}
           onChange={setPage}
           options={[
-            { value: 'guide', label: 'Guide', icon: BookOpen },
-            { value: 'changelog', label: 'Changelog', icon: History },
+            { value: 'guide', label: t.main.info.guide, icon: BookOpen },
+            { value: 'changelog', label: t.main.info.changelog, icon: History },
           ]}
         />
       }
       fill
     >
-      {page === 'guide' ? <Guide /> : <Changelog installed={version} />}
+      {page === 'guide' ? <Guide key={locale} locale={locale} /> : <Changelog installed={version} locale={locale} />}
     </Screen>
   );
 }

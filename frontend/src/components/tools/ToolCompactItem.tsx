@@ -4,6 +4,7 @@ import { TagBadge } from '@/components/ui/TagBadge';
 import { TruncatedText } from '@/components/ui/TruncatedText';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { ToolMenu, hoverMenuClass } from './ToolCard';
+import { useT } from '@/i18n';
 import type { Tool, TagDefinition } from '@/types';
 
 interface ToolCardProps {
@@ -17,6 +18,7 @@ interface ToolCardProps {
 
 /** One-line row; rendered inside a bordered list container by ToolsView. */
 export function ToolCompactItem({ tool, tagDefinitions, onEdit, onDelete, onClick, onToggleFavorite }: ToolCardProps) {
+  const t = useT();
   const configs = tool.configPaths.length;
 
   return (
@@ -40,7 +42,7 @@ export function ToolCompactItem({ tool, tagDefinitions, onEdit, onDelete, onClic
       <span className="flex-1 md:hidden" />
 
       {configs > 0 && (
-        <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground" title="Configuration paths">
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground" title={t.tools.shared.configPaths}>
           <FileText className="size-3" />
           {configs}
         </span>

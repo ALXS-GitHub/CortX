@@ -32,10 +32,12 @@ import { Plus, Search, LayoutGrid, Star } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import type { Project, CreateProjectInput, UpdateProjectInput } from '@/types';
+import { useT } from '@/i18n';
 
 type SortOption = 'recent' | 'name' | 'created' | 'status';
 
 export function Dashboard() {
+  const t = useT();
   const { projects, tagDefinitions, statusDefinitions, createProject, updateProject, deleteProject, isLoadingProjects, serviceRuntimes } = useAppStore();
   const { projectsViewMode, setProjectsViewMode } = useViewPrefsStore();
   const [search, setSearch] = useState('');
@@ -133,7 +135,7 @@ export function Dashboard() {
     try {
       await updateProject(project.id, { favorite: !project.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(t.main.projects.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -156,17 +158,17 @@ export function Dashboard() {
   };
 
   const subtitle = isLoadingProjects
-    ? 'Loading…'
-    : `${projects.length} project${projects.length !== 1 ? 's' : ''}${runningProjects > 0 ? ` · ${runningProjects} running` : ''}`;
+    ? t.common.loading
+    : t.main.dashboard.subtitle(projects.length, runningProjects);
 
   return (
     <Screen
-      title="Projects"
+      title={t.main.dashboard.title}
       subtitle={subtitle}
       actions={
         <Button onClick={() => setShowAddForm(true)}>
           <Plus />
-          Add project
+          {t.main.dashboard.addProject}
         </Button>
       }
       toolbar={
@@ -174,7 +176,7 @@ export function Dashboard() {
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder="Search projects…"
+              placeholder={t.main.dashboard.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -186,10 +188,10 @@ export function Dashboard() {
               onValueChange={(v) => setSelectedStatus(v === '__all__' ? null : v)}
             >
               <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder={t.main.dashboard.status} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all__">All statuses</SelectItem>
+                <SelectItem value="__all__">{t.main.dashboard.allStatuses}</SelectItem>
                 {allStatuses.map((s) => (
                   <SelectItem key={s} value={s}>{s}</SelectItem>
                 ))}
@@ -198,24 +200,24 @@ export function Dashboard() {
           )}
           <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder={t.main.dashboard.sortBy} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="recent">Recently used</SelectItem>
-              <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="created">Date created</SelectItem>
-              <SelectItem value="status">Status</SelectItem>
+              <SelectItem value="recent">{t.main.dashboard.sort.recent}</SelectItem>
+              <SelectItem value="name">{t.main.dashboard.sort.name}</SelectItem>
+              <SelectItem value="created">{t.main.dashboard.sort.created}</SelectItem>
+              <SelectItem value="status">{t.main.dashboard.sort.status}</SelectItem>
             </SelectContent>
           </Select>
           <Button
             variant="outline"
             onClick={() => setFavoritesOnly((v) => !v)}
             aria-pressed={favoritesOnly}
-            title="Show favorites only"
+            title={t.main.dashboard.favoritesOnly}
             className={cn(favoritesOnly && 'border-accent-border bg-accent')}
           >
             <Star className={favoritesOnly ? 'fill-warning text-warning' : ''} />
-            Favorites
+            {t.main.dashboard.favorites}
           </Button>
           <div className="ml-auto">
             <ViewModeToggle value={projectsViewMode} onChange={setProjectsViewMode} />
@@ -245,7 +247,7 @@ export function Dashboard() {
                   onClick={() => setSelectedTags(new Set())}
                   className="ml-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Clear
+                  {t.main.dashboard.clearTags}
                 </button>
               )}
             </div>
@@ -254,22 +256,22 @@ export function Dashboard() {
       }
     >
       {isLoadingProjects ? (
-        <div className="flex h-40 items-center justify-center text-muted-foreground">Loading projects…</div>
+        <div className="flex h-40 items-center justify-center text-muted-foreground">{t.main.dashboard.loadingProjects}</div>
       ) : filteredProjects.length === 0 ? (
         projects.length === 0 ? (
           <EmptyState
             icon={LayoutGrid}
-            title="No projects yet"
-            description="Register a folder with its services, scripts and env files to launch it from one place."
+            title={t.main.dashboard.empty.title}
+            description={t.main.dashboard.empty.description}
             action={
               <Button onClick={() => setShowAddForm(true)}>
                 <Plus />
-                Add project
+                {t.main.dashboard.addProject}
               </Button>
             }
           />
         ) : (
-          <EmptyState icon={Search} title="No matching projects" description="Try a different search or clear the filters." />
+          <EmptyState icon={Search} title={t.main.dashboard.noMatch.title} description={t.main.dashboard.noMatch.description} />
         )
       ) : projectsViewMode === 'card' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -330,15 +332,15 @@ export function Dashboard() {
       <AlertDialog open={!!deletingProject} onOpenChange={(open) => !open && setDeletingProject(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete project</AlertDialogTitle>
+            <AlertDialogTitle>{t.main.projects.deleteDialog.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove "{deletingProject?.name}" from CortX? Your files on disk are not affected.
+              {t.main.projects.deleteDialog.description(deletingProject?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteProject}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

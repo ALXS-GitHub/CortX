@@ -42,11 +42,15 @@ import { ViewModeToggle } from '@/components/ui/view-mode-toggle';
 import { scanInstalledTools } from '@/lib/tauri';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { Tool, CreateToolInput, UpdateToolInput, DiscoveredTool } from '@/types';
 
 type SortOption = 'name' | 'created';
 
 export function ToolsView() {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.tools;
   const {
     tools,
     tagDefinitions,
@@ -148,22 +152,22 @@ export function ToolsView() {
 
   const handleCreateTool = async (data: CreateToolInput | UpdateToolInput) => {
     await createTool(data as CreateToolInput);
-    toast.success('Tool created');
+    toast.success(m.created);
   };
 
   const handleUpdateTool = async (data: CreateToolInput | UpdateToolInput) => {
     if (!editingTool) return;
     await updateTool(editingTool.id, data as UpdateToolInput);
-    toast.success('Tool updated');
+    toast.success(m.updated);
   };
 
   const handleDeleteTool = async () => {
     if (!deletingTool) return;
     try {
       await deleteTool(deletingTool.id);
-      toast.success('Tool deleted');
+      toast.success(m.deleted);
     } catch (e) {
-      toast.error('Failed to delete tool', { description: String(e) });
+      toast.error(m.deleteFailed, { description: String(e) });
     }
     setDeletingTool(null);
   };
@@ -179,7 +183,7 @@ export function ToolsView() {
       setSelectedDiscovered(new Set(newTools.map(d => `${d.source}:${d.name}`)));
       setShowScanDialog(true);
     } catch (e) {
-      toast.error('Scan failed', { description: String(e) });
+      toast.error(m.scan.failed, { description: String(e) });
     } finally {
       setIsScanning(false);
     }
@@ -212,10 +216,10 @@ export function ToolsView() {
         });
         count++;
       }
-      toast.success(`Imported ${count} tool(s)`);
+      toast.success(m.scan.imported(count));
       setShowScanDialog(false);
     } catch (e) {
-      toast.error('Import failed', { description: String(e) });
+      toast.error(m.scan.importFailed, { description: String(e) });
     } finally {
       setIsImporting(false);
     }
@@ -234,7 +238,7 @@ export function ToolsView() {
     try {
       await updateTool(tool.id, { favorite: !tool.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(sh.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -266,21 +270,21 @@ export function ToolsView() {
     );
   };
 
-  const subtitle = `${tools.length} tool${tools.length !== 1 ? 's' : ''}`;
+  const subtitle = m.count(tools.length);
 
   return (
     <Screen
-      title="Tools"
+      title={m.title}
       subtitle={subtitle}
       actions={
         <>
           <Button variant="outline" onClick={handleScanTools} disabled={isScanning}>
             {isScanning ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-            {isScanning ? 'Scanning…' : 'Scan installed'}
+            {isScanning ? m.scan.scanning : m.scan.button}
           </Button>
           <Button onClick={openAddForm}>
             <Plus />
-            Add tool
+            {m.add}
           </Button>
         </>
       }
@@ -289,7 +293,7 @@ export function ToolsView() {
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder="Search tools…"
+              placeholder={m.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -301,10 +305,10 @@ export function ToolsView() {
             onValueChange={(v) => setSelectedStatus(v === '__all__' ? null : v)}
           >
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={sh.statusPlaceholder} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all__">All statuses</SelectItem>
+              <SelectItem value="__all__">{sh.allStatuses}</SelectItem>
               {allStatuses.map(s => (
                 <SelectItem key={s} value={s}>{s}</SelectItem>
               ))}
@@ -313,11 +317,11 @@ export function ToolsView() {
 
           <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder={sh.sortBy} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="created">Date created</SelectItem>
+              <SelectItem value="name">{sh.sortName}</SelectItem>
+              <SelectItem value="created">{sh.sortCreated}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -325,11 +329,11 @@ export function ToolsView() {
             variant="outline"
             onClick={() => setFavoritesOnly((v) => !v)}
             aria-pressed={favoritesOnly}
-            title="Show favorites only"
+            title={sh.favoritesOnlyTitle}
             className={cn(favoritesOnly && 'border-accent-border bg-accent')}
           >
             <Star className={favoritesOnly ? 'fill-warning text-warning' : ''} />
-            Favorites
+            {sh.favorites}
           </Button>
 
           <div className="ml-auto">
@@ -361,7 +365,7 @@ export function ToolsView() {
                   onClick={() => setSelectedTags(new Set())}
                   className="ml-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Clear
+                  {sh.clearTags}
                 </button>
               )}
             </div>
@@ -373,23 +377,23 @@ export function ToolsView() {
         tools.length === 0 ? (
           <EmptyState
             icon={Wrench}
-            title="No tools yet"
-            description="Track your dev tools, CLI utilities and their configurations from one place."
+            title={m.emptyTitle}
+            description={m.emptyDescription}
             action={
               <>
                 <Button variant="outline" onClick={handleScanTools} disabled={isScanning}>
                   {isScanning ? <Loader2 className="animate-spin" /> : <ScanSearch />}
-                  Scan installed
+                  {m.scan.button}
                 </Button>
                 <Button onClick={openAddForm}>
                   <Plus />
-                  Add tool
+                  {m.add}
                 </Button>
               </>
             }
           />
         ) : (
-          <EmptyState icon={Search} title="No matching tools" description="Try a different search or clear the filters." />
+          <EmptyState icon={Search} title={m.noMatchTitle} description={sh.noMatchDescription} />
         )
       ) : (
         renderToolList(filteredTools)
@@ -413,15 +417,15 @@ export function ToolsView() {
       <AlertDialog open={!!deletingTool} onOpenChange={(open) => !open && setDeletingTool(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete tool</AlertDialogTitle>
+            <AlertDialogTitle>{m.delete}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{deletingTool?.name}"? This cannot be undone.
+              {sh.deleteConfirm(deletingTool?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteTool}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -431,13 +435,13 @@ export function ToolsView() {
       <Dialog open={showScanDialog} onOpenChange={setShowScanDialog}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Discovered tools</DialogTitle>
+            <DialogTitle>{m.scan.title}</DialogTitle>
             <DialogDescription>
               {discoveredTools.length === 0 && scanTotal === 0
-                ? 'No tools found. Make sure Scoop or Chocolatey is installed.'
+                ? m.scan.noneFound
                 : discoveredTools.length === 0
-                  ? `Found ${scanTotal} tool(s), but all are already imported.`
-                  : `Found ${discoveredTools.length} new tool(s)${scanTotal > discoveredTools.length ? ` (${scanTotal - discoveredTools.length} already imported)` : ''}. Select which ones to import.`}
+                  ? m.scan.allImported(scanTotal)
+                  : m.scan.found(discoveredTools.length, Math.max(0, scanTotal - discoveredTools.length))}
             </DialogDescription>
           </DialogHeader>
 
@@ -480,12 +484,12 @@ export function ToolsView() {
 
           <DialogFooter className="shrink-0">
             <Button variant="ghost" onClick={() => setShowScanDialog(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             {discoveredTools.length > 0 && (
               <Button onClick={handleImportDiscoveredTools} disabled={selectedDiscovered.size === 0 || isImporting}>
                 {isImporting ? <Loader2 className="animate-spin" /> : <Check />}
-                Import {selectedDiscovered.size} tool(s)
+                {m.scan.import(selectedDiscovered.size)}
               </Button>
             )}
           </DialogFooter>

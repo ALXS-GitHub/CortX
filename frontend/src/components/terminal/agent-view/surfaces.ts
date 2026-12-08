@@ -22,6 +22,7 @@
  *
  * Pure, tested in `surfaces.test.ts`.
  */
+import { msg } from '../../../i18n/index.ts';
 import { materialCss, readMaterial, type Material, type MaterialKind } from '../../../lib/materials.ts';
 
 export type SurfaceId = 'bubble' | 'code' | 'table' | 'card' | 'composer' | 'panel';
@@ -42,44 +43,39 @@ export interface SurfaceDef<Id extends string = SurfaceId> {
   themeLook: string;
 }
 
-function def(
-  id: SurfaceId,
-  key: string,
-  label: string,
-  hint: string,
-  token: string,
-  defaultOpacity: number,
-  themeLook: string,
-): SurfaceDef {
+/**
+ * A surface of the agent view. Its label, hint and look in words are read
+ * when shown, in the current language (`agentPanels.surfaces`).
+ */
+function def(id: SurfaceId, key: string, token: string, defaultOpacity: number): SurfaceDef {
+  const words = () => msg().agentPanels.surfaces[id];
   return {
     id,
-    label,
-    hint,
+    get label() {
+      return words().label;
+    },
+    get hint() {
+      return words().hint;
+    },
     colorKey: `agentView${key}Color`,
     opacityKey: `agentView${key}Opacity`,
     materialKey: `agentView${key}Material`,
     blurKey: `agentView${key}Blur`,
     token,
     defaultOpacity,
-    themeLook,
+    get themeLook() {
+      return words().themeLook;
+    },
   };
 }
 
 export const SURFACES: readonly SurfaceDef[] = [
-  def('bubble', 'Bubble', 'Your messages', 'The bubbles of what you wrote.', 'var(--secondary)', 100, 'solid, a shade off the background'),
-  def('code', 'Code', 'Code', "Code blocks, inline code, and the commands and diffs of the agent's steps.", 'var(--sidebar)', 100, 'solid'),
-  def('table', 'Table', 'Tables', 'Tables in the answers.', 'var(--sidebar)', 100, 'solid'),
-  def(
-    'card',
-    'Card',
-    'Cards',
-    'To-do list, plan, questions, permission requests, step details, background tasks.',
-    'var(--card)',
-    75,
-    'tinted about 75 %, a light blur on the task list',
-  ),
-  def('composer', 'Composer', 'Composer', 'The field you write in.', 'var(--card)', 100, 'solid'),
-  def('panel', 'Panel', 'Side panel', 'The session panel on the right.', 'var(--card)', 40, 'tinted 40 %, lightly blurred'),
+  def('bubble', 'Bubble', 'var(--secondary)', 100),
+  def('code', 'Code', 'var(--sidebar)', 100),
+  def('table', 'Table', 'var(--sidebar)', 100),
+  def('card', 'Card', 'var(--card)', 75),
+  def('composer', 'Composer', 'var(--card)', 100),
+  def('panel', 'Panel', 'var(--card)', 40),
 ];
 
 /** The shade inline code starts from (Streamdown's `bg-muted`). */

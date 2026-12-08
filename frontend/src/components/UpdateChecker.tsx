@@ -13,9 +13,11 @@ import { Badge } from '@/components/ui/badge';
 import { Download } from 'lucide-react';
 import { useUpdateStore } from '@/stores/updateStore';
 import { UpdateProgress } from '@/components/settings/UpdatesSection';
+import { useT } from '@/i18n';
 
 /** Checks for an update once at startup and offers it in a dialog. The Settings' Updates card does the same on demand. */
 export function UpdateChecker() {
+  const t = useT();
   const { update, phase, error, dialogOpen, setDialogOpen, checkForUpdate, install } = useUpdateStore();
 
   useEffect(() => {
@@ -33,15 +35,15 @@ export function UpdateChecker() {
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2">
             <Download className="size-5 text-primary" />
-            Update available
+            {t.main.app.update.title}
             <Badge variant="default" className="font-mono">v{update.version}</Badge>
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-3">
-              <p>A new version of CortX is ready to install.</p>
+              <p>{t.main.app.update.ready}</p>
               {update.body && (
                 <div className="max-h-32 overflow-y-auto rounded-lg border border-border bg-card/60 p-3 text-sm">
-                  <span className="eyebrow mb-1 block">Release notes</span>
+                  <span className="eyebrow mb-1 block">{t.main.app.update.releaseNotes}</span>
                   <p className="whitespace-pre-wrap text-foreground/90">{update.body}</p>
                 </div>
               )}
@@ -51,7 +53,7 @@ export function UpdateChecker() {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Later</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{t.main.app.update.later}</AlertDialogCancel>
           <AlertDialogAction
             disabled={busy}
             onClick={(e) => {
@@ -60,7 +62,7 @@ export function UpdateChecker() {
               void install();
             }}
           >
-            {busy ? 'Installing…' : phase === 'error' ? 'Try again' : 'Update now'}
+            {busy ? t.main.app.update.installing : phase === 'error' ? t.main.app.update.tryAgain : t.main.app.update.updateNow}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

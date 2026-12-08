@@ -28,6 +28,7 @@
  */
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
 import type { McpApp } from './mcpApps.ts';
+import { msg } from '../../../i18n/index.ts';
 
 type Json = Record<string, unknown>;
 
@@ -703,13 +704,13 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         };
       }
       if (subtype === 'compact_boundary') {
-        return { ...state, activity: null, messages: [...state.messages, systemNote(`compact:${now}`, 'Conversation compacted', now)] };
+        return { ...state, activity: null, messages: [...state.messages, systemNote(`compact:${now}`, msg().agent.stream.compacted, now)] };
       }
       if (subtype === 'status') {
         const status = str(message.status);
         return {
           ...state,
-          activity: status === 'compacting' ? 'Compacting the conversation' : null,
+          activity: status === 'compacting' ? msg().agent.stream.compacting : null,
           permissionMode: str(message.permissionMode) ?? state.permissionMode,
         };
       }
@@ -724,7 +725,7 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       if (subtype === 'api_retry') {
         const attempt = typeof message.attempt === 'number' ? message.attempt : null;
         const max = typeof message.max_retries === 'number' ? message.max_retries : null;
-        return { ...state, activity: `Retrying${attempt !== null ? ` (${attempt}${max !== null ? `/${max}` : ''})` : ''}` };
+        return { ...state, activity: msg().agent.stream.retrying(attempt, max) };
       }
       if (subtype && (subtype.startsWith('task_') || subtype === 'background_tasks_changed')) {
         return reduceTaskEvent(state, subtype, message, now) ?? state;
@@ -929,7 +930,7 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
       let next: GuiAgentState = { ...state, pendingControl };
       const body = obj(response?.response);
       if (response?.subtype === 'error') {
-        const message = str(response.error) ?? 'Unknown error';
+        const message = str(response.error) ?? msg().agent.stream.unknownError;
         next = { ...withLog(next, `Control request ${subtype} failed: ${message}`), controlError: { subtype, message } };
         return next;
       }

@@ -10,6 +10,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import type { LeafNode, TerminalTab } from '@/lib/terminalLayout';
 import { comboLabelFor, type KeybindingActionId } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { TerminalItem } from '@/components/layout/terminal-dnd/types';
 import type { GlobalScript } from '@/types';
 import { closeLeaf, splitLeaf } from './actions';
@@ -109,6 +110,8 @@ function withCombo(label: string, combo: string | null): string {
  * a split tab. Clicking anywhere makes it the tab's active leaf.
  */
 export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, maximized = false }: LeafPaneProps) {
+  const t = useT();
+  const tl = t.terminal.leaf;
   const setActiveLeaf = useTerminalLayoutStore((s) => s.setActiveLeaf);
   const toggleMaximizeLeaf = useTerminalLayoutStore((s) => s.toggleMaximizeLeaf);
   const markTerminalSeen = useAppStore((s) => s.markTerminalSeen);
@@ -121,7 +124,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
     try {
       await restart();
     } catch (error) {
-      toast.error(`Failed to restart ${item?.name ?? 'the process'}`, { description: String(error) });
+      toast.error(tl.restartFailed(item?.name ?? tl.theProcess), { description: String(error) });
     }
   };
 
@@ -158,24 +161,24 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
             toggleMaximizeLeaf(tab.id, null);
           }}
           className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-          title={withCombo('Restore layout', combo('pane.maximize'))}
+          title={withCombo(tl.restoreLayout, combo('pane.maximize'))}
         >
           <Minimize2 className="size-3.5" />
-          Restore layout
+          {tl.restoreLayout}
         </button>
       )}
-      <PaneAction label={withCombo('Split right', combo('pane.splitRight'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'horizontal')}>
+      <PaneAction label={withCombo(tl.splitRight, combo('pane.splitRight'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'horizontal')}>
         <Columns2 className="size-3.5" />
       </PaneAction>
-      <PaneAction label={withCombo('Split down', combo('pane.splitDown'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'vertical')}>
+      <PaneAction label={withCombo(tl.splitDown, combo('pane.splitDown'))} onClick={() => void splitLeaf(tab.id, leaf.id, 'vertical')}>
         <Rows2 className="size-3.5" />
       </PaneAction>
       {multi && !maximized && (
-        <PaneAction label={withCombo('Maximize pane', combo('pane.maximize'))} onClick={() => toggleMaximizeLeaf(tab.id, leaf.id)}>
+        <PaneAction label={withCombo(tl.maximizePane, combo('pane.maximize'))} onClick={() => toggleMaximizeLeaf(tab.id, leaf.id)}>
           <Maximize2 className="size-3.5" />
         </PaneAction>
       )}
-      <PaneAction label={withCombo('Close', combo('tab.close'))} danger onClick={() => closeLeaf(leaf.terminalId)}>
+      <PaneAction label={withCombo(t.common.close, combo('tab.close'))} danger onClick={() => closeLeaf(leaf.terminalId)}>
         <X className="size-3.5" />
       </PaneAction>
     </>
@@ -198,7 +201,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
           <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
             <div className="pointer-events-auto flex items-center gap-3 rounded-md border border-border bg-popover py-2 pl-4 pr-2 text-[13px] text-popover-foreground shadow-pop">
               <span className="text-muted-foreground">
-                {item ? 'Process ended' : 'Terminal not found'}
+                {item ? tl.processEnded : tl.notFound}
                 {item && exitCode != null && (
                   <span className={cn('ml-1 font-mono', exitCode === 0 ? 'text-st-done' : 'text-st-blocked')}>· exit {exitCode}</span>
                 )}
@@ -206,11 +209,11 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
               {restart && (
                 <Button variant="outline" size="xs" onClick={() => void handleRestart()}>
                   <RotateCcw />
-                  Restart
+                  {t.common.restart}
                 </Button>
               )}
               <Button variant="outline" size="xs" onClick={() => closeLeaf(leaf.terminalId)}>
-                Close
+                {t.common.close}
               </Button>
             </div>
           </div>
@@ -245,7 +248,7 @@ export function LeafPane({ tab, leaf, item, isActiveLeaf, isActiveTab, multi, ma
               the terminal resumed in GUI mode, or a new one when there is none. */}
           {(canSwitch || !agent) && (
             <PaneAction
-              label={withCombo(canSwitch ? 'Continue in the GUI mode' : 'Claude here, in GUI mode', combo('agent.view'))}
+              label={withCombo(canSwitch ? tl.continueInGui : tl.claudeHereGui, combo('agent.view'))}
               onClick={() => toggleAgentView(leaf.terminalId)}
             >
               <MessagesSquare className="size-3.5" />

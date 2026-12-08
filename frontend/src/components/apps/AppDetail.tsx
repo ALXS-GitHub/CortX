@@ -46,6 +46,7 @@ import { TruncatedText } from '@/components/ui/TruncatedText';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { toast } from 'sonner';
 import { launchApp as launchAppApi, openAppConfig, openAppUrl, openInExplorer } from '@/lib/tauri';
+import { useT } from '@/i18n';
 import type { UpdateAppInput } from '@/types';
 
 /** Card with a titled header row (icon, title, optional count and actions). */
@@ -90,6 +91,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 const codeClass = 'rounded-xs bg-muted px-1.5 py-0.5 font-mono text-[11px]';
 
 export function AppDetail() {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.apps;
   const {
     apps,
     tagDefinitions,
@@ -113,24 +117,24 @@ export function AppDetail() {
     try {
       await updateAppItem(app.id, { favorite: !app.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(sh.favoriteFailed, { description: String(e) });
     }
   };
 
   const handleUpdate = async (data: UpdateAppInput) => {
     if (!app) return;
     await updateAppItem(app.id, data);
-    toast.success('App updated');
+    toast.success(m.updated);
   };
 
   const handleDelete = async () => {
     if (!app) return;
     try {
       await deleteApp(app.id);
-      toast.success('App deleted');
+      toast.success(m.deleted);
       setCurrentView('apps');
     } catch (e) {
-      toast.error('Failed to delete app', { description: String(e) });
+      toast.error(m.deleteFailed, { description: String(e) });
     }
     setShowDeleteDialog(false);
   };
@@ -139,9 +143,9 @@ export function AppDetail() {
     if (!app) return;
     try {
       await launchAppApi(app.id);
-      toast.success(`Launched ${app.name}`);
+      toast.success(m.launched(app.name));
     } catch (e) {
-      toast.error('Failed to launch app', { description: String(e) });
+      toast.error(m.launchFailed, { description: String(e) });
     }
   };
 
@@ -150,7 +154,7 @@ export function AppDetail() {
     try {
       await openAppConfig(app.id, index);
     } catch (e) {
-      toast.error('Failed to open config', { description: String(e) });
+      toast.error(sh.openConfigFailed, { description: String(e) });
     }
   };
 
@@ -166,21 +170,21 @@ export function AppDetail() {
     try {
       await openAppUrl(url);
     } catch (e) {
-      toast.error('Failed to open URL', { description: String(e) });
+      toast.error(sh.openUrlFailed, { description: String(e) });
     }
   };
 
   if (!app) {
     return (
-      <Screen title="App" eyebrow="Apps" onBack={() => setCurrentView('apps')} backLabel="Back to apps">
+      <Screen title={m.detail.title} eyebrow={m.title} onBack={() => setCurrentView('apps')} backLabel={m.detail.back}>
         <EmptyState
           icon={AppWindow}
-          title="App not found"
-          description="It may have been removed from another window or from the CLI."
+          title={m.detail.notFound}
+          description={sh.notFoundDescription}
           action={
             <Button onClick={() => setCurrentView('apps')}>
               <ArrowLeft />
-              Back to apps
+              {m.detail.back}
             </Button>
           }
         />
@@ -193,7 +197,7 @@ export function AppDetail() {
 
   return (
     <Screen
-      eyebrow="Apps"
+      eyebrow={m.title}
       title={
         <span className="inline-flex items-center gap-2">
           <AppIcon color={app.color} size="sm" />
@@ -203,7 +207,7 @@ export function AppDetail() {
       }
       subtitle={app.description || (app.executablePath ? <span className="font-mono">{app.executablePath}</span> : undefined)}
       onBack={() => setCurrentView('apps')}
-      backLabel="Back to apps"
+      backLabel={m.detail.back}
       actions={
         <>
           <Button
@@ -211,41 +215,41 @@ export function AppDetail() {
             size="icon"
             aria-pressed={app.favorite}
             onClick={handleToggleFavorite}
-            title={app.favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={app.favorite ? sh.removeFromFavorites : sh.addToFavorites}
           >
             <Star className={app.favorite ? 'fill-warning text-warning' : ''} />
           </Button>
           {app.homepage && (
             <Button variant="outline" onClick={() => handleOpenUrl(app.homepage!)} title={app.homepage}>
               <Globe />
-              Homepage
+              {sh.homepage}
             </Button>
           )}
           <Button onClick={handleLaunch}>
             <Rocket />
-            Launch
+            {m.launch}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button variant="ghost" size="icon" aria-label={sh.moreActions}>
                 <MoreVertical />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setShowEditForm(true)}>
                 <Pencil />
-                Edit app
+                {m.edit}
               </DropdownMenuItem>
               {toolboxUrl && (
                 <DropdownMenuItem onClick={() => handleOpenUrl(toolboxUrl)}>
                   <Link2 />
-                  Open toolbox page
+                  {sh.openToolboxPage}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => setShowDeleteDialog(true)}>
                 <Trash2 />
-                Delete app
+                {m.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -256,11 +260,11 @@ export function AppDetail() {
         {/* Launch */}
         <Section
           icon={Play}
-          title="Launch"
+          title={m.launch}
           actions={
             <Button size="sm" variant="outline" onClick={handleLaunch}>
               <Rocket className="size-3.5" />
-              Launch {app.name}
+              {m.launchNamed(app.name)}
             </Button>
           }
         >
@@ -280,43 +284,43 @@ export function AppDetail() {
               )}
             </div>
           ) : (
-            <p className="text-xs text-faint">No executable path configured.</p>
+            <p className="text-xs text-faint">{m.detail.noExecutable}</p>
           )}
         </Section>
 
         {/* Information */}
-        <Section icon={AppWindow} title="Information">
+        <Section icon={AppWindow} title={sh.information}>
           <div className="grid grid-cols-[120px_1fr] items-center gap-x-4 gap-y-2.5">
-            <Row label="Status">
+            <Row label={sh.status}>
               {app.status ? <StatusBadge status={app.status} /> : <span className="text-xs text-faint">—</span>}
             </Row>
 
             {app.version && (
-              <Row label="Version">
+              <Row label={sh.version}>
                 <code className={codeClass}>{app.version}</code>
               </Row>
             )}
 
             {app.homepage && (
-              <Row label="Homepage">
+              <Row label={sh.homepage}>
                 <TruncatedText className="min-w-0 flex-1 text-xs text-muted-foreground">{app.homepage}</TruncatedText>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(app.homepage!)} title="Open homepage" aria-label="Open homepage">
+                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(app.homepage!)} title={sh.openHomepage} aria-label={sh.openHomepage}>
                   <ExternalLink />
                 </Button>
               </Row>
             )}
 
             {toolboxUrl && (
-              <Row label="Toolbox">
+              <Row label={sh.toolbox}>
                 <TruncatedText className="min-w-0 flex-1 text-xs text-muted-foreground">{toolboxUrl}</TruncatedText>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(toolboxUrl)} title="Open toolbox page" aria-label="Open toolbox page">
+                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(toolboxUrl)} title={sh.openToolboxPage} aria-label={sh.openToolboxPage}>
                   <ExternalLink />
                 </Button>
               </Row>
             )}
 
             {app.tags.length > 0 && (
-              <Row label="Tags">
+              <Row label={sh.tags}>
                 <div className="flex flex-wrap gap-1">
                   {app.tags.map((tag) => (
                     <TagBadge key={tag} tag={tag} tagDefinitions={tagDefinitions} />
@@ -329,7 +333,7 @@ export function AppDetail() {
 
         {/* Configuration paths */}
         {configs > 0 && (
-          <Section icon={FileText} title="Configuration paths" count={configs}>
+          <Section icon={FileText} title={sh.configPaths} count={configs}>
             <div className="space-y-2">
               {app.configPaths.map((config, index) => (
                 <div key={index} className="flex items-center gap-3 rounded-lg border border-border bg-background/40 px-3 py-2">
@@ -337,7 +341,7 @@ export function AppDetail() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       {config.label && <span className="truncate text-sm font-medium">{config.label}</span>}
-                      {config.isDirectory && <Badge variant="outline">dir</Badge>}
+                      {config.isDirectory && <Badge variant="outline">{sh.dirBadge}</Badge>}
                     </div>
                     <p className="truncate font-mono text-[11px] text-muted-foreground" title={config.path}>{config.path}</p>
                   </div>
@@ -351,11 +355,11 @@ export function AppDetail() {
                       size="sm"
                       onClick={() => {
                         const path = config.isDirectory ? config.path : config.path.replace(/[\\/][^\\/]*$/, '');
-                        openInExplorer(path).catch((err) => toast.error('Failed to open explorer', { description: String(err) }));
+                        openInExplorer(path).catch((err) => toast.error(sh.openExplorerFailed, { description: String(err) }));
                       }}
                     >
                       <FolderOpen />
-                      Explorer
+                      {sh.explorer}
                     </Button>
                   </div>
                 </div>
@@ -366,7 +370,7 @@ export function AppDetail() {
 
         {/* Notes */}
         {app.notes && (
-          <Section icon={StickyNote} title="Notes">
+          <Section icon={StickyNote} title={sh.notes}>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{app.notes}</p>
           </Section>
         )}
@@ -386,15 +390,15 @@ export function AppDetail() {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete app</AlertDialogTitle>
+            <AlertDialogTitle>{m.delete}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{app.name}"? This cannot be undone.
+              {sh.deleteConfirm(app.name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDelete}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

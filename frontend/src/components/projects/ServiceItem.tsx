@@ -42,6 +42,7 @@ import {
 import { cn } from '@/lib/utils';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 interface ServiceItemProps {
   service: Service;
@@ -51,6 +52,7 @@ interface ServiceItemProps {
 }
 
 export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceItemProps) {
+  const t = useT();
   const {
     serviceRuntimes,
     startService,
@@ -101,18 +103,18 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
       await startService(service.id, mode, argPreset);
       const labels = [mode, argPreset].filter(Boolean);
       const labelStr = labels.length > 0 ? ` (${labels.join(' + ')})` : '';
-      toast.success(`Started ${service.name}${labelStr}`);
+      toast.success(t.main.service.started(service.name, labelStr));
     } catch (error) {
-      toast.error(`Failed to start ${service.name}: ${error}`);
+      toast.error(t.main.service.startFailed(service.name, error));
     }
   };
 
   const handleStop = async () => {
     try {
       await stopService(service.id);
-      toast.success(`Stopped ${service.name}`);
+      toast.success(t.main.service.stopped(service.name));
     } catch (error) {
-      toast.error(`Failed to stop ${service.name}: ${error}`);
+      toast.error(t.main.service.stopFailed(service.name, error));
     }
   };
 
@@ -120,18 +122,18 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
     try {
       const command = await copyLaunchCommand(service.id);
       await writeText(command);
-      toast.success('Copied to clipboard');
+      toast.success(t.main.service.copied);
     } catch (error) {
-      toast.error(`Failed to copy: ${error}`);
+      toast.error(t.main.service.copyFailed(error));
     }
   };
 
   const handleExternal = async () => {
     try {
       await launchExternal(service.id);
-      toast.success(`Opened ${service.name} in external terminal`);
+      toast.success(t.main.service.openedExternal(service.name));
     } catch (error) {
-      toast.error(`Failed to launch: ${error}`);
+      toast.error(t.main.service.launchFailed(error));
     }
   };
 
@@ -176,7 +178,7 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
             <TruncatedText as="h3" className="font-display text-[15px] font-semibold tracking-tight">{service.name}</TruncatedText>
             <RunBadge status={status} activeMode={activeMode} activeArgPreset={activeArgPreset} />
             {ports.length > 0 && (
-              <span className="tag shrink-0 font-mono" title="Listening ports">
+              <span className="tag shrink-0 font-mono" title={t.main.service.listeningPorts}>
                 {ports.map((p) => `:${p}`).join(' ')}
               </span>
             )}
@@ -193,29 +195,29 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={handleCopy} aria-label="Copy launch command">
+              <Button variant="ghost" size="icon-sm" onClick={handleCopy} aria-label={t.main.service.copyCommand}>
                 <Copy className="size-3.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Copy launch command</TooltipContent>
+            <TooltipContent>{t.main.service.copyCommand}</TooltipContent>
           </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={handleExternal} aria-label="Open in external terminal">
+              <Button variant="ghost" size="icon-sm" onClick={handleExternal} aria-label={t.main.service.openExternal}>
                 <ExternalLink className="size-3.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Open in external terminal</TooltipContent>
+            <TooltipContent>{t.main.service.openExternal}</TooltipContent>
           </Tooltip>
 
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={handleViewLogs} aria-label="Show terminal">
+              <Button variant="ghost" size="icon-sm" onClick={handleViewLogs} aria-label={t.main.service.showTerminal}>
                 <Terminal className="size-3.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Show terminal</TooltipContent>
+            <TooltipContent>{t.main.service.showTerminal}</TooltipContent>
           </Tooltip>
 
           {isRunning || isStarting ? (
@@ -223,10 +225,10 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
               <TooltipTrigger asChild>
                 <Button variant="outline" size="sm" onClick={handleStop} disabled={isStarting} className="ml-1 text-destructive hover:text-destructive">
                   <Square className="size-3.5" />
-                  Stop
+                  {t.common.stop}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Stop service (Ctrl+C, then kill)</TooltipContent>
+              <TooltipContent>{t.main.service.stopHint}</TooltipContent>
             </Tooltip>
           ) : (hasModes || hasPresets) ? (
             // Has modes and/or presets - popover selector
@@ -235,30 +237,30 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
                 <TooltipTrigger asChild>
                   <Button size="sm" className="rounded-r-none" onClick={() => handleStart()}>
                     <Play className="size-3.5" />
-                    Start
+                    {t.common.start}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>Start with defaults</TooltipContent>
+                <TooltipContent>{t.main.service.startDefaults}</TooltipContent>
               </Tooltip>
               <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
                 <PopoverTrigger asChild>
-                  <Button size="sm" className="rounded-l-none border-l border-l-primary-foreground/25 px-1.5" aria-label="Start with options">
+                  <Button size="sm" className="rounded-l-none border-l border-l-primary-foreground/25 px-1.5" aria-label={t.main.service.startOptions}>
                     <ChevronDown className="size-3.5" />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-60 gap-3 p-3">
                   {hasModes && (
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Mode</Label>
+                      <Label className="text-xs">{t.main.project.mode}</Label>
                       <Select
                         value={selectedMode || '_default'}
                         onValueChange={(v) => setSelectedMode(v === '_default' ? undefined : v)}
                       >
                         <SelectTrigger className="h-8 w-full">
-                          <SelectValue placeholder="Select mode" />
+                          <SelectValue placeholder={t.main.project.selectMode} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="_default">Default</SelectItem>
+                          <SelectItem value="_default">{t.common.default}</SelectItem>
                           {modeNames.map((name) => (
                             <SelectItem key={name} value={name}>
                               {name}
@@ -270,17 +272,17 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
                   )}
                   {hasPresets && (
                     <div className="space-y-1.5">
-                      <Label className="text-xs">Preset</Label>
+                      <Label className="text-xs">{t.main.project.preset}</Label>
                       <Select
                         value={selectedPreset === null ? '_none' : selectedPreset || '_default'}
                         onValueChange={(v) => setSelectedPreset(v === '_default' ? undefined : v === '_none' ? null : v)}
                       >
                         <SelectTrigger className="h-8 w-full">
-                          <SelectValue placeholder="Select preset" />
+                          <SelectValue placeholder={t.main.project.selectPreset} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="_default">Default</SelectItem>
-                          <SelectItem value="_none">None</SelectItem>
+                          <SelectItem value="_default">{t.common.default}</SelectItem>
+                          <SelectItem value="_none">{t.common.none}</SelectItem>
                           {presetNames.map((name) => (
                             <SelectItem key={name} value={name}>
                               {name}
@@ -300,7 +302,7 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
                     }}
                   >
                     <Play className="size-3.5" />
-                    Start
+                    {t.common.start}
                   </Button>
                 </PopoverContent>
               </Popover>
@@ -308,25 +310,25 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
           ) : (
             <Button size="sm" className="ml-1" onClick={() => handleStart()}>
               <Play className="size-3.5" />
-              Start
+              {t.common.start}
             </Button>
           )}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Service actions">
+              <Button variant="ghost" size="icon-sm" aria-label={t.main.service.actions}>
                 <MoreVertical className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onEdit}>
                 <Pencil />
-                Edit service
+                {t.main.service.edit}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
                 <Trash2 />
-                Delete service
+                {t.main.service.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -337,14 +339,10 @@ export function ServiceItem({ service, projectPath, onEdit, onDelete }: ServiceI
 }
 
 function RunBadge({ status, activeMode, activeArgPreset }: { status: string; activeMode?: string; activeArgPreset?: string }) {
+  const t = useT();
   const variant = status === 'running' ? 'success' : status === 'starting' ? 'warning' : status === 'error' ? 'destructive' : 'secondary';
-  const labels: Record<string, string> = {
-    stopped: 'Stopped',
-    starting: 'Starting',
-    running: 'Running',
-    error: 'Error',
-  };
-  const label = labels[status] || 'Unknown';
+  const labels: Record<string, string> = t.main.service.status;
+  const label = labels[status] || t.main.service.status.unknown;
   const activeLabels = [activeMode, activeArgPreset].filter(Boolean);
   const activeLabel = activeLabels.length > 0 && (status === 'running' || status === 'starting')
     ? ` · ${activeLabels.join(' + ')}`

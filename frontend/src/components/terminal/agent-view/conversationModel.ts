@@ -17,10 +17,14 @@
  *   conversation, what the main agent gave it (its task, its later
  *   messages) is a **brief** turn.
  *
- * Pure functions, tested in `conversationModel.test.ts`.
+ * Pure functions, tested in `conversationModel.test.ts`. The steps' words come
+ * from the `agent` messages (`m`, the current language by default).
  */
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
 import { browserLabel, isBrowserTool } from './browserSteps.ts';
+import { msg, type Messages } from '../../../i18n/index.ts';
+
+type AgentMessages = Messages['agent'];
 
 export type ToolCallPart = Extract<AgentPart, { type: 'tool-call' }>;
 export type ToolResultPart = Extract<AgentPart, { type: 'tool-result' }>;
@@ -158,6 +162,8 @@ const BASH_STDOUT_RE = /<bash-stdout>([\s\S]*?)<\/bash-stdout>/;
 const BASH_STDERR_RE = /<bash-stderr>([\s\S]*?)<\/bash-stderr>/;
 const BASH_OUT_RE = /^\s*<bash-(stdout|stderr)>/;
 const INTERRUPTED_RE = /^\s*\[Request interrupted by user(?: for tool use)?\]\s*$/;
+/** The notice of a turn you stopped (shown in words of the current language, see `ConversationTurns`). */
+export const INTERRUPTED_NOTICE = 'Interrupted';
 const IMAGE_MARKER_RE = /\[Image #\d+\]/g;
 
 function isToolResultOnly(m: AgentMessage): boolean {
@@ -228,7 +234,7 @@ function userTurn(m: AgentMessage): Turn | null {
     if (p.type !== 'text') continue;
     const t = p.text;
     if (HIDDEN_USER_TEXT.test(t) || META_USER_TEXT.test(t) || BASH_OUT_RE.test(t)) continue;
-    if (INTERRUPTED_RE.test(t)) return { kind: 'notice', id: m.id, timestamp: m.timestamp, text: 'Interrupted' };
+    if (INTERRUPTED_RE.test(t)) return { kind: 'notice', id: m.id, timestamp: m.timestamp, text: INTERRUPTED_NOTICE };
     const cmd = COMMAND_RE.exec(t);
     if (cmd) {
       const name = cmd[1].startsWith('/') ? cmd[1] : `/${cmd[1]}`;
@@ -483,79 +489,80 @@ export function messageText(call: ToolCallPart): string {
 }
 
 /** `nameOf`: an agent's title from its id or name, when known (`SendMessage`). */
-export function stepLabel(call: ToolCallPart, done: boolean, nameOf?: (agent: string) => string | null): StepLabel {
+export function stepLabel(call: ToolCallPart, done: boolean, nameOf?: (agent: string) => string | null, m: AgentMessages = msg().agent): StepLabel {
   const input = call.input;
-  const v = (past: string, present: string) => (done ? past : present);
+  const w = m.steps;
+  const v = ([past, present]: readonly [string, string]) => (done ? past : present);
   switch (call.name) {
     case 'Read':
-      return { category: 'read', verb: v('Read', 'Reading'), target: basename(str(input, 'file_path') ?? ''), mono: true };
+      return { category: 'read', verb: v(w.read), target: basename(str(input, 'file_path') ?? ''), mono: true };
     case 'NotebookRead':
-      return { category: 'read', verb: v('Read', 'Reading'), target: basename(str(input, 'notebook_path') ?? ''), mono: true };
+      return { category: 'read', verb: v(w.read), target: basename(str(input, 'notebook_path') ?? ''), mono: true };
     case 'Edit':
     case 'MultiEdit':
     case 'NotebookEdit':
-      return { category: 'edit', verb: v('Edited', 'Editing'), target: basename(str(input, 'file_path') ?? str(input, 'notebook_path') ?? ''), mono: true };
+      return { category: 'edit', verb: v(w.edited), target: basename(str(input, 'file_path') ?? str(input, 'notebook_path') ?? ''), mono: true };
     case 'Write':
-      return { category: 'edit', verb: v('Wrote', 'Writing'), target: basename(str(input, 'file_path') ?? ''), mono: true };
+      return { category: 'edit', verb: v(w.wrote), target: basename(str(input, 'file_path') ?? ''), mono: true };
     case 'Bash':
     case 'PowerShell':
       return {
         category: 'command',
-        verb: v('Ran', 'Running'),
+        verb: v(w.ran),
         target: oneLine(str(input, 'description') ?? str(input, 'command') ?? ''),
         mono: !str(input, 'description'),
       };
     case 'BashOutput':
-      return { category: 'command', verb: v('Checked', 'Checking'), target: 'background command', mono: false };
+      return { category: 'command', verb: v(w.checked), target: w.backgroundCommand, mono: false };
     case 'KillShell':
     case 'KillBash':
-      return { category: 'command', verb: v('Stopped', 'Stopping'), target: 'background command', mono: false };
+      return { category: 'command', verb: v(w.stopped), target: w.backgroundCommand, mono: false };
     case 'Grep':
-      return { category: 'search', verb: v('Searched for', 'Searching for'), target: oneLine(str(input, 'pattern') ?? ''), mono: true };
+      return { category: 'search', verb: v(w.searchedFor), target: oneLine(str(input, 'pattern') ?? ''), mono: true };
     case 'Glob':
-      return { category: 'search', verb: v('Listed', 'Listing'), target: oneLine(str(input, 'pattern') ?? ''), mono: true };
+      return { category: 'search', verb: v(w.listed), target: oneLine(str(input, 'pattern') ?? ''), mono: true };
     case 'LS':
-      return { category: 'search', verb: v('Listed', 'Listing'), target: basename(str(input, 'path') ?? ''), mono: true };
+      return { category: 'search', verb: v(w.listed), target: basename(str(input, 'path') ?? ''), mono: true };
     case 'WebFetch':
-      return { category: 'web', verb: v('Fetched', 'Fetching'), target: hostOf(str(input, 'url') ?? ''), mono: false };
+      return { category: 'web', verb: v(w.fetched), target: hostOf(str(input, 'url') ?? ''), mono: false };
     case 'WebSearch':
-      return { category: 'web', verb: v('Searched the web for', 'Searching the web for'), target: oneLine(str(input, 'query') ?? ''), mono: false };
+      return { category: 'web', verb: v(w.searchedWeb), target: oneLine(str(input, 'query') ?? ''), mono: false };
     case 'Task':
     case 'Agent':
-      return { category: 'agent', verb: v('Ran an agent:', 'Running an agent:'), target: oneLine(str(input, 'description') ?? str(input, 'prompt') ?? ''), mono: false };
+      return { category: 'agent', verb: v(w.ranAgent), target: oneLine(str(input, 'description') ?? str(input, 'prompt') ?? ''), mono: false };
     case 'SendMessage': {
       const to = messageTarget(call);
-      const who = to ? (nameOf?.(to) ?? to) : 'an agent';
+      const who = to ? (nameOf?.(to) ?? to) : w.anAgent;
       const what = str(input, 'summary') ?? str(input, 'message') ?? str(input, 'content') ?? '';
-      return { category: 'message', verb: v(`Messaged ${who}:`, `Messaging ${who}:`), target: oneLine(what), mono: false };
+      return { category: 'message', verb: v(w.messaged(who)), target: oneLine(what), mono: false };
     }
     case 'TaskCreate':
-      return { category: 'task', verb: v('Added the task', 'Adding the task'), target: oneLine(str(input, 'subject') ?? ''), mono: false };
+      return { category: 'task', verb: v(w.taskAdded), target: oneLine(str(input, 'subject') ?? ''), mono: false };
     case 'TaskUpdate': {
       const id = str(input, 'taskId') ?? str(input, 'task_id') ?? str(input, 'id') ?? '';
       const status = str(input, 'status');
       const target = oneLine(str(input, 'subject') ?? (id ? `#${id.replace(/^#/, '')}` : ''));
-      if (status === 'completed') return { category: 'task', verb: v('Completed the task', 'Completing the task'), target, mono: false };
-      if (status === 'in_progress') return { category: 'task', verb: v('Started the task', 'Starting the task'), target, mono: false };
-      if (status === 'deleted') return { category: 'task', verb: v('Removed the task', 'Removing the task'), target, mono: false };
-      return { category: 'task', verb: v('Updated the task', 'Updating the task'), target, mono: false };
+      if (status === 'completed') return { category: 'task', verb: v(w.taskCompleted), target, mono: false };
+      if (status === 'in_progress') return { category: 'task', verb: v(w.taskStarted), target, mono: false };
+      if (status === 'deleted') return { category: 'task', verb: v(w.taskRemoved), target, mono: false };
+      return { category: 'task', verb: v(w.taskUpdated), target, mono: false };
     }
     case 'TaskList':
-      return { category: 'task', verb: v('Checked the task list', 'Checking the task list'), target: '', mono: false };
+      return { category: 'task', verb: v(w.taskListChecked), target: '', mono: false };
     case 'TaskGet':
-      return { category: 'task', verb: v('Read the task', 'Reading the task'), target: `#${(str(input, 'taskId') ?? '').replace(/^#/, '')}`, mono: false };
+      return { category: 'task', verb: v(w.taskRead), target: `#${(str(input, 'taskId') ?? '').replace(/^#/, '')}`, mono: false };
     case 'TodoWrite':
-      return { category: 'task', verb: v('Updated the task list', 'Updating the task list'), target: '', mono: false };
+      return { category: 'task', verb: v(w.todosUpdated), target: '', mono: false };
     case 'Skill':
-      return { category: 'other', verb: v('Used the skill', 'Using the skill'), target: str(input, 'skill') ?? str(input, 'command') ?? '', mono: true };
+      return { category: 'other', verb: v(w.skillUsed), target: str(input, 'skill') ?? str(input, 'command') ?? '', mono: true };
     default: {
       if (isBrowserTool(call.name)) {
-        const l = browserLabel(call.name, input, done);
+        const l = browserLabel(call.name, input, done, m);
         return { category: 'web', verb: l.verb, target: l.target, mono: false };
       }
       if (call.name.startsWith('mcp__')) {
         const [, server = '', ...tool] = call.name.split('__');
-        return { category: 'other', verb: v('Used', 'Using'), target: `${tool.join('__') || call.name} · ${server}`, mono: false };
+        return { category: 'other', verb: v(w.used), target: `${tool.join('__') || call.name} · ${server}`, mono: false };
       }
       const summary = str(input, 'description') ?? str(input, 'file_path') ?? str(input, 'path') ?? str(input, 'query') ?? '';
       return { category: 'other', verb: call.name, target: oneLine(summary), mono: false };
@@ -588,37 +595,22 @@ export function editStats(call: ToolCallPart): { added: number; removed: number 
   }
 }
 
-const CATEGORY_WORDS: Record<StepCategory, [string, string, string]> = {
-  // verb, singular, plural
-  read: ['Read', 'file', 'files'],
-  edit: ['Edited', 'file', 'files'],
-  command: ['Ran', 'command', 'commands'],
-  search: ['Searched', 'time', 'times'],
-  web: ['Browsed', 'page', 'pages'],
-  agent: ['Ran', 'agent', 'agents'],
-  message: ['Sent', 'message', 'messages'],
-  task: ['Updated', 'task', 'tasks'],
-  other: ['Used', 'tool', 'tools'],
-};
-
 /** "Read 3 files, edited 2 files, ran a command" — the folded header of a run of steps. */
-export function stepsSummary(steps: readonly Step[]): string {
+export function stepsSummary(steps: readonly Step[], m: AgentMessages = msg().agent): string {
   const counts = new Map<StepCategory, number>();
   const distinct = new Map<StepCategory, Set<string>>();
   for (const s of steps) {
-    const label = stepLabel(s.call, true);
+    const label = stepLabel(s.call, true, undefined, m);
     counts.set(label.category, (counts.get(label.category) ?? 0) + 1);
     if (!distinct.has(label.category)) distinct.set(label.category, new Set());
     distinct.get(label.category)!.add(label.target || s.call.toolId);
   }
   const phrases: string[] = [];
   for (const [category, count] of counts) {
-    const [verb, one, many] = CATEGORY_WORDS[category];
     // Files count once however many times they were read / edited.
     const n = category === 'read' || category === 'edit' ? distinct.get(category)!.size : count;
-    const what = n === 1 ? (one === 'time' ? 'once' : `a${/^[aeiou]/.test(one) ? 'n' : ''} ${one}`) : `${n} ${many}`;
-    phrases.push(`${verb} ${what}`);
+    phrases.push(m.steps.summary[category](n));
   }
   const text = phrases.join(', ');
-  return text.charAt(0).toUpperCase() + text.slice(1).replace(/, ([A-Z])/g, (_, c: string) => `, ${c.toLowerCase()}`);
+  return text.charAt(0).toUpperCase() + text.slice(1).replace(/, (\p{Lu})/gu, (_, c: string) => `, ${c.toLowerCase()}`);
 }

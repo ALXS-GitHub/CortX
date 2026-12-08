@@ -20,6 +20,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves, isAgentsScope, type TerminalTab } from '@/lib/terminalLayout';
 import { comboLabelFor, tabShortcutNumber } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { TerminalStatusGlyph } from './TerminalStatusGlyph';
 import { closeTabAndRelease, openNewTerminal } from './actions';
 import { CloseConfirmDialog } from './CloseConfirmDialog';
@@ -76,6 +77,7 @@ interface WindowTabProps {
  * strip and the rail cannot drift apart.
  */
 function WindowTab({ tab, items, projects, isActive, index, total, showProject, display, onSelect, onClose }: WindowTabProps) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tab.id });
   // `CSS.Translate`, **not** `CSS.Transform`: a sorting strategy also hands
   // back a scale — the ratio between the dragged cell and the one it is over —
@@ -179,7 +181,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
           className="pointer-events-none size-3.5 shrink-0 text-faint"
         />
       )}
-      {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label="Pinned" />}
+      {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label={t.terminal.tabStrip.pinned} />}
       {/* Grouped: each chip carries its own status, the tab-wide one would
           only repeat whichever pane happened to be loudest. */}
       {display.status && !grouped && <TerminalStatusGlyph live={live} className="pointer-events-none" />}
@@ -238,8 +240,8 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
         }}
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
-        title="Close tab"
-        aria-label="Close tab"
+        title={t.terminal.tabStrip.closeTab}
+        aria-label={t.terminal.tabStrip.closeTab}
       >
         <X className="pointer-events-none size-3.5" />
       </button>
@@ -254,6 +256,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
  * scope, pinned first, reorderable by drag, with a "+" for a new terminal.
  */
 export function WindowTabStrip() {
+  const t = useT();
   const items = useItemMap();
   const projects = useAppStore((s) => s.projects);
   const keybindings = useAppStore((s) => s.settings?.terminal.keybindings);
@@ -276,8 +279,8 @@ export function WindowTabStrip() {
   // the pointer is out of this one.
   const detach = useDetachDrag({
     describe: (tabId) => {
-      const tab = tabs.find((t) => t.id === tabId);
-      if (!tab) return { title: 'Terminal', panes: 1, color: null };
+      const tab = tabs.find((x) => x.id === tabId);
+      if (!tab) return { title: t.terminal.actions.terminalFallback, panes: 1, color: null };
       return {
         title: tabTitle(tab, items, display.agent),
         panes: collectLeaves(tab.layout).length,
@@ -335,8 +338,8 @@ export function WindowTabStrip() {
             size="icon-sm"
             className="size-7"
             onClick={() => void openNewTerminal()}
-            title={newCombo ? `New terminal (${newCombo})` : 'New terminal'}
-            aria-label="New terminal"
+            title={newCombo ? t.terminal.tabStrip.newTerminalWithCombo(newCombo) : t.terminal.tabStrip.newTerminal}
+            aria-label={t.terminal.tabStrip.newTerminal}
           >
             <Plus className="size-4" />
           </Button>

@@ -16,6 +16,7 @@
  */
 import { ask } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
+import { msg } from '@/i18n';
 import { agentSessionHasConversation, writeTerminal } from '@/lib/tauri';
 import { focusTerminal, scrollTerminalToBottom } from '@/lib/terminalSessions';
 import { collectLeaves, type LeafNode } from '@/lib/terminalLayout';
@@ -103,13 +104,13 @@ export async function switchToGui(terminalId: string): Promise<boolean> {
 
   if (agent) {
     if (agent.provider !== 'claude-code') {
-      toast.error('Only Claude Code has a GUI mode for now.');
+      toast.error(msg().agentPanels.paneMode.onlyClaude);
       return false;
     }
     session = agent.sessionId ?? null;
     if (agent.state === 'running') {
-      const ok = await ask('Claude is in the middle of a turn. Interrupt it and continue in the GUI mode?', {
-        title: 'Switch to the GUI mode',
+      const ok = await ask(msg().agentPanels.paneMode.toGuiConfirm, {
+        title: msg().agentPanels.paneMode.toGuiTitle,
         kind: 'warning',
       });
       if (!ok) return false;
@@ -121,7 +122,7 @@ export async function switchToGui(terminalId: string): Promise<boolean> {
     await sleep(250);
     await writeTerminal(terminalId, '\x03');
     if (!(await tuiGone(terminalId, 5000))) {
-      toast.error('Claude Code did not quit in the terminal', { description: 'Quit it there (/exit), then switch again.' });
+      toast.error(msg().agentPanels.paneMode.didNotQuit, { description: msg().agentPanels.paneMode.didNotQuitHint });
       return false;
     }
   }
@@ -138,8 +139,8 @@ export async function switchToTui(terminalId: string): Promise<boolean> {
   const pane = useAgentGuiStore.getState().panes[terminalId];
   const session = pane?.state.sessionId ?? pane?.resumeId ?? leafOf(terminalId)?.agentSession ?? null;
   if (pane?.state.busy) {
-    const ok = await ask('Claude is in the middle of a turn. Stop it and continue in the terminal?', {
-      title: 'Switch to the terminal',
+    const ok = await ask(msg().agentPanels.paneMode.toTuiConfirm, {
+      title: msg().agentPanels.paneMode.toTuiTitle,
       kind: 'warning',
     });
     if (!ok) return false;
@@ -151,7 +152,7 @@ export async function switchToTui(terminalId: string): Promise<boolean> {
   const resumable = session ? await agentSessionHasConversation(session).catch(() => true) : false;
   const command = session && resumable ? `${tuiCommand()} --resume ${session}` : tuiCommand();
   await writeTerminal(terminalId, `${command}\r`).catch((error) => {
-    toast.error('Could not start Claude Code in the terminal', { description: String(error) });
+    toast.error(msg().agentPanels.paneMode.startFailed, { description: String(error) });
   });
   focusTerminal(terminalId);
   // Back in the terminal: at its bottom, where Claude Code starts again.

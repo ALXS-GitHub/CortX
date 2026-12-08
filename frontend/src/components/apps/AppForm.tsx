@@ -17,6 +17,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { Plus, Trash2, FolderSearch } from 'lucide-react';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { App, TagDefinition, StatusDefinition, CreateAppInput, UpdateAppInput, ToolConfigPath } from '@/types';
 
 const APP_COLORS = [
@@ -38,6 +39,9 @@ interface AppFormProps {
 }
 
 export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusDefinitions = [], onSubmit }: AppFormProps) {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.apps.form;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('');
@@ -169,10 +173,10 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
     try {
       const selected = await openDialog({
         multiple: false,
-        title: 'Select Executable',
+        title: m.selectExecutable,
         filters: [
-          { name: 'Executables', extensions: ['exe', 'bat', 'cmd', 'ps1', 'sh'] },
-          { name: 'All Files', extensions: ['*'] },
+          { name: m.executablesFilter, extensions: ['exe', 'bat', 'cmd', 'ps1', 'sh'] },
+          { name: m.allFilesFilter, extensions: ['*'] },
         ],
       });
       if (selected && typeof selected === 'string') {
@@ -201,7 +205,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
       const selected = await openDialog({
         directory: isDir,
         multiple: false,
-        title: isDir ? 'Select Config Directory' : 'Select Config File',
+        title: isDir ? sh.selectConfigDirectory : sh.selectConfigFile,
       });
       if (selected && typeof selected === 'string') {
         updateConfigPath(index, 'path', selected);
@@ -216,7 +220,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
     setError(null);
 
     if (!name.trim()) {
-      setError('App name is required');
+      setError(m.nameRequired);
       return;
     }
 
@@ -253,11 +257,11 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
       <DialogContent className="sm:max-w-2xl">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit app' : 'Add app'}</DialogTitle>
+            <DialogTitle>{isEditing ? t.tools.apps.edit : t.tools.apps.add}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update the app configuration.'
-                : 'Register a GUI application to track and launch it quickly.'}
+                ? m.editDescription
+                : m.addDescription}
             </DialogDescription>
           </DialogHeader>
 
@@ -266,40 +270,40 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
               {/* Main */}
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="app-name" className={labelClass}>Name *</Label>
+                  <Label htmlFor="app-name" className={labelClass}>{sh.nameLabel}</Label>
                   <Input
                     id="app-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Firefox, Figma, Obsidian"
+                    placeholder={m.namePlaceholder}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="app-description" className={labelClass}>Description</Label>
+                  <Label htmlFor="app-description" className={labelClass}>{sh.description}</Label>
                   <Textarea
                     id="app-description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="What is this app?"
+                    placeholder={m.descriptionPlaceholder}
                     rows={2}
                   />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="app-status" className={labelClass}>Status</Label>
+                    <Label htmlFor="app-status" className={labelClass}>{sh.status}</Label>
                     <ComboboxInput
                       id="app-status"
                       value={status}
                       onChange={setStatus}
                       options={existingStatuses}
-                      placeholder="e.g., Active, To Test"
+                      placeholder={sh.statusExample}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className={labelClass}>Color</Label>
+                    <Label className={labelClass}>{sh.color}</Label>
                     <div className="flex h-9 items-center gap-2">
                       {APP_COLORS.map((c) => (
                         <button
@@ -320,7 +324,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className={labelClass}>Tags</Label>
+                  <Label className={labelClass}>{sh.tags}</Label>
                   <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-sm border border-input bg-[var(--bg-input)] px-2 py-1.5 shadow-soft transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:ring-2 focus-within:ring-ring/40">
                     {tags.map((tag) => (
                       <TagBadge key={tag} tag={tag} tagDefinitions={tagDefinitions} onRemove={() => removeTag(tag)} />
@@ -336,7 +340,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                         }}
                         onFocus={() => setShowTagSuggestions(true)}
                         onKeyDown={handleTagInputKeyDown}
-                        placeholder={tags.length === 0 ? 'Add tags…' : ''}
+                        placeholder={tags.length === 0 ? sh.addTags : ''}
                         className="w-full border-none bg-transparent py-0.5 text-sm outline-none placeholder:text-faint"
                       />
                       {showTagSuggestions && tagSuggestions.length > 0 && (
@@ -361,53 +365,53 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                       )}
                     </div>
                   </div>
-                  <p className={hintClass}>Type and press Enter to add a tag, or pick a suggestion.</p>
+                  <p className={hintClass}>{sh.tagsHint}</p>
                 </div>
               </div>
 
               {/* Launch */}
               <div className="space-y-4 border-t border-border pt-4">
-                <span className="eyebrow">Launch</span>
+                <span className="eyebrow">{m.launch}</span>
                 <div className="space-y-1.5">
-                  <Label htmlFor="app-executable-path" className={labelClass}>Executable path</Label>
+                  <Label htmlFor="app-executable-path" className={labelClass}>{m.executablePath}</Label>
                   <div className="flex gap-2">
                     <Input
                       id="app-executable-path"
                       value={executablePath}
                       onChange={(e) => setExecutablePath(e.target.value)}
-                      placeholder="Path to executable"
+                      placeholder={m.executablePlaceholder}
                       className="flex-1 font-mono"
                     />
-                    <Button type="button" variant="outline" size="icon" onClick={handleBrowseExecutable} title="Browse" aria-label="Browse">
+                    <Button type="button" variant="outline" size="icon" onClick={handleBrowseExecutable} title={t.common.browse} aria-label={t.common.browse}>
                       <FolderSearch />
                     </Button>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="app-launch-args" className={labelClass}>Launch arguments</Label>
+                  <Label htmlFor="app-launch-args" className={labelClass}>{m.launchArgs}</Label>
                   <Input
                     id="app-launch-args"
                     value={launchArgs}
                     onChange={(e) => setLaunchArgs(e.target.value)}
-                    placeholder="e.g., --profile default"
+                    placeholder={m.launchArgsPlaceholder}
                     className="font-mono"
                   />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="app-version" className={labelClass}>Version</Label>
+                    <Label htmlFor="app-version" className={labelClass}>{sh.version}</Label>
                     <Input
                       id="app-version"
                       value={version}
                       onChange={(e) => setVersion(e.target.value)}
-                      placeholder="e.g., 1.16.0"
+                      placeholder={sh.versionPlaceholder}
                       className="font-mono"
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="app-homepage" className={labelClass}>Homepage URL</Label>
+                    <Label htmlFor="app-homepage" className={labelClass}>{sh.homepageUrl}</Label>
                     <Input
                       id="app-homepage"
                       value={homepage}
@@ -421,10 +425,10 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
               {/* Configuration paths */}
               <div className="space-y-3 border-t border-border pt-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="eyebrow">Configuration paths</span>
+                  <span className="eyebrow">{sh.configPaths}</span>
                   <Button type="button" variant="outline" size="xs" onClick={addConfigPath}>
                     <Plus />
-                    Add config
+                    {sh.addConfig}
                   </Button>
                 </div>
                 {configPaths.length > 0 ? (
@@ -436,7 +440,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                             <Input
                               value={cp.label}
                               onChange={(e) => updateConfigPath(index, 'label', e.target.value)}
-                              placeholder="Label (e.g., Main config)"
+                              placeholder={sh.configLabelPlaceholder}
                               className="flex-1"
                             />
                             <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -444,17 +448,17 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                                 checked={cp.isDirectory}
                                 onCheckedChange={(v) => updateConfigPath(index, 'isDirectory', v === true)}
                               />
-                              Directory
+                              {sh.directory}
                             </label>
                           </div>
                           <div className="flex gap-2">
                             <Input
                               value={cp.path}
                               onChange={(e) => updateConfigPath(index, 'path', e.target.value)}
-                              placeholder="Path to config file or directory"
+                              placeholder={sh.configPathPlaceholder}
                               className="flex-1 font-mono"
                             />
-                            <Button type="button" variant="outline" size="icon" onClick={() => browseConfigPath(index)} title="Browse" aria-label="Browse">
+                            <Button type="button" variant="outline" size="icon" onClick={() => browseConfigPath(index)} title={t.common.browse} aria-label={t.common.browse}>
                               <FolderSearch />
                             </Button>
                           </div>
@@ -465,8 +469,8 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                           size="icon-sm"
                           className="shrink-0 text-destructive hover:text-destructive"
                           onClick={() => removeConfigPath(index)}
-                          title="Remove"
-                          aria-label="Remove config path"
+                          title={t.common.remove}
+                          aria-label={sh.removeConfigPath}
                         >
                           <Trash2 />
                         </Button>
@@ -474,29 +478,29 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
                     ))}
                   </div>
                 ) : (
-                  <p className={hintClass}>No configuration paths yet.</p>
+                  <p className={hintClass}>{sh.noConfigPaths}</p>
                 )}
               </div>
 
               {/* Documentation */}
               <div className="space-y-4 border-t border-border pt-4">
-                <span className="eyebrow">Documentation</span>
+                <span className="eyebrow">{sh.documentation}</span>
                 <div className="space-y-1.5">
-                  <Label htmlFor="app-toolbox-url" className={labelClass}>Toolbox URL</Label>
+                  <Label htmlFor="app-toolbox-url" className={labelClass}>{sh.toolboxUrl}</Label>
                   <Input
                     id="app-toolbox-url"
                     value={toolboxUrl}
                     onChange={(e) => setToolboxUrl(e.target.value)}
-                    placeholder="https://toolbox.example.com/apps/…"
+                    placeholder={m.toolboxPlaceholder}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="app-notes" className={labelClass}>Notes</Label>
+                  <Label htmlFor="app-notes" className={labelClass}>{sh.notes}</Label>
                   <Textarea
                     id="app-notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Any additional notes about this app…"
+                    placeholder={m.notesPlaceholder}
                     rows={3}
                   />
                 </div>
@@ -508,10 +512,10 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Add app'}
+              {isSubmitting ? sh.saving : isEditing ? sh.saveChanges : t.tools.apps.add}
             </Button>
           </DialogFooter>
         </form>

@@ -8,6 +8,7 @@ import type { Project } from '@/types';
 import { Play, Square } from 'lucide-react';
 import { ProjectMenu } from './ProjectCard';
 import { useProjectActions } from './useProjectActions';
+import { useT } from '@/i18n';
 
 interface ProjectCardProps {
   project: Project;
@@ -18,6 +19,7 @@ interface ProjectCardProps {
 
 /** One-line row; rendered inside a bordered list container by the Dashboard. */
 export function ProjectCompactItem({ project, onEdit, onDelete, onToggleFavorite }: ProjectCardProps) {
+  const t = useT();
   const { selectProject, tagDefinitions } = useAppStore();
   const { runningCount, startAll, stopAll } = useProjectActions(project);
   const total = project.services.length;
@@ -43,7 +45,7 @@ export function ProjectCompactItem({ project, onEdit, onDelete, onToggleFavorite
 
       {total > 0 && (
         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-          {runningCount > 0 ? `${runningCount}/${total} running` : `${total} service${total !== 1 ? 's' : ''}`}
+          {runningCount > 0 ? t.main.projects.runningOf(runningCount, total) : t.main.projects.services(total)}
         </span>
       )}
 
@@ -51,11 +53,11 @@ export function ProjectCompactItem({ project, onEdit, onDelete, onToggleFavorite
 
       <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
         {allRunning ? (
-          <Button variant="ghost" size="icon-sm" onClick={stopAll} title="Stop all" className="text-destructive hover:text-destructive">
+          <Button variant="ghost" size="icon-sm" onClick={stopAll} title={t.main.projects.stopAll} className="text-destructive hover:text-destructive">
             <Square className="size-3.5" />
           </Button>
         ) : (
-          <Button variant="ghost" size="icon-sm" onClick={startAll} disabled={total === 0} title="Start all">
+          <Button variant="ghost" size="icon-sm" onClick={startAll} disabled={total === 0} title={t.main.projects.startAll}>
             <Play className="size-3.5" />
           </Button>
         )}

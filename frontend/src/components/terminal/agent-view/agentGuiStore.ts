@@ -24,6 +24,7 @@ import {
   type AgentGuiEventPayload,
 } from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
+import { msg } from '@/i18n';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves } from '@/lib/terminalLayout';
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
@@ -162,13 +163,9 @@ function exitError(p: PaneAgent, exitCode: number | null): string | null {
   const spoke = p.state.initialized || p.state.sessionId !== null || p.state.messages.length > 0;
   if (!spoke && exitCode !== 0) {
     const command = guiCommand();
-    return (
-      `\`${command}\` did not start Claude Code${exitCode !== null ? ` (exit ${exitCode})` : ''}. ` +
-      'Check Settings > Agents > GUI mode runs: `claude`, a CortX alias, or a full path.' +
-      (tail ? `\n\n${tail}` : '')
-    );
+    return msg().agent.store.notClaude(command, exitCode) + (tail ? `\n\n${tail}` : '');
   }
-  if (exitCode && exitCode !== 0) return tail || `Claude Code stopped (exit ${exitCode})`;
+  if (exitCode && exitCode !== 0) return tail || msg().agent.store.exited(exitCode);
   return p.error;
 }
 
@@ -179,12 +176,12 @@ function onEvent(payload: AgentGuiEventPayload) {
   const store = useAgentGuiStore.getState();
   const pane = store.panes[payload.key];
   if (!pane || pane.generation !== payload.generation) return;
-  const msg = payload.message as { type?: unknown; response?: { request_id?: unknown } } | undefined;
-  if (msg?.type === 'control_response' && typeof msg.response?.request_id === 'string') {
-    const waiter = controlWaiters.get(msg.response.request_id);
+  const incoming = payload.message as { type?: unknown; response?: { request_id?: unknown } } | undefined;
+  if (incoming?.type === 'control_response' && typeof incoming.response?.request_id === 'string') {
+    const waiter = controlWaiters.get(incoming.response.request_id);
     if (waiter) {
-      controlWaiters.delete(msg.response.request_id);
-      waiter(msg.response as Record<string, unknown>);
+      controlWaiters.delete(incoming.response.request_id);
+      waiter(incoming.response as Record<string, unknown>);
     }
   }
   if (payload.exited) {
@@ -215,7 +212,7 @@ function onEvent(payload: AgentGuiEventPayload) {
   }
   // A control request the agent refused (a permission mode it cannot take…).
   if (next.controlError && next.controlError !== before.controlError) {
-    toast.error('Claude Code refused the change', { description: next.controlError.message });
+    toast.error(msg().agent.store.refusedChange, { description: next.controlError.message });
   }
   store.patch(payload.key, (p) => ({
     ...p,
@@ -554,7 +551,7 @@ export async function sendPanePrompt(key: string, input: PromptInput, options: {
     await agentGuiSend(key, userMessage(content, sessionId, { uuid, priority: options.now ? 'now' : undefined }));
     return true;
   } catch (error) {
-    toast.error('The prompt could not be sent', { description: String(error) });
+    toast.error(msg().agent.store.promptNotSent, { description: String(error) });
     return false;
   }
 }
@@ -587,7 +584,7 @@ export async function runPaneShell(key: string, command: string): Promise<boolea
     await agentGuiSend(key, userMessage([{ type: 'text', text }], sessionId, { uuid, shouldQuery: false }));
     return true;
   } catch (error) {
-    toast.error('The command output could not be added to the conversation', { description: String(error) });
+    toast.error(msg().agent.store.outputNotAdded, { description: String(error) });
     return false;
   }
 }
@@ -604,7 +601,7 @@ export async function takeBackQueued(key: string, uuid: string): Promise<string 
   const answer = await sendControl(key, 'cancel_async_message', { message_uuid: uuid });
   const cancelled = (answer.response as { cancelled?: unknown } | undefined)?.cancelled === true;
   if (!cancelled) {
-    toast('Claude already read it', { description: 'It stays in the conversation.' });
+    toast(msg().agent.store.alreadyRead, { description: msg().agent.store.alreadyReadHint });
     return null;
   }
   patchState(key, (s) => ({ ...s, queue: s.queue.filter((q) => q.uuid !== uuid) }));
@@ -638,7 +635,7 @@ export async function sendQueuedNow(key: string, uuid: string) {
   const sessionId = useAgentGuiStore.getState().panes[key]?.state.sessionId ?? pane.state.sessionId;
   await agentGuiSend(key, userMessage(queued.content, sessionId, { uuid: fresh, priority: 'now' })).catch((error) => {
     patchState(key, (s) => ({ ...s, queue: s.queue.filter((q) => q.uuid !== fresh) }));
-    toast.error('The prompt could not be sent', { description: String(error) });
+    toast.error(msg().agent.store.promptNotSent, { description: String(error) });
   });
 }
 
@@ -700,7 +697,7 @@ export async function answerPermission(key: string, request: PermissionRequest, 
   try {
     await agentGuiSend(key, message);
   } catch (error) {
-    toast.error('Could not answer the agent', { description: String(error) });
+    toast.error(msg().agent.store.answerFailed, { description: String(error) });
   }
 }
 
@@ -730,7 +727,7 @@ async function sendControl(key: string, subtype: string, request: Record<string,
   const answer = new Promise<Record<string, unknown>>((resolve) => {
     controlWaiters.set(id, resolve);
     window.setTimeout(() => {
-      if (controlWaiters.delete(id)) resolve({ subtype: 'error', error: 'Claude Code did not answer.' });
+      if (controlWaiters.delete(id)) resolve({ subtype: 'error', error: msg().agent.store.noAnswer });
     }, CONTROL_TIMEOUT_MS);
   });
   await agentGuiSend(key, controlRequest(id, { subtype, ...request }));
@@ -756,7 +753,7 @@ export async function rewindPrompt(key: string, messageId: string, mode: RewindM
 
   if (mode !== 'conversation') {
     if (!plan.checkpoint) {
-      toast.error('No checkpoint for this prompt', { description: 'Its files cannot be restored.' });
+      toast.error(msg().agent.store.noCheckpoint, { description: msg().agent.store.noCheckpointHint });
       return null;
     }
     if (pane.status !== 'running' && !(await startPaneAgent(key))) return null;
@@ -764,11 +761,11 @@ export async function rewindPrompt(key: string, messageId: string, mode: RewindM
     const body = (answer.response ?? {}) as { canRewind?: unknown; error?: unknown; filesChanged?: unknown };
     const error = answer.subtype === 'error' ? String(answer.error ?? '') : body.canRewind === false ? String(body.error ?? '') : '';
     if (error) {
-      toast.error('The code could not be restored', { description: error });
+      toast.error(msg().agent.store.restoreFailed, { description: error });
       return null;
     }
     const files = Array.isArray(body.filesChanged) ? body.filesChanged.length : null;
-    toast.success(files !== null ? `Restored ${files} file${files === 1 ? '' : 's'}` : 'Code restored to before this prompt');
+    toast.success(msg().agent.store.restored(files));
     if (mode === 'code') return null;
   }
 
@@ -816,7 +813,7 @@ function patchState(key: string, fn: (s: GuiAgentState) => GuiAgentState) {
 }
 
 function answerError(answer: Record<string, unknown>): string | null {
-  return answer.subtype === 'error' ? String(answer.error ?? 'Claude Code refused it.') : null;
+  return answer.subtype === 'error' ? String(answer.error ?? msg().agent.store.refusedIt) : null;
 }
 
 /** Ask the agent its model, effort and context (after a start, after each turn). */
@@ -861,7 +858,7 @@ export async function setPaneModel(key: string, model: string) {
   if (!(await ensureRunning(key))) return;
   const answer = await sendControl(key, 'set_model', { model });
   const error = answerError(answer);
-  if (error) return void toast.error('The model could not be changed', { description: error });
+  if (error) return void toast.error(msg().agent.store.modelFailed, { description: error });
   const resolved = (answer.response as { model?: unknown } | undefined)?.model;
   patchState(key, (s) => ({ ...s, model: typeof resolved === 'string' ? resolved : s.model }));
   void refreshPaneStatus(key);
@@ -872,7 +869,7 @@ export async function setPaneEffort(key: string, effort: string) {
   if (!(await ensureRunning(key))) return;
   const answer = await sendControl(key, 'apply_flag_settings', { settings: { effortLevel: effort } });
   const error = answerError(answer);
-  if (error) return void toast.error('The effort could not be changed', { description: error });
+  if (error) return void toast.error(msg().agent.store.effortFailed, { description: error });
   patchState(key, (s) => ({ ...s, effort }));
   void refreshPaneStatus(key);
 }
@@ -894,12 +891,12 @@ export async function loadPaneMcp(key: string): Promise<McpServerInfo[]> {
 
 export async function reconnectPaneMcp(key: string, serverName: string) {
   const error = answerError(await sendControl(key, 'mcp_reconnect', { serverName }));
-  if (error) toast.error(`${serverName} could not reconnect`, { description: error });
+  if (error) toast.error(msg().agent.store.mcpReconnectFailed(serverName), { description: error });
 }
 
 export async function togglePaneMcp(key: string, serverName: string, enabled: boolean) {
   const error = answerError(await sendControl(key, 'mcp_toggle', { serverName, enabled }));
-  if (error) toast.error(`${serverName} could not be ${enabled ? 'enabled' : 'disabled'}`, { description: error });
+  if (error) toast.error(msg().agent.store.mcpToggleFailed(serverName, enabled), { description: error });
 }
 
 /** Reload the plugins and skills; the commands follow (`/reload-plugins`). `quiet`: no toast when it worked. */
@@ -907,7 +904,7 @@ export async function reloadPanePlugins(key: string, quiet = false) {
   if (!(await ensureRunning(key))) return;
   const answer = await sendControl(key, 'reload_plugins', {});
   const error = answerError(answer);
-  if (error) return void toast.error('The plugins could not be reloaded', { description: error });
+  if (error) return void toast.error(msg().agent.store.pluginsReloadFailed, { description: error });
   const response = answer.response as { commands?: unknown; plugins?: unknown } | undefined;
   const commands = parseCommands(response?.commands);
   const plugins = Array.isArray(response?.plugins)
@@ -918,7 +915,7 @@ export async function reloadPanePlugins(key: string, quiet = false) {
     ...(commands.length > 0 ? { commands, slashCommands: commands.map((c) => c.name) } : {}),
     info: plugins ? { ...s.info, plugins } : s.info,
   }));
-  if (!quiet) toast.success('Plugins and skills reloaded');
+  if (!quiet) toast.success(msg().agent.store.pluginsReloaded);
 }
 
 /** A row of Claude Code's own /skills menu (`get_skills_dialog`). */
@@ -973,7 +970,7 @@ export async function setPaneSkillState(key: string, cwd: string, row: SkillRow,
   const edit = JSON.stringify({ name: row.name, state, ...(row.handles ? { handles: row.handles } : {}) });
   try {
     const out = await agentClaudeCli(cwd, ['edit-skill-overrides', '--json'], edit);
-    if (out.code !== 0) return (out.stderr || out.stdout || 'Claude Code refused the change.').trim();
+    if (out.code !== 0) return (out.stderr || out.stdout || msg().agent.store.refusedChangeDot).trim();
   } catch (e) {
     return String(e);
   }
@@ -996,7 +993,7 @@ export async function stopPaneTask(key: string, taskId: string): Promise<void> {
   const pane = useAgentGuiStore.getState().panes[key];
   if (pane?.status !== 'running') return;
   const answer = await sendControl(key, 'stop_task', { task_id: taskId });
-  if (answer.subtype === 'error') toast.error('The task could not be stopped', { description: String(answer.error ?? '') });
+  if (answer.subtype === 'error') toast.error(msg().agent.store.taskStopFailed, { description: String(answer.error ?? '') });
 }
 
 /**
@@ -1024,9 +1021,9 @@ export async function paneTaskOutput(key: string, taskId: string): Promise<{ out
  * if needed): its answer, or the error it gave.
  */
 export async function askPane(key: string, subtype: string, request: Record<string, unknown> = {}): Promise<{ response: Record<string, unknown> | null; error: string | null }> {
-  if (!(await ensureRunning(key))) return { response: null, error: 'Claude Code is not running.' };
+  if (!(await ensureRunning(key))) return { response: null, error: msg().agent.store.notRunning };
   const answer = await sendControl(key, subtype, request);
-  if (answer.subtype === 'error') return { response: null, error: String(answer.error ?? 'Claude Code refused.') };
+  if (answer.subtype === 'error') return { response: null, error: String(answer.error ?? msg().agent.store.refused) };
   return { response: (answer.response as Record<string, unknown> | undefined) ?? {}, error: null };
 }
 
@@ -1038,7 +1035,7 @@ export async function askPane(key: string, subtype: string, request: Record<stri
 export async function setPaneFastMode(key: string, on: boolean): Promise<void> {
   const { error } = await askPane(key, 'apply_flag_settings', { settings: { fastMode: on } });
   if (error) {
-    toast.error('Fast mode could not be changed', { description: error });
+    toast.error(msg().agent.store.fastFailed, { description: error });
     return;
   }
   patchState(key, (s) => ({ ...s, fast: { ...s.fast, requested: on, state: on ? (s.fast.state === 'off' ? null : s.fast.state) : 'off' } }));
@@ -1088,7 +1085,7 @@ export async function setPaneRemoteControl(key: string, enabled: boolean, name?:
     return null;
   }
   const sessionUrl = typeof response?.session_url === 'string' ? response.session_url : null;
-  if (!sessionUrl) return 'Claude Code turned Remote Control on but did not say where the session is.';
+  if (!sessionUrl) return msg().agent.store.remoteNoUrl;
   const connectUrl = typeof response?.connect_url === 'string' ? response.connect_url : null;
   useAgentGuiStore.getState().patch(key, (p) => ({ ...p, remoteControl: { sessionUrl, connectUrl } }));
   return null;

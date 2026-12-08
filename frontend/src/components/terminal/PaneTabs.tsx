@@ -45,6 +45,7 @@ import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import { TerminalTypeIcon } from '@/components/layout/terminal-dnd/TerminalTypeIcon';
 import { type TerminalTab } from '@/lib/terminalLayout';
 import { cn } from '@/lib/utils';
+import { useT, type Messages } from '@/i18n';
 import '@/styles/terminal-tabs.css';
 import { TerminalStatusGlyph } from './TerminalStatusGlyph';
 import { closeLeaf } from './actions';
@@ -54,10 +55,10 @@ import { TabRowBody } from './TabRow';
 import { TabContextMenu } from './tabMenu';
 import { useTabContextMenu } from './useTabMenu';
 
-function paneTitle(pane: PaneEntry): string {
-  const head = `Pane ${pane.number}`;
+function paneTitle(t: Messages, pane: PaneEntry): string {
+  const head = t.terminal.panes.pane(pane.number);
   const body = pane.item ? describeItem(pane.item) : undefined;
-  return [body ? `${head} · ${body}` : head, 'Middle-click to close this pane'].join('\n');
+  return [body ? `${head} · ${body}` : head, t.terminal.panes.middleClickHint].join('\n');
 }
 
 /**
@@ -86,9 +87,9 @@ function PaneIcon({ pane, display }: { pane: PaneEntry; display: ResolvedTabDisp
  * one before either.) The one thing that does stop the pointer is the pane's
  * own X, exactly as a tab's X stops it.
  */
-function paneButtonProps(pane: PaneEntry, onSelect: () => void) {
+function paneButtonProps(t: Messages, pane: PaneEntry, onSelect: () => void) {
   return {
-    title: paneTitle(pane),
+    title: paneTitle(t, pane),
     onClick: (e: MouseEvent) => {
       e.stopPropagation();
       onSelect();
@@ -113,6 +114,7 @@ function paneButtonProps(pane: PaneEntry, onSelect: () => void) {
  * be the tab's, which took both down at once.
  */
 function PaneCloseButton({ pane }: { pane: PaneEntry }) {
+  const t = useT();
   return (
     <button
       type="button"
@@ -124,8 +126,8 @@ function PaneCloseButton({ pane }: { pane: PaneEntry }) {
       }}
       onPointerDown={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
-      title="Close this pane"
-      aria-label={`Close pane ${pane.number}`}
+      title={t.terminal.panes.closeThisPane}
+      aria-label={t.terminal.panes.closePane(pane.number)}
     >
       <X className="pointer-events-none size-3.5" />
     </button>
@@ -152,13 +154,14 @@ interface PaneItemProps {
  * role and the Enter / Space handler keep it operable from the keyboard.
  */
 function PaneRow({ tab, pane, current, tabActive, display, onSelect }: PaneItemProps) {
+  const t = useT();
   const menu = useTabContextMenu();
   const secondary = paneSecondary(pane, display);
   return (
     <div
       role="button"
       tabIndex={0}
-      {...paneButtonProps(pane, onSelect)}
+      {...paneButtonProps(t, pane, onSelect)}
       onKeyDown={(e: KeyboardEvent) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -202,11 +205,12 @@ function PaneRow({ tab, pane, current, tabActive, display, onSelect }: PaneItemP
  * still closes it.
  */
 function PaneChip({ tab, pane, current, tabActive, display, onSelect }: PaneItemProps) {
+  const t = useT();
   const menu = useTabContextMenu();
   return (
     <button
       type="button"
-      {...paneButtonProps(pane, onSelect)}
+      {...paneButtonProps(t, pane, onSelect)}
       onContextMenu={menu.onContextMenu}
       aria-pressed={current}
       data-current={current ? 'true' : 'false'}
@@ -246,11 +250,12 @@ interface PaneListProps {
  * but the same icon and type size a lone tab has.
  */
 export function PaneGroupChips({ tab, panes, tabActive, display, onSelect }: PaneListProps) {
+  const t = useT();
   return (
     <div
       className="tt-panebox tt-panebox-h flex min-w-0 shrink items-center gap-1 self-center"
       role="group"
-      aria-label={`${panes.length} panes`}
+      aria-label={t.terminal.panes.count(panes.length)}
     >
       {panes.map((pane) => (
         <PaneChip
@@ -283,8 +288,9 @@ export function PaneGroupBranch({
   onSelect,
   children,
 }: PaneListProps & { children?: ReactNode }) {
+  const t = useT();
   return (
-    <div className="tt-panebox tt-panebox-v flex flex-col gap-px" role="group" aria-label={`${panes.length} panes`}>
+    <div className="tt-panebox tt-panebox-v flex flex-col gap-px" role="group" aria-label={t.terminal.panes.count(panes.length)}>
       {children}
       {panes.map((pane) => (
         <PaneRow

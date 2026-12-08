@@ -15,6 +15,7 @@ import { FolderOpen, Plus, X, Star } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { Service, CreateServiceInput, UpdateServiceInput } from '@/types';
+import { useT } from '@/i18n';
 
 // Calculate relative path from base to target
 function getRelativePath(basePath: string, targetPath: string): string {
@@ -108,6 +109,8 @@ function DefaultStar({ isDefault, onClick, label }: { isDefault: boolean; onClic
 }
 
 export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, onSubmit }: ServiceFormProps) {
+  const t = useT();
+  const tf = t.main.service.form;
   const [name, setName] = useState(service?.name || '');
   const [workingDir, setWorkingDir] = useState(service?.workingDir || '.');
   const [command, setCommand] = useState(service?.command || '');
@@ -149,7 +152,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
         directory: true,
         multiple: false,
         defaultPath: projectPath,
-        title: 'Select Working Directory',
+        title: tf.pickFolder,
       });
 
       if (selected && typeof selected === 'string') {
@@ -183,13 +186,13 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
     setError(null);
 
     if (!name.trim()) {
-      setError('Service name is required');
+      setError(tf.nameRequired);
       return;
     }
 
     // Command is only required if no default mode is set
     if (!hasValidDefaultMode && !command.trim()) {
-      setError('Default command is required (or set a mode as default)');
+      setError(tf.commandRequired);
       return;
     }
 
@@ -231,7 +234,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
         setColor(SERVICE_COLORS[Math.floor(Math.random() * SERVICE_COLORS.length)]);
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'An error occurred');
+      setError(e instanceof Error ? e.message : t.main.projects.form.genericError);
     } finally {
       setIsSubmitting(false);
     }
@@ -281,11 +284,11 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit service' : 'Add new service'}</DialogTitle>
+            <DialogTitle>{isEditing ? tf.editTitle : tf.addTitle}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update the service configuration.'
-                : 'Add a new service to this project (e.g., frontend, backend, database).'}
+                ? tf.editDescription
+                : tf.addDescription}
             </DialogDescription>
           </DialogHeader>
 
@@ -294,16 +297,16 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
             <div className="space-y-4">
               <div className="grid grid-cols-[1fr_auto] items-end gap-3">
                 <div className="grid gap-2">
-                  <Label htmlFor="service-name" className={LABEL}>Service name *</Label>
+                  <Label htmlFor="service-name" className={LABEL}>{tf.name}</Label>
                   <Input
                     id="service-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Frontend, Backend, API"
+                    placeholder={tf.namePlaceholder}
                   />
                 </div>
                 <div className="grid gap-2">
-                  <Label className={LABEL}>Color</Label>
+                  <Label className={LABEL}>{tf.color}</Label>
                   <div className="flex h-9 items-center gap-1.5">
                     {SERVICE_COLORS.map((c) => (
                       <button
@@ -324,13 +327,13 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="working-dir" className={LABEL}>Working directory</Label>
+                <Label htmlFor="working-dir" className={LABEL}>{tf.workingDir}</Label>
                 <div className="flex gap-2">
                   <Input
                     id="working-dir"
                     value={workingDir}
                     onChange={(e) => setWorkingDir(e.target.value)}
-                    placeholder="Relative path from project root (e.g., ./frontend)"
+                    placeholder={tf.workingDirPlaceholder}
                     className={cn('flex-1', MONO)}
                   />
                   {projectPath && (
@@ -339,48 +342,48 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                       variant="outline"
                       size="icon"
                       onClick={handleBrowseWorkingDir}
-                      aria-label="Browse"
+                      aria-label={t.common.browse}
                     >
                       <FolderOpen />
                     </Button>
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Leave as "." to use the project root directory
+                  {tf.workingDirHint}
                 </p>
               </div>
 
               <div className="grid gap-2">
                 <Label htmlFor="command" className={LABEL}>
-                  Default command {hasValidDefaultMode ? '(using mode)' : '*'}
+                  {tf.defaultCommand} {hasValidDefaultMode ? tf.usingModeSuffix : '*'}
                 </Label>
                 <Input
                   id="command"
-                  value={hasValidDefaultMode ? `Using "${defaultMode}" mode` : command}
+                  value={hasValidDefaultMode ? tf.usingMode(defaultMode ?? '') : command}
                   onChange={(e) => setCommand(e.target.value)}
-                  placeholder="e.g., npm run dev, cargo run"
+                  placeholder={tf.commandPlaceholder}
                   disabled={hasValidDefaultMode}
                   className={MONO}
                 />
                 <p className="text-xs text-muted-foreground">
                   {hasValidDefaultMode
-                    ? `The "${defaultMode}" mode command will be used as default`
-                    : 'The command used when starting without a specific mode'}
+                    ? tf.modeCommandHint(defaultMode ?? '')
+                    : tf.commandHint}
                 </p>
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="port" className={LABEL}>Port (optional)</Label>
+                <Label htmlFor="port" className={LABEL}>{tf.port}</Label>
                 <Input
                   id="port"
                   type="number"
                   value={port}
                   onChange={(e) => setPort(e.target.value)}
-                  placeholder="e.g., 3000"
+                  placeholder={tf.portPlaceholder}
                   className={cn('w-40', MONO)}
                 />
                 <p className="text-xs text-muted-foreground">
-                  The port this service runs on (for reference)
+                  {tf.portHint}
                 </p>
               </div>
             </div>
@@ -388,7 +391,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
             {/* Modes section */}
             <div className="space-y-2 border-t border-border pt-4">
               <div className="flex items-center justify-between">
-                <span className="eyebrow">Modes (optional)</span>
+                <span className="eyebrow">{tf.modes}</span>
                 <Button
                   type="button"
                   variant="outline"
@@ -396,7 +399,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                   onClick={addMode}
                 >
                   <Plus />
-                  Add mode
+                  {tf.addMode}
                 </Button>
               </div>
               {modes.length > 0 ? (
@@ -408,18 +411,18 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                         <Input
                           value={mode.name}
                           onChange={(e) => updateMode(index, 'name', e.target.value)}
-                          placeholder="Mode name (e.g., dev)"
+                          placeholder={tf.modeName}
                           className={cn('w-28 shrink-0', MONO)}
                         />
                         <Input
                           value={mode.command}
                           onChange={(e) => updateMode(index, 'command', e.target.value)}
-                          placeholder="Command for this mode"
+                          placeholder={tf.modeCommand}
                           className={cn('flex-1', MONO)}
                         />
                         <DefaultStar
                           isDefault={isDefault}
-                          label={isDefault ? 'Remove as default' : 'Set as default mode'}
+                          label={isDefault ? tf.removeDefault : tf.setDefaultMode}
                           onClick={() => {
                             const modeName = mode.name.trim();
                             if (modeName) {
@@ -432,7 +435,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                           variant="ghost"
                           size="icon"
                           onClick={() => removeMode(index)}
-                          aria-label="Remove mode"
+                          aria-label={tf.removeMode}
                           className="text-faint hover:text-destructive"
                         >
                           <X className="size-4" />
@@ -443,32 +446,32 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Add modes like "dev", "prod", or "test" to run the service with different commands
+                  {tf.modesHint}
                 </p>
               )}
             </div>
 
             {/* Arguments section */}
             <div className="space-y-4 border-t border-border pt-4">
-              <span className="eyebrow">Arguments</span>
+              <span className="eyebrow">{tf.arguments}</span>
               <div className="grid gap-2">
-                <Label htmlFor="extra-args" className={LABEL}>Extra arguments (optional)</Label>
+                <Label htmlFor="extra-args" className={LABEL}>{tf.extraArgs}</Label>
                 <Input
                   id="extra-args"
                   value={extraArgs}
                   onChange={(e) => setExtraArgs(e.target.value)}
-                  placeholder="e.g., --verbose --debug"
+                  placeholder={tf.extraArgsPlaceholder}
                   className={MONO}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Static arguments always appended to the command
+                  {tf.extraArgsHint}
                 </p>
               </div>
 
               {/* Arg presets */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className={LABEL}>Argument presets (optional)</Label>
+                  <Label className={LABEL}>{tf.presets}</Label>
                   <Button
                     type="button"
                     variant="outline"
@@ -476,7 +479,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                     onClick={addArgPreset}
                   >
                     <Plus />
-                    Add preset
+                    {tf.addPreset}
                   </Button>
                 </div>
                 {argPresets.length > 0 ? (
@@ -488,18 +491,18 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                           <Input
                             value={preset.name}
                             onChange={(e) => updateArgPreset(index, 'name', e.target.value)}
-                            placeholder="Preset name"
+                            placeholder={tf.presetName}
                             className={cn('w-28 shrink-0', MONO)}
                           />
                           <Input
                             value={preset.args}
                             onChange={(e) => updateArgPreset(index, 'args', e.target.value)}
-                            placeholder="Arguments (e.g., --config demo.toml)"
+                            placeholder={tf.presetArgs}
                             className={cn('flex-1', MONO)}
                           />
                           <DefaultStar
                             isDefault={isDefault}
-                            label={isDefault ? 'Remove as default' : 'Set as default preset'}
+                            label={isDefault ? tf.removeDefault : tf.setDefaultPreset}
                             onClick={() => {
                               const presetName = preset.name.trim();
                               if (presetName && preset.args.trim()) {
@@ -512,7 +515,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                             variant="ghost"
                             size="icon"
                             onClick={() => removeArgPreset(index)}
-                            aria-label="Remove preset"
+                            aria-label={tf.removePreset}
                             className="text-faint hover:text-destructive"
                           >
                             <X className="size-4" />
@@ -523,7 +526,7 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
-                    Add presets like "demo", "stress-test" to run with different argument sets
+                    {tf.presetsHint}
                   </p>
                 )}
               </div>
@@ -541,10 +544,10 @@ export function ServiceForm({ open: isOpen, onOpenChange, service, projectPath, 
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving...' : isEditing ? 'Save changes' : 'Add service'}
+              {isSubmitting ? t.main.projects.form.saving : isEditing ? t.main.projects.form.saveChanges : tf.add}
             </Button>
           </DialogFooter>
         </form>

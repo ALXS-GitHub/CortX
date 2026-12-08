@@ -31,11 +31,15 @@ import { AliasForm } from './AliasForm';
 import { ViewModeToggle } from '@/components/ui/view-mode-toggle';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { ShellAlias, CreateShellAliasInput, UpdateShellAliasInput } from '@/types';
 
 type SortOption = 'name' | 'created';
 
 export function AliasesView() {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.aliases;
   const {
     aliases,
     tools,
@@ -130,22 +134,22 @@ export function AliasesView() {
 
   const handleCreateAlias = async (data: CreateShellAliasInput | UpdateShellAliasInput) => {
     await createAlias(data as CreateShellAliasInput);
-    toast.success('Alias created');
+    toast.success(m.created);
   };
 
   const handleUpdateAlias = async (data: CreateShellAliasInput | UpdateShellAliasInput) => {
     if (!editingAlias) return;
     await updateAlias(editingAlias.id, data as UpdateShellAliasInput);
-    toast.success('Alias updated');
+    toast.success(m.updated);
   };
 
   const handleDeleteAlias = async () => {
     if (!deletingAlias) return;
     try {
       await deleteAlias(deletingAlias.id);
-      toast.success('Alias deleted');
+      toast.success(m.deleted);
     } catch (e) {
-      toast.error('Failed to delete alias', { description: String(e) });
+      toast.error(m.deleteFailed, { description: String(e) });
     }
     setDeletingAlias(null);
   };
@@ -154,7 +158,7 @@ export function AliasesView() {
     try {
       await updateAlias(alias.id, { favorite: !alias.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(sh.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -195,16 +199,16 @@ export function AliasesView() {
     );
   };
 
-  const subtitle = `${aliases.length} alias${aliases.length !== 1 ? 'es' : ''}`;
+  const subtitle = m.count(aliases.length);
 
   return (
     <Screen
-      title="Shell Config"
+      title={m.title}
       subtitle={subtitle}
       actions={
         <Button onClick={openAddForm}>
           <Plus />
-          Add alias
+          {m.add}
         </Button>
       }
       toolbar={
@@ -212,7 +216,7 @@ export function AliasesView() {
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder="Search shell config…"
+              placeholder={m.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -225,10 +229,10 @@ export function AliasesView() {
               onValueChange={(v) => setSelectedStatus(v === '__all__' ? null : v)}
             >
               <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Status" />
+                <SelectValue placeholder={sh.statusPlaceholder} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="__all__">All statuses</SelectItem>
+                <SelectItem value="__all__">{sh.allStatuses}</SelectItem>
                 {allStatuses.map((s) => (
                   <SelectItem key={s} value={s}>{s}</SelectItem>
                 ))}
@@ -238,11 +242,11 @@ export function AliasesView() {
 
           <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder={sh.sortBy} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="created">Date created</SelectItem>
+              <SelectItem value="name">{sh.sortName}</SelectItem>
+              <SelectItem value="created">{sh.sortCreated}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -250,11 +254,11 @@ export function AliasesView() {
             variant="outline"
             onClick={() => setFavoritesOnly((v) => !v)}
             aria-pressed={favoritesOnly}
-            title="Show favorites only"
+            title={sh.favoritesOnlyTitle}
             className={cn(favoritesOnly && 'border-accent-border bg-accent')}
           >
             <Star className={favoritesOnly ? 'fill-warning text-warning' : ''} />
-            Favorites
+            {sh.favorites}
           </Button>
 
           <div className="ml-auto">
@@ -286,7 +290,7 @@ export function AliasesView() {
                   onClick={() => setSelectedTags(new Set())}
                   className="ml-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Clear
+                  {sh.clearTags}
                 </button>
               )}
             </div>
@@ -298,17 +302,17 @@ export function AliasesView() {
         aliases.length === 0 ? (
           <EmptyState
             icon={SquareTerminal}
-            title="No shell config yet"
-            description="Create your first shell function, init or script to get started."
+            title={m.emptyTitle}
+            description={m.emptyDescription}
             action={
               <Button onClick={openAddForm}>
                 <Plus />
-                Add alias
+                {m.add}
               </Button>
             }
           />
         ) : (
-          <EmptyState icon={Search} title="No matching entries" description="Try a different search or clear the filters." />
+          <EmptyState icon={Search} title={m.noMatchTitle} description={sh.noMatchDescription} />
         )
       ) : (
         renderAliasList(filteredAliases)
@@ -333,15 +337,15 @@ export function AliasesView() {
       <AlertDialog open={!!deletingAlias} onOpenChange={(open) => !open && setDeletingAlias(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete shell config</AlertDialogTitle>
+            <AlertDialogTitle>{m.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{deletingAlias?.name}"? This cannot be undone.
+              {sh.deleteConfirm(deletingAlias?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteAlias}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

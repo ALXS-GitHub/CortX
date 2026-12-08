@@ -10,6 +10,7 @@
  *
  * Pure, tested in `slashCommands.test.ts`.
  */
+import { msg, type Messages } from '../../../i18n/index.ts';
 
 export type NativePanel =
   | 'mcp'
@@ -29,6 +30,19 @@ export type NativePanel =
   | 'remote'
   | 'btw';
 
+type NativeKey = keyof Messages['agentPanels']['slash']['native'];
+
+/** A panel's command; its description is read when shown, in the current language. */
+function native(name: string, panel: NativePanel, key: NativeKey = panel) {
+  return {
+    name,
+    panel,
+    get description() {
+      return msg().agentPanels.slash.native[key];
+    },
+  };
+}
+
 export interface SlashItem {
   name: string;
   description: string;
@@ -37,26 +51,26 @@ export interface SlashItem {
   panel: NativePanel | null;
 }
 
-/** The commands the view answers with a panel, and what they show. */
-export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; description: string }[] = [
-  { name: 'mcp', panel: 'mcp', description: 'Connectors (MCP servers): their state, reconnect, turn on or off' },
-  { name: 'model', panel: 'model', description: 'Choose the model of this session' },
-  { name: 'effort', panel: 'effort', description: 'How hard Claude thinks: low to max' },
-  { name: 'context', panel: 'context', description: 'What fills the context window' },
-  { name: 'skills', panel: 'skills', description: 'The skills Claude can use' },
-  { name: 'plugins', panel: 'plugins', description: 'Plugins: what is loaded, reload them' },
-  { name: 'agents', panel: 'agents', description: 'The sub-agents Claude can start' },
-  { name: 'usage', panel: 'usage', description: 'What this session cost, and your plan usage' },
-  { name: 'cost', panel: 'usage', description: 'What this session cost' },
-  { name: 'memory', panel: 'memory', description: 'The CLAUDE.md files Claude reads: open, edit' },
-  { name: 'permissions', panel: 'permissions', description: 'Permission rules (allow, ask, deny) and where they come from' },
-  { name: 'hooks', panel: 'hooks', description: 'The hooks that run, by event' },
-  { name: 'config', panel: 'config', description: 'The settings this session runs with' },
-  { name: 'fast', panel: 'fast', description: 'Fast mode: faster answers from the same model' },
-  { name: 'btw', panel: 'btw', description: 'A side chat: ask something without sending Claude off course' },
-  { name: 'resume', panel: 'resume', description: 'Resume an earlier conversation' },
-  { name: 'remote-control', panel: 'remote', description: 'Remote Control: continue this session from claude.ai/code or the Claude app' },
-  { name: 'rc', panel: 'remote', description: 'Remote Control: continue this session from claude.ai/code or the Claude app' },
+/** The commands the view answers with a panel, and what they show (read in the current language). */
+export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; readonly description: string }[] = [
+  native('mcp', 'mcp'),
+  native('model', 'model'),
+  native('effort', 'effort'),
+  native('context', 'context'),
+  native('skills', 'skills'),
+  native('plugins', 'plugins'),
+  native('agents', 'agents'),
+  native('usage', 'usage'),
+  native('cost', 'usage', 'cost'),
+  native('memory', 'memory'),
+  native('permissions', 'permissions'),
+  native('hooks', 'hooks'),
+  native('config', 'config'),
+  native('fast', 'fast'),
+  native('btw', 'btw'),
+  native('resume', 'resume'),
+  native('remote-control', 'remote'),
+  native('rc', 'remote'),
 ];
 
 /** The panels a typed line may give an argument to (`/resume favorites`): it fills the panel's search. */
@@ -88,10 +102,28 @@ export function panelCommand(text: string): { panel: NativePanel; arg: string } 
  * announced lists can leave some out — a version announcing `/compact` in
  * one list and not the other, or in neither, while it runs it all the same.
  */
-export const BUILTIN_COMMANDS: readonly { name: string; description: string; argumentHint?: string }[] = [
-  { name: 'compact', description: 'Free up context by summarizing the conversation so far', argumentHint: '[instructions for the summary]' },
-  { name: 'clear', description: 'Start a new conversation with an empty context' },
-  { name: 'init', description: 'Write a CLAUDE.md that describes this codebase' },
+export const BUILTIN_COMMANDS: readonly { name: string; readonly description: string; readonly argumentHint?: string }[] = [
+  {
+    name: 'compact',
+    get description() {
+      return msg().agentPanels.slash.builtin.compact;
+    },
+    get argumentHint() {
+      return msg().agentPanels.slash.builtin.compactHint;
+    },
+  },
+  {
+    name: 'clear',
+    get description() {
+      return msg().agentPanels.slash.builtin.clear;
+    },
+  },
+  {
+    name: 'init',
+    get description() {
+      return msg().agentPanels.slash.builtin.init;
+    },
+  },
 ];
 
 /**
@@ -104,12 +136,29 @@ export function allCommands(
   agent: readonly { name: string; description?: string; argumentHint?: string }[],
   names: readonly string[] = []
 ): SlashItem[] {
-  const items: SlashItem[] = NATIVE_COMMANDS.map((c) => ({ name: c.name, description: c.description, argumentHint: '', panel: c.panel }));
+  // Descriptions read when shown: the list follows a change of language.
+  const items: SlashItem[] = NATIVE_COMMANDS.map((c) => ({
+    name: c.name,
+    get description() {
+      return c.description;
+    },
+    argumentHint: '',
+    panel: c.panel,
+  }));
   const seen = new Set(items.map((i) => i.name));
   const add = (c: { name: string; description?: string; argumentHint?: string }) => {
     if (seen.has(c.name)) return;
     seen.add(c.name);
-    items.push({ name: c.name, description: c.description ?? '', argumentHint: c.argumentHint ?? '', panel: null });
+    items.push({
+      name: c.name,
+      get description() {
+        return c.description ?? '';
+      },
+      get argumentHint() {
+        return c.argumentHint ?? '';
+      },
+      panel: null,
+    });
   };
   agent.forEach(add);
   const builtins = new Map(BUILTIN_COMMANDS.map((c) => [c.name, c]));

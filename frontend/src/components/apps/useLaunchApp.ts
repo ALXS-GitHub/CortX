@@ -10,6 +10,7 @@
 import type { MouseEvent } from 'react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/stores/appStore';
+import { msg } from '@/i18n';
 import type { App } from '@/types';
 
 export function useLaunchApp(app: App) {
@@ -18,9 +19,9 @@ export function useLaunchApp(app: App) {
     e?.stopPropagation();
     try {
       await launchApp(app.id);
-      toast.success(`Launched ${app.name}`);
+      toast.success(msg().tools.apps.launched(app.name));
     } catch (err) {
-      toast.error('Failed to launch app', { description: String(err) });
+      toast.error(msg().tools.apps.launchFailed, { description: String(err) });
     }
   };
 }

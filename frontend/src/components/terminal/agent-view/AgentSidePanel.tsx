@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { agentGuiGitBranch, openAppUrl, openInEditor, openInExplorer, openTerminalPath, revealInFileManager } from '@/lib/tauri';
+import { useLocale, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import { dataUrl, useLightbox } from './agentImageStore';
@@ -141,15 +142,6 @@ function StatusIcon({ status }: { status: ItemStatus | 'stopped' }) {
   return <X className="size-3.5 shrink-0 text-st-blocked" />;
 }
 
-const MODE_LABEL: Record<string, string> = {
-  default: 'Ask permissions',
-  acceptEdits: 'Accept edits',
-  plan: 'Plan mode',
-  bypassPermissions: 'Bypass permissions',
-  dontAsk: "Don't ask",
-  auto: 'Auto',
-};
-
 /**
  * The side panel of the agent view (ticket CORT-62), the way the Claude
  * desktop app has one: the session (model, folder, branch, version), how
@@ -158,8 +150,13 @@ const MODE_LABEL: Record<string, string> = {
  * files it changed, the images, the web pages it read.
  */
 export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSidePanelProps) {
+  const all = useT();
+  const t = all.agentPanels.sidePanel;
+  const locale = useLocale();
   const [folded, toggle] = useFolded();
-  const panel = useMemo(() => sessionPanel(messages, busy), [messages, busy]);
+  // Again on a change of language: it names the images and sub-agents it lists.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const panel = useMemo(() => sessionPanel(messages, busy), [messages, busy, locale]);
   const openImages = useLightbox((s) => s.open);
   const dir = state.info.cwd ?? cwd;
 
@@ -191,11 +188,11 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-        <Section id="session" title="Environment" icon={SquareTerminal} folded={folded.has('session')} onToggle={toggle}>
-          {state.model && <Fact label="Model">{<span className="font-mono text-xs">{state.model}</span>}</Fact>}
-          <Fact label="Mode">{MODE_LABEL[state.permissionMode ?? 'default'] ?? state.permissionMode}</Fact>
+        <Section id="session" title={t.sections.environment} icon={SquareTerminal} folded={folded.has('session')} onToggle={toggle}>
+          {state.model && <Fact label={t.facts.model}>{<span className="font-mono text-xs">{state.model}</span>}</Fact>}
+          <Fact label={t.facts.mode}>{t.modes[state.permissionMode ?? 'default'] ?? state.permissionMode}</Fact>
           {dir && (
-            <Fact label="Folder" title={dir}>
+            <Fact label={t.facts.folder} title={dir}>
               <button
                 type="button"
                 onClick={() => void openInExplorer(dir)}
@@ -207,17 +204,17 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
             </Fact>
           )}
           {branch && (
-            <Fact label="Branch">
+            <Fact label={t.facts.branch}>
               <span className="inline-flex items-center gap-1 font-mono text-xs">
                 <GitBranch className="size-3 shrink-0" />
                 {branch}
               </span>
             </Fact>
           )}
-          {state.info.version && <Fact label="Version">Claude Code {state.info.version}</Fact>}
-          {state.info.account && <Fact label="Account">{state.info.account}</Fact>}
+          {state.info.version && <Fact label={t.facts.version}>Claude Code {state.info.version}</Fact>}
+          {state.info.account && <Fact label={t.facts.account}>{state.info.account}</Fact>}
           {state.sessionId && (
-            <Fact label="Session" title={state.sessionId}>
+            <Fact label={t.facts.session} title={state.sessionId}>
               <button
                 type="button"
                 onClick={() => void writeText(state.sessionId!)}
@@ -232,7 +229,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
 
         <Section
           id="context"
-          title="Context"
+          title={t.sections.context}
           icon={CircleDot}
           count={pct !== null ? `${pct}%` : used ? formatTokens(used) : undefined}
           folded={folded.has('context')}
@@ -250,16 +247,15 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                 />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">
-                {formatTokens(used)}
-                {ctxWindow ? ` of ${formatTokens(ctxWindow)} tokens` : ' tokens'}
+                {t.tokens(formatTokens(used), ctxWindow ? formatTokens(ctxWindow) : null)}
               </p>
             </>
           ) : (
-            <p className="text-xs text-faint">Nothing used yet.</p>
+            <p className="text-xs text-faint">{t.nothingUsed}</p>
           )}
           {(state.costUsd !== null || state.turns > 0) && (
             <p className="mt-1 text-xs text-faint">
-              {state.turns > 0 && `${state.turns} turn${state.turns === 1 ? '' : 's'}`}
+              {state.turns > 0 && t.turns(state.turns)}
               {state.turns > 0 && state.costUsd !== null && ' · '}
               {state.costUsd !== null && `$${state.costUsd.toFixed(2)}`}
             </p>
@@ -269,9 +265,9 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         {state.limits && (state.limits.sevenDay || state.limits.fiveHour) && (
           <Section
             id="limits"
-            title="Plan usage"
+            title={t.sections.limits}
             icon={Gauge}
-            count={state.limits.sevenDay?.utilization != null ? `${Math.round(state.limits.sevenDay.utilization)}% week` : undefined}
+            count={state.limits.sevenDay?.utilization != null ? t.weekPct(Math.round(state.limits.sevenDay.utilization)) : undefined}
             folded={folded.has('limits')}
             onToggle={toggle}
           >
@@ -282,7 +278,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         {panel.todos.length > 0 && (
           <Section
             id="todos"
-            title="Tasks"
+            title={t.sections.todos}
             icon={ListChecks}
             count={`${todosDone}/${panel.todos.length}`}
             folded={folded.has('todos')}
@@ -316,9 +312,9 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         {liveTasks.length > 0 && (
           <Section
             id="tasks-bg"
-            title="Background tasks"
+            title={t.sections.backgroundTasks}
             icon={Bot}
-            count={runningTasks > 0 ? `${runningTasks} running` : liveTasks.length}
+            count={runningTasks > 0 ? t.running(runningTasks) : liveTasks.length}
             folded={folded.has('tasks-bg')}
             onToggle={toggle}
           >
@@ -329,9 +325,9 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         {liveTasks.length === 0 && panel.subagents.length > 0 && (
           <Section
             id="agents"
-            title="Sub-agents"
+            title={t.sections.subagents}
             icon={Bot}
-            count={runningAgents > 0 ? `${runningAgents} running` : panel.subagents.length}
+            count={runningAgents > 0 ? t.running(runningAgents) : panel.subagents.length}
             folded={folded.has('agents')}
             onToggle={toggle}
           >
@@ -359,9 +355,9 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         {liveTasks.length === 0 && panel.background.length > 0 && (
           <Section
             id="background"
-            title="Background"
+            title={t.sections.background}
             icon={SquareTerminal}
-            count={runningBg > 0 ? `${runningBg} running` : panel.background.length}
+            count={runningBg > 0 ? t.running(runningBg) : panel.background.length}
             folded={folded.has('background')}
             onToggle={toggle}
           >
@@ -382,7 +378,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         )}
 
         {panel.documents.length > 0 && (
-          <Section id="documents" title="Documents" icon={Files} count={panel.documents.length} folded={folded.has('documents')} onToggle={toggle}>
+          <Section id="documents" title={t.sections.documents} icon={Files} count={panel.documents.length} folded={folded.has('documents')} onToggle={toggle}>
             <ul className="space-y-0.5">
               {panel.documents.map((d) => {
                 const Icon = DOCUMENT_ICON[d.kind];
@@ -395,18 +391,18 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                         d.kind === 'pdf' || d.kind === 'office' ? void openTerminalPath(d.path) : openSide(paneKey, 'file', { file: d.path })
                       }
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-xs hover:bg-accent"
-                      title={`${d.path} — open`}
+                      title={t.openDocument(d.path)}
                     >
                       <Icon className="size-4 shrink-0 text-accent-text" />
                       <span className="min-w-0 flex-1 truncate text-foreground">{d.name}</span>
-                      <span className="shrink-0 text-[10px] text-faint">{d.created ? 'new' : 'edited'}</span>
+                      <span className="shrink-0 text-[10px] text-faint">{d.created ? t.documentNew : t.documentEdited}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => void revealInFileManager(d.path)}
                       className="grid size-6 shrink-0 place-items-center rounded-md text-faint opacity-0 hover:bg-accent hover:text-foreground group-hover/doc:opacity-100"
-                      title="Show in its folder"
-                      aria-label={`Show ${d.name} in its folder`}
+                      title={t.showInFolder}
+                      aria-label={t.showNamedInFolder(d.name)}
                     >
                       <FolderOpen className="size-3.5" />
                     </button>
@@ -420,7 +416,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         {panel.changes.length > 0 && (
           <Section
             id="changes"
-            title="Changes"
+            title={t.sections.changes}
             icon={FileDiff}
             count={panel.changes.length}
             folded={folded.has('changes')}
@@ -433,7 +429,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                     type="button"
                     onClick={() => void openInEditor(c.path)}
                     className="flex w-full items-center gap-2 rounded-md px-1 py-0.5 text-left text-xs hover:bg-accent"
-                    title={`${c.path} — open in the editor`}
+                    title={t.openInEditor(c.path)}
                   >
                     {c.created ? (
                       <FilePlus2 className="size-3.5 shrink-0 text-st-done" />
@@ -453,7 +449,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         )}
 
         {panel.images.length > 0 && (
-          <Section id="images" title="Images" icon={ImageIcon} count={panel.images.length} folded={folded.has('images')} onToggle={toggle}>
+          <Section id="images" title={t.sections.images} icon={ImageIcon} count={panel.images.length} folded={folded.has('images')} onToggle={toggle}>
             <div className="grid grid-cols-3 gap-1.5">
               {panel.images.map((img, i) => (
                 <button
@@ -479,7 +475,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
         )}
 
         {panel.sources.length > 0 && (
-          <Section id="sources" title="Sources" icon={Globe} count={panel.sources.length} folded={folded.has('sources')} onToggle={toggle}>
+          <Section id="sources" title={t.sections.sources} icon={Globe} count={panel.sources.length} folded={folded.has('sources')} onToggle={toggle}>
             <ul className="space-y-0.5">
               {panel.sources.map((src, i) => (
                 <li key={i}>
@@ -507,14 +503,14 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
 
         <Section
           id="connectors"
-          title="Connectors"
+          title={t.sections.connectors}
           icon={Plug}
           count={state.info.mcpServers.length > 0 ? `${connected}/${state.info.mcpServers.length}` : undefined}
           folded={folded.has('connectors')}
           onToggle={toggle}
         >
           {state.info.mcpServers.length === 0 ? (
-            <p className="text-xs text-faint">{state.initialized ? 'No MCP server.' : 'Known once Claude has started.'}</p>
+            <p className="text-xs text-faint">{state.initialized ? t.noMcp : t.mcpUnknown}</p>
           ) : (
             <ul className="space-y-0.5">
               {state.info.mcpServers.map((m) => (
@@ -526,7 +522,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                     )}
                   />
                   <span className="min-w-0 flex-1 truncate text-foreground">{m.name}</span>
-                  <span className="text-xs text-faint">{m.status}</span>
+                  <span className="text-xs text-faint">{all.agentPanels.catalog.mcp.status[m.status] ?? m.status}</span>
                 </li>
               ))}
             </ul>
@@ -534,9 +530,9 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
           {(state.info.skills.length > 0 || state.info.plugins.length > 0 || state.info.tools > 0) && (
             <p className="mt-1.5 text-xs text-faint">
               {[
-                state.info.tools > 0 && `${state.info.tools} tools`,
-                state.info.skills.length > 0 && `${state.info.skills.length} skills`,
-                state.info.plugins.length > 0 && `${state.info.plugins.length} plugins`,
+                state.info.tools > 0 && t.tools(state.info.tools),
+                state.info.skills.length > 0 && t.skills(state.info.skills.length),
+                state.info.plugins.length > 0 && t.plugins(state.info.plugins.length),
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -14,6 +14,7 @@ import { TagBadge } from '@/components/ui/TagBadge';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { ALIAS_TYPE_GLYPH } from './aliasGlyphs';
+import { useT } from '@/i18n';
 import type { ShellAlias, TagDefinition, AliasType } from '@/types';
 
 interface AliasCardProps {
@@ -39,8 +40,9 @@ export function AliasTypeIcon({ type, size = 'md', className }: { type: AliasTyp
 
 /** Small globe shown next to the name of a shimmed alias. */
 export function ShimMark({ className }: { className?: string }) {
+  const t = useT();
   return (
-    <span title="Shim enabled — callable from any process" className={cn('inline-flex shrink-0 text-primary', className)}>
+    <span title={t.tools.aliases.shimTitle} className={cn('inline-flex shrink-0 text-primary', className)}>
       <Globe className="size-3.5" />
     </span>
   );
@@ -48,22 +50,23 @@ export function ShimMark({ className }: { className?: string }) {
 
 /** The "…" menu shared by the three alias list shapes. */
 export function AliasMenu({ onEdit, onDelete, className }: { onEdit: () => void; onDelete: () => void; className?: string }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <Button variant="ghost" size="icon-sm" className={className} aria-label="Alias actions">
+        <Button variant="ghost" size="icon-sm" className={className} aria-label={t.tools.aliases.actions}>
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}>
           <Pencil />
-          Edit alias
+          {t.tools.aliases.edit}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
           <Trash2 />
-          Delete alias
+          {t.tools.aliases.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -75,6 +78,7 @@ export const hoverMenuClass = 'opacity-0 transition-opacity group-hover:opacity-
 
 /** List row (the "list" view mode). */
 export function AliasCard({ alias, tagDefinitions, onEdit, onDelete, onClick, onToggleFavorite }: AliasCardProps) {
+  const t = useT();
   const type = alias.aliasType || 'function';
 
   return (
@@ -101,7 +105,7 @@ export function AliasCard({ alias, tagDefinitions, onEdit, onDelete, onClick, on
           )}
         </div>
 
-        <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">{type}</Badge>
+        <Badge variant="outline" className="hidden shrink-0 sm:inline-flex">{t.tools.aliases.typeBadge[type]}</Badge>
 
         <div className="flex shrink-0 items-center gap-1">
           <FavoriteButton favorite={alias.favorite} onToggle={onToggleFavorite} />

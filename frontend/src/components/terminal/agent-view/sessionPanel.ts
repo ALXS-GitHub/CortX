@@ -7,6 +7,7 @@
  * Pure, tested in `sessionPanel.test.ts`.
  */
 import type { AgentImage, AgentMessage, AgentPart } from '@/types';
+import { msg } from '../../../i18n/index.ts';
 import { basename, editStats, type Todo } from './conversationModel.ts';
 import { taskListOf } from './taskList.ts';
 
@@ -140,12 +141,13 @@ export function sessionPanel(messages: readonly AgentMessage[], live: boolean): 
   const images: PanelImage[] = [];
   const sources: WebSource[] = [];
   const killed = new Set<string>();
+  const labels = msg().agentPanels.sidePanel;
 
   for (const m of messages) {
     if (m.isSidechain) continue;
     for (const p of m.parts) {
-      if (p.type === 'image' && m.role === 'user') images.push({ image: { mediaType: p.mediaType, data: p.data }, label: 'Your image' });
-      if (p.type === 'tool-result' && p.images) for (const image of p.images) images.push({ image, label: p.name ?? 'Tool result' });
+      if (p.type === 'image' && m.role === 'user') images.push({ image: { mediaType: p.mediaType, data: p.data }, label: labels.yourImage });
+      if (p.type === 'tool-result' && p.images) for (const image of p.images) images.push({ image, label: p.name ?? labels.toolResult });
       if (p.type !== 'tool-call') continue;
       const call: ToolCall = p;
       const result = results.get(call.toolId);
@@ -168,7 +170,7 @@ export function sessionPanel(messages: readonly AgentMessage[], live: boolean): 
           const status = statusOf(result);
           subagents.push({
             id: call.toolId,
-            description: str(call.input, 'description') ?? str(call.input, 'prompt')?.slice(0, 80) ?? 'Sub-agent',
+            description: str(call.input, 'description') ?? str(call.input, 'prompt')?.slice(0, 80) ?? labels.subagent,
             kind: str(call.input, 'subagent_type'),
             // A turn that ended without its result: interrupted, not running.
             status: status === 'running' && !live ? 'failed' : status,

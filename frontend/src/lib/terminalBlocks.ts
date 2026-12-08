@@ -209,6 +209,8 @@ import type { IDisposable, IMarker, Terminal } from '@xterm/xterm';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { toast } from 'sonner';
+import { msg } from '../i18n/index.ts';
+import type { CopyTarget } from '../i18n/en/lib.ts';
 import * as api from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
 import { comboFromEvent, comboWithoutShift, effectiveCombos } from '@/lib/keybindings';
@@ -1022,16 +1024,17 @@ class BlockController {
     return joinBufferRows(this.rows(range.start, range.endExclusive));
   }
 
-  private async copy(text: string, what: string) {
+  private async copy(text: string, what: CopyTarget) {
+    const t = msg().lib.blocks.copy;
     if (!text) {
-      toast.info(`Nothing to copy (${what} is empty)`);
+      toast.info(t.nothing(what));
       return;
     }
     try {
       await writeText(text);
-      toast.success(`Copied the ${what}`);
+      toast.success(t.copied(what));
     } catch (error) {
-      toast.error(`Could not copy the ${what}`, { description: String(error) });
+      toast.error(t.failed(what), { description: String(error) });
     }
   }
 
@@ -1042,7 +1045,7 @@ class BlockController {
   copySelected(): boolean {
     const blocks = this.selectedBlocks();
     if (blocks.length === 0) return false;
-    void this.copy(joinBlockTexts(blocks.map((b) => this.blockText(b))), what(blocks.length, 'block'));
+    void this.copy(joinBlockTexts(blocks.map((b) => this.blockText(b))), { what: 'block', count: blocks.length });
     return true;
   }
 
@@ -1073,7 +1076,7 @@ class BlockController {
     const command = this.commandLine(block);
     if (!command) return;
     api.writeTerminal(this.terminalId, `${command}\r`).catch((error) => {
-      toast.error('Could not run the command again', { description: String(error) });
+      toast.error(msg().lib.blocks.rerunFailed, { description: String(error) });
     });
   }
 
@@ -1090,7 +1093,7 @@ class BlockController {
       .writeTerminal(this.terminalId, command)
       .then(() => this.term.focus())
       .catch((error) => {
-        toast.error('Could not put the command back at the prompt', { description: String(error) });
+        toast.error(msg().lib.blocks.reinputFailed, { description: String(error) });
       });
   }
 
@@ -1127,10 +1130,10 @@ class BlockController {
     if (!block) return;
     switch (action) {
       case 'copyCommand':
-        void this.copy(this.commandText(block), 'command');
+        void this.copy(this.commandText(block), { what: 'command' });
         break;
       case 'copyOutput':
-        void this.copy(this.outputText(block), 'output');
+        void this.copy(this.outputText(block), { what: 'output' });
         break;
       // The two whole-block copies are the ones a *range* changes (ticket
       // #10): when the block acted on is part of a run of several, all of them
@@ -1140,14 +1143,14 @@ class BlockController {
       // blocks at once is a list, not a command.
       case 'copyBlock': {
         const run = this.runOf(block);
-        void this.copy(joinBlockTexts(run.map((b) => this.blockText(b))), what(run.length, 'block'));
+        void this.copy(joinBlockTexts(run.map((b) => this.blockText(b))), { what: 'block', count: run.length });
         break;
       }
       case 'copyMarkdown': {
         const run = this.runOf(block);
         void this.copy(
           joinBlockTexts(run.map((b) => blockMarkdown(this.commandText(b), this.outputText(b), b.exitCode))),
-          `${what(run.length, 'block')} as Markdown`
+          { what: 'block', count: run.length, markdown: true }
         );
         break;
       }
@@ -1497,7 +1500,7 @@ class BlockController {
           cover.style.height = `${Math.round(clipped.count * metrics.cell)}px`;
           const total = fold ? fold.endExclusive - fold.start : 0;
           setText(cover, 'textContent', foldLabel(total));
-          setText(cover, 'title', 'Click to unfold');
+          setText(cover, 'title', msg().lib.blocks.clickToUnfold);
           this.bindFold(cover, block.id);
         }
       }
@@ -1572,14 +1575,14 @@ class BlockController {
         text.textContent = label;
         header.append(dot, text);
       }
-      setText(header, 'title', `${blockStatusLabel(block)} · back to the top of this block`);
+      setText(header, 'title', msg().lib.blocks.backToTop(blockStatusLabel(block)));
       this.bindFurniture(header, 'scrollTop');
     }
 
     if (blockJumpToBottomEnabled() && jumpToBottomVisible(block, range, viewportY, rows)) {
       const jump = this.element(keep, 'sticky:jump', 'cortx-blocks-jump', layer);
       if (!jump.firstChild) jump.appendChild(blockIconSvg('scrollBottom'));
-      setText(jump, 'title', 'Go to the end of this block');
+      setText(jump, 'title', msg().lib.blocks.goToEnd);
       this.bindFurniture(jump, 'scrollBottom');
     }
   }
@@ -1681,7 +1684,7 @@ class BlockController {
     for (const spec of specs) {
       bar.appendChild(this.actionButton(block.id, spec.id, spec.label, spec.hint, spec.disabled));
     }
-    bar.appendChild(this.actionButton(block.id, 'more', 'More actions', undefined, false));
+    bar.appendChild(this.actionButton(block.id, 'more', msg().lib.blocks.actions.moreActions, undefined, false));
   }
 
   /**
@@ -2169,11 +2172,6 @@ class BlockController {
       jumpToBottom: blockJumpToBottomEnabled(),
     };
   }
-}
-
-/** `block` / `3 blocks`, for the toast that says what went to the clipboard. */
-function what(count: number, noun: string): string {
-  return count <= 1 ? noun : `${count} ${noun}s`;
 }
 
 /** Write an attribute only when it changed (this runs on every frame). */

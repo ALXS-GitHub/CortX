@@ -108,6 +108,7 @@
 import type { IDisposable, Terminal } from '@xterm/xterm';
 import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { toast } from 'sonner';
+import { msg } from '../i18n/index.ts';
 import * as api from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
 import { IS_MAC } from '@/lib/keybindings';
@@ -370,7 +371,7 @@ class InputEditorController {
     field.spellcheck = false;
     field.autocapitalize = 'off';
     field.setAttribute('autocorrect', 'off');
-    field.setAttribute('aria-label', 'Terminal input');
+    field.setAttribute('aria-label', msg().lib.input.ariaLabel);
 
     const caretLayer = document.createElement('div');
     caretLayer.className = 'cortx-uinput-caret-layer';
@@ -967,8 +968,8 @@ class InputEditorController {
       this.field.value = line;
       this.machine.setText(line, line.length);
       this.syncOut();
-      toast.warning('Only the first line was kept', {
-        description: 'Multi-line input arrives with U2; nothing is ever run by accident.',
+      toast.warning(msg().lib.input.firstLineKept, {
+        description: msg().lib.input.multiLineLater,
       });
       return;
     }
@@ -994,8 +995,8 @@ class InputEditorController {
       this.syncOut();
     }
     if (truncated) {
-      toast.warning('Only the first line was pasted', {
-        description: 'Multi-line input arrives with U2; nothing is ever run by accident.',
+      toast.warning(msg().lib.input.firstLinePasted, {
+        description: msg().lib.input.multiLineLater,
       });
     }
   }

@@ -81,6 +81,7 @@
 import type { IDisposable, ILink, ILinkProvider, Terminal } from '@xterm/xterm';
 import { exists } from '@tauri-apps/plugin-fs';
 import { toast } from 'sonner';
+import { msg } from '../i18n/index.ts';
 import { homeDir } from '@tauri-apps/api/path';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
@@ -407,7 +408,7 @@ export async function activate(path: string, reveal: boolean, line?: number, col
     // dead link — which is exactly how ticket #31 was reported. The Rust side
     // now returns a real message when VS Code is not on PATH; surface it.
     const message = err instanceof Error ? err.message : String(err);
-    toast.error('Could not open that path', { description: message });
+    toast.error(msg().lib.links.openPathFailed, { description: message });
     console.error('Failed to open path from the terminal:', err);
   }
 }
@@ -560,10 +561,8 @@ class LinkPanel {
     // buttons next to it.
     const hint = document.createElement('span');
     hint.className = 'cortx-link-hint';
-    hint.textContent = IS_MAC ? '⌘ click' : 'Ctrl click';
-    hint.title = IS_MAC
-      ? '⌘-click the link to open it — a plain click selects text'
-      : 'Ctrl-click the link to open it — a plain click selects text';
+    hint.textContent = msg().lib.links.clickHint(IS_MAC);
+    hint.title = msg().lib.links.clickHintTitle(IS_MAC);
     this.actionsEl.replaceChildren(...buttons, hint);
 
     // Measure before placing: the panel is as wide as the target it shows.
@@ -908,15 +907,16 @@ class LinkHover {
   }
 
   private actionsFor(token: ResolvedToken): LinkAction[] {
+    const t = msg().lib.links;
     if (token.kind === 'url') {
       const url = token.target;
       return [
         {
-          label: 'Open',
+          label: t.open,
           icon: 'external',
           run: () => {
             openExternal(url).catch((err) => {
-                toast.error('Could not open that link', {
+                toast.error(t.openLinkFailed, {
                   description: err instanceof Error ? err.message : String(err),
                 });
                 console.error('Failed to open URL:', err);
@@ -924,7 +924,7 @@ class LinkHover {
           },
         },
         {
-          label: 'Copy',
+          label: t.copy,
           icon: 'copy',
           run: () => {
             writeText(url).catch((err) => console.error('Failed to copy the URL:', err));
@@ -934,8 +934,8 @@ class LinkHover {
     }
     const path = token.target;
     return [
-      { label: 'Open', icon: 'file', run: () => void activate(path, false, token.line, token.column) },
-      { label: 'Open folder', icon: 'folder', run: () => void activate(path, true) },
+      { label: t.open, icon: 'file', run: () => void activate(path, false, token.line, token.column) },
+      { label: t.openFolder, icon: 'folder', run: () => void activate(path, true) },
     ];
   }
 
@@ -1035,26 +1035,27 @@ export type PageLink =
 
 /** The actions of a link: Open / Open folder for a path, Open / Copy for a URL. */
 function pageLinkActions(link: PageLink): LinkAction[] {
+  const t = msg().lib.links;
   if (link.kind === 'url') {
     const url = link.target;
     return [
       {
-        label: 'Open',
+        label: t.open,
         icon: 'external',
         run: () => {
           openExternal(url).catch((err) => {
-            toast.error('Could not open that link', { description: err instanceof Error ? err.message : String(err) });
+            toast.error(t.openLinkFailed, { description: err instanceof Error ? err.message : String(err) });
           });
         },
       },
-      { label: 'Copy', icon: 'copy', run: () => void writeText(url).catch(() => {}) },
+      { label: t.copy, icon: 'copy', run: () => void writeText(url).catch(() => {}) },
     ];
   }
   const path = link.target;
   return [
-    { label: 'Open', icon: 'file', run: () => void activate(path, false, link.line, link.column) },
-    { label: 'Open folder', icon: 'folder', run: () => void activate(path, true) },
-    { label: 'Copy path', icon: 'copy', run: () => void writeText(path).catch(() => {}) },
+    { label: t.open, icon: 'file', run: () => void activate(path, false, link.line, link.column) },
+    { label: t.openFolder, icon: 'folder', run: () => void activate(path, true) },
+    { label: t.copyPath, icon: 'copy', run: () => void writeText(path).catch(() => {}) },
   ];
 }
 
@@ -1062,7 +1063,7 @@ function pageLinkActions(link: PageLink): LinkAction[] {
 export function openPageLink(link: PageLink, reveal = false): void {
   if (link.kind === 'url') {
     openExternal(link.target).catch((err) => {
-      toast.error('Could not open that link', { description: err instanceof Error ? err.message : String(err) });
+      toast.error(msg().lib.links.openLinkFailed, { description: err instanceof Error ? err.message : String(err) });
     });
   } else void activate(link.target, reveal, link.line, link.column);
 }

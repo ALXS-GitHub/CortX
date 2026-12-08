@@ -42,6 +42,7 @@ import { AliasTypeIcon } from './AliasCard';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 import type { AliasType, UpdateShellAliasInput } from '@/types';
 
 const SHELLS = ['powershell', 'bash', 'zsh', 'fish'] as const;
@@ -112,6 +113,9 @@ function ShellCodeTabs({ code }: { code: Partial<Record<string, string>> }) {
 }
 
 export function AliasDetail() {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.aliases;
   const {
     aliases,
     tools,
@@ -138,7 +142,7 @@ export function AliasDetail() {
     try {
       await updateAlias(alias.id, { favorite: !alias.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(sh.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -150,17 +154,17 @@ export function AliasDetail() {
   const handleUpdate = async (data: UpdateShellAliasInput) => {
     if (!alias) return;
     await updateAlias(alias.id, data);
-    toast.success('Alias updated');
+    toast.success(m.updated);
   };
 
   const handleDelete = async () => {
     if (!alias) return;
     try {
       await deleteAlias(alias.id);
-      toast.success('Alias deleted');
+      toast.success(m.deleted);
       setCurrentView('aliases');
     } catch (e) {
-      toast.error('Failed to delete alias', { description: String(e) });
+      toast.error(m.deleteFailed, { description: String(e) });
     }
     setShowDeleteDialog(false);
   };
@@ -171,23 +175,23 @@ export function AliasDetail() {
       await navigator.clipboard.writeText(alias.command);
       setCommandCopied(true);
       setTimeout(() => setCommandCopied(false), 2000);
-      toast.success('Command copied');
+      toast.success(m.detail.commandCopied);
     } catch {
-      toast.error('Failed to copy');
+      toast.error(m.detail.copyFailed);
     }
   };
 
   if (!alias) {
     return (
-      <Screen title="Shell config" eyebrow="Shell Config" onBack={() => setCurrentView('aliases')} backLabel="Back to shell config">
+      <Screen title={m.detail.title} eyebrow={m.title} onBack={() => setCurrentView('aliases')} backLabel={m.detail.back}>
         <EmptyState
           icon={SquareTerminal}
-          title="Alias not found"
-          description="It may have been removed from another window or from the CLI."
+          title={m.detail.notFound}
+          description={sh.notFoundDescription}
           action={
             <Button onClick={() => setCurrentView('aliases')}>
               <ArrowLeft />
-              Back to shell config
+              {m.detail.back}
             </Button>
           }
         />
@@ -201,14 +205,14 @@ export function AliasDetail() {
 
   return (
     <Screen
-      eyebrow="Shell Config"
+      eyebrow={m.title}
       title={
         <span className="inline-flex items-center gap-2">
           <AliasTypeIcon type={aliasType} size="sm" />
           <span className="font-mono">{alias.name}</span>
-          <Badge variant="outline">{aliasType}</Badge>
+          <Badge variant="outline">{m.typeBadge[aliasType]}</Badge>
           {alias.shim && (
-            <Badge variant="secondary" title="Shim enabled — callable from any process (agents, scheduled tasks)">
+            <Badge variant="secondary" title={m.detail.shimTitle}>
               <Globe />
               shim
             </Badge>
@@ -218,7 +222,7 @@ export function AliasDetail() {
       }
       subtitle={alias.description}
       onBack={() => setCurrentView('aliases')}
-      backLabel="Back to shell config"
+      backLabel={m.detail.back}
       actions={
         <>
           <Button
@@ -226,12 +230,12 @@ export function AliasDetail() {
             size="icon"
             aria-pressed={alias.favorite}
             onClick={handleToggleFavorite}
-            title={alias.favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={alias.favorite ? sh.removeFromFavorites : sh.addToFavorites}
           >
             <Star className={alias.favorite ? 'fill-warning text-warning' : ''} />
           </Button>
           {linkedTool && (
-            <Button variant="outline" onClick={() => selectTool(linkedTool.id)} title="Open the linked tool">
+            <Button variant="outline" onClick={() => selectTool(linkedTool.id)} title={m.detail.openLinkedTool}>
               <Wrench />
               {linkedTool.name}
             </Button>
@@ -239,24 +243,24 @@ export function AliasDetail() {
           {aliasType === 'function' && (
             <Button variant="outline" onClick={handleCopyCommand}>
               {commandCopied ? <Check className="text-st-done" /> : <Copy />}
-              {commandCopied ? 'Copied' : 'Copy command'}
+              {commandCopied ? t.common.copied : m.detail.copyCommand}
             </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button variant="ghost" size="icon" aria-label={sh.moreActions}>
                 <MoreVertical />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setShowEditForm(true)}>
                 <Pencil />
-                Edit alias
+                {m.edit}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => setShowDeleteDialog(true)}>
                 <Trash2 />
-                Delete alias
+                {m.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -268,11 +272,11 @@ export function AliasDetail() {
         {aliasType === 'function' && (
           <Section
             icon={SquareTerminal}
-            title="Command"
+            title={m.detail.command}
             actions={
               <Button variant="ghost" size="sm" onClick={handleCopyCommand}>
                 {commandCopied ? <Check className="text-st-done" /> : <Copy />}
-                {commandCopied ? 'Copied' : 'Copy'}
+                {commandCopied ? t.common.copied : t.common.copy}
               </Button>
             }
           >
@@ -282,24 +286,24 @@ export function AliasDetail() {
 
         {/* Script / Init — for script and init types */}
         {aliasType !== 'function' && hasScript && (
-          <Section icon={SquareTerminal} title={aliasType === 'init' ? 'Init command' : 'Script'}>
+          <Section icon={SquareTerminal} title={aliasType === 'init' ? m.detail.initCommand : m.detail.script}>
             <ShellCodeTabs code={alias.script!} />
           </Section>
         )}
 
         {/* Setup */}
         {hasSetup && (
-          <Section icon={Settings} title="Setup code">
+          <Section icon={Settings} title={m.detail.setupCode}>
             <ShellCodeTabs code={alias.setup!} />
           </Section>
         )}
 
         {/* Information */}
         {(alias.tags.length > 0 || linkedTool || alias.executionOrder != null) && (
-          <Section icon={Tag} title="Information">
+          <Section icon={Tag} title={sh.information}>
             <div className="grid grid-cols-[120px_1fr] items-center gap-x-4 gap-y-2.5">
               {linkedTool && (
-                <Row label="Linked tool">
+                <Row label={m.detail.linkedTool}>
                   <Button variant="link" size="sm" className="h-auto p-0" onClick={() => selectTool(linkedTool.id)}>
                     <Wrench className="size-3.5" />
                     {linkedTool.name}
@@ -307,12 +311,12 @@ export function AliasDetail() {
                 </Row>
               )}
               {alias.executionOrder != null && (
-                <Row label="Execution order">
+                <Row label={m.executionOrder}>
                   <code className="rounded-xs bg-muted px-1.5 py-0.5 font-mono text-[11px]">{alias.executionOrder}</code>
                 </Row>
               )}
               {alias.tags.length > 0 && (
-                <Row label="Tags">
+                <Row label={sh.tags}>
                   <div className="flex flex-wrap gap-1">
                     {alias.tags.map((tag) => (
                       <TagBadge key={tag} tag={tag} tagDefinitions={tagDefinitions} />
@@ -341,15 +345,15 @@ export function AliasDetail() {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete shell config</AlertDialogTitle>
+            <AlertDialogTitle>{m.deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{alias.name}"? This cannot be undone.
+              {sh.deleteConfirm(alias.name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDelete}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

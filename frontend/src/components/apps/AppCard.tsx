@@ -15,6 +15,7 @@ import { TagBadge } from '@/components/ui/TagBadge';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { useLaunchApp } from './useLaunchApp';
+import { useT } from '@/i18n';
 import type { App, TagDefinition } from '@/types';
 
 interface AppCardProps {
@@ -44,22 +45,23 @@ export function AppIcon({ color, size = 'md', className }: { color?: string | nu
 
 /** The "…" menu shared by the three app list shapes. */
 export function AppMenu({ onEdit, onDelete, className }: { onEdit: () => void; onDelete: () => void; className?: string }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <Button variant="ghost" size="icon-sm" className={className} aria-label="App actions">
+        <Button variant="ghost" size="icon-sm" className={className} aria-label={t.tools.apps.actions}>
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}>
           <Pencil />
-          Edit app
+          {t.tools.apps.edit}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
           <Trash2 />
-          Delete app
+          {t.tools.apps.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -71,6 +73,7 @@ export const hoverMenuClass = 'opacity-0 transition-opacity group-hover:opacity-
 
 /** List row (the "list" view mode). */
 export function AppCard({ app, tagDefinitions, onEdit, onDelete, onClick, onToggleFavorite }: AppCardProps) {
+  const t = useT();
   const launch = useLaunchApp(app);
   const configs = app.configPaths.length;
 
@@ -99,17 +102,17 @@ export function AppCard({ app, tagDefinitions, onEdit, onDelete, onClick, onTogg
         </div>
 
         {configs > 0 && (
-          <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex" title="Configuration paths">
+          <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex" title={t.tools.shared.configPaths}>
             <FileText />
-            {configs} config{configs > 1 ? 's' : ''}
+            {t.tools.shared.configCount(configs)}
           </Badge>
         )}
 
         <div className="flex shrink-0 items-center gap-1.5">
           <FavoriteButton favorite={app.favorite} onToggle={onToggleFavorite} />
-          <Button size="sm" variant="outline" onClick={launch} title="Launch">
+          <Button size="sm" variant="outline" onClick={launch} title={t.tools.apps.launch}>
             <Rocket className="size-3.5" />
-            Launch
+            {t.tools.apps.launch}
           </Button>
           <AppMenu onEdit={onEdit} onDelete={onDelete} className={hoverMenuClass} />
         </div>

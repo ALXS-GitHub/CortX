@@ -61,6 +61,8 @@ import {
   type TerminalBlock,
 } from '@/lib/terminalBlockModel';
 import { blockIconSvg, type BlockIconId } from '@/lib/terminalBlockIcons';
+import { msg } from '../i18n/index.ts';
+import type { CopyTarget } from '../i18n/en/lib.ts';
 import type { BlockMenuItem } from '@/lib/terminalBlockMenu';
 import {
   buildPalette,
@@ -104,7 +106,7 @@ export interface BlockViewHost {
   /** Is this a translucent surface (the Terminal window over its wallpaper)? */
   translucent(): boolean;
   write(data: string): Promise<unknown>;
-  copy(text: string, what: string, quiet?: boolean): void;
+  copy(text: string, what: CopyTarget, quiet?: boolean): void;
   paste(): void;
   openMenu(x: number, y: number, header: string, items: BlockMenuItem[]): void;
   closeMenu(): void;
@@ -514,12 +516,12 @@ export class BlockView {
   copySelected(): boolean {
     const text = this.selectionText();
     if (text) {
-      this.host.copy(text, 'selection', true);
+      this.host.copy(text, { what: 'selection' }, true);
       return true;
     }
     const blocks = this.selectedBlocks();
     if (blocks.length === 0) return false;
-    this.host.copy(joinBlockTexts(blocks.map((b) => this.blockText(b))), blocks.length > 1 ? `${blocks.length} blocks` : 'block');
+    this.host.copy(joinBlockTexts(blocks.map((b) => this.blockText(b))), { what: 'block', count: blocks.length });
     return true;
   }
 
@@ -1068,21 +1070,21 @@ export class BlockView {
     if (!block || !record) return;
     switch (action) {
       case 'copyCommand':
-        this.host.copy(this.commandText(block), 'command');
+        this.host.copy(this.commandText(block), { what: 'command' });
         break;
       case 'copyOutput':
-        this.host.copy(this.outputText(block), 'output');
+        this.host.copy(this.outputText(block), { what: 'output' });
         break;
       case 'copyBlock': {
         const run = this.runOf(block);
-        this.host.copy(joinBlockTexts(run.map((b) => this.blockText(b))), run.length > 1 ? `${run.length} blocks` : 'block');
+        this.host.copy(joinBlockTexts(run.map((b) => this.blockText(b))), { what: 'block', count: run.length });
         break;
       }
       case 'copyMarkdown': {
         const run = this.runOf(block);
         this.host.copy(
           joinBlockTexts(run.map((b) => blockMarkdown(this.commandText(b), this.outputText(b), b.exitCode))),
-          run.length > 1 ? `${run.length} blocks as Markdown` : 'block as Markdown'
+          { what: 'block', count: run.length, markdown: true }
         );
         break;
       }
@@ -1153,7 +1155,7 @@ export class BlockView {
       onSelect: () => this.run(id, spec.id),
     }));
     items.splice(items.findIndex((i) => i.icon === 'selectText'), 0, {
-      label: record?.filterOpen ? 'Stop filtering' : 'Filter output',
+      label: record?.filterOpen ? msg().lib.blocks.actions.stopFiltering : msg().lib.blocks.actions.filter,
       icon: 'filter',
       disabled: block.outputStart === null,
       onSelect: () => this.run(id, 'filter'),
@@ -1278,7 +1280,7 @@ export class BlockView {
       const text = this.selectionText();
       if (text) {
         e.preventDefault();
-        this.host.copy(text, 'selection', true);
+        this.host.copy(text, { what: 'selection' }, true);
         return;
       }
     }
@@ -1336,7 +1338,7 @@ export class BlockView {
       // was copied again on its release.
       const dragged = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 : false;
       const selectedNow = !!down && (dragged || e.detail >= 2);
-      if (selectedNow && this.host.copyOnSelect() && text.trim()) this.host.copy(text, 'selection', true);
+      if (selectedNow && this.host.copyOnSelect() && text.trim()) this.host.copy(text, { what: 'selection' }, true);
       // Focusing xterm's textarea would drop the highlight, so the list keeps
       // the focus and hands every key to xterm (`onScrollerKey`).
       this.scroller?.focus({ preventScroll: true });
@@ -1364,7 +1366,7 @@ export class BlockView {
     if (text) {
       e.preventDefault();
       e.stopPropagation();
-      this.host.copy(text, 'selection');
+      this.host.copy(text, { what: 'selection' });
       this.clearPageSelection();
       return;
     }
@@ -2224,13 +2226,14 @@ export class BlockView {
     // Status and timing sit with the actions, at the card's top-right.
     if (segEl.meta) tools.appendChild(segEl.meta);
     const idOf = () => segEl.seg.block?.id;
-    button('copyCommand', 'Copy command', () => idOf() !== undefined && this.run(idOf()!, 'copyCommand'));
-    button('copyOutput', 'Copy output', () => idOf() !== undefined && this.run(idOf()!, 'copyOutput'));
-    button('copyBlock', 'Copy command and output', () => idOf() !== undefined && this.run(idOf()!, 'copyBlock'));
-    button('rerun', 'Run again', () => idOf() !== undefined && this.run(idOf()!, 'rerun'));
-    button('filter', 'Filter output', () => idOf() !== undefined && this.run(idOf()!, 'filter'));
-    button('fold', 'Fold output', () => idOf() !== undefined && this.run(idOf()!, 'fold'));
-    button('more', 'More', (e) => {
+    const t = msg().lib.blocks.actions;
+    button('copyCommand', t.copyCommand, () => idOf() !== undefined && this.run(idOf()!, 'copyCommand'));
+    button('copyOutput', t.copyOutput, () => idOf() !== undefined && this.run(idOf()!, 'copyOutput'));
+    button('copyBlock', t.copyBlock, () => idOf() !== undefined && this.run(idOf()!, 'copyBlock'));
+    button('rerun', t.rerun, () => idOf() !== undefined && this.run(idOf()!, 'rerun'));
+    button('filter', t.filter, () => idOf() !== undefined && this.run(idOf()!, 'filter'));
+    button('fold', t.fold, () => idOf() !== undefined && this.run(idOf()!, 'fold'));
+    button('more', t.more, (e) => {
       const id = idOf();
       if (id === undefined) return;
       const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -2246,7 +2249,7 @@ export class BlockView {
     box.className = 'cortx-bv-filter';
     const input = document.createElement('input');
     input.type = 'text';
-    input.placeholder = 'Filter output…';
+    input.placeholder = msg().lib.blocks.filterPlaceholder;
     input.spellcheck = false;
     const count = document.createElement('span');
     count.className = 'cortx-bv-filter-count';
@@ -2254,7 +2257,7 @@ export class BlockView {
     close.type = 'button';
     close.className = 'cortx-bv-filter-close';
     close.textContent = '×';
-    close.title = 'Stop filtering';
+    close.title = msg().lib.blocks.actions.stopFiltering;
     box.append(input, count, close);
     input.addEventListener('input', () => {
       const record = segEl.seg.record;
@@ -2316,7 +2319,7 @@ export class BlockView {
       const foldBtn = segEl.tools?.querySelector<HTMLElement>('[data-icon="fold"]');
       if (foldBtn) {
         foldBtn.hidden = seg.outputLines === 0;
-        foldBtn.title = r.folded ? 'Unfold output' : 'Fold output';
+        foldBtn.title = r.folded ? msg().lib.blocks.actions.unfold : msg().lib.blocks.actions.fold;
       }
       const filterBtn = segEl.tools?.querySelector<HTMLElement>('[data-icon="filter"]');
       if (filterBtn) filterBtn.hidden = seg.outputLines === 0;
@@ -2339,7 +2342,7 @@ export class BlockView {
       // Meta: status and timing.
       if (segEl.meta) {
         const parts: string[] = [];
-        if (failed) parts.push(`exit ${b.exitCode}`);
+        if (failed) parts.push(msg().lib.blocks.exit(b.exitCode!));
         if (r.startedAt !== null && r.finishedAt !== null && !r.replayed) parts.push(formatDuration(Math.max(0, r.finishedAt - r.startedAt)));
         const text = parts.join(' · ');
         if (segEl.meta.textContent !== text) segEl.meta.textContent = text;
@@ -2351,14 +2354,14 @@ export class BlockView {
         if (segEl.filterInput && segEl.filterInput.value !== (r.filter ?? '') && document.activeElement !== segEl.filterInput) {
           segEl.filterInput.value = r.filter ?? '';
         }
-        if (segEl.filterCount) segEl.filterCount.textContent = r.filter ? `${seg.bodyCount} of ${seg.outputLines}` : '';
+        if (segEl.filterCount) segEl.filterCount.textContent = r.filter ? msg().lib.blocks.filterCount(seg.bodyCount, seg.outputLines) : '';
       } else if (segEl.filterBox) {
         segEl.filterBox.hidden = true;
       }
       // Fold strip.
       if (segEl.fold) {
         segEl.fold.hidden = !seg.folded;
-        if (seg.folded) segEl.fold.textContent = `${foldLabel(seg.outputLines)} — click to unfold`;
+        if (seg.folded) segEl.fold.textContent = msg().lib.blocks.foldStrip(foldLabel(seg.outputLines));
       }
     } else if (!visible) {
       this.clearContent(segEl);

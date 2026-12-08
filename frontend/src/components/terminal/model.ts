@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties } from 'react';
 import { TAB_COLORS } from '@/lib/theme';
+import { msg } from '@/i18n';
 import { basename, formatDuration } from '@/lib/terminalNames';
 import {
   FREE_WORKSPACE_ID,
@@ -159,12 +160,13 @@ export function hasEnded(item: TerminalItem): boolean {
 export function describeActivity(item: TerminalItem): string | null {
   const shell = item.shell;
   if (!shell) return null;
-  if (shell.phase === 'running') return `Running: ${shell.command ?? '(command)'}`;
+  const t = msg().terminal.model;
+  if (shell.phase === 'running') return t.running(shell.command ?? t.command);
   if (shell.lastCommand) {
     const code = shell.lastExitCode;
-    const status = code == null ? 'ended' : code === 0 ? 'ok' : `exit ${code}`;
+    const status = code == null ? t.ended : code === 0 ? 'ok' : `exit ${code}`;
     const dur = shell.lastDurationMs != null ? ` · ${formatDuration(shell.lastDurationMs)}` : '';
-    return `Last: ${shell.lastCommand} → ${status}${dur}`;
+    return t.last(shell.lastCommand, status, dur);
   }
   return null;
 }
@@ -286,14 +288,16 @@ export function tabSecondary(
   // opened tile, now in the rail where it is not a second copy of the list.
   const activity = agent && display.agentActivity ? agent : undefined;
   if (activity?.needsInput) {
-    return { text: activity.needsInput === 'question' ? 'Asks you something' : 'Needs your permission', tone: 'waiting' };
+    const t = msg().terminal.model;
+    return { text: activity.needsInput === 'question' ? t.asksYou : t.needsPermission, tone: 'waiting' };
   }
   if (!agent && display.command && item?.shell?.phase === 'running') {
-    return { text: item.shell.command ?? '(command)', tone: 'command' };
+    return { text: item.shell.command ?? msg().terminal.model.command, tone: 'command' };
   }
   if (count !== undefined) return { text: count, tone: 'count' };
   if (activity?.state === 'running') {
-    return { text: activity.pendingTool ? `Running ${activity.pendingTool}` : 'Working', tone: 'agent' };
+    const t = msg().terminal.model;
+    return { text: activity.pendingTool ? t.runningTool(activity.pendingTool) : t.working, tone: 'agent' };
   }
   if (activity?.lastPrompt) return { text: activity.lastPrompt, tone: 'agent' };
   const cwd = display.cwd ? cwdLabel(item) : undefined;
@@ -310,7 +314,9 @@ export function sortTabs(tabs: TerminalTab[]): TerminalTab[] {
  * section like any other — a plain description of what is in it, not a badge
  * ("Free" read like a tier label).
  */
-export const NO_PROJECT_GROUP_NAME = 'No project';
+export function noProjectGroupName(): string {
+  return msg().terminal.model.noProject;
+}
 
 export interface WorkspaceGroup {
   workspaceId: string;
@@ -344,7 +350,7 @@ export function groupTabsByWorkspace(
     const project = projectId ? projects.find((p) => p.id === projectId) : undefined;
     out.push({
       workspaceId,
-      name: workspaceId === FREE_WORKSPACE_ID ? NO_PROJECT_GROUP_NAME : project?.name ?? 'Unknown project',
+      name: workspaceId === FREE_WORKSPACE_ID ? noProjectGroupName() : project?.name ?? msg().terminal.model.unknownProject,
       color: projectId ? projectColor(projectId) : null,
       tabs: sortTabs(tabs),
     });

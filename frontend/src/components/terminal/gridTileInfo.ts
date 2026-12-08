@@ -1,4 +1,5 @@
 import type { GridTileInfo, TerminalConfig } from '@/types';
+import { msg } from '@/i18n';
 
 /**
  * What a grid tile's header can show besides its name and its dot
@@ -7,12 +8,42 @@ import type { GridTileInfo, TerminalConfig } from '@/types';
  * grid's View menu, never on screen by default.
  */
 export const GRID_TILE_INFO_OPTIONS: ReadonlyArray<{ value: GridTileInfo; label: string }> = [
-  { value: 'project', label: 'Project' },
-  { value: 'activity', label: 'What it is doing' },
-  { value: 'branch', label: 'Git branch' },
-  { value: 'model', label: 'Model' },
-  { value: 'lastPrompt', label: 'Your last prompt' },
-  { value: 'lastReply', label: 'Its last reply' },
+  {
+    value: 'project',
+    get label() {
+      return msg().terminal.gridTileInfo.project;
+    },
+  },
+  {
+    value: 'activity',
+    get label() {
+      return msg().terminal.gridTileInfo.activity;
+    },
+  },
+  {
+    value: 'branch',
+    get label() {
+      return msg().terminal.gridTileInfo.branch;
+    },
+  },
+  {
+    value: 'model',
+    get label() {
+      return msg().terminal.gridTileInfo.model;
+    },
+  },
+  {
+    value: 'lastPrompt',
+    get label() {
+      return msg().terminal.gridTileInfo.lastPrompt;
+    },
+  },
+  {
+    value: 'lastReply',
+    get label() {
+      return msg().terminal.gridTileInfo.lastReply;
+    },
+  },
 ];
 
 export const DEFAULT_GRID_TILE_INFO: readonly GridTileInfo[] = ['project', 'activity'];
@@ -33,10 +64,30 @@ export function resolveGridTileInfo(cfg: Partial<TerminalConfig> | null | undefi
  * instead. 0 = the whole page, however small.
  */
 export const GRID_TILE_TEXT_SCALE_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
-  { value: 0, label: 'Whole page' },
-  { value: 45, label: 'Small' },
-  { value: 60, label: 'Readable' },
-  { value: 80, label: 'Large' },
+  {
+    value: 0,
+    get label() {
+      return msg().terminal.gridTileInfo.scaleWhole;
+    },
+  },
+  {
+    value: 45,
+    get label() {
+      return msg().terminal.gridTileInfo.scaleSmall;
+    },
+  },
+  {
+    value: 60,
+    get label() {
+      return msg().terminal.gridTileInfo.scaleReadable;
+    },
+  },
+  {
+    value: 80,
+    get label() {
+      return msg().terminal.gridTileInfo.scaleLarge;
+    },
+  },
 ];
 
 export const DEFAULT_GRID_TILE_TEXT_SCALE = 60;

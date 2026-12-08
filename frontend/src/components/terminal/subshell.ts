@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { writeTerminal } from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
+import { msg } from '@/i18n';
 import type { SubshellShell } from './subshellDetect';
 
 export * from './subshellDetect';
@@ -94,17 +95,16 @@ export async function warpifySubshell(
 ): Promise<WarpifyResult> {
   const enabled = useAppStore.getState().settings?.terminal.shellIntegration;
   if (enabled === false) {
-    toast.error('Shell integration is turned off', {
-      description: 'Turn it back on in Settings → Terminal before enabling it in a sub-shell.',
+    toast.error(msg().terminal.subshell.integrationOff, {
+      description: msg().terminal.subshell.integrationOffHint,
     });
     return { ok: false };
   }
   const remote = options.remote ?? false;
   const line = (await remoteInjection(shell, terminalId)) ?? (remote ? null : localInjection(shell, terminalId));
   if (!line) {
-    toast.error('This build cannot set up a remote sub-shell', {
-      description:
-        'Sending the integration to another host, container or WSL distribution needs the `terminal_subshell_snippet` command. A sub-shell on this machine works.',
+    toast.error(msg().terminal.subshell.remoteUnsupported, {
+      description: msg().terminal.subshell.remoteUnsupportedHint,
     });
     return { ok: false };
   }
@@ -112,7 +112,7 @@ export async function warpifySubshell(
     await writeTerminal(terminalId, `${line}\r`);
     return { ok: true, line };
   } catch (error) {
-    toast.error('Could not talk to that terminal', { description: String(error) });
+    toast.error(msg().terminal.subshell.writeFailed, { description: String(error) });
     return { ok: false };
   }
 }

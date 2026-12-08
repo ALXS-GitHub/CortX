@@ -14,6 +14,7 @@ import { Wrench, MoreVertical, Pencil, Trash2, FileText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
+import { useT } from '@/i18n';
 import type { Tool, TagDefinition } from '@/types';
 
 interface ToolCardProps {
@@ -43,22 +44,23 @@ export function ToolIcon({ color, size = 'md', className }: { color?: string | n
 
 /** The "…" menu shared by the three tool list shapes. */
 export function ToolMenu({ onEdit, onDelete, className }: { onEdit: () => void; onDelete: () => void; className?: string }) {
+  const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <Button variant="ghost" size="icon-sm" className={className} aria-label="Tool actions">
+        <Button variant="ghost" size="icon-sm" className={className} aria-label={t.tools.tools.actions}>
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}>
           <Pencil />
-          Edit tool
+          {t.tools.tools.edit}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
           <Trash2 />
-          Delete tool
+          {t.tools.tools.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -70,6 +72,7 @@ export const hoverMenuClass = 'opacity-0 transition-opacity group-hover:opacity-
 
 /** List row (the "list" view mode). */
 export function ToolCard({ tool, tagDefinitions, onEdit, onDelete, onClick, onToggleFavorite }: ToolCardProps) {
+  const t = useT();
   const configs = tool.configPaths.length;
 
   return (
@@ -95,9 +98,9 @@ export function ToolCard({ tool, tagDefinitions, onEdit, onDelete, onClick, onTo
         </div>
 
         {configs > 0 && (
-          <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex" title="Configuration paths">
+          <Badge variant="secondary" className="hidden shrink-0 sm:inline-flex" title={t.tools.shared.configPaths}>
             <FileText />
-            {configs} config{configs > 1 ? 's' : ''}
+            {t.tools.shared.configCount(configs)}
           </Badge>
         )}
 

@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { emit } from '@tauri-apps/api/event';
 import { useAppStore } from '@/stores/appStore';
+import { msg } from '@/i18n';
 import { useTerminalLayoutStore, TERMINAL_WINDOW_ID } from '@/stores/terminalLayoutStore';
 import { useTerminalWindowPrefsStore } from '@/stores/terminalWindowPrefsStore';
 import { useTerminalGridStore } from '@/stores/terminalGridStore';
@@ -104,7 +105,7 @@ export async function openNewTerminal(): Promise<void> {
     useTerminalLayoutStore.getState().addTerminalToWindow(`shell:${shellId}`, { projectId });
   } catch (error) {
     console.error('Failed to open a terminal:', error);
-    toast.error(`Failed to open terminal: ${String(error)}`);
+    toast.error(msg().terminal.actions.openTerminalFailed(String(error)));
   }
 }
 
@@ -141,7 +142,7 @@ export async function openNewAgent(): Promise<void> {
     await writeTerminal(terminalId, `${command}\r`);
   } catch (error) {
     console.error('Failed to open an agent:', error);
-    toast.error(`Failed to start ${command}: ${String(error)}`);
+    toast.error(msg().terminal.actions.startFailed(command, String(error)));
   }
 }
 
@@ -181,7 +182,7 @@ export async function openAgentSession(
     await shellPrompt(terminalId);
     await writeTerminal(terminalId, `${command} --resume ${session.id}\r`);
   } catch (error) {
-    toast.error('Could not open the session', { description: String(error) });
+    toast.error(msg().terminal.actions.openSessionFailed, { description: String(error) });
   }
 }
 
@@ -226,7 +227,7 @@ export async function splitLeaf(tabId: string, leafId: string, direction: SplitD
     });
   } catch (error) {
     console.error('Failed to split the terminal:', error);
-    toast.error(`Failed to open terminal: ${String(error)}`);
+    toast.error(msg().terminal.actions.openTerminalFailed(String(error)));
   }
 }
 
@@ -307,13 +308,13 @@ export const useCloseConfirmStore = create<CloseConfirmState>((set, get) => ({
 export function describeTerminalLocation(terminalId: string): string {
   const tab = tabContainingTerminal(useTerminalLayoutStore.getState().doc.window, terminalId);
   const cwd = tab?.title ? null : terminalCwd(terminalId);
-  const where = tab?.title ?? (cwd ? basename(cwd) : 'Terminal');
+  const where = tab?.title ?? (cwd ? basename(cwd) : msg().terminal.actions.terminalFallback);
   if (!tab || tabIsLocal(tab)) return where;
   return `${where} · ${terminalWindowName(terminalWindowIdOf(tab))}`;
 }
 
 /** How a running GUI agent is named in the prompt (as `agent_gui::RUNNING_LABEL`). */
-const GUI_AGENT_LABEL = 'Claude Code (GUI mode)';
+const guiAgentLabel = () => msg().terminal.actions.guiAgentLabel;
 
 /**
  * The terminals of `terminalIds` that a close would interrupt: the shell
@@ -334,7 +335,7 @@ export function runningAmong(terminalIds: string[]): RunningCommand[] {
       out.push({
         terminalId,
         where: describeTerminalLocation(terminalId),
-        command: agent.name ? `${GUI_AGENT_LABEL} · ${agent.name}` : GUI_AGENT_LABEL,
+        command: agent.name ? `${guiAgentLabel()} · ${agent.name}` : guiAgentLabel(),
         startedAt: panes[terminalId]?.startedAt ?? null,
       });
       continue;
@@ -380,7 +381,7 @@ export function confirmQuit(running: RunningCommand[]): Promise<boolean> {
   if (!confirmCloseRunningEnabled() || running.length === 0) return Promise.resolve(true);
   return new Promise<boolean>((resolve) => {
     useCloseConfirmStore.getState().ask({
-      question: 'Quit CortX?',
+      question: msg().terminal.actions.quitQuestion,
       running,
       quitting: true,
       decide: resolve,
@@ -407,7 +408,7 @@ function closeTabsNow(tabIds: string[]): void {
  * `confirmCloseTerminals`); the caller does not wait for the answer.
  */
 export function closeLeaf(terminalId: string): void {
-  void confirmCloseTerminals([terminalId], 'Close this pane?').then((ok) => {
+  void confirmCloseTerminals([terminalId], msg().terminal.actions.closePaneQuestion).then((ok) => {
     if (ok) closeLeafNow(terminalId);
   });
 }
@@ -479,13 +480,13 @@ export async function closeTabs(tabIds: string[], subject?: string): Promise<boo
   const terminalIds = tabs.flatMap((t) => collectLeaves(t.layout).map((l) => l.terminalId));
   const elsewhere = tabsElsewhere(tabs);
   const reach = describeCloseReach(elsewhere);
-  const plain = tabIds.length === 1 ? 'Close this terminal' : `Close these ${tabIds.length} terminals`;
+  const plain = msg().terminal.actions.closeTerminalsSubject(tabIds.length);
   const ok = await confirmCloseTerminals(terminalIds, closeQuestion(subject ?? plain, elsewhere));
   if (!ok) return false;
   closeTabsNow(tabIds);
   if (reach) {
-    toast.message(tabIds.length === 1 ? 'Closed 1 terminal' : `Closed ${tabIds.length} terminals`, {
-      description: `Including ${reach}.`,
+    toast.message(msg().terminal.actions.closedTerminals(tabIds.length), {
+      description: msg().terminal.actions.closedIncluding(reach),
     });
   }
   return true;
@@ -504,7 +505,7 @@ export function closeWorkspaceTabs(workspaceId: string, groupName?: string): Pro
   const tabs = tabsOfWorkspace(workspaceId);
   return closeTabs(
     tabs.map((t) => t.id),
-    groupName ? `Close the ${tabs.length} terminals of ${groupName}` : undefined
+    groupName ? msg().terminal.actions.closeGroupSubject(tabs.length, groupName) : undefined
   );
 }
 
@@ -517,7 +518,7 @@ export function closeOtherTabs(tabId: string): Promise<boolean> {
   const others = otherClosableTabs(tabId);
   return closeTabs(
     others.map((t) => t.id),
-    `Close the ${others.length} other terminals`
+    msg().terminal.actions.closeOthersSubject(others.length)
   );
 }
 
@@ -573,7 +574,7 @@ export async function moveTabToWindow(tabId: string, windowId: string): Promise<
   try {
     await openTerminalWindow(windowId);
   } catch (error) {
-    toast.error('Could not open that terminal window', { description: String(error) });
+    toast.error(msg().terminal.actions.openWindowFailed, { description: String(error) });
   }
 }
 
@@ -589,7 +590,7 @@ export async function moveTabToNewWindow(tabId: string, position?: DetachPositio
     // The window could not be created: put the tab back where it was rather
     // than leaving it in a window that does not exist.
     useTerminalLayoutStore.getState().moveTabToWindow(tabId, TERMINAL_WINDOW_ID);
-    toast.error('Could not open a new terminal window', { description: String(error) });
+    toast.error(msg().terminal.actions.openNewWindowFailed, { description: String(error) });
     return null;
   }
 }
@@ -604,7 +605,7 @@ export async function moveLeafToNewWindow(terminalId: string, position?: DetachP
     return label;
   } catch (error) {
     useTerminalLayoutStore.getState().moveLeafToWindow(terminalId, TERMINAL_WINDOW_ID);
-    toast.error('Could not open a new terminal window', { description: String(error) });
+    toast.error(msg().terminal.actions.openNewWindowFailed, { description: String(error) });
     return null;
   }
 }
@@ -615,7 +616,7 @@ export async function moveLeafToWindow(terminalId: string, windowId: string): Pr
   try {
     await openTerminalWindow(windowId);
   } catch (error) {
-    toast.error('Could not open that terminal window', { description: String(error) });
+    toast.error(msg().terminal.actions.openWindowFailed, { description: String(error) });
   }
 }
 
@@ -906,7 +907,7 @@ export function renameTabInline(tabId: string): boolean {
   const detail: RenameTabEventDetail = { tabId, handled: false };
   window.dispatchEvent(new CustomEvent<RenameTabEventDetail>(TERMINAL_EVENTS.renameTab, { detail }));
   if (!detail.handled) {
-    toast.message('Expand the sessions rail to rename this tab', { description: 'Or right-click it in the tab strip.' });
+    toast.message(msg().terminal.actions.expandRailToRename, { description: msg().terminal.actions.expandRailToRenameHint });
   }
   return true;
 }
@@ -929,7 +930,7 @@ export async function duplicateTab(tabId: string): Promise<void> {
     if (tab.title) store.renameTab(created.id, tab.title);
   } catch (error) {
     console.error('Failed to duplicate the tab:', error);
-    toast.error(`Failed to open terminal: ${String(error)}`);
+    toast.error(msg().terminal.actions.openTerminalFailed(String(error)));
   }
 }
 
@@ -942,7 +943,7 @@ export async function reopenClosedTab(): Promise<boolean> {
   const layout = useTerminalLayoutStore.getState();
   const closed = layout.popClosedTab();
   if (!closed) {
-    toast.message('No closed tab to reopen');
+    toast.message(msg().terminal.actions.noClosedTab);
     return false;
   }
   const projectId = projectIdOfWorkspace(closed.workspaceId) ?? undefined;
@@ -961,7 +962,7 @@ export async function reopenClosedTab(): Promise<boolean> {
     }
   } catch (error) {
     console.error('Failed to reopen the tab:', error);
-    toast.error(`Failed to reopen tab: ${String(error)}`);
+    toast.error(msg().terminal.actions.reopenTabFailed(String(error)));
     // Whatever was spawned is placed anyway so nothing leaks.
   }
   let tree = mapLeaves(shape, (leaf) => {
@@ -1004,14 +1005,14 @@ export function activeTerminalId(): string | null {
 export async function copyTerminalCwd(terminalId: string): Promise<boolean> {
   const cwd = terminalCwd(terminalId);
   if (!cwd) {
-    toast.message('No working directory known for this terminal');
+    toast.message(msg().terminal.actions.noCwd);
     return false;
   }
   try {
     await writeText(cwd);
-    toast.success('Path copied', { description: cwd });
+    toast.success(msg().terminal.actions.pathCopied, { description: cwd });
   } catch (error) {
-    toast.error(`Failed to copy: ${String(error)}`);
+    toast.error(msg().terminal.actions.copyFailed(String(error)));
   }
   return true;
 }
@@ -1020,13 +1021,13 @@ export async function copyTerminalCwd(terminalId: string): Promise<boolean> {
 export async function openTerminalCwd(terminalId: string): Promise<boolean> {
   const cwd = terminalCwd(terminalId);
   if (!cwd) {
-    toast.message('No working directory known for this terminal');
+    toast.message(msg().terminal.actions.noCwd);
     return false;
   }
   try {
     await openInExplorer(cwd);
   } catch (error) {
-    toast.error(`Failed to open ${cwd}`, { description: String(error) });
+    toast.error(msg().terminal.actions.openPathFailed(cwd), { description: String(error) });
   }
   return true;
 }
@@ -1064,7 +1065,7 @@ export function pasteDroppedPaths(paths: string[], position: { x: number; y: num
   const agent = useTerminalAgentsStore.getState().agents.get(terminalId);
   if (!(agent && pasteIntoTerminal(terminalId, `${text} `))) {
     writeTerminal(terminalId, text).catch((error) => {
-      toast.error(`Failed to paste the path: ${String(error)}`);
+      toast.error(msg().terminal.actions.pastePathFailed(String(error)));
     });
   }
   focusTerminal(terminalId);

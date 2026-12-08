@@ -7,6 +7,7 @@
  *   (`backgroundWork`: still `busy`, the turn over).
  * - A pane in GUI mode: its own background tasks (`agentGuiStore`).
  */
+import { msg } from '@/i18n';
 import { useTerminalAgentsStore } from '../agentsStore';
 import { useAgentGuiStore } from './agentGuiStore';
 import { taskActive } from './streamJson';
@@ -35,6 +36,5 @@ export function useBackgroundWork(terminalId: string | undefined): BackgroundWor
 
 /** The tooltip line for it. */
 export function backgroundWorkLabel(w: BackgroundWork): string {
-  const n = w.count > 1 ? `${w.count} tasks running` : w.count === 1 ? '1 task running' : 'Work running';
-  return `${n} in the background${w.first ? ` (${w.first})` : ''}`;
+  return msg().agentPanels.tasks.backgroundWork(w.count, w.first);
 }

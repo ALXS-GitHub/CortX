@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { RotateCcw, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 interface HotkeyInputProps {
   /** Current binding in tauri-plugin format, e.g. "CmdOrCtrl+Shift+Space". Empty = disabled. */
@@ -51,6 +52,8 @@ function eventToCombo(e: KeyboardEvent): string | null {
 }
 
 export function HotkeyInput({ value, onChange, defaultCombo }: HotkeyInputProps) {
+  const t = useT();
+  const h = t.settings.hotkeyInput;
   const [capturing, setCapturing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -104,11 +107,9 @@ export function HotkeyInput({ value, onChange, defaultCombo }: HotkeyInputProps)
         )}
       >
         {capturing ? (
-          <span className="text-xs text-muted-foreground">
-            Press a key combo… (Esc to cancel, Backspace to clear)
-          </span>
+          <span className="text-xs text-muted-foreground">{h.capturing}</span>
         ) : isEmpty ? (
-          <span className="text-xs text-faint">Disabled. Click to set a shortcut</span>
+          <span className="text-xs text-faint">{h.disabled}</span>
         ) : (
           tokens.map((t, i) => (
             <kbd key={i} className="kbd">
@@ -122,8 +123,8 @@ export function HotkeyInput({ value, onChange, defaultCombo }: HotkeyInputProps)
         size="icon"
         type="button"
         onClick={() => onChange(defaultCombo)}
-        title="Reset to default"
-        aria-label="Reset to default"
+        title={h.resetToDefault}
+        aria-label={h.resetToDefault}
       >
         <RotateCcw />
       </Button>
@@ -132,8 +133,8 @@ export function HotkeyInput({ value, onChange, defaultCombo }: HotkeyInputProps)
         size="icon"
         type="button"
         onClick={() => onChange('')}
-        title="Clear (disables the hotkey)"
-        aria-label="Clear the hotkey"
+        title={h.clearTitle}
+        aria-label={h.clearLabel}
         disabled={isEmpty}
       >
         <X />

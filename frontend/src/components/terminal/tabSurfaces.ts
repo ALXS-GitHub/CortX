@@ -11,35 +11,49 @@
  * Pure but for the defaults it imports.
  */
 import { materialCss } from '../../lib/materials.ts';
+import { msg } from '../../i18n/index.ts';
 import { effectiveSurface, type SurfaceDef, type SurfaceSuggestions } from './agent-view/surfaces.ts';
 
 export type TabSurfaceId = 'current' | 'other';
 export const TABS_LOOK_KEY = 'themeTabsLook';
 
+/** Its words (label, hint, theme look) are read in the current language when shown. */
 export const TAB_SURFACES: readonly SurfaceDef<TabSurfaceId>[] = [
   {
     id: 'current',
-    label: 'Current tab',
-    hint: 'The tab you are in, in the rail and the strip.',
+    get label() {
+      return msg().terminal.tabSurfaces.current.label;
+    },
+    get hint() {
+      return msg().terminal.tabSurfaces.current.hint;
+    },
     colorKey: 'tabCurrentColor',
     opacityKey: 'tabCurrentOpacity',
     materialKey: 'tabCurrentMaterial',
     blurKey: 'tabCurrentBlur',
     token: 'var(--surface)',
     defaultOpacity: 100,
-    themeLook: 'a small card, solid (merged with its pane in the strip)',
+    get themeLook() {
+      return msg().terminal.tabSurfaces.current.themeLook;
+    },
   },
   {
     id: 'other',
-    label: 'Other tabs',
-    hint: 'The tabs you are not in.',
+    get label() {
+      return msg().terminal.tabSurfaces.other.label;
+    },
+    get hint() {
+      return msg().terminal.tabSurfaces.other.hint;
+    },
     colorKey: 'tabOtherColor',
     opacityKey: 'tabOtherOpacity',
     materialKey: 'tabOtherMaterial',
     blurKey: 'tabOtherBlur',
     token: 'var(--card)',
     defaultOpacity: 40,
-    themeLook: 'no background, a light wash on hover',
+    get themeLook() {
+      return msg().terminal.tabSurfaces.other.themeLook;
+    },
   },
 ];
 

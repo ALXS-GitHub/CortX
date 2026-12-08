@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { DragStartEvent } from '@dnd-kit/core';
 import { TERMINAL_WINDOW_ID } from '@/stores/terminalLayoutStore';
 import { terminalWindowName } from '@/lib/terminalLayout';
+import { msg } from '@/i18n';
 import { moveTabToNewWindow, moveTabToWindow } from './actions';
 import { createDetachGhostSender, type DetachGhostSender } from './detachGhost';
 import { terminalWindowRects, windowAtPhysicalPoint, type TerminalWindowRect } from './terminalWindows';
@@ -48,7 +49,7 @@ export interface DetachDragSubject {
   color: string | null;
 }
 
-const UNKNOWN_SUBJECT: DetachDragSubject = { title: 'Terminal', panes: 1, color: null };
+const unknownSubject = (): DetachDragSubject => ({ title: msg().terminal.actions.terminalFallback, panes: 1, color: null });
 
 interface DetachDragState {
   /** A tab drag is in progress in this window. */
@@ -121,7 +122,7 @@ export function useDetachDrag(options: DetachDragOptions = {}): DetachDrag {
   const last = useRef<{ clientX: number; clientY: number; screenX: number; screenY: number } | null>(null);
   const rects = useRef<TerminalWindowRect[]>([]);
   const tracking = useRef(false);
-  const subject = useRef<DetachDragSubject>(UNKNOWN_SUBJECT);
+  const subject = useRef<DetachDragSubject | null>(null);
   // Lazily built once and kept in a ref: `useRef(createX())` would allocate
   // a sender on every render only to throw it away.
   const ghost = useRef<DetachGhostSender | null>(null);
@@ -144,7 +145,7 @@ export function useDetachDrag(options: DetachDragOptions = {}): DetachDrag {
     ghost.current?.moveTo(hit?.label ?? null, {
       screenX: e.screenX,
       screenY: e.screenY,
-      ...subject.current,
+      ...(subject.current ?? unknownSubject()),
     });
   }, []);
 
@@ -164,7 +165,7 @@ export function useDetachDrag(options: DetachDragOptions = {}): DetachDrag {
       last.current = null;
       rects.current = [];
       tracking.current = true;
-      subject.current = describe.current?.(String(event.active.id)) ?? UNKNOWN_SUBJECT;
+      subject.current = describe.current?.(String(event.active.id)) ?? unknownSubject();
       window.addEventListener('pointermove', onPointerMove, true);
       useDetachDragStore.getState().begin();
       // Read where the other Terminal windows are once, at the start: asking

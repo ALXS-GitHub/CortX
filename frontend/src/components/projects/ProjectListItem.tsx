@@ -9,6 +9,7 @@ import type { Project } from '@/types';
 import { Play, Square } from 'lucide-react';
 import { ProjectMenu } from './ProjectCard';
 import { useProjectActions } from './useProjectActions';
+import { useT } from '@/i18n';
 
 interface ProjectCardProps {
   project: Project;
@@ -18,6 +19,7 @@ interface ProjectCardProps {
 }
 
 export function ProjectListItem({ project, onEdit, onDelete, onToggleFavorite }: ProjectCardProps) {
+  const t = useT();
   const { selectProject, serviceRuntimes, tagDefinitions } = useAppStore();
   const { runningCount, startAll, stopAll } = useProjectActions(project);
   const total = project.services.length;
@@ -77,12 +79,12 @@ export function ProjectListItem({ project, onEdit, onDelete, onToggleFavorite }:
           {allRunning ? (
             <Button size="sm" variant="outline" onClick={stopAll} className="text-destructive hover:text-destructive">
               <Square className="size-3.5" />
-              Stop all
+              {t.main.projects.stopAll}
             </Button>
           ) : (
             <Button size="sm" variant={runningCount > 0 ? 'outline' : 'default'} onClick={startAll} disabled={total === 0}>
               <Play className="size-3.5" />
-              {runningCount > 0 ? `${runningCount}/${total}` : 'Start all'}
+              {runningCount > 0 ? `${runningCount}/${total}` : t.main.projects.startAll}
             </Button>
           )}
           <ProjectMenu project={project} onEdit={onEdit} onDelete={onDelete} className="opacity-0 transition-opacity group-hover:opacity-100" />

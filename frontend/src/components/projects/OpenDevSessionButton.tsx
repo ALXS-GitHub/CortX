@@ -11,6 +11,7 @@ import { useAppStore } from '@/stores/appStore';
 import { defaultLaunchConfigFor } from '@/lib/launchConfigs';
 import { describeLaunchConfig, runLaunchConfigWithToast, useLaunchConfigs } from '@/components/terminal/launch/useLaunchConfigs';
 import type { Project } from '@/types';
+import { useT } from '@/i18n';
 
 /**
  * Project header action: open a dev session. One launch configuration for
@@ -18,6 +19,7 @@ import type { Project } from '@/types';
  * single shell at the project root (nothing is saved).
  */
 export function OpenDevSessionButton({ project }: { project: Project }) {
+  const t = useT();
   const setCurrentView = useAppStore((s) => s.setCurrentView);
   const { configs } = useLaunchConfigs();
   const own = configs.filter((c) => c.projectId === project.id).sort((a, b) => a.name.localeCompare(b.name));
@@ -28,10 +30,10 @@ export function OpenDevSessionButton({ project }: { project: Project }) {
       <Button
         variant="outline"
         onClick={() => void runLaunchConfigWithToast(config ?? defaultLaunchConfigFor(project))}
-        title={config ? `Run "${config.name}"` : 'Open a terminal at the project root'}
+        title={config ? t.main.projects.devSession.run(config.name) : t.main.projects.devSession.openTerminal}
       >
         <SquareTerminal />
-        Open a dev session
+        {t.main.projects.devSession.label}
       </Button>
     );
   }
@@ -41,7 +43,7 @@ export function OpenDevSessionButton({ project }: { project: Project }) {
       <DropdownMenuTrigger asChild>
         <Button variant="outline">
           <SquareTerminal />
-          Open a dev session
+          {t.main.projects.devSession.label}
           <ChevronDown className="size-3.5 text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
@@ -58,7 +60,7 @@ export function OpenDevSessionButton({ project }: { project: Project }) {
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setCurrentView('settings')}>
           <Settings2 />
-          Manage…
+          {t.main.projects.devSession.manage}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

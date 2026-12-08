@@ -17,8 +17,8 @@ export interface SubshellMatch {
   kind: SubshellKind;
   /** Shell the command names, when it does (`docker exec … bash`). */
   shell: SubshellShell | null;
-  /** Human wording for the banner ("an SSH session", "a Docker container"). */
-  what: string;
+  /** What it is, for the banner's wording (`t.terminal.subshell.what`: "an SSH session"). */
+  what: SubshellWhat;
   /**
    * The sub-shell runs somewhere `CORTX_TERMINAL_ID` and the `cortx` binary
    * cannot follow (another host, container or WSL distribution). Those need
@@ -27,10 +27,13 @@ export interface SubshellMatch {
   remote: boolean;
 }
 
+/** What a sub-shell is, as the banner words it (keys of `t.terminal.subshell.what`). */
+export type SubshellWhat = 'subShell' | 'container' | 'kubernetesPod' | 'ssh' | 'wsl' | 'virtualenv' | 'awsVault' | 'flox' | 'nix';
+
 interface Pattern {
   re: RegExp;
   kind: SubshellKind;
-  what: string;
+  what: SubshellWhat;
   remote: boolean;
   /** Index of the capture group naming the shell, if any. */
   shellGroup?: number;
@@ -53,7 +56,7 @@ const PATTERNS: Pattern[] = [
   {
     re: /^\s*(?:sudo\s+(?:-i\s+)?)?(?:[\w.-]*[\\/])*(bash|zsh|fish|pwsh|powershell)(?:\.exe)?\s*$/i,
     kind: 'shell',
-    what: 'a sub-shell',
+    what: 'subShell',
     remote: false,
     shellGroup: 1,
   },
@@ -62,26 +65,26 @@ const PATTERNS: Pattern[] = [
     // … splash` would end in "sh" and look like a shell.
     re: /^\s*(?:docker|podman)\s+(?:run|exec)\s+.*[\s/'"](bash|zsh|fish|sh)['"]?\s*$/i,
     kind: 'container',
-    what: 'a container',
+    what: 'container',
     remote: true,
     shellGroup: 1,
   },
   {
     re: /^\s*kubectl\s+exec\s+.*[\s/'"](bash|zsh|fish|sh)['"]?\s*$/i,
     kind: 'container',
-    what: 'a Kubernetes pod',
+    what: 'kubernetesPod',
     remote: true,
     shellGroup: 1,
   },
-  { re: /^\s*ssh\s+(?!-[TWO])\S/i, kind: 'ssh', what: 'an SSH session', remote: true },
-  { re: /^\s*gcloud\s+compute\s+ssh\s+\S/i, kind: 'ssh', what: 'an SSH session', remote: true },
-  { re: /^\s*doctl\s+compute\s+ssh\s+\S/i, kind: 'ssh', what: 'an SSH session', remote: true },
-  { re: /^\s*eb\s+ssh\s+\S/i, kind: 'ssh', what: 'an SSH session', remote: true },
-  { re: /^\s*wsl(?:\.exe)?(?:$|\s)/i, kind: 'wsl', what: 'a WSL distribution', remote: true },
-  { re: /^\s*(?:poetry|pipenv)\s+shell\b/i, kind: 'environment', what: 'a virtualenv shell', remote: false },
-  { re: /^\s*aws-vault\s+exec\b/i, kind: 'environment', what: 'an aws-vault shell', remote: false },
-  { re: /^\s*flox\s+(?:-\S+\s+)*activate\b/i, kind: 'environment', what: 'a flox environment', remote: false },
-  { re: /^\s*nix\s+(?:develop|shell)\b/i, kind: 'environment', what: 'a Nix shell', remote: false },
+  { re: /^\s*ssh\s+(?!-[TWO])\S/i, kind: 'ssh', what: 'ssh', remote: true },
+  { re: /^\s*gcloud\s+compute\s+ssh\s+\S/i, kind: 'ssh', what: 'ssh', remote: true },
+  { re: /^\s*doctl\s+compute\s+ssh\s+\S/i, kind: 'ssh', what: 'ssh', remote: true },
+  { re: /^\s*eb\s+ssh\s+\S/i, kind: 'ssh', what: 'ssh', remote: true },
+  { re: /^\s*wsl(?:\.exe)?(?:$|\s)/i, kind: 'wsl', what: 'wsl', remote: true },
+  { re: /^\s*(?:poetry|pipenv)\s+shell\b/i, kind: 'environment', what: 'virtualenv', remote: false },
+  { re: /^\s*aws-vault\s+exec\b/i, kind: 'environment', what: 'awsVault', remote: false },
+  { re: /^\s*flox\s+(?:-\S+\s+)*activate\b/i, kind: 'environment', what: 'flox', remote: false },
+  { re: /^\s*nix\s+(?:develop|shell)\b/i, kind: 'environment', what: 'nix', remote: false },
 ];
 
 /** Does this command line look like it started a shell of its own? */

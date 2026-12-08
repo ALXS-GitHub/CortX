@@ -18,6 +18,7 @@ import { blockActions, type BlockActionId, type BlockActionSpec } from '@/lib/te
 import { focusTerminal } from '@/lib/terminalSessions';
 import { openInExplorer, writeTerminal, type HistoryRecord } from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
+import { msg } from '@/i18n';
 import { activeTerminalId } from '../actions';
 import {
   HISTORY_BLOCK_ACTIONS,
@@ -77,7 +78,7 @@ export function historyActionSpecs(record: HistoryRecord, target: HistoryTarget)
         ...spec,
         id,
         disabled: spec.disabled || noTarget,
-        hint: noTarget ? 'no terminal' : spec.hint,
+        hint: noTarget ? msg().terminal.history.noTerminal : spec.hint,
         separated: false,
       },
     ];
@@ -85,8 +86,8 @@ export function historyActionSpecs(record: HistoryRecord, target: HistoryTarget)
   const hasCwd = Boolean(record.cwd);
   return [
     ...borrowed,
-    { id: 'copyCwd', label: 'Copy directory', disabled: !hasCwd, primary: false, separated: true },
-    { id: 'openCwd', label: 'Open directory', disabled: !hasCwd, primary: true },
+    { id: 'copyCwd', label: msg().terminal.history.copyDirectory, disabled: !hasCwd, primary: false, separated: true },
+    { id: 'openCwd', label: msg().terminal.history.openDirectory, disabled: !hasCwd, primary: true },
   ];
 }
 
@@ -114,10 +115,10 @@ export async function runHistoryAction(
       try {
         await writeText(command);
       } catch (error) {
-        toast.error(`Failed to copy: ${String(error)}`);
+        toast.error(msg().terminal.actions.copyFailed(String(error)));
         return false;
       }
-      toast.success('Command copied', { description: historyCommandLabel(command, 64) });
+      toast.success(msg().terminal.history.commandCopied, { description: historyCommandLabel(command, 64) });
       return true;
     }
     case 'copyCwd': {
@@ -125,10 +126,10 @@ export async function runHistoryAction(
       try {
         await writeText(record.cwd);
       } catch (error) {
-        toast.error(`Failed to copy: ${String(error)}`);
+        toast.error(msg().terminal.actions.copyFailed(String(error)));
         return false;
       }
-      toast.success('Path copied', { description: record.cwd });
+      toast.success(msg().terminal.actions.pathCopied, { description: record.cwd });
       return true;
     }
     case 'openCwd': {
@@ -136,7 +137,7 @@ export async function runHistoryAction(
       try {
         await openInExplorer(record.cwd);
       } catch (error) {
-        toast.error(`Failed to open ${record.cwd}`, { description: String(error) });
+        toast.error(msg().terminal.actions.openPathFailed(record.cwd), { description: String(error) });
         return false;
       }
       return true;
@@ -149,7 +150,7 @@ export async function runHistoryAction(
       try {
         await writeTerminal(terminalId, submit ? `${command}\r` : command);
       } catch (error) {
-        toast.error(submit ? 'Could not run the command again' : 'Could not put the command back at the prompt', {
+        toast.error(submit ? msg().terminal.history.rerunFailed : msg().terminal.history.reinputFailed, {
           description: String(error),
         });
         return false;

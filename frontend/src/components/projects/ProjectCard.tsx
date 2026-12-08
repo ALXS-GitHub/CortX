@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useProjectActions } from './useProjectActions';
+import { useT } from '@/i18n';
 
 interface ProjectCardProps {
   project: Project;
@@ -35,31 +36,32 @@ export function ProjectMenu({
   onDelete: () => void;
   className?: string;
 }) {
+  const t = useT();
   const { openFolder, openEditor } = useProjectActions(project);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-        <Button variant="ghost" size="icon-sm" className={className} aria-label="Project actions">
+        <Button variant="ghost" size="icon-sm" className={className} aria-label={t.main.projects.menu.label}>
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={openEditor}>
           <Code />
-          Open in VSCode
+          {t.main.projects.menu.openInVscode}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={openFolder}>
           <FolderOpen />
-          Open folder
+          {t.main.projects.menu.openFolder}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEdit(); }}>
           <Pencil />
-          Edit project
+          {t.main.projects.menu.edit}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
           <Trash2 />
-          Delete project
+          {t.main.projects.menu.delete}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -67,6 +69,7 @@ export function ProjectMenu({
 }
 
 export function ProjectCard({ project, onEdit, onDelete, onToggleFavorite }: ProjectCardProps) {
+  const t = useT();
   const { selectProject, serviceRuntimes, tagDefinitions } = useAppStore();
   const { runningCount, startAll, stopAll } = useProjectActions(project);
   const total = project.services.length;
@@ -82,7 +85,7 @@ export function ProjectCard({ project, onEdit, onDelete, onToggleFavorite }: Pro
       <div className="flex items-start gap-2 px-4">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            {runningCount > 0 && <StatusDot tone="running" size={8} title={`${runningCount} running`} />}
+            {runningCount > 0 && <StatusDot tone="running" size={8} title={t.main.projects.running(runningCount)} />}
             <h3 className="truncate font-display text-[15px] font-semibold tracking-tight">{project.name}</h3>
             <StatusBadge status={project.status} className="shrink-0" />
           </div>
@@ -126,17 +129,17 @@ export function ProjectCard({ project, onEdit, onDelete, onToggleFavorite }: Pro
 
       <div className="mt-auto flex items-center gap-2 border-t border-border px-4 pt-3">
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-faint" title={project.rootPath}>
-          {total === 0 ? 'No service configured' : runningCount > 0 ? `${runningCount}/${total} running` : `${total} service${total !== 1 ? 's' : ''}`}
+          {total === 0 ? t.main.projects.noService : runningCount > 0 ? t.main.projects.runningOf(runningCount, total) : t.main.projects.services(total)}
         </span>
         {allRunning ? (
           <Button size="sm" variant="outline" onClick={stopAll} className="text-destructive hover:text-destructive">
             <Square className="size-3.5" />
-            Stop all
+            {t.main.projects.stopAll}
           </Button>
         ) : (
           <Button size="sm" onClick={startAll} disabled={total === 0} variant={runningCount > 0 ? 'outline' : 'default'}>
             <Play className="size-3.5" />
-            {runningCount > 0 ? 'Start rest' : 'Start all'}
+            {runningCount > 0 ? t.main.projects.startRest : t.main.projects.startAll}
           </Button>
         )}
       </div>

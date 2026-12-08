@@ -63,7 +63,8 @@ import {
 import { TagDefinitionManager } from '@/components/global-scripts/TagDefinitionManager';
 import { StatusDefinitionManager } from '@/components/settings/StatusDefinitionManager';
 import { HotkeyInput } from '@/components/settings/HotkeyInput';
-import { UpdatesSection, UPDATES_SECTION_KEYWORDS } from '@/components/settings/UpdatesSection';
+import { LanguageSection } from '@/components/settings/LanguageSection';
+import { UpdatesSection } from '@/components/settings/UpdatesSection';
 import { SettingsLayout } from '@/components/settings/SettingsLayout';
 import {
   Code,
@@ -78,6 +79,7 @@ import { generateShellInit, setGlobalHotkey as setGlobalHotkeyApi, getShimStatus
 import { useThemeStore, applyThemeMode, accentForeground, DEFAULT_COLORS, type ThemeMode } from '@/lib/theme';
 import { ACCENT_PRESETS as ZINC_ACCENTS, NEUTRALS as ZINC_NEUTRALS, type NeutralId } from '@zinc/ui/theme';
 import { cn } from '@/lib/utils';
+import { useT, type Messages } from '@/i18n';
 import type { AppSettings, AgentsSettings, ExportSummary, ImportOptions, ShimStatus } from '@/types';
 
 const DEFAULT_GLOBAL_HOTKEY = 'CmdOrCtrl+Shift+Space';
@@ -111,80 +113,73 @@ const PAGE_KEY = SETTINGS_PAGE_KEY;
 // The pages
 // ============================================================================
 
-const GENERAL_PAGE: SettingsPageDef = {
-  id: 'general',
-  title: 'General',
-  description: 'The command palette hotkey, updates and the toolbox documentation.',
-  icon: SlidersHorizontal,
-  sections: [
-    { id: 'hotkey', title: 'Command palette', keywords: 'global hotkey shortcut palette' },
-    { id: 'updates', title: 'Updates', keywords: UPDATES_SECTION_KEYWORDS },
-    { id: 'toolbox', title: 'Toolbox documentation', keywords: 'toolbox documentation docs base url link' },
-  ],
-};
-
-const APPEARANCE_PAGE: SettingsPageDef = {
-  id: 'appearance',
-  title: 'Appearance',
-  description: 'The colours of CortX, built from a mode, an accent and a neutral.',
-  icon: Palette,
-  sections: [{ id: 'appearance', title: 'Colours', keywords: 'theme mode light dark system accent colour color neutral grey interface size zoom scale bigger smaller text' }],
-};
-
-const LIBRARY_PAGE: SettingsPageDef = {
-  id: 'library',
-  title: 'Library',
-  description: 'Tags and statuses shared by projects, scripts and tools, and how imported scripts run.',
-  icon: Library,
-  sections: [
-    { id: 'tags', title: 'Tags', keywords: 'tags labels colours manage' },
-    { id: 'statuses', title: 'Statuses', keywords: 'statuses status manage projects tools' },
-    { id: 'templates', title: 'Script command templates', keywords: 'script command templates extension interpreter run' },
-  ],
-};
-
-const SHELL_PAGE: SettingsPageDef = {
-  id: 'shell',
-  title: 'Shell & aliases',
-  description: 'Load your CortX aliases in a shell, or make them callable from anywhere.',
-  icon: Terminal,
-  sections: [
-    { id: 'shell-init', title: 'Shell profile', keywords: 'shell aliases init profile cortx init powershell bash zsh fish' },
-    { id: 'shims', title: 'Alias shims', keywords: 'shims path launcher callable anywhere agents' },
-  ],
-};
-
-const DATA_PAGE: SettingsPageDef = {
-  id: 'data',
-  title: 'Data',
-  description: 'Export, import or back up your whole CortX configuration.',
-  icon: Database,
-  sections: [
-    { id: 'export-import', title: 'Export and import', keywords: 'export import json file' },
-    { id: 'backup', title: 'Git backup', keywords: 'backup git repository commit' },
-  ],
-};
-
-function buildPages(): SettingsPageDef[] {
+// Built from the messages, so the titles and the search words follow the language.
+function buildPages(t: Messages): SettingsPageDef[] {
+  const p = t.settings.pages;
   return [
-    GENERAL_PAGE,
-    APPEARANCE_PAGE,
-    LIBRARY_PAGE,
-    SHELL_PAGE,
+    {
+      id: 'general',
+      title: p.general.title,
+      description: p.general.description,
+      icon: SlidersHorizontal,
+      sections: [
+        { id: 'language', title: p.general.language.title, keywords: p.general.language.keywords },
+        { id: 'hotkey', title: p.general.hotkey.title, keywords: p.general.hotkey.keywords },
+        { id: 'updates', title: p.general.updates.title, keywords: t.settings.updates.keywords },
+        { id: 'toolbox', title: p.general.toolbox.title, keywords: p.general.toolbox.keywords },
+      ],
+    },
+    {
+      id: 'appearance',
+      title: p.appearance.title,
+      description: p.appearance.description,
+      icon: Palette,
+      sections: [{ id: 'appearance', title: p.appearance.colours.title, keywords: p.appearance.colours.keywords }],
+    },
+    {
+      id: 'library',
+      title: p.library.title,
+      description: p.library.description,
+      icon: Library,
+      sections: [
+        { id: 'tags', title: p.library.tags.title, keywords: p.library.tags.keywords },
+        { id: 'statuses', title: p.library.statuses.title, keywords: p.library.statuses.keywords },
+        { id: 'templates', title: p.library.templates.title, keywords: p.library.templates.keywords },
+      ],
+    },
+    {
+      id: 'shell',
+      title: p.shell.title,
+      description: p.shell.description,
+      icon: Terminal,
+      sections: [
+        { id: 'shell-init', title: p.shell.shellInit.title, keywords: p.shell.shellInit.keywords },
+        { id: 'shims', title: p.shell.shims.title, keywords: p.shell.shims.keywords },
+      ],
+    },
     {
       id: 'agents',
-      title: 'Agents',
-      description: 'Where CortX reads Claude Code and Codex sessions from, and how agents show in the terminal.',
+      title: p.agents.title,
+      description: p.agents.description,
       icon: Bot,
       beta: true,
       sections: [
-        { id: 'agent-sources', title: 'Sources', keywords: 'claude code codex sessions directory config home recent days running threshold' },
-        ...agentTerminalSections(),
+        { id: 'agent-sources', title: p.agents.sources.title, keywords: p.agents.sources.keywords },
+        ...agentTerminalSections(t),
       ],
     },
-    notificationsPage(Bell),
-    ...terminalSubPages(),
-    DATA_PAGE,
+    notificationsPage(t, Bell),
+    ...terminalSubPages(t),
+    {
+      id: 'data',
+      title: p.data.title,
+      description: p.data.description,
+      icon: Database,
+      sections: [
+        { id: 'export-import', title: p.data.exportImport.title, keywords: p.data.exportImport.keywords },
+        { id: 'backup', title: p.data.backup.title, keywords: p.data.backup.keywords },
+      ],
+    },
   ];
 }
 
@@ -221,6 +216,7 @@ function PathInput({
   disabled?: boolean;
   pickerTitle: string;
 }) {
+  const t = useT();
   return (
     <div className="flex gap-2">
       <Input
@@ -234,8 +230,8 @@ function PathInput({
       <Button
         variant="outline"
         size="icon"
-        aria-label="Browse"
-        title="Browse"
+        aria-label={t.settings.screen.browse}
+        title={t.settings.screen.browse}
         disabled={disabled}
         onClick={async () => {
           const picked = await pickFolder(pickerTitle);
@@ -254,7 +250,9 @@ function PathInput({
 
 export function Settings() {
   const { settings, loadSettings, updateSettings, exportScriptsConfig, previewImport, importScriptsConfig, backupToGit } = useAppStore();
-  const pages = useMemo(buildPages, []);
+  const t = useT();
+  const s = t.settings;
+  const pages = useMemo(() => buildPages(t), [t]);
 
   const [showTagManager, setShowTagManager] = useState(false);
   const [showStatusManager, setShowStatusManager] = useState(false);
@@ -346,15 +344,15 @@ export function Settings() {
     try {
       const outcome = await installShimPath();
       if (outcome.status === 'added') {
-        toast.success('Shim folder added to PATH. Restart your terminals and agents once to pick it up.');
+        toast.success(s.shell.shims.added);
       } else if (outcome.status === 'alreadyPresent') {
-        toast.info('The shim folder is already on your PATH.');
+        toast.info(s.shell.shims.alreadyPresent);
       } else {
-        toast.message('Add this line to your shell profile:', { description: outcome.instruction });
+        toast.message(s.shell.shims.addLine, { description: outcome.instruction });
       }
       await refreshShimStatus();
     } catch (e) {
-      toast.error(`Failed to add to PATH: ${e}`);
+      toast.error(s.shell.shims.addFailed(String(e)));
     } finally {
       setIsInstallingPath(false);
     }
@@ -370,9 +368,9 @@ export function Settings() {
       a.download = 'cortx-export.json';
       a.click();
       URL.revokeObjectURL(url);
-      toast.success('Configuration exported');
+      toast.success(s.data.exported);
     } catch (error) {
-      toast.error(`Failed to export: ${error}`);
+      toast.error(s.data.exportFailed(String(error)));
     }
   };
 
@@ -380,7 +378,7 @@ export function Settings() {
     try {
       const selected = await open({
         multiple: false,
-        title: 'Import a CortX configuration',
+        title: s.data.importPicker,
         filters: [{ name: 'JSON', extensions: ['json'] }],
       });
       if (selected && typeof selected === 'string') {
@@ -401,7 +399,7 @@ export function Settings() {
         setImportDialogOpen(true);
       }
     } catch (error) {
-      toast.error(`Failed to read import file: ${error}`);
+      toast.error(s.data.readFailed(String(error)));
     }
   };
 
@@ -411,22 +409,23 @@ export function Settings() {
     try {
       const result = await importScriptsConfig(importJson, importOptions);
       const parts: string[] = [];
-      if (result.projectsAdded > 0) parts.push(`${result.projectsAdded} projects`);
-      if (result.scriptsAdded > 0) parts.push(`${result.scriptsAdded} scripts`);
-      if (result.toolsAdded > 0) parts.push(`${result.toolsAdded} tools`);
-      if (result.appsAdded > 0) parts.push(`${result.appsAdded} apps`);
-      if (result.aliasesAdded > 0) parts.push(`${result.aliasesAdded} shell config`);
-      if (result.tagDefinitionsAdded > 0) parts.push(`${result.tagDefinitionsAdded} tags`);
-      if (result.statusDefinitionsAdded > 0) parts.push(`${result.statusDefinitionsAdded} statuses`);
-      if (result.settingsImported) parts.push('settings');
-      toast.success(parts.length > 0 ? `Imported: ${parts.join(', ')}` : 'Nothing new to import (all items already exist)');
+      const done = s.data.imported;
+      if (result.projectsAdded > 0) parts.push(done.projects(result.projectsAdded));
+      if (result.scriptsAdded > 0) parts.push(done.scripts(result.scriptsAdded));
+      if (result.toolsAdded > 0) parts.push(done.tools(result.toolsAdded));
+      if (result.appsAdded > 0) parts.push(done.apps(result.appsAdded));
+      if (result.aliasesAdded > 0) parts.push(done.shellConfig(result.aliasesAdded));
+      if (result.tagDefinitionsAdded > 0) parts.push(done.tags(result.tagDefinitionsAdded));
+      if (result.statusDefinitionsAdded > 0) parts.push(done.statuses(result.statusDefinitionsAdded));
+      if (result.settingsImported) parts.push(done.settings);
+      toast.success(parts.length > 0 ? done.done(parts.join(', ')) : done.nothing);
       setImportDialogOpen(false);
       setImportJson(null);
       setImportSummary(null);
       // Reload settings in case they were imported
       if (result.settingsImported) loadSettings();
     } catch (error) {
-      toast.error(`Failed to import: ${error}`);
+      toast.error(s.data.importFailed(String(error)));
     } finally {
       setIsImporting(false);
     }
@@ -438,7 +437,7 @@ export function Settings() {
       const message = await backupToGit();
       toast.success(message);
     } catch (error) {
-      toast.error(`Backup failed: ${error}`);
+      toast.error(s.data.backupFailed(String(error)));
     } finally {
       setIsBackingUp(false);
     }
@@ -466,6 +465,8 @@ export function Settings() {
       backupRepoPath: backupRepoPath || undefined,
       globalHotkey: globalHotkey || undefined,
       shimDir: shimDir.trim() || undefined,
+      // Written on its own by the Language row: handed back untouched.
+      language: settings.language,
       agents: {
         claudeConfigDir: agentsClaudeDir.trim() || undefined,
         codexHome: agentsCodexHome.trim() || undefined,
@@ -489,12 +490,12 @@ export function Settings() {
       try {
         await setGlobalHotkeyApi(globalHotkey ?? '');
       } catch (err) {
-        toast.error(`Hotkey saved but registration failed: ${err}`);
+        toast.error(s.screen.hotkeySavedNotRegistered(String(err)));
       }
       setHasChanges(false);
       applyThemeMode(theme);
     } catch (error) {
-      toast.error(`Failed to save settings: ${error}`);
+      toast.error(s.screen.saveFailed(String(error)));
     }
   };
 
@@ -520,8 +521,8 @@ export function Settings() {
   // position and any half-typed field would be lost.
   if (!settings) {
     return (
-      <Screen title="Settings" narrow>
-        <p className="py-10 text-center text-sm text-muted-foreground">Loading settings…</p>
+      <Screen title={s.screen.title} narrow>
+        <p className="py-10 text-center text-sm text-muted-foreground">{s.screen.loading}</p>
       </Screen>
     );
   }
@@ -531,15 +532,15 @@ export function Settings() {
       {saveState === 'saving' || hasChanges ? (
         <>
           <Loader2 className="size-3.5 animate-spin" />
-          Saving…
+          {s.screen.saving}
         </>
       ) : saveState === 'saved' ? (
         <>
           <Save className="size-3.5 text-success" />
-          Saved
+          {s.screen.saved}
         </>
       ) : (
-        <span className="text-faint">Changes apply instantly</span>
+        <span className="text-faint">{s.screen.instant}</span>
       )}
     </span>
   );
@@ -556,13 +557,15 @@ export function Settings() {
       case 'general':
         return (
           <>
-            <Section id="hotkey" title="Command palette">
+            <LanguageSection id="language" title={s.pages.general.language.title} />
+            <Section id="hotkey" title={s.pages.general.hotkey.title}>
               <SettingRow
-                label="Global hotkey"
+                label={s.general.hotkey.label}
                 hint={
                   <>
-                    Opens the palette from anywhere. Inside the app, <kbd className="kbd">Ctrl+K</kbd> always works.
-                    Backspace while recording disables it; on macOS the system may ask for Accessibility access.
+                    {s.general.hotkey.hintBefore}
+                    <kbd className="kbd">Ctrl+K</kbd>
+                    {s.general.hotkey.hintAfter}
                   </>
                 }
                 wide
@@ -571,11 +574,11 @@ export function Settings() {
               </SettingRow>
             </Section>
             <UpdatesSection id="updates" />
-            <Section id="toolbox" title="Toolbox documentation">
+            <Section id="toolbox" title={s.pages.general.toolbox.title}>
               <SettingRow
-                label="Base URL"
+                label={s.general.toolbox.label}
                 htmlFor="toolbox-base-url"
-                hint="A tool's toolbox URL starting with “/” is resolved against it. Full URLs (https://…) are used as they are."
+                hint={s.general.toolbox.hint}
                 wide
               >
                 <Input
@@ -597,17 +600,18 @@ export function Settings() {
             <StatusesSection onManage={() => setShowStatusManager(true)} />
             <Section
               id="templates"
-              title="Script command templates"
+              title={s.pages.library.templates.title}
               description={
                 <>
-                  The command used when a script is imported, by file extension. <Code>{'{{SCRIPT_FILE}}'}</Code> stands
-                  for the script path.
+                  {s.library.templates.descriptionBefore}
+                  <Code>{'{{SCRIPT_FILE}}'}</Code>
+                  {s.library.templates.descriptionAfter}
                 </>
               }
               action={
                 <Button variant="ghost" size="xs" onClick={() => edit(setCommandTemplates)({ ...DEFAULT_COMMAND_TEMPLATES })}>
                   <RotateCcw />
-                  Reset defaults
+                  {s.library.templates.resetDefaults}
                 </Button>
               }
             >
@@ -622,14 +626,14 @@ export function Settings() {
                       id={`template-${ext}`}
                       value={template}
                       onChange={(e) => edit(setCommandTemplates)({ ...commandTemplates, [ext]: e.target.value })}
-                      placeholder={`Command for .${ext} files`}
+                      placeholder={s.library.templates.placeholder(ext)}
                       className="flex-1"
                     />
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      aria-label={`Remove the .${ext} template`}
-                      title="Remove"
+                      aria-label={s.library.templates.remove(ext)}
+                      title={t.common.remove}
                       className="text-faint hover:text-destructive"
                       onClick={() => {
                         const next = { ...commandTemplates };
@@ -645,8 +649,8 @@ export function Settings() {
                 <Input
                   value={newExtension}
                   onChange={(e) => setNewExtension(e.target.value.replace(/^\./, '').replace(/\s/g, ''))}
-                  placeholder="ext"
-                  aria-label="New extension"
+                  placeholder={s.library.templates.extPlaceholder}
+                  aria-label={s.library.templates.newExtension}
                   className="w-14 shrink-0 px-2"
                 />
                 <Button
@@ -661,7 +665,7 @@ export function Settings() {
                   }}
                 >
                   <Plus />
-                  Add extension
+                  {s.library.templates.addExtension}
                 </Button>
               </div>
             </Section>
@@ -673,45 +677,45 @@ export function Settings() {
             <ShellSetupSection />
             <Section
               id="shims"
-              title="Alias shims"
-              description="A shim is a real launcher file, so an alias works from any process (agents, scheduled tasks, non-interactive shells), not only from shells that load cortx init. Turn it on per alias with “Callable from anywhere”."
+              title={s.pages.shell.shims.title}
+              description={s.shell.shims.description}
             >
               <SettingRow
-                label="Shim directory"
+                label={s.shell.shims.dirLabel}
                 htmlFor="shim-dir"
-                hint="Empty = the platform default. Shims are re-synced when it changes."
+                hint={s.shell.shims.dirHint}
                 wide
               >
                 <PathInput
                   id="shim-dir"
                   value={shimDir}
                   onChange={edit(setShimDir)}
-                  placeholder={shimStatus?.dir || 'Default: %LOCALAPPDATA%\\CortX\\bin'}
-                  pickerTitle="Select the shim directory"
+                  placeholder={shimStatus?.dir || s.shell.shims.dirPlaceholder}
+                  pickerTitle={s.shell.shims.dirPicker}
                 />
               </SettingRow>
               <SettingRow
                 label={
                   <span className="inline-flex items-center gap-2">
-                    On your PATH
+                    {s.shell.shims.onPath}
                     {shimStatus?.onPath ? (
                       <Badge variant="success">
-                        <Check /> Yes
+                        <Check /> {t.common.yes}
                       </Badge>
                     ) : (
-                      <Badge variant="warning">No</Badge>
+                      <Badge variant="warning">{t.common.no}</Badge>
                     )}
                   </span>
                 }
                 hint={
                   shimStatus?.onPath
-                    ? `${shimStatus.count} shimmed alias${shimStatus.count === 1 ? '' : 'es'}. Turning a shim on or off is instant.`
-                    : 'Needed once. After adding it, restart your terminals and agents; turning a shim on or off is then instant.'
+                    ? s.shell.shims.onPathHint(shimStatus.count)
+                    : s.shell.shims.offPathHint
                 }
               >
                 <Button variant="outline" size="sm" onClick={handleInstallShimPath} disabled={isInstallingPath || !!shimStatus?.onPath}>
                   <Globe />
-                  {isInstallingPath ? 'Adding…' : 'Add to PATH'}
+                  {isInstallingPath ? s.shell.shims.adding : s.shell.shims.addToPath}
                 </Button>
               </SettingRow>
             </Section>
@@ -722,43 +726,43 @@ export function Settings() {
           <>
             <Section
               id="agent-sources"
-              title="Sources"
-              description="Where CortX reads Claude Code and Codex sessions from. Nothing is written to these folders."
+              title={s.pages.agents.sources.title}
+              description={s.agents.sourcesDescription}
             >
               <SettingRow
                 label="Claude Code"
                 htmlFor="agents-claude-enabled"
-                hint="Transcripts and live sessions from its config directory."
+                hint={s.agents.claudeHint}
               >
                 <Switch id="agents-claude-enabled" checked={agentsClaudeEnabled} onCheckedChange={edit(setAgentsClaudeEnabled)} />
               </SettingRow>
-              <SettingRow label="Config directory" htmlFor="agents-claude-dir" wide indent disabled={!agentsClaudeEnabled}>
+              <SettingRow label={s.agents.configDir} htmlFor="agents-claude-dir" wide indent disabled={!agentsClaudeEnabled}>
                 <PathInput
                   id="agents-claude-dir"
                   value={agentsClaudeDir}
                   onChange={edit(setAgentsClaudeDir)}
-                  placeholder="~/.claude (default)"
+                  placeholder={s.agents.claudeDirPlaceholder}
                   disabled={!agentsClaudeEnabled}
-                  pickerTitle="Select the Claude Code config directory (~/.claude)"
+                  pickerTitle={s.agents.claudeDirPicker}
                 />
               </SettingRow>
-              <SettingRow label="Codex" htmlFor="agents-codex-enabled" hint="Threads from the Codex home (state database and rollouts).">
+              <SettingRow label="Codex" htmlFor="agents-codex-enabled" hint={s.agents.codexHint}>
                 <Switch id="agents-codex-enabled" checked={agentsCodexEnabled} onCheckedChange={edit(setAgentsCodexEnabled)} />
               </SettingRow>
-              <SettingRow label="Codex home" htmlFor="agents-codex-home" wide indent disabled={!agentsCodexEnabled}>
+              <SettingRow label={s.agents.codexHome} htmlFor="agents-codex-home" wide indent disabled={!agentsCodexEnabled}>
                 <PathInput
                   id="agents-codex-home"
                   value={agentsCodexHome}
                   onChange={edit(setAgentsCodexHome)}
-                  placeholder="~/.codex (default)"
+                  placeholder={s.agents.codexHomePlaceholder}
                   disabled={!agentsCodexEnabled}
-                  pickerTitle="Select the Codex home directory (~/.codex)"
+                  pickerTitle={s.agents.codexHomePicker}
                 />
               </SettingRow>
               <SettingRow
-                label="Running threshold"
+                label={s.agents.threshold}
                 htmlFor="agents-codex-live"
-                hint="Codex has no live registry: a thread updated within this window shows as running."
+                hint={s.agents.thresholdHint}
                 indent
                 disabled={!agentsCodexEnabled}
               >
@@ -772,12 +776,12 @@ export function Settings() {
                   className="w-24 tabular-nums"
                   disabled={!agentsCodexEnabled}
                 />
-                <span className="w-6 text-xs text-muted-foreground">min</span>
+                <span className="w-6 text-xs text-muted-foreground">{s.agents.minutes}</span>
               </SettingRow>
               <SettingRow
-                label="Finished sessions shown"
+                label={s.agents.recent}
                 htmlFor="agents-recent-days"
-                hint="From the last days. Running and waiting sessions are always listed; “Show all” in the Agents filters overrides it."
+                hint={s.agents.recentHint}
               >
                 <Input
                   id="agents-recent-days"
@@ -788,7 +792,7 @@ export function Settings() {
                   onChange={(e) => edit(setAgentsRecentDays)(e.target.value)}
                   className="w-24 tabular-nums"
                 />
-                <span className="w-6 text-xs text-muted-foreground">days</span>
+                <span className="w-6 text-xs text-muted-foreground">{s.agents.days}</span>
               </SettingRow>
             </Section>
             <TerminalSettingsPage page="agents" />
@@ -797,42 +801,39 @@ export function Settings() {
       case 'data':
         return (
           <>
-            <Section id="export-import" title="Export and import">
-              <SettingRow
-                label="Export"
-                hint="Projects, scripts, tools, apps, shell config, tags, statuses and settings, in one JSON file."
-              >
+            <Section id="export-import" title={s.pages.data.exportImport.title}>
+              <SettingRow label={s.data.exportLabel} hint={s.data.exportHint}>
                 <Button variant="outline" size="sm" onClick={handleExport}>
                   <Download />
-                  Export
+                  {s.data.exportButton}
                 </Button>
               </SettingRow>
-              <SettingRow label="Import" hint="Pick what to bring in from an export file. Items that already exist are kept.">
+              <SettingRow label={s.data.importLabel} hint={s.data.importHint}>
                 <Button variant="outline" size="sm" onClick={handleImport}>
                   <Upload />
-                  Import…
+                  {s.data.importButton}
                 </Button>
               </SettingRow>
             </Section>
-            <Section id="backup" title="Git backup">
+            <Section id="backup" title={s.pages.data.backup.title}>
               <SettingRow
-                label="Repository"
+                label={s.data.repository}
                 htmlFor="backup-repo-path"
-                hint="An existing git repository with a remote configured."
+                hint={s.data.repositoryHint}
                 wide
               >
                 <PathInput
                   id="backup-repo-path"
                   value={backupRepoPath}
                   onChange={edit(setBackupRepoPath)}
-                  placeholder="Path to a local git repository"
-                  pickerTitle="Select the backup git repository"
+                  placeholder={s.data.repositoryPlaceholder}
+                  pickerTitle={s.data.repositoryPicker}
                 />
               </SettingRow>
-              <SettingRow label="Back up now" hint="Copies your CortX data files into the repository and commits them.">
+              <SettingRow label={s.data.backupLabel} hint={s.data.backupHint}>
                 <Button variant="outline" size="sm" onClick={handleBackup} disabled={isBackingUp || !settings.backupRepoPath}>
                   <Upload />
-                  {isBackingUp ? 'Backing up…' : 'Back up now'}
+                  {isBackingUp ? s.data.backingUp : s.data.backupLabel}
                 </Button>
               </SettingRow>
             </Section>
@@ -846,7 +847,7 @@ export function Settings() {
   const titleOf = (id: string) => pages.find((p) => p.id === id)?.title ?? '';
 
   return (
-    <Screen title="Settings" actions={saveActions} fill>
+    <Screen title={s.screen.title} actions={saveActions} fill>
       <SettingsLayout
         pages={pages}
         selected={selectedPage}
@@ -862,7 +863,7 @@ export function Settings() {
           // Info stays discreet: the guide and the changelog open from here (and the palette).
           <button type="button" className="zn-nav text-muted-foreground" onClick={() => useAppStore.getState().setCurrentView('info')}>
             <Info className="size-4 shrink-0" />
-            <span className="truncate">Guide &amp; changelog</span>
+            <span className="truncate">{s.screen.guide}</span>
           </button>
         }
       />
@@ -885,10 +886,10 @@ export function Settings() {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Import CortX config</DialogTitle>
+            <DialogTitle>{s.data.dialog.title}</DialogTitle>
             {importSummary && (
               <DialogDescription>
-                Version {importSummary.version} &middot; Exported {new Date(importSummary.exportedAt).toLocaleDateString()}
+                {s.data.dialog.meta(importSummary.version, new Date(importSummary.exportedAt).toLocaleDateString())}
               </DialogDescription>
             )}
           </DialogHeader>
@@ -896,7 +897,7 @@ export function Settings() {
             <div className="space-y-3">
               <ImportCheckboxRow
                 id="projects"
-                label="Projects"
+                label={s.data.dialog.projects}
                 count={importSummary.projectsCount}
                 checked={importOptions.projects}
                 disabled={importSummary.projectsCount === 0}
@@ -904,7 +905,7 @@ export function Settings() {
               />
               <ImportCheckboxRow
                 id="scripts"
-                label="Scripts"
+                label={s.data.dialog.scripts}
                 count={importSummary.scriptsCount}
                 checked={importOptions.scripts}
                 disabled={importSummary.scriptsCount === 0}
@@ -912,7 +913,7 @@ export function Settings() {
               />
               <ImportCheckboxRow
                 id="tools"
-                label="Tools"
+                label={s.data.dialog.tools}
                 count={importSummary.toolsCount}
                 checked={importOptions.tools}
                 disabled={importSummary.toolsCount === 0}
@@ -920,7 +921,7 @@ export function Settings() {
               />
               <ImportCheckboxRow
                 id="apps"
-                label="Apps"
+                label={s.data.dialog.apps}
                 count={importSummary.appsCount}
                 checked={importOptions.apps}
                 disabled={importSummary.appsCount === 0}
@@ -928,7 +929,7 @@ export function Settings() {
               />
               <ImportCheckboxRow
                 id="shellConfig"
-                label="Shell config"
+                label={s.data.dialog.shellConfig}
                 count={importSummary.aliasesCount}
                 checked={importOptions.shellConfig}
                 disabled={importSummary.aliasesCount === 0}
@@ -936,17 +937,17 @@ export function Settings() {
               />
               <ImportCheckboxRow
                 id="tagsAndStatuses"
-                label="Tags & statuses"
+                label={s.data.dialog.tagsAndStatuses}
                 count={importSummary.tagDefinitionsCount}
-                extra={importSummary.statusDefinitionsCount > 0 ? `${importSummary.statusDefinitionsCount} statuses` : undefined}
+                extra={importSummary.statusDefinitionsCount > 0 ? s.data.dialog.statusesExtra(importSummary.statusDefinitionsCount) : undefined}
                 checked={importOptions.tagsAndStatuses}
                 disabled={importSummary.tagDefinitionsCount === 0 && importSummary.statusDefinitionsCount === 0}
                 onCheckedChange={(v) => setImportOptions((o) => ({ ...o, tagsAndStatuses: !!v }))}
               />
               <ImportCheckboxRow
                 id="settings"
-                label="Settings"
-                subtitle="replaces current"
+                label={s.data.dialog.settings}
+                subtitle={s.data.dialog.replacesCurrent}
                 checked={importOptions.settings}
                 disabled={!importSummary.hasSettings}
                 onCheckedChange={(v) => setImportOptions((o) => ({ ...o, settings: !!v }))}
@@ -963,10 +964,10 @@ export function Settings() {
               }}
               disabled={isImporting}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button onClick={handleConfirmImport} disabled={isImporting || !Object.values(importOptions).some(Boolean)}>
-              {isImporting ? 'Importing…' : 'Import'}
+              {isImporting ? s.data.dialog.importing : s.data.dialog.import}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -981,28 +982,11 @@ export function Settings() {
 // per-machine and apply instantly through the theme store.
 // ============================================================================
 
-const THEME_MODE_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'System', icon: MonitorCog },
+const themeModeOptions = (t: Messages): { value: ThemeMode; label: string; icon: typeof Sun }[] => [
+  { value: 'light', label: t.settings.appearance.light, icon: Sun },
+  { value: 'dark', label: t.settings.appearance.dark, icon: Moon },
+  { value: 'system', label: t.settings.appearance.system, icon: MonitorCog },
 ];
-
-const ACCENT_NAMES: Record<string, string> = {
-  jaune: 'Yellow',
-  teal: 'Teal',
-  bleu: 'Blue',
-  violet: 'Violet',
-  vert: 'Green',
-  rose: 'Pink',
-  graphite: 'Graphite',
-};
-
-const NEUTRAL_NAMES: Record<string, string> = {
-  pur: 'Pure',
-  ardoise: 'Slate',
-  chaud: 'Warm',
-  teinte: 'Tinted',
-};
 
 /**
  * The size of CortX's interface, saved at once (as a zoom you choose once).
@@ -1012,12 +996,10 @@ const NEUTRAL_NAMES: Record<string, string> = {
 function InterfaceSizeRow() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
+  const t = useT();
   const value = String(settings?.appearance.interfaceSize ?? 100);
   return (
-    <SettingRow
-      label="Interface size"
-      hint="The main window: menus, lists, settings, the dock's bars. The Terminal windows have their own (Settings > Terminal > Appearance); the terminals' text keeps its size. Ctrl+= / Ctrl+− / Ctrl+0 zoom on top of it."
-    >
+    <SettingRow label={t.settings.appearance.interfaceSize} hint={t.settings.appearance.interfaceSizeHint}>
       <Segmented
         size="sm"
         value={value}
@@ -1032,6 +1014,8 @@ function InterfaceSizeRow() {
 
 function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onThemeChange: (value: ThemeMode) => void }) {
   const { accent, neutral, setColors, reset } = useThemeStore();
+  const t = useT();
+  const a = t.settings.appearance;
   const dark = document.documentElement.classList.contains('dark');
   const presetId = 'preset' in accent ? accent.preset : null;
   const customHex = 'color' in accent ? accent.color : null;
@@ -1041,21 +1025,21 @@ function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onTheme
   return (
     <Section
       id="appearance"
-      title="Colours"
+      title={t.settings.pages.appearance.colours.title}
       action={
         <Button variant="ghost" size="xs" onClick={reset} disabled={isDefault}>
           <RotateCcw />
-          Reset
+          {a.reset}
         </Button>
       }
     >
-      <SettingRow label="Mode" hint="“System” follows the OS.">
-        <Segmented size="sm" value={theme} onChange={onThemeChange} options={THEME_MODE_OPTIONS} />
+      <SettingRow label={a.mode} hint={a.modeHint}>
+        <Segmented size="sm" value={theme} onChange={onThemeChange} options={themeModeOptions(t)} />
       </SettingRow>
 
       <InterfaceSizeRow />
 
-      <SettingRow label="Accent" hint="The colour of the main actions and of what is active. Any colour works." wide>
+      <SettingRow label={a.accent} hint={a.accentHint} wide>
         <div className="flex flex-wrap items-center gap-2">
           {ZINC_ACCENTS.map((p) => {
             const active = presetId === p.id;
@@ -1064,8 +1048,8 @@ function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onTheme
               <button
                 key={p.id}
                 type="button"
-                title={ACCENT_NAMES[p.id] ?? p.name}
-                aria-label={ACCENT_NAMES[p.id] ?? p.name}
+                title={a.accents[p.id] ?? p.name}
+                aria-label={a.accents[p.id] ?? p.name}
                 aria-pressed={active}
                 onClick={() => setColors({ accent: { preset: p.id } })}
                 className={cn(
@@ -1087,12 +1071,12 @@ function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onTheme
               if (/^#[0-9a-fA-F]{6}$/.test(hex)) setColors({ accent: { color: hex.toLowerCase() } });
             }}
             swatches={ZINC_ACCENTS.map((p) => (dark ? p.dark : p.light))}
-            aria-label="Custom accent colour"
+            aria-label={a.customAccent}
             trigger={
               <button
                 type="button"
-                title="Custom colour"
-                aria-label="Custom accent colour"
+                title={a.customColour}
+                aria-label={a.customAccent}
                 className={cn(
                   'grid size-7 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong',
                   customHex && 'border-solid ring-2 ring-ring ring-offset-2 ring-offset-background'
@@ -1111,12 +1095,12 @@ function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onTheme
         </div>
       </SettingRow>
 
-      <SettingRow label="Neutral" hint="The temperature of the greys: backgrounds, borders and text.">
+      <SettingRow label={a.neutral} hint={a.neutralHint}>
         <Segmented<NeutralId>
           size="sm"
           value={neutral}
           onChange={(value) => setColors({ neutral: value })}
-          options={ZINC_NEUTRALS.map((n) => ({ value: n.id, label: NEUTRAL_NAMES[n.id] ?? n.name }))}
+          options={ZINC_NEUTRALS.map((n) => ({ value: n.id, label: a.neutrals[n.id] ?? n.name }))}
         />
       </SettingRow>
     </Section>
@@ -1129,15 +1113,16 @@ function AppearanceSection({ theme, onThemeChange }: { theme: ThemeMode; onTheme
 
 function TagsSection({ onManage }: { onManage: () => void }) {
   const { tagDefinitions } = useAppStore();
+  const t = useT();
   const sorted = [...tagDefinitions].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
   return (
     <Section
       id="tags"
-      title="Tags"
-      description="Shared by scripts, tools and projects, each with its colour and place in the order."
+      title={t.settings.pages.library.tags.title}
+      description={t.settings.library.tags.description}
       action={
         <Button variant="outline" size="sm" onClick={onManage}>
-          Manage tags
+          {t.settings.library.tags.manage}
         </Button>
       }
     >
@@ -1151,7 +1136,7 @@ function TagsSection({ onManage }: { onManage: () => void }) {
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">No tags defined yet.</p>
+          <p className="text-xs text-muted-foreground">{t.settings.library.tags.empty}</p>
         )}
       </SectionBody>
     </Section>
@@ -1160,15 +1145,16 @@ function TagsSection({ onManage }: { onManage: () => void }) {
 
 function StatusesSection({ onManage }: { onManage: () => void }) {
   const { statusDefinitions } = useAppStore();
+  const t = useT();
   const sorted = [...statusDefinitions].sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
   return (
     <Section
       id="statuses"
-      title="Statuses"
-      description="Shared by tools, scripts, projects, apps and aliases, each with its colour and place in the order."
+      title={t.settings.pages.library.statuses.title}
+      description={t.settings.library.statuses.description}
       action={
         <Button variant="outline" size="sm" onClick={onManage}>
-          Manage statuses
+          {t.settings.library.statuses.manage}
         </Button>
       }
     >
@@ -1182,7 +1168,7 @@ function StatusesSection({ onManage }: { onManage: () => void }) {
             ))}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">No statuses defined yet.</p>
+          <p className="text-xs text-muted-foreground">{t.settings.library.statuses.empty}</p>
         )}
       </SectionBody>
     </Section>
@@ -1207,6 +1193,8 @@ const SHELL_INIT_LINES: { shell: string; label: string; profileLine: string; pro
 
 function ShellSetupSection() {
   const { aliases } = useAppStore();
+  const t = useT();
+  const sh = t.settings.shell.init;
   const [selectedShell, setSelectedShell] = useState('powershell');
   const [copiedLine, setCopiedLine] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -1220,9 +1208,9 @@ function ShellSetupSection() {
       await navigator.clipboard.writeText(selected.profileLine);
       setCopiedLine(true);
       setTimeout(() => setCopiedLine(false), 2000);
-      toast.success('Copied to clipboard');
+      toast.success(sh.copied);
     } catch {
-      toast.error('Failed to copy');
+      toast.error(sh.copyFailed);
     }
   };
 
@@ -1237,7 +1225,7 @@ function ShellSetupSection() {
       setPreviewOutput(output);
       setShowPreview(true);
     } catch (e) {
-      toast.error('Failed to generate preview', { description: String(e) });
+      toast.error(sh.previewFailed, { description: String(e) });
     } finally {
       setIsGenerating(false);
     }
@@ -1246,10 +1234,10 @@ function ShellSetupSection() {
   return (
     <Section
       id="shell-init"
-      title="Shell profile"
-      description={`One line in your shell profile loads every CortX alias (${aliases.length} alias${aliases.length === 1 ? '' : 'es'} today).`}
+      title={t.settings.pages.shell.shellInit.title}
+      description={sh.description(aliases.length)}
     >
-      <SettingRow label="Shell">
+      <SettingRow label={sh.shell}>
         <Segmented
           size="sm"
           value={selectedShell}
@@ -1261,20 +1249,20 @@ function ShellSetupSection() {
           options={SHELL_INIT_LINES.map((s) => ({ value: s.shell, label: s.label }))}
         />
       </SettingRow>
-      <SettingRow label={<>Add to {selected.profileFile}</>} wide>
+      <SettingRow label={sh.addTo(selected.profileFile)} wide>
         <div className="flex items-center gap-2">
           <code className="flex-1 select-all overflow-x-auto whitespace-nowrap rounded-sm border border-border bg-surface-sunken px-3 py-1.5 font-mono text-xs">
             {selected.profileLine}
           </code>
-          <Button variant="outline" size="icon" className="shrink-0" onClick={handleCopyLine} aria-label="Copy the line" title="Copy">
+          <Button variant="outline" size="icon" className="shrink-0" onClick={handleCopyLine} aria-label={sh.copyLine} title={t.common.copy}>
             {copiedLine ? <Check className="text-st-done" /> : <Copy />}
           </Button>
         </div>
       </SettingRow>
-      <SettingRow label="Generated script" hint="What that line runs, for the shell above." wide={showPreview && !!previewOutput}>
+      <SettingRow label={sh.generated} hint={sh.generatedHint} wide={showPreview && !!previewOutput}>
         <Button variant="ghost" size="sm" onClick={handleTogglePreview} disabled={isGenerating}>
           {showPreview ? <ChevronUp /> : <ChevronDown />}
-          {isGenerating ? 'Generating…' : showPreview ? 'Hide' : 'Show'}
+          {isGenerating ? sh.generating : showPreview ? sh.hide : sh.show}
         </Button>
         {showPreview && previewOutput && (
           <pre className="mt-2.5 max-h-48 overflow-auto whitespace-pre-wrap rounded-sm border border-border bg-surface-sunken p-3 font-mono text-[11px] text-muted-foreground">

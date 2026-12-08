@@ -20,14 +20,13 @@
  */
 export type AgentPhase = 'working' | 'needs-you' | 'done' | 'idle' | 'unknown';
 
-/** What each agent phase is called, for tooltips and lists. */
-export const AGENT_PHASE_LABEL: Record<AgentPhase, string> = {
-  working: 'Working',
-  'needs-you': 'Needs you',
-  done: 'Done · not seen yet',
-  idle: 'Idle · your turn',
-  unknown: 'Running',
-};
+/** What each agent phase is called, for tooltips and lists (`labels`: `t.terminal.agentPhase`). */
+export function agentPhaseLabel(
+  labels: { working: string; needsYou: string; done: string; idle: string; unknown: string },
+  phase: AgentPhase
+): string {
+  return phase === 'needs-you' ? labels.needsYou : labels[phase];
+}
 
 /** The little of `TerminalAgentInfo` the decision reads. */
 export interface AgentPhaseInput {

@@ -7,12 +7,14 @@ import { ScriptForm } from './ScriptForm';
 import type { Project, Script, CreateScriptInput, UpdateScriptInput } from '@/types';
 import { Plus, FileCode } from 'lucide-react';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 interface ScriptsTabProps {
   project: Project;
 }
 
 export function ScriptsTab({ project }: ScriptsTabProps) {
+  const t = useT();
   const { addScript, updateScript, deleteScript, scriptRuntimes } = useAppStore();
   const [formOpen, setFormOpen] = useState(false);
   const [editingScript, setEditingScript] = useState<Script | undefined>();
@@ -35,19 +37,19 @@ export function ScriptsTab({ project }: ScriptsTabProps) {
   const handleDelete = async (script: Script) => {
     try {
       await deleteScript(script.id);
-      toast.success(`Deleted ${script.name}`);
+      toast.success(t.main.scripts.deleted(script.name));
     } catch (error) {
-      toast.error(`Failed to delete ${script.name}: ${error}`);
+      toast.error(t.main.scripts.deleteFailed(script.name, error));
     }
   };
 
   const handleSubmit = async (data: CreateScriptInput | UpdateScriptInput) => {
     if (editingScript) {
       await updateScript(editingScript.id, data as UpdateScriptInput);
-      toast.success(`Updated ${data.name || editingScript.name}`);
+      toast.success(t.main.scripts.updated(data.name || editingScript.name));
     } else {
       await addScript(project.id, data as CreateScriptInput);
-      toast.success(`Added ${data.name}`);
+      toast.success(t.main.scripts.added(data.name ?? ''));
     }
   };
 
@@ -55,16 +57,16 @@ export function ScriptsTab({ project }: ScriptsTabProps) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-base font-semibold">Scripts</h2>
+          <h2 className="font-display text-base font-semibold">{t.main.scripts.title}</h2>
           <p className="text-xs text-muted-foreground">
             {total === 0
-              ? 'Builds, tests, deployments and other one-off tasks'
-              : `${total} script${total !== 1 ? 's' : ''}${running > 0 ? ` · ${running} running` : ''}`}
+              ? t.main.scripts.subtitleEmpty
+              : t.main.scripts.subtitle(total, running)}
           </p>
         </div>
         <Button size="sm" variant={total === 0 ? 'default' : 'outline'} onClick={handleAdd}>
           <Plus className="size-4" />
-          Add script
+          {t.main.scripts.add}
         </Button>
       </div>
 
@@ -73,12 +75,12 @@ export function ScriptsTab({ project }: ScriptsTabProps) {
           <EmptyState
             compact
             icon={FileCode}
-            title="No scripts yet"
-            description="Add scripts for common tasks like builds, tests, or deployments."
+            title={t.main.scripts.empty.title}
+            description={t.main.scripts.empty.description}
             action={
               <Button onClick={handleAdd}>
                 <Plus />
-                Add script
+                {t.main.scripts.add}
               </Button>
             }
           />

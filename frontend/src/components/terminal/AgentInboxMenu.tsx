@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import { comboLabelFor } from '@/lib/keybindings';
 import { formatDuration } from '@/lib/terminalNames';
 import { AgentPhaseDot } from './TerminalStatusGlyph';
@@ -25,6 +26,7 @@ import { tabProject, tabTitle, useItemMap } from './model';
  * agents at work.
  */
 export function AgentInboxMenu() {
+  const t = useT();
   const entries = useLocalAgents();
   const items = useItemMap();
   const projects = useAppStore((s) => s.projects);
@@ -38,8 +40,9 @@ export function AgentInboxMenu() {
   const done = entries.filter((e) => e.phase === 'done').length;
   const working = entries.filter((e) => e.phase === 'working').length;
   const queue = attentionOrder(entries);
-  const parts = [needs > 0 && `${needs} need${needs > 1 ? '' : 's'} you`, done > 0 && `${done} done`].filter(Boolean);
-  const summary = parts.length > 0 ? parts.join(' · ') : working > 0 ? `${working} working` : `${entries.length} idle`;
+  const ti = t.terminal.inbox;
+  const parts = [needs > 0 && ti.needYou(needs), done > 0 && ti.done(done)].filter(Boolean);
+  const summary = parts.length > 0 ? parts.join(' · ') : working > 0 ? ti.working(working) : ti.idle(entries.length);
 
   const row = (e: AgentEntry) => {
     const project = tabProject(e.tab, projects);
@@ -61,8 +64,8 @@ export function AgentInboxMenu() {
         <Button
           variant="ghost"
           size="xs"
-          title={combo ? `Agents (next one that needs you: ${combo})` : 'Agents'}
-          aria-label={`Agents: ${summary}`}
+          title={combo ? ti.titleWithCombo(combo) : ti.title}
+          aria-label={ti.ariaLabel(summary)}
         >
           {needs > 0 ? (
             <AgentPhaseDot phase="needs-you" />
@@ -77,16 +80,16 @@ export function AgentInboxMenu() {
       <DropdownMenuContent align="end" className="w-80">
         {queue.length > 0 ? (
           <>
-            <DropdownMenuLabel>Waiting for you</DropdownMenuLabel>
+            <DropdownMenuLabel>{ti.waiting}</DropdownMenuLabel>
             {queue.map(row)}
           </>
         ) : (
-          <DropdownMenuLabel className="text-[13px] font-normal normal-case tracking-normal text-faint">Nothing waiting for you.</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-[13px] font-normal normal-case tracking-normal text-faint">{ti.nothingWaiting}</DropdownMenuLabel>
         )}
         {working > 0 && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Working</DropdownMenuLabel>
+            <DropdownMenuLabel>{ti.workingHeader}</DropdownMenuLabel>
             {entries.filter((e) => e.phase === 'working').map(row)}
           </>
         )}

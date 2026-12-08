@@ -65,8 +65,10 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { openInExplorer, openInVscode, openToolUrl } from '@/lib/tauri';
 import type { Service, CreateServiceInput, UpdateServiceInput, UpdateProjectInput } from '@/types';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 
 export function ProjectView() {
+  const t = useT();
   const {
     projects,
     selectedProjectId,
@@ -100,15 +102,15 @@ export function ProjectView() {
 
   if (!project) {
     return (
-      <Screen title="Project" onBack={() => setCurrentView('dashboard')}>
+      <Screen title={t.main.project.title} onBack={() => setCurrentView('dashboard')}>
         <EmptyState
           icon={FolderOpen}
-          title="Project not found"
-          description="It may have been removed from another window or from the CLI."
+          title={t.main.project.notFound.title}
+          description={t.main.project.notFound.description}
           action={
             <Button onClick={() => setCurrentView('dashboard')}>
               <ArrowLeft />
-              Back to projects
+              {t.main.project.backToProjects}
             </Button>
           }
         />
@@ -134,7 +136,7 @@ export function ProjectView() {
 
   const handleOpenInVscode = () => {
     openInVscode(project.rootPath).catch((error) => {
-      toast.error('Failed to open VSCode', {
+      toast.error(t.main.projects.vscodeFailed, {
         description: String(error),
       });
     });
@@ -144,20 +146,20 @@ export function ProjectView() {
     try {
       await updateProject(project.id, { favorite: !project.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(t.main.projects.favoriteFailed, { description: String(e) });
     }
   };
 
   const handleAddService = async (data: CreateServiceInput | UpdateServiceInput) => {
     await addService(project.id, data as CreateServiceInput);
-    toast.success('Service added');
+    toast.success(t.main.project.serviceAdded);
   };
 
   const handleEditService = async (data: CreateServiceInput | UpdateServiceInput) => {
     if (editingService) {
       await updateService(editingService.id, data as UpdateServiceInput);
       setEditingService(null);
-      toast.success('Service updated');
+      toast.success(t.main.project.serviceUpdated);
     }
   };
 
@@ -165,19 +167,19 @@ export function ProjectView() {
     if (deletingService) {
       await deleteService(deletingService.id);
       setDeletingService(null);
-      toast.success('Service deleted');
+      toast.success(t.main.project.serviceDeleted);
     }
   };
 
   const handleEditProject = async (data: UpdateProjectInput) => {
     await updateProject(project.id, data);
-    toast.success('Project updated');
+    toast.success(t.main.project.projectUpdated);
   };
 
   const handleDeleteProject = async () => {
     await deleteProject(project.id);
     setCurrentView('dashboard');
-    toast.success('Project deleted');
+    toast.success(t.main.project.projectDeleted);
   };
 
   const handleStartAll = async (mode?: string, argPreset?: string) => {
@@ -201,7 +203,7 @@ export function ProjectView() {
     }
     const labels = [mode, argPreset].filter(Boolean);
     const labelStr = labels.length > 0 ? ` (${labels.join(' + ')})` : '';
-    toast.success(`Started all services${labelStr}`);
+    toast.success(t.main.project.startedAll(labelStr));
   };
 
   // Collect all unique mode names across all services
@@ -230,7 +232,7 @@ export function ProjectView() {
         }
       }
     }
-    toast.success('Stopped all services');
+    toast.success(t.main.project.stoppedAll);
   };
 
   const toolboxUrl = project.toolboxUrl
@@ -246,34 +248,34 @@ export function ProjectView() {
   const launchControl = total === 0 ? null : running > 0 ? (
     <Button variant="outline" onClick={handleStopAll} className="text-destructive hover:text-destructive">
       <Square />
-      Stop all
+      {t.main.projects.stopAll}
       {running < total && <span className="text-xs text-muted-foreground">({running}/{total})</span>}
     </Button>
   ) : hasAnyModes || hasAnyPresets ? (
     <div className="flex items-center">
       <Button className="rounded-r-none" onClick={() => handleStartAll()}>
         <Play />
-        Start all
+        {t.main.projects.startAll}
       </Button>
       <Popover open={startAllPopoverOpen} onOpenChange={setStartAllPopoverOpen}>
         <PopoverTrigger asChild>
-          <Button className="rounded-l-none border-l border-l-primary-foreground/25 px-2" aria-label="Start all with options">
+          <Button className="rounded-l-none border-l border-l-primary-foreground/25 px-2" aria-label={t.main.project.startAllOptions}>
             <ChevronDown className="size-4" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-60 gap-3 p-3">
           {hasAnyModes && (
             <div className="space-y-1.5">
-              <Label className="text-xs">Mode</Label>
+              <Label className="text-xs">{t.main.project.mode}</Label>
               <Select
                 value={selectedModeForAll || '_default'}
                 onValueChange={(v) => setSelectedModeForAll(v === '_default' ? undefined : v)}
               >
                 <SelectTrigger className="h-8 w-full">
-                  <SelectValue placeholder="Select mode" />
+                  <SelectValue placeholder={t.main.project.selectMode} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="_default">Default</SelectItem>
+                  <SelectItem value="_default">{t.common.default}</SelectItem>
                   {allModeNames.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}
@@ -285,17 +287,17 @@ export function ProjectView() {
           )}
           {hasAnyPresets && (
             <div className="space-y-1.5">
-              <Label className="text-xs">Preset</Label>
+              <Label className="text-xs">{t.main.project.preset}</Label>
               <Select
                 value={selectedPresetForAll === null ? '_none' : selectedPresetForAll || '_default'}
                 onValueChange={(v) => setSelectedPresetForAll(v === '_default' ? undefined : v === '_none' ? null : v)}
               >
                 <SelectTrigger className="h-8 w-full">
-                  <SelectValue placeholder="Select preset" />
+                  <SelectValue placeholder={t.main.project.selectPreset} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="_default">Default</SelectItem>
-                  <SelectItem value="_none">None</SelectItem>
+                  <SelectItem value="_default">{t.common.default}</SelectItem>
+                  <SelectItem value="_none">{t.common.none}</SelectItem>
                   {allPresetNames.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}
@@ -315,7 +317,7 @@ export function ProjectView() {
             }}
           >
             <Play className="size-3.5" />
-            Start all
+            {t.main.projects.startAll}
           </Button>
         </PopoverContent>
       </Popover>
@@ -323,13 +325,13 @@ export function ProjectView() {
   ) : (
     <Button onClick={() => handleStartAll()}>
       <Play />
-      Start all
+      {t.main.projects.startAll}
     </Button>
   );
 
   return (
     <Screen
-      eyebrow="Project"
+      eyebrow={t.main.project.title}
       title={
         <span className="inline-flex items-center gap-2">
           {running > 0 && <StatusDot tone="running" size={8} />}
@@ -339,7 +341,7 @@ export function ProjectView() {
       }
       subtitle={<span className="font-mono">{project.rootPath}</span>}
       onBack={handleBack}
-      backLabel="Back to projects"
+      backLabel={t.main.project.backToProjects}
       actions={
         <>
           <Button
@@ -347,40 +349,40 @@ export function ProjectView() {
             size="icon"
             aria-pressed={project.favorite}
             onClick={handleToggleFavorite}
-            title={project.favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={project.favorite ? t.main.project.removeFavorite : t.main.project.addFavorite}
           >
             <Star className={project.favorite ? 'fill-warning text-warning' : ''} />
           </Button>
-          <Button variant="outline" onClick={handleOpenInVscode} title="Open in VSCode">
+          <Button variant="outline" onClick={handleOpenInVscode} title={t.main.projects.menu.openInVscode}>
             <Code />
             VSCode
           </Button>
-          <Button variant="outline" size="icon" onClick={handleOpenFolder} title="Open folder" aria-label="Open folder">
+          <Button variant="outline" size="icon" onClick={handleOpenFolder} title={t.main.projects.menu.openFolder} aria-label={t.main.projects.menu.openFolder}>
             <FolderOpen />
           </Button>
           <OpenDevSessionButton project={project} />
           {launchControl}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button variant="ghost" size="icon" aria-label={t.main.project.moreActions}>
                 <MoreVertical />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setShowEditProject(true)}>
                 <Pencil />
-                Edit project
+                {t.main.projects.menu.edit}
               </DropdownMenuItem>
               {toolboxUrl && (
-                <DropdownMenuItem onClick={() => openToolUrl(toolboxUrl).catch((e) => toast.error('Failed to open URL', { description: String(e) }))}>
+                <DropdownMenuItem onClick={() => openToolUrl(toolboxUrl).catch((e) => toast.error(t.main.project.openUrlFailed, { description: String(e) }))}>
                   <Link2 />
-                  Open toolbox page
+                  {t.main.project.openToolbox}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => setShowDeleteProject(true)}>
                 <Trash2 />
-                Delete project
+                {t.main.projects.menu.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -399,7 +401,7 @@ export function ProjectView() {
               <button
                 type="button"
                 className="inline-flex items-center gap-1 truncate text-xs text-primary hover:underline"
-                onClick={() => openToolUrl(toolboxUrl).catch((e) => toast.error('Failed to open URL', { description: String(e) }))}
+                onClick={() => openToolUrl(toolboxUrl).catch((e) => toast.error(t.main.project.openUrlFailed, { description: String(e) }))}
                 title={toolboxUrl}
               >
                 <Link2 className="size-3" />
@@ -414,22 +416,22 @@ export function ProjectView() {
         <TabsList variant="line" className="w-full justify-start">
           <TabsTrigger value="services" className="flex-none">
             <Terminal />
-            Services
+            {t.main.project.tabs.services}
             {total > 0 && <TabsCount>{total}</TabsCount>}
           </TabsTrigger>
           <TabsTrigger value="environment" className="flex-none">
             <FileKey />
-            Environment
+            {t.main.project.tabs.environment}
             {project.envFiles?.length > 0 && <TabsCount>{project.envFiles.length}</TabsCount>}
           </TabsTrigger>
           <TabsTrigger value="scripts" className="flex-none">
             <FileCode />
-            Scripts
+            {t.main.project.tabs.scripts}
             {project.scripts?.length > 0 && <TabsCount>{project.scripts.length}</TabsCount>}
           </TabsTrigger>
           <TabsTrigger value="agents" className="flex-none">
             <Bot />
-            Agents
+            {t.main.project.tabs.agents}
             {projectAgentCount > 0 ? <TabsCount>{projectAgentCount}</TabsCount> : <BetaBadge />}
           </TabsTrigger>
         </TabsList>
@@ -438,15 +440,14 @@ export function ProjectView() {
         <TabsContent value="services" className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="font-display text-base font-semibold">Services</h2>
+              <h2 className="font-display text-base font-semibold">{t.main.project.tabs.services}</h2>
               <p className="text-xs text-muted-foreground">
-                {total} service{total !== 1 ? 's' : ''} configured
-                {running > 0 && ` · ${running} running`}
+                {t.main.project.servicesCount(total, running)}
               </p>
             </div>
             <Button size="sm" variant={total === 0 ? 'default' : 'outline'} onClick={() => setShowServiceForm(true)}>
               <Plus className="size-4" />
-              Add service
+              {t.main.project.addService}
             </Button>
           </div>
 
@@ -455,12 +456,12 @@ export function ProjectView() {
               <EmptyState
                 compact
                 icon={Play}
-                title="No services configured"
-                description="A service is a long-running command (dev server, API, watcher) started from this project."
+                title={t.main.project.noServices.title}
+                description={t.main.project.noServices.description}
                 action={
                   <Button onClick={() => setShowServiceForm(true)}>
                     <Plus />
-                    Add service
+                    {t.main.project.addService}
                   </Button>
                 }
               />
@@ -522,15 +523,15 @@ export function ProjectView() {
       <AlertDialog open={!!deletingService} onOpenChange={(open) => !open && setDeletingService(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete service</AlertDialogTitle>
+            <AlertDialogTitle>{t.main.project.deleteService.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{deletingService?.name}"? This cannot be undone.
+              {t.main.project.deleteService.description(deletingService?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteService}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -548,15 +549,15 @@ export function ProjectView() {
       <AlertDialog open={showDeleteProject} onOpenChange={setShowDeleteProject}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete project</AlertDialogTitle>
+            <AlertDialogTitle>{t.main.projects.deleteDialog.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove "{project.name}" from CortX? Your files on disk are not affected.
+              {t.main.projects.deleteDialog.description(project.name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteProject}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -8,8 +8,10 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Loader2 } from 'lucide-react';
+import { useT } from '@/i18n';
 
 export function ClosingModal() {
+  const t = useT();
   const [isClosing, setIsClosing] = useState(false);
 
   useEffect(() => {
@@ -37,9 +39,9 @@ export function ClosingModal() {
           <span className="mb-1 grid size-12 place-items-center rounded-2xl bg-accent text-primary">
             <Loader2 className="size-6 animate-spin" />
           </span>
-          <DialogTitle>Closing CortX</DialogTitle>
+          <DialogTitle>{t.main.app.closing.title}</DialogTitle>
           <DialogDescription>
-            Stopping running processes…
+            {t.main.app.closing.description}
           </DialogDescription>
         </DialogHeader>
       </DialogContent>

@@ -17,24 +17,13 @@ import {
   subscribeMenu,
   type CompletionMenuState,
 } from '@/lib/terminalCompletionMenu';
-import type { CompletionKind } from '@/lib/terminalCompletion';
-
-/** Short tag shown on the right of a row. */
-const KIND_LABEL: Record<CompletionKind, string> = {
-  output: 'output',
-  history: 'history',
-  alias: 'alias',
-  subcommand: 'cmd',
-  flag: 'flag',
-  branch: 'git',
-  script: 'script',
-  path: 'path',
-};
+import { useT } from '@/i18n';
 
 const MAX_HEIGHT = 224;
 const WIDTH = 380;
 
 export function CompletionMenu({ terminalId }: { terminalId: string }) {
+  const t = useT();
   const state: CompletionMenuState = useSyncExternalStore(
     (listener) => subscribeMenu(terminalId, listener),
     () => getMenuState(terminalId),
@@ -65,7 +54,7 @@ export function CompletionMenu({ terminalId }: { terminalId: string }) {
       className="cortx-completion-menu"
       style={style}
       role="listbox"
-      aria-label="Completions"
+      aria-label={t.terminal.completion.ariaLabel}
       // Mouse only: the keyboard belongs to the terminal, always.
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -83,7 +72,7 @@ export function CompletionMenu({ terminalId }: { terminalId: string }) {
         >
           <span className="cortx-completion-value">{item.label}</span>
           {item.detail && <span className="cortx-completion-detail">{item.detail}</span>}
-          <span className="cortx-completion-kind">{KIND_LABEL[item.kind]}</span>
+          <span className="cortx-completion-kind">{t.terminal.completion.kind[item.kind]}</span>
         </div>
       ))}
       {state.hint && (

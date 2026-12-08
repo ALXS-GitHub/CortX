@@ -1,2 +1,136 @@
 /** The agent view: conversation, composer, status bar, images, dictation. */
-export const agent = {};
+
+/** A step's words: done, then in progress ("Read" / "Reading"). */
+const pair = (done: string, doing: string): [string, string] => [done, doing];
+
+export const agent = {
+  /** The steps of an answer (`conversationModel.ts`). */
+  steps: {
+    read: pair('Read', 'Reading'),
+    edited: pair('Edited', 'Editing'),
+    wrote: pair('Wrote', 'Writing'),
+    ran: pair('Ran', 'Running'),
+    checked: pair('Checked', 'Checking'),
+    stopped: pair('Stopped', 'Stopping'),
+    backgroundCommand: 'background command',
+    searchedFor: pair('Searched for', 'Searching for'),
+    listed: pair('Listed', 'Listing'),
+    fetched: pair('Fetched', 'Fetching'),
+    searchedWeb: pair('Searched the web for', 'Searching the web for'),
+    ranAgent: pair('Ran an agent:', 'Running an agent:'),
+    messaged: (who: string) => pair(`Messaged ${who}:`, `Messaging ${who}:`),
+    anAgent: 'an agent',
+    taskAdded: pair('Added the task', 'Adding the task'),
+    taskCompleted: pair('Completed the task', 'Completing the task'),
+    taskStarted: pair('Started the task', 'Starting the task'),
+    taskRemoved: pair('Removed the task', 'Removing the task'),
+    taskUpdated: pair('Updated the task', 'Updating the task'),
+    taskListChecked: pair('Checked the task list', 'Checking the task list'),
+    taskRead: pair('Read the task', 'Reading the task'),
+    todosUpdated: pair('Updated the task list', 'Updating the task list'),
+    skillUsed: pair('Used the skill', 'Using the skill'),
+    used: pair('Used', 'Using'),
+    /** One phrase of "Read 3 files, ran a command" (joined, then capitalised). */
+    summary: {
+      read: (n: number) => (n === 1 ? 'Read a file' : `Read ${n} files`),
+      edit: (n: number) => (n === 1 ? 'Edited a file' : `Edited ${n} files`),
+      command: (n: number) => (n === 1 ? 'Ran a command' : `Ran ${n} commands`),
+      search: (n: number) => (n === 1 ? 'Searched once' : `Searched ${n} times`),
+      web: (n: number) => (n === 1 ? 'Browsed a page' : `Browsed ${n} pages`),
+      agent: (n: number) => (n === 1 ? 'Ran an agent' : `Ran ${n} agents`),
+      message: (n: number) => (n === 1 ? 'Sent a message' : `Sent ${n} messages`),
+      task: (n: number) => (n === 1 ? 'Updated a task' : `Updated ${n} tasks`),
+      other: (n: number) => (n === 1 ? 'Used a tool' : `Used ${n} tools`),
+    },
+  },
+
+  /** Claude in Chrome (`browserSteps.ts`, `BrowserGroup.tsx`). */
+  browser: {
+    actions: {
+      screenshot: pair('Captured the page', 'Capturing the page'),
+      zoom: pair('Zoomed in on the page', 'Zooming in on the page'),
+      leftClick: pair('Clicked', 'Clicking'),
+      rightClick: pair('Right-clicked', 'Right-clicking'),
+      doubleClick: pair('Double-clicked', 'Double-clicking'),
+      tripleClick: pair('Triple-clicked', 'Triple-clicking'),
+      drag: pair('Dragged', 'Dragging'),
+      hover: pair('Hovered', 'Hovering'),
+      type: pair('Typed', 'Typing'),
+      key: pair('Pressed', 'Pressing'),
+      scroll: pair('Scrolled', 'Scrolling'),
+      scrollTo: pair('Scrolled to an element', 'Scrolling to an element'),
+      wait: pair('Waited', 'Waiting'),
+      other: pair('Used the browser', 'Using the browser'),
+      back: pair('Went back', 'Going back'),
+      forward: pair('Went forward', 'Going forward'),
+      open: pair('Opened', 'Opening'),
+      readPage: pair('Read the page', 'Reading the page'),
+      pageText: pair("Read the page's text", "Reading the page's text"),
+      find: pair('Looked for', 'Looking for'),
+      formInput: pair('Filled in a field', 'Filling in a field'),
+      javascript: pair('Ran JavaScript on the page', 'Running JavaScript on the page'),
+      tabsContext: pair('Read the browser tabs', 'Reading the browser tabs'),
+      tabsCreate: pair('Opened a new tab', 'Opening a new tab'),
+      tabsClose: pair('Closed a tab', 'Closing a tab'),
+      requestTab: pair('Asked you for a tab', 'Asking you for a tab'),
+      console: pair('Read the console', 'Reading the console'),
+      network: pair('Read the network requests', 'Reading the network requests'),
+      gifStart: pair('Started recording a GIF', 'Starting to record a GIF'),
+      gifStop: pair('Stopped recording', 'Stopping the recording'),
+      gifSave: pair('Saved the GIF', 'Saving the GIF'),
+      gifClear: pair('Cleared the recording', 'Clearing the recording'),
+      uploadImage: pair('Uploaded a screenshot', 'Uploading a screenshot'),
+      fileUpload: pair('Uploaded a file', 'Uploading a file'),
+      resize: pair('Resized the window', 'Resizing the window'),
+      chooseBrowser: pair('Chose a browser', 'Choosing a browser'),
+      shortcutsList: pair('Listed the shortcuts', 'Listing the shortcuts'),
+      shortcutsRun: pair('Ran a shortcut', 'Running a shortcut'),
+    },
+    batch: (n: number) => `Batch · ${n} action${n === 1 ? '' : 's'}`,
+    quote: (text: string) => `“${text}”`,
+    /** The end of a list: "click, type text and capture the page". */
+    and: (head: string, last: string) => `${head} and ${last}`,
+  },
+
+  /** What CortX itself says about the agent's process (`streamJson.ts`). */
+  stream: {
+    compacted: 'Conversation compacted',
+    compacting: 'Compacting the conversation',
+    retrying: (attempt: number | null, max: number | null) =>
+      `Retrying${attempt !== null ? ` (${attempt}${max !== null ? `/${max}` : ''})` : ''}`,
+    unknownError: 'Unknown error',
+  },
+
+  /** Toasts and errors of the agent's process (`agentGuiStore.ts`). */
+  store: {
+    notClaude: (command: string, exitCode: number | null) =>
+      `\`${command}\` did not start Claude Code${exitCode !== null ? ` (exit ${exitCode})` : ''}. ` +
+      'Check Settings > Agents > GUI mode runs: `claude`, a CortX alias, or a full path.',
+    exited: (code: number) => `Claude Code stopped (exit ${code})`,
+    refusedChange: 'Claude Code refused the change',
+    refusedChangeDot: 'Claude Code refused the change.',
+    refusedIt: 'Claude Code refused it.',
+    refused: 'Claude Code refused.',
+    notRunning: 'Claude Code is not running.',
+    noAnswer: 'Claude Code did not answer.',
+    promptNotSent: 'The prompt could not be sent',
+    outputNotAdded: 'The command output could not be added to the conversation',
+    alreadyRead: 'Claude already read it',
+    alreadyReadHint: 'It stays in the conversation.',
+    answerFailed: 'Could not answer the agent',
+    noCheckpoint: 'No checkpoint for this prompt',
+    noCheckpointHint: 'Its files cannot be restored.',
+    restoreFailed: 'The code could not be restored',
+    restored: (files: number | null) =>
+      files !== null ? `Restored ${files} file${files === 1 ? '' : 's'}` : 'Code restored to before this prompt',
+    modelFailed: 'The model could not be changed',
+    effortFailed: 'The effort could not be changed',
+    mcpReconnectFailed: (server: string) => `${server} could not reconnect`,
+    mcpToggleFailed: (server: string, enabled: boolean) => `${server} could not be ${enabled ? 'enabled' : 'disabled'}`,
+    pluginsReloadFailed: 'The plugins could not be reloaded',
+    pluginsReloaded: 'Plugins and skills reloaded',
+    taskStopFailed: 'The task could not be stopped',
+    fastFailed: 'Fast mode could not be changed',
+    remoteNoUrl: 'Claude Code turned Remote Control on but did not say where the session is.',
+  },
+};

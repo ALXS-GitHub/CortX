@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { ColorField } from '@/components/ui/ColorField';
 import { MATERIAL_KINDS, materialCss, materialKind, type Material, type MaterialKind } from '@/lib/materials';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 /** A colourful, detailed backdrop: what is behind shows, and a blur shows on it. */
 const BACKDROP: CSSProperties = {
@@ -149,6 +150,8 @@ export function MaterialPicker({
   /** More controls under the values (a system effect to pick…). */
   children?: ReactNode;
 }) {
+  const t = useT();
+  const m = t.settings.material;
   const offered = MATERIAL_KINDS.filter((k) => !kinds || kinds.includes(k.kind));
   const kind = materialKind(value.kind);
   const set = (change: Partial<Material>) => onChange({ ...value, ...change });
@@ -159,7 +162,7 @@ export function MaterialPicker({
         <>
           {/* A regular grid, not a wrapping pill row: six choices in
               two even rows read as one control at any card width. */}
-          <div role="radiogroup" aria-label={`${label} material`} className="grid grid-cols-3 gap-1 rounded-sm bg-muted p-1 text-xs">
+          <div role="radiogroup" aria-label={m.material(label)} className="grid grid-cols-3 gap-1 rounded-sm bg-muted p-1 text-xs">
             {offered.map((k) => {
               const active = k.kind === value.kind;
               return (
@@ -189,20 +192,20 @@ export function MaterialPicker({
         <div className="space-y-1.5">
           {showColor && (
             <div className="flex items-center gap-2 text-xs">
-              <span className="w-14 shrink-0 text-muted-foreground">Colour</span>
+              <span className="w-14 shrink-0 text-muted-foreground">{m.colour}</span>
               <ColorField
                 value={value.color ?? ''}
                 onChange={(hex) => set({ color: hex || null })}
                 clearable
-                placeholder="Its own"
-                aria-label={`${label} colour`}
+                placeholder={m.itsOwn}
+                aria-label={m.colourLabel(label)}
                 className="w-40"
               />
             </div>
           )}
           {kind.opacity && (
             <MiniSlider
-              label="Opacity"
+              label={m.opacity}
               value={Math.max(minOpacity, value.opacity)}
               min={minOpacity}
               max={100}
@@ -211,7 +214,7 @@ export function MaterialPicker({
             />
           )}
           {kind.blur && blurControl && (
-            <MiniSlider label="Blur" value={value.blur} min={0} max={maxBlur} unit="px" onChange={(v) => set({ blur: v })} />
+            <MiniSlider label={m.blur} value={value.blur} min={0} max={maxBlur} unit="px" onChange={(v) => set({ blur: v })} />
           )}
           {children}
         </div>

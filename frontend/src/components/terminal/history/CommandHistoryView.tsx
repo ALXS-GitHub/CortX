@@ -56,6 +56,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAppStore } from '@/stores/appStore';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { HistoryRecord } from '@/lib/tauri';
 import {
   commandLine,
@@ -134,6 +135,7 @@ function HistoryRow({
   onActivate,
   onAction,
 }: RowProps) {
+  const t = useT();
   const specs = historyActionSpecs(record, target);
   const tone = exitTone(record.exitCode);
   const command = historyCommandLabel(record.command);
@@ -161,7 +163,7 @@ function HistoryRow({
         className={cn('truncate font-mono text-[12.5px]', command ? 'text-foreground' : 'text-faint italic')}
         title={record.command ?? undefined}
       >
-        {command || 'no command recorded'}
+        {command || t.terminal.history.noCommand}
       </span>
 
       <span className="cortx-history-dir truncate font-mono text-xs text-faint" title={record.cwd ?? undefined}>
@@ -172,7 +174,7 @@ function HistoryRow({
 
       <span
         className="cortx-history-branch flex min-w-0 items-center gap-1 text-xs text-faint"
-        title={record.gitHead ? `Ran on ${record.gitHead}` : undefined}
+        title={record.gitHead ? t.terminal.history.ranOn(record.gitHead) : undefined}
       >
         {record.gitHead && (
           <>
@@ -226,6 +228,8 @@ function HistoryRow({
  * `TerminalPalette`. Renders nothing until something opens it.
  */
 export function CommandHistoryView() {
+  const t = useT();
+  const th = t.terminal.history;
   const [open, setOpen] = useState(false);
   const [pickMode, setPickMode] = useState(false);
   const [filters, setFilters] = useState<HistoryFilters>(EMPTY_HISTORY_FILTERS);
@@ -345,12 +349,12 @@ export function CommandHistoryView() {
           <div className="pr-8">
             <DialogTitle className="flex items-center gap-2">
               <History className="size-4 text-faint" />
-              Command history
+              {th.title}
             </DialogTitle>
             <DialogDescription className="mt-1">
               {pickMode
-                ? 'Pick a command to put back on the line.'
-                : 'Every command your CortX terminals have finished — where it ran, on which branch, and how it went.'}
+                ? th.pickDescription
+                : th.description}
             </DialogDescription>
           </div>
 
@@ -361,8 +365,8 @@ export function CommandHistoryView() {
               value={filters.search}
               onChange={(e) => set('search', e.target.value)}
               onKeyDown={onSearchKeyDown}
-              placeholder="Search commands… every word has to appear"
-              aria-label="Search commands"
+              placeholder={th.searchPlaceholder}
+              aria-label={th.searchLabel}
               className="h-9 pl-9"
             />
           </div>
@@ -370,10 +374,10 @@ export function CommandHistoryView() {
           <div className="flex flex-wrap items-center gap-2">
             <Select value={filters.projectId || ANY} onValueChange={(v) => set('projectId', v === ANY ? '' : v)}>
               <SelectTrigger size="sm" className="w-44">
-                <SelectValue placeholder="Every project" />
+                <SelectValue placeholder={th.everyProject} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ANY}>Every project</SelectItem>
+                <SelectItem value={ANY}>{th.everyProject}</SelectItem>
                 {state.projects.map((facet) => (
                   <SelectItem key={facet.value} value={facet.value}>
                     {projectName(facet.value)} · {facet.count}
@@ -384,10 +388,10 @@ export function CommandHistoryView() {
 
             <Select value={filters.cwd || ANY} onValueChange={(v) => set('cwd', v === ANY ? '' : v)}>
               <SelectTrigger size="sm" className="w-56">
-                <SelectValue placeholder="Every directory" />
+                <SelectValue placeholder={th.everyDirectory} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ANY}>Every directory</SelectItem>
+                <SelectItem value={ANY}>{th.everyDirectory}</SelectItem>
                 {state.cwds.map((facet) => (
                   <SelectItem key={facet.value} value={facet.value}>
                     {shortDir(facet.value, 3)} · {facet.count}
@@ -403,7 +407,7 @@ export function CommandHistoryView() {
               onClick={() => set('failuresOnly', !filters.failuresOnly)}
             >
               <TriangleAlert />
-              Failures only
+              {th.failuresOnly}
             </Button>
 
             <div className="flex items-center gap-1">
@@ -414,7 +418,7 @@ export function CommandHistoryView() {
                 onClick={() => set('slowOnly', !filters.slowOnly)}
               >
                 <Timer />
-                Longer than
+                {th.longerThan}
               </Button>
               {filters.slowOnly && (
                 <Select
@@ -438,7 +442,7 @@ export function CommandHistoryView() {
             {!clean && (
               <Button size="xs" variant="ghost" onClick={() => setFilters(EMPTY_HISTORY_FILTERS)}>
                 <X />
-                Clear
+                {th.clear}
               </Button>
             )}
           </div>
@@ -449,43 +453,43 @@ export function CommandHistoryView() {
             on the row. Change one and the other has to follow.
           */}
           <div className="cortx-history-grid eyebrow">
-            <span>Command</span>
-            <span className="cortx-history-dir">Directory</span>
-            <span className="cortx-history-project">Project</span>
-            <span className="cortx-history-branch">Branch</span>
-            <span className="cortx-history-num">Took</span>
-            <span className="cortx-history-num">Exit</span>
-            <span className="cortx-history-num">When</span>
+            <span>{th.columns.command}</span>
+            <span className="cortx-history-dir">{th.columns.directory}</span>
+            <span className="cortx-history-project">{th.columns.project}</span>
+            <span className="cortx-history-branch">{th.columns.branch}</span>
+            <span className="cortx-history-num">{th.columns.took}</span>
+            <span className="cortx-history-num">{th.columns.exit}</span>
+            <span className="cortx-history-num">{th.columns.when}</span>
           </div>
         </div>
 
         <div
           ref={listRef}
           role="listbox"
-          aria-label="Command history"
+          aria-label={th.title}
           className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
         >
           {state.error ? (
-            <EmptyState compact icon={TriangleAlert} title="Could not read the history" description={state.error} />
+            <EmptyState compact icon={TriangleAlert} title={th.readFailed} description={state.error} />
           ) : state.loading && shown === 0 ? (
             <div className="flex items-center justify-center gap-2 py-10 text-xs text-faint">
               <Loader2 className="size-3.5 animate-spin" />
-              Reading the history…
+              {th.reading}
             </div>
           ) : shown === 0 ? (
             <EmptyState
               compact
               icon={History}
-              title={clean ? 'Nothing recorded yet' : 'Nothing matches these filters'}
+              title={clean ? th.emptyTitle : th.noMatchTitle}
               description={
                 clean
-                  ? 'Commands are recorded as your shell reports them finishing. A shell that has not run `cortx init` reports nothing.'
-                  : 'Loosen a filter, or clear them all.'
+                  ? th.emptyHint
+                  : th.noMatchHint
               }
               action={
                 clean ? undefined : (
                   <Button size="sm" variant="outline" onClick={() => setFilters(EMPTY_HISTORY_FILTERS)}>
-                    Clear filters
+                    {th.clearFilters}
                   </Button>
                 )
               }
@@ -511,7 +515,7 @@ export function CommandHistoryView() {
                 <div className="grid place-items-center py-3">
                   <Button size="xs" variant="outline" onClick={loadMore} disabled={state.loadingMore}>
                     {state.loadingMore && <Loader2 className="animate-spin" />}
-                    Load more
+                    {th.loadMore}
                   </Button>
                 </div>
               )}
@@ -521,18 +525,18 @@ export function CommandHistoryView() {
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--footer-border)] bg-[var(--footer-bg)] px-5 py-2.5 text-xs text-faint">
           <span className="tabular-nums">
-            {shown === state.total ? `${state.total} commands` : `${shown} of ${state.total} commands`}
-            {state.scanned > state.total ? ` · ${state.scanned} recorded` : ''}
+            {shown === state.total ? th.commands(state.total) : th.commandsOf(shown, state.total)}
+            {state.scanned > state.total ? th.recorded(state.scanned) : ''}
           </span>
           <span className="ml-auto flex items-center gap-1.5">
             <span className="kbd">↑↓</span>
-            move
+            {th.keys.move}
             <span className="kbd">↵</span>
-            {pickMode ? 'pick' : 'put at the prompt'}
+            {pickMode ? th.keys.pick : th.keys.putAtPrompt}
             {!pickMode && (
               <>
                 <span className="kbd">Ctrl ↵</span>
-                run
+                {th.keys.run}
               </>
             )}
           </span>

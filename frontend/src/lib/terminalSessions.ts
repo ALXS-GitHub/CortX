@@ -27,6 +27,7 @@ import { open as openExternal } from '@tauri-apps/plugin-shell';
 import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { toast } from 'sonner';
+import { msg } from '../i18n/index.ts';
 import type { TerminalBellStyle, TerminalCursorInactiveStyle, TerminalOsc52Access } from '@/types';
 import * as api from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
@@ -1098,17 +1099,13 @@ function noteOsc52Refusal(terminalId: string, what: 'read' | 'write') {
   if (osc52Notified.has(terminalId)) return;
   osc52Notified.add(terminalId);
   const command = useAppStore.getState().terminalStates.get(terminalId)?.command?.trim();
-  const who = command ? `"${command}"` : 'A program';
-  const verb = what === 'read' ? 'read the clipboard' : 'change the clipboard';
-  toast.warning('Clipboard access blocked', {
-    description:
-      `${who} tried to ${verb} through an OSC 52 escape sequence. ` +
-      'Terminal settings → Integrated terminal → Clipboard access from programs (OSC 52). ' +
-      'Write only is the level for tmux and neovim.',
+  const t = msg().lib.clipboard;
+  toast.warning(t.blocked, {
+    description: t.description(command || null, what === 'read'),
     // The panel only exists in the Terminal window; from the dock the path
     // above is all we can honestly offer.
     action: IS_TERMINAL_WINDOW
-      ? { label: 'Settings', onClick: () => openTerminalSettingsPanel() }
+      ? { label: msg().common.settings, onClick: () => openTerminalSettingsPanel() }
       : undefined,
   });
 }
@@ -2189,15 +2186,16 @@ function createBlockView(session: TerminalSession): BlockView {
     translucent: () => IS_TERMINAL_WINDOW,
     write: (data) => api.writeTerminal(id, data),
     copy: (text, what, quiet) => {
+      const t = msg().lib.blocks.copy;
       if (!text) {
-        if (!quiet) toast.info(`Nothing to copy (${what} is empty)`);
+        if (!quiet) toast.info(t.nothing(what));
         return;
       }
       writeText(text)
         .then(() => {
-          if (!quiet) toast.success(`Copied the ${what}`);
+          if (!quiet) toast.success(t.copied(what));
         })
-        .catch((error) => toast.error(`Could not copy the ${what}`, { description: String(error) }));
+        .catch((error) => toast.error(t.failed(what), { description: String(error) }));
     },
     paste: () => void pasteFromClipboard(term, id),
     openMenu: openBlockMenu,

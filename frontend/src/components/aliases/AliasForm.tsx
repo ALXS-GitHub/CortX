@@ -19,6 +19,7 @@ import { ChevronDown } from 'lucide-react';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { ComboboxInput } from '@/components/ui/combobox-input';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { ShellAlias, Tool, TagDefinition, StatusDefinition, AliasType, CreateShellAliasInput, UpdateShellAliasInput } from '@/types';
 
 // Valid alias name: alphanumeric, hyphens, underscores, dots
@@ -32,11 +33,7 @@ const SHELL_LABELS: Record<string, string> = {
   fish: 'Fish',
 };
 
-const TYPE_OPTIONS: { value: AliasType; label: string }[] = [
-  { value: 'function', label: 'Function' },
-  { value: 'script', label: 'Script' },
-  { value: 'init', label: 'Init' },
-];
+const ALIAS_TYPES: AliasType[] = ['function', 'script', 'init'];
 
 const labelClass = 'text-xs font-medium text-muted-foreground';
 const hintClass = 'text-xs text-faint';
@@ -55,6 +52,10 @@ interface AliasFormProps {
 }
 
 export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefinitions, statusDefinitions, onSubmit, defaultToolId }: AliasFormProps) {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.aliases.form;
+  const typeOptions = ALIAS_TYPES.map((value) => ({ value, label: m.types[value] }));
   const [name, setName] = useState('');
   const [command, setCommand] = useState('');
   const [description, setDescription] = useState('');
@@ -205,26 +206,26 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
     setError(null);
 
     if (!name.trim()) {
-      setError('Alias name is required');
+      setError(m.nameRequired);
       return;
     }
 
     if (!ALIAS_NAME_REGEX.test(name.trim())) {
-      setError('Alias name must start with a letter or underscore and contain only letters, digits, hyphens, underscores, or dots');
+      setError(m.nameInvalid);
       return;
     }
 
     // Validate based on type
     if (aliasType === 'function') {
       if (!command.trim()) {
-        setError('Command is required for function aliases');
+        setError(m.commandRequired);
         return;
       }
     } else {
       // script or init: require at least one shell script
       const hasScript = SHELLS.some((s) => script[s]?.trim());
       if (!hasScript) {
-        setError(`At least one shell ${aliasType === 'init' ? 'init command' : 'script'} is required`);
+        setError(m.scriptRequired(aliasType === 'init'));
         return;
       }
     }
@@ -234,7 +235,7 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
       (a) => a.name.toLowerCase() === name.trim().toLowerCase() && a.id !== alias?.id
     );
     if (duplicate) {
-      setError(`An alias named "${name.trim()}" already exists`);
+      setError(m.duplicate(name.trim()));
       return;
     }
 
@@ -277,11 +278,11 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
       <DialogContent className="sm:max-w-2xl">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit shell config' : 'Create shell config'}</DialogTitle>
+            <DialogTitle>{isEditing ? m.editTitle : m.createTitle}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update the shell config entry.'
-                : 'Define a shell function, init script, or raw script for your terminal.'}
+                ? m.editDescription
+                : m.createDescription}
             </DialogDescription>
           </DialogHeader>
 
@@ -289,44 +290,42 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
             <div className="space-y-4">
               {/* Type selector */}
               <div className="space-y-1.5">
-                <Label className={labelClass}>Type</Label>
+                <Label className={labelClass}>{m.type}</Label>
                 <div>
-                  <Segmented<AliasType> value={aliasType} onChange={setAliasType} options={TYPE_OPTIONS} />
+                  <Segmented<AliasType> value={aliasType} onChange={setAliasType} options={typeOptions} />
                 </div>
                 <p className={hintClass}>
-                  {aliasType === 'function' && 'Wraps a command as a shell function — arguments are passed through automatically.'}
-                  {aliasType === 'script' && 'Raw per-shell code injected as-is — full control over the function definition.'}
-                  {aliasType === 'init' && 'Evaluates the command output (like zoxide init, starship init) — wrapped in eval / Invoke-Expression.'}
+                  {m.typeHint[aliasType]}
                 </p>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="alias-name" className={labelClass}>Name *</Label>
+                <Label htmlFor="alias-name" className={labelClass}>{sh.nameLabel}</Label>
                 <Input
                   id="alias-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., gs, ll, dcu"
+                  placeholder={m.namePlaceholder}
                   className="font-mono"
                 />
                 <p className={hintClass}>
-                  The name used in your shell (e.g., typing <code className={codeClass}>gs</code> instead of <code className={codeClass}>git status</code>).
+                  {m.nameHint.before}<code className={codeClass}>gs</code>{m.nameHint.middle}<code className={codeClass}>git status</code>{m.nameHint.after}
                 </p>
               </div>
 
               {/* Command field — only for function type */}
               {aliasType === 'function' && (
                 <div className="space-y-1.5">
-                  <Label htmlFor="alias-command" className={labelClass}>Command *</Label>
+                  <Label htmlFor="alias-command" className={labelClass}>{m.command}</Label>
                   <Textarea
                     id="alias-command"
                     value={command}
                     onChange={(e) => setCommand(e.target.value)}
-                    placeholder="e.g., git status"
+                    placeholder={m.commandPlaceholder}
                     rows={2}
                     className="font-mono text-[12px]"
                   />
-                  <p className={hintClass}>The command executed when the alias is invoked.</p>
+                  <p className={hintClass}>{m.commandHint}</p>
                 </div>
               )}
 
@@ -334,12 +333,11 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
               {aliasType === 'function' && (
                 <div className="flex items-start justify-between gap-4 rounded-lg border border-border bg-card/50 p-3">
                   <div className="space-y-1">
-                    <Label htmlFor="alias-shim" className="cursor-pointer text-sm">Callable from anywhere (shim)</Label>
+                    <Label htmlFor="alias-shim" className="cursor-pointer text-sm">{m.shimLabel}</Label>
                     <p className="text-xs text-muted-foreground">
-                      Writes a real launcher file so this alias works in <strong>any</strong> process —
-                      agents, scheduled tasks, non-interactive shells — not just terminals that load
-                      <code className={cn(codeClass, 'mx-1')}>cortx init</code>. Requires the shim folder
-                      on your PATH (set up once in <strong>Settings → Shims</strong>).
+                      {m.shimHint.before}<strong>{m.shimHint.any}</strong>{m.shimHint.middle}
+                      <code className={cn(codeClass, 'mx-1')}>cortx init</code>{m.shimHint.afterCode}
+                      <strong>{m.shimHint.settings}</strong>{m.shimHint.after}
                     </p>
                   </div>
                   <Switch id="alias-shim" checked={shim} onCheckedChange={setShim} />
@@ -349,7 +347,7 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
               {/* Per-shell script/init content — for script and init types */}
               {aliasType !== 'function' && (
                 <div className="space-y-1.5">
-                  <Label className={labelClass}>{aliasType === 'init' ? 'Init command *' : 'Script *'}</Label>
+                  <Label className={labelClass}>{aliasType === 'init' ? m.initCommand : m.script}</Label>
                   <Tabs defaultValue="powershell">
                     <TabsList>
                       {SHELLS.map((s) => (
@@ -365,8 +363,8 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
                           onChange={(e) => updateScript(s, e.target.value)}
                           placeholder={
                             aliasType === 'init'
-                              ? `e.g., ${s === 'powershell' ? 'zoxide init powershell' : s === 'fish' ? 'zoxide init fish' : `zoxide init ${s}`}`
-                              : `${SHELL_LABELS[s]} script code…`
+                              ? m.initPlaceholder(`zoxide init ${s}`)
+                              : m.scriptPlaceholder(SHELL_LABELS[s])
                           }
                           rows={4}
                           className="font-mono text-[12px]"
@@ -376,8 +374,8 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
                   </Tabs>
                   <p className={hintClass}>
                     {aliasType === 'init'
-                      ? 'Command whose output will be evaluated (e.g., zoxide init, starship init).'
-                      : 'Raw shell code injected per shell — define functions, aliases, etc.'}
+                      ? m.initHint
+                      : m.scriptHint}
                   </p>
                 </div>
               )}
@@ -387,7 +385,7 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
                 <CollapsibleTrigger asChild>
                   <Button type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground hover:text-foreground">
                     <ChevronDown className={cn('transition-transform', !setupOpen && '-rotate-90')} />
-                    Setup code (optional)
+                    {m.setupToggle}
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent>
@@ -405,25 +403,25 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
                           <Textarea
                             value={setup[s] || ''}
                             onChange={(e) => updateSetup(s, e.target.value)}
-                            placeholder={`Setup code for ${SHELL_LABELS[s]}…`}
+                            placeholder={m.setupPlaceholder(SHELL_LABELS[s])}
                             rows={3}
                             className="font-mono text-[12px]"
                           />
                         </TabsContent>
                       ))}
                     </Tabs>
-                    <p className={hintClass}>Code that runs before the alias definition (e.g., removing built-in aliases).</p>
+                    <p className={hintClass}>{m.setupHint}</p>
                   </div>
                 </CollapsibleContent>
               </Collapsible>
 
               <div className="space-y-1.5">
-                <Label htmlFor="alias-description" className={labelClass}>Description</Label>
+                <Label htmlFor="alias-description" className={labelClass}>{sh.description}</Label>
                 <Textarea
                   id="alias-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="What does this alias do?"
+                  placeholder={m.descriptionPlaceholder}
                   rows={2}
                 />
               </div>
@@ -431,48 +429,48 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
               <div className="grid gap-4 sm:grid-cols-2">
                 {/* Tool selector */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="alias-tool" className={labelClass}>Linked tool</Label>
+                  <Label htmlFor="alias-tool" className={labelClass}>{m.linkedTool}</Label>
                   <ComboboxInput
                     id="alias-tool"
                     value={selectedToolName}
                     onChange={handleToolChange}
                     options={toolOptions}
-                    placeholder="Select a tool…"
+                    placeholder={m.selectTool}
                   />
-                  <p className={hintClass}>Shown on the tool's detail page.</p>
+                  <p className={hintClass}>{m.linkedToolHint}</p>
                 </div>
 
                 {/* Execution order */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="alias-exec-order" className={labelClass}>Execution order</Label>
+                  <Label htmlFor="alias-exec-order" className={labelClass}>{m.executionOrder}</Label>
                   <Input
                     id="alias-exec-order"
                     type="number"
                     min="0"
                     value={executionOrder}
                     onChange={(e) => setExecutionOrder(e.target.value)}
-                    placeholder="None (default)"
+                    placeholder={m.executionOrderPlaceholder}
                     className="font-mono"
                   />
                   <p className={hintClass}>
-                    Position in <code className={codeClass}>cortx init</code> output — lower runs first, empty runs after ordered aliases.
+                    {m.executionOrderHint.before}<code className={codeClass}>cortx init</code>{m.executionOrderHint.after}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="alias-status" className={labelClass}>Status</Label>
+                <Label htmlFor="alias-status" className={labelClass}>{sh.status}</Label>
                 <ComboboxInput
                   id="alias-status"
                   value={status}
                   onChange={setStatus}
                   options={statusDefinitions.map((d) => d.name)}
-                  placeholder="e.g., Active, Archived"
+                  placeholder={m.statusExample}
                 />
               </div>
 
               <div className="space-y-1.5">
-                <Label className={labelClass}>Tags</Label>
+                <Label className={labelClass}>{sh.tags}</Label>
                 <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-sm border border-input bg-[var(--bg-input)] px-2 py-1.5 shadow-soft transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:ring-2 focus-within:ring-ring/40">
                   {tags.map((tag) => (
                     <TagBadge key={tag} tag={tag} tagDefinitions={tagDefinitions} onRemove={() => removeTag(tag)} />
@@ -488,7 +486,7 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
                       }}
                       onFocus={() => setShowTagSuggestions(true)}
                       onKeyDown={handleTagInputKeyDown}
-                      placeholder={tags.length === 0 ? 'Add tags…' : ''}
+                      placeholder={tags.length === 0 ? sh.addTags : ''}
                       className="w-full border-none bg-transparent py-0.5 text-sm outline-none placeholder:text-faint"
                     />
                     {showTagSuggestions && tagSuggestions.length > 0 && (
@@ -513,7 +511,7 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
                     )}
                   </div>
                 </div>
-                <p className={hintClass}>Type and press Enter to add a tag, or pick a suggestion.</p>
+                <p className={hintClass}>{sh.tagsHint}</p>
               </div>
 
               {error && <p className="text-sm text-destructive">{error}</p>}
@@ -522,10 +520,10 @@ export function AliasForm({ open, onOpenChange, alias, aliases, tools, tagDefini
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Create'}
+              {isSubmitting ? sh.saving : isEditing ? sh.saveChanges : m.create}
             </Button>
           </DialogFooter>
         </form>

@@ -8,6 +8,8 @@
  */
 import { stepLabel, type Turn } from './conversationModel.ts';
 import { untagDictated } from './dictationText.ts';
+// The file is written in English, whatever the app's language.
+import { agent as english } from '../../../i18n/en/agent.ts';
 
 function quoteBlock(text: string): string {
   return text
@@ -48,7 +50,7 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
           if (b.kind === 'text' && b.text.trim()) out.push(b.text.trim(), '');
           else if (b.kind === 'steps' && b.steps.length) {
             for (const s of b.steps) {
-              const l = stepLabel(s.call, true);
+              const l = stepLabel(s.call, true, undefined, english);
               out.push(`- ${l.verb}${l.target ? ` ${l.mono ? `\`${l.target}\`` : l.target}` : ''}`);
             }
             out.push('');
@@ -63,7 +65,7 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
             out.push('**Claude in Chrome**', '');
             for (const it of b.items) {
               if (it.kind === 'step') {
-                const l = stepLabel(it.step.call, true);
+                const l = stepLabel(it.step.call, true, undefined, english);
                 out.push(`- ${l.verb}${l.target ? ` ${l.target}` : ''}`);
               } else if (it.kind === 'text' && it.text.trim()) out.push(`- _${it.text.trim().replace(/\s+/g, ' ')}_`);
             }

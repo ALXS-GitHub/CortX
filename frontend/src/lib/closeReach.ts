@@ -13,6 +13,7 @@
  * Pure on purpose (no store, no React, no DOM): the phrasing is the part worth
  * pinning down in a test, and `closeReach.test.ts` does exactly that.
  */
+import { msg } from '../i18n/index.ts';
 
 /** One Terminal window's share of what a close is about to take. */
 export interface WindowShare {
@@ -36,13 +37,14 @@ const NAMED_WINDOWS_MAX = 2;
  * entries are ignored so callers can hand over a raw tally.
  */
 export function describeCloseReach(shares: WindowShare[]): string | null {
+  const t = msg().lib.closeReach;
   const named = shares.filter((w) => w.count > 0);
   if (named.length === 0) return null;
   if (named.length <= NAMED_WINDOWS_MAX) {
-    return named.map((w) => `${w.count} in ${w.name}`).join(' and ');
+    return named.map((w) => t.inWindow(w.count, w.name)).join(t.and);
   }
   const total = named.reduce((sum, w) => sum + w.count, 0);
-  return `${total} in ${named.length} other Terminal windows`;
+  return t.inOtherWindows(total, named.length);
 }
 
 /**
@@ -54,6 +56,5 @@ export function describeCloseReach(shares: WindowShare[]): string | null {
  *     → 'Close these 7 terminals, including 3 in Terminal 2?'
  */
 export function closeQuestion(subject: string, shares: WindowShare[]): string {
-  const reach = describeCloseReach(shares);
-  return reach ? `${subject}, including ${reach}?` : `${subject}?`;
+  return msg().lib.closeReach.question(subject, describeCloseReach(shares));
 }

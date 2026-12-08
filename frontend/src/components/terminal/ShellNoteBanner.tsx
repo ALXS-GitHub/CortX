@@ -4,6 +4,7 @@ import { Info, X } from 'lucide-react';
 import { create } from 'zustand';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import { terminalShellNote } from '@/lib/tauri';
 import type { TerminalSurface } from '@/lib/terminalLayout';
 
@@ -109,7 +110,7 @@ export function NoticeBar({
   icon: Icon,
   actions,
   onDismiss,
-  dismissLabel = 'Dismiss',
+  dismissLabel,
   anchor = 'absolute',
   children,
 }: {
@@ -126,6 +127,8 @@ export function NoticeBar({
   anchor?: 'absolute' | 'fixed';
   children: ReactNode;
 }) {
+  const t = useT();
+  const dismissText = dismissLabel ?? t.terminal.shellNote.dismiss;
   const bar = (
     <div
       className={cn(
@@ -143,8 +146,8 @@ export function NoticeBar({
           type="button"
           className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
           onClick={onDismiss}
-          title={dismissLabel}
-          aria-label={dismissLabel}
+          title={dismissText}
+          aria-label={dismissText}
         >
           <X className="size-3.5" />
         </button>
@@ -173,6 +176,7 @@ export function ShellNoteBanner({
   surface?: TerminalSurface;
   anchor?: 'absolute' | 'fixed';
 }) {
+  const t = useT();
   const shells = useAppStore((s) => s.shellRuntimes);
   const surfaces = useAppStore((s) => s.terminalSurfaces);
   const dismissed = useDismissed((s) => s.dismissed);
@@ -234,7 +238,7 @@ export function ShellNoteBanner({
   const detail = cut > 0 ? shown.note.slice(cut + 2) : null;
 
   return (
-    <NoticeBar icon={Info} anchor={anchor} onDismiss={() => dismiss(shown.name)} dismissLabel="Got it">
+    <NoticeBar icon={Info} anchor={anchor} onDismiss={() => dismiss(shown.name)} dismissLabel={t.terminal.shellNote.gotIt}>
       <p className="font-medium">{headline}</p>
       {detail && <p className="text-xs leading-relaxed text-muted-foreground">{detail}</p>}
     </NoticeBar>

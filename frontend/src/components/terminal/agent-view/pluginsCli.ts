@@ -5,6 +5,7 @@
  * and those its marketplaces offer. Changes go through the same command
  * (`enable`, `disable`, `install`, `uninstall`, `update`).
  */
+import { msg } from '@/i18n';
 import { agentClaudeCli } from '@/lib/tauri';
 import { parsePluginList, type PluginCatalog } from './pluginList';
 
@@ -23,7 +24,7 @@ export async function loadPlugins(cwd: string): Promise<PluginCatalog> {
     }
   }
   const plain = await agentClaudeCli(cwd, ['plugin', 'list', '--json']);
-  if (plain.code !== 0) throw new Error((plain.stderr || plain.stdout || 'claude plugin list failed').trim());
+  if (plain.code !== 0) throw new Error((plain.stderr || plain.stdout || msg().agentPanels.catalog.plugins.cliFailed('claude plugin list')).trim());
   return parsePluginList(JSON.parse(plain.stdout));
 }
 
@@ -40,7 +41,7 @@ export async function pluginAction(
   try {
     const out = await agentClaudeCli(cwd, args);
     if (out.code === 0) return null;
-    return (out.stderr || out.stdout || `claude plugin ${verb} failed`).trim();
+    return (out.stderr || out.stdout || msg().agentPanels.catalog.plugins.cliFailed(`claude plugin ${verb}`)).trim();
   } catch (e) {
     return String(e);
   }

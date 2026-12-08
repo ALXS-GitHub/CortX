@@ -17,6 +17,7 @@ import type { Project, CreateProjectInput, UpdateProjectInput } from '@/types';
 import { open } from '@tauri-apps/plugin-dialog';
 import { ComboboxInput } from '@/components/ui/combobox-input';
 import { FolderOpen } from 'lucide-react';
+import { useT } from '@/i18n';
 
 interface ProjectFormProps {
   open: boolean;
@@ -28,6 +29,7 @@ interface ProjectFormProps {
 const LABEL = 'text-xs font-medium text-muted-foreground';
 
 export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: ProjectFormProps) {
+  const t = useT();
   const { tagDefinitions, statusDefinitions } = useAppStore();
 
   const [name, setName] = useState(project?.name || '');
@@ -98,7 +100,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
       const selected = await open({
         directory: true,
         multiple: false,
-        title: 'Select Project Directory',
+        title: t.main.projects.form.pickFolder,
       });
       if (selected && typeof selected === 'string') {
         setRootPath(selected);
@@ -120,12 +122,12 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
     setError(null);
 
     if (!name.trim()) {
-      setError('Project name is required');
+      setError(t.main.projects.form.nameRequired);
       return;
     }
 
     if (!isEditing && !rootPath.trim()) {
-      setError('Project path is required');
+      setError(t.main.projects.form.pathRequired);
       return;
     }
 
@@ -156,7 +158,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
       setRootPath('');
       setDescription('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'An error occurred');
+      setError(e instanceof Error ? e.message : t.main.projects.form.genericError);
     } finally {
       setIsSubmitting(false);
     }
@@ -167,28 +169,28 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit project' : 'Add new project'}</DialogTitle>
+            <DialogTitle>{isEditing ? t.main.projects.form.editTitle : t.main.projects.form.addTitle}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update your project details below.'
-                : 'Add a new project to your dashboard.'}
+                ? t.main.projects.form.editDescription
+                : t.main.projects.form.addDescription}
             </DialogDescription>
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
             <div className="grid gap-2">
-              <Label htmlFor="name" className={LABEL}>Project name *</Label>
+              <Label htmlFor="name" className={LABEL}>{t.main.projects.form.name}</Label>
               <Input
                 id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="My Awesome Project"
+                placeholder={t.main.projects.form.namePlaceholder}
               />
             </div>
 
             {!isEditing && (
               <div className="grid gap-2">
-                <Label htmlFor="path" className={LABEL}>Project path *</Label>
+                <Label htmlFor="path" className={LABEL}>{t.main.projects.form.path}</Label>
                 <div className="flex gap-2">
                   <Input
                     id="path"
@@ -197,7 +199,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
                     placeholder="C:\Projects\my-project"
                     className="flex-1 font-mono text-[12px]"
                   />
-                  <Button type="button" variant="outline" size="icon" onClick={handleBrowse} aria-label="Browse">
+                  <Button type="button" variant="outline" size="icon" onClick={handleBrowse} aria-label={t.common.browse}>
                     <FolderOpen />
                   </Button>
                 </div>
@@ -205,30 +207,30 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
             )}
 
             <div className="grid gap-2">
-              <Label htmlFor="description" className={LABEL}>Description</Label>
+              <Label htmlFor="description" className={LABEL}>{t.main.projects.form.description}</Label>
               <Textarea
                 id="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="A brief description of your project..."
+                placeholder={t.main.projects.form.descriptionPlaceholder}
                 rows={3}
               />
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="grid gap-2">
-                <Label htmlFor="proj-status" className={LABEL}>Status</Label>
+                <Label htmlFor="proj-status" className={LABEL}>{t.main.projects.form.status}</Label>
                 <ComboboxInput
                   id="proj-status"
                   value={status}
                   onChange={setStatus}
                   options={statusDefinitions.map((d) => d.name)}
-                  placeholder="e.g., Active, In Progress"
+                  placeholder={t.main.projects.form.statusPlaceholder}
                 />
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="proj-toolbox-url" className={LABEL}>Toolbox URL</Label>
+                <Label htmlFor="proj-toolbox-url" className={LABEL}>{t.main.projects.form.toolboxUrl}</Label>
                 <Input
                   id="proj-toolbox-url"
                   value={toolboxUrl}
@@ -240,7 +242,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="proj-tags" className={LABEL}>Tags</Label>
+              <Label htmlFor="proj-tags" className={LABEL}>{t.main.projects.form.tags}</Label>
               <div className="relative">
                 <div className="flex min-h-9 flex-wrap items-center gap-1 rounded-sm border border-input bg-[var(--bg-input)] px-2 py-1.5 shadow-soft transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:ring-2 focus-within:ring-ring/40">
                   {tags.map((tag) => (
@@ -264,7 +266,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
                       setTimeout(() => setShowTagSuggestions(false), 150);
                     }}
                     onKeyDown={handleTagInputKeyDown}
-                    placeholder={tags.length === 0 ? 'Type to add tags...' : ''}
+                    placeholder={tags.length === 0 ? t.main.projects.form.tagsPlaceholder : ''}
                     className="min-w-[80px] flex-1 bg-transparent text-sm outline-none placeholder:text-faint"
                   />
                 </div>
@@ -304,10 +306,10 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving...' : isEditing ? 'Save changes' : 'Add project'}
+              {isSubmitting ? t.main.projects.form.saving : isEditing ? t.main.projects.form.saveChanges : t.main.projects.form.add}
             </Button>
           </DialogFooter>
         </form>

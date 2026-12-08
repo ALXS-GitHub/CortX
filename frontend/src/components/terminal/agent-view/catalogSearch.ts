@@ -3,33 +3,60 @@
  * and the search over them (`CatalogList.tsx`).
  */
 import { useMemo } from 'react';
+import { msg, type Messages } from '@/i18n';
+
+type HintKey = keyof Messages['agentPanels']['catalog']['scopeHints'];
+
+const SKY = 'bg-sky-500/12 text-sky-700 dark:text-sky-300';
+const EMERALD = 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300';
+const AMBER = 'bg-amber-500/12 text-amber-700 dark:text-amber-300';
+const VIOLET = 'bg-violet-500/12 text-violet-700 dark:text-violet-300';
+const ORANGE = 'bg-orange-500/12 text-orange-700 dark:text-orange-300';
+const ROSE = 'bg-rose-500/12 text-rose-700 dark:text-rose-300';
+const MUTED = 'bg-muted text-muted-foreground';
+
+/**
+ * A scope's badge: its label is Claude Code's own name for it (as `--scope`
+ * and its menus say it, in every language); its hint is read when shown.
+ */
+function scope(label: string, hint: HintKey, tone: string): { label: string; readonly hint: string; tone: string } {
+  return {
+    label,
+    get hint() {
+      return msg().agentPanels.catalog.scopeHints[hint];
+    },
+    tone,
+  };
+}
 
 /** Where something comes from, as Claude Code names it, in a few words. */
-export const SCOPE: Record<string, { label: string; hint: string; tone: string }> = {
-  user: { label: 'user', hint: 'Yours, in every project (~/.claude)', tone: 'bg-sky-500/12 text-sky-700 dark:text-sky-300' },
-  userSettings: { label: 'user', hint: 'Yours, in every project (~/.claude)', tone: 'bg-sky-500/12 text-sky-700 dark:text-sky-300' },
-  project: { label: 'project', hint: "This project's, shared with git (.claude/, .mcp.json)", tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-  projectSettings: { label: 'project', hint: "This project's, shared with git (.claude/)", tone: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-  local: { label: 'local', hint: 'Yours, this project only (not shared)', tone: 'bg-amber-500/12 text-amber-700 dark:text-amber-300' },
-  localSettings: { label: 'local', hint: 'Yours, this project only (.claude/settings.local.json)', tone: 'bg-amber-500/12 text-amber-700 dark:text-amber-300' },
-  plugin: { label: 'plugin', hint: 'Comes with a plugin', tone: 'bg-violet-500/12 text-violet-700 dark:text-violet-300' },
-  synced: { label: 'claude.ai', hint: 'Synced from your claude.ai account', tone: 'bg-orange-500/12 text-orange-700 dark:text-orange-300' },
-  claudeai: { label: 'claude.ai', hint: 'A connector of your claude.ai account', tone: 'bg-orange-500/12 text-orange-700 dark:text-orange-300' },
-  'claude.ai': { label: 'claude.ai', hint: 'From your claude.ai account', tone: 'bg-orange-500/12 text-orange-700 dark:text-orange-300' },
-  managed: { label: 'managed', hint: "Your organization's policy", tone: 'bg-rose-500/12 text-rose-700 dark:text-rose-300' },
-  enterprise: { label: 'managed', hint: "Your organization's policy", tone: 'bg-rose-500/12 text-rose-700 dark:text-rose-300' },
-  policySettings: { label: 'managed', hint: "Your organization's policy", tone: 'bg-rose-500/12 text-rose-700 dark:text-rose-300' },
-  policy: { label: 'managed', hint: "Your organization's policy", tone: 'bg-rose-500/12 text-rose-700 dark:text-rose-300' },
-  'built-in': { label: 'built-in', hint: 'Comes with Claude Code', tone: 'bg-muted text-muted-foreground' },
-  builtin: { label: 'built-in', hint: 'Comes with Claude Code', tone: 'bg-muted text-muted-foreground' },
-  bundled: { label: 'built-in', hint: 'Comes with Claude Code', tone: 'bg-muted text-muted-foreground' },
-  dynamic: { label: 'session', hint: 'Added for this session only', tone: 'bg-muted text-muted-foreground' },
-  session: { label: 'session', hint: 'Added for this session only', tone: 'bg-muted text-muted-foreground' },
-  cliArg: { label: 'session', hint: 'Given on the command line', tone: 'bg-muted text-muted-foreground' },
-  flagSettings: { label: 'flag', hint: 'Given on the command line (--settings)', tone: 'bg-muted text-muted-foreground' },
+export const SCOPE: Record<string, { label: string; readonly hint: string; tone: string }> = {
+  user: scope('user', 'user', SKY),
+  userSettings: scope('user', 'user', SKY),
+  project: scope('project', 'project', EMERALD),
+  projectSettings: scope('project', 'projectSettings', EMERALD),
+  local: scope('local', 'local', AMBER),
+  localSettings: scope('local', 'localSettings', AMBER),
+  plugin: scope('plugin', 'plugin', VIOLET),
+  synced: scope('claude.ai', 'synced', ORANGE),
+  claudeai: scope('claude.ai', 'claudeai', ORANGE),
+  'claude.ai': scope('claude.ai', 'claudeAccount', ORANGE),
+  managed: scope('managed', 'managed', ROSE),
+  enterprise: scope('managed', 'managed', ROSE),
+  policySettings: scope('managed', 'managed', ROSE),
+  policy: scope('managed', 'managed', ROSE),
+  'built-in': scope('built-in', 'builtin', MUTED),
+  builtin: scope('built-in', 'builtin', MUTED),
+  bundled: scope('built-in', 'builtin', MUTED),
+  dynamic: scope('session', 'session', MUTED),
+  session: scope('session', 'session', MUTED),
+  cliArg: scope('session', 'cliArg', MUTED),
+  flagSettings: scope('flag', 'flagSettings', MUTED),
 };
 
+/** A scope's name; "other" (no scope) in the current language. */
 export function scopeLabel(scope: string): string {
+  if (scope === 'other') return msg().agentPanels.catalog.other;
   return SCOPE[scope]?.label ?? scope;
 }
 

@@ -48,6 +48,7 @@ import { TagBadge } from '@/components/ui/TagBadge';
 import { TruncatedText } from '@/components/ui/TruncatedText';
 import { toast } from 'sonner';
 import { openToolConfig, openToolLocation, openToolLocationVscode, openToolUrl, openInExplorer } from '@/lib/tauri';
+import { useT } from '@/i18n';
 import type { UpdateToolInput, CreateShellAliasInput, UpdateShellAliasInput, ShellAlias } from '@/types';
 
 /** Card with a titled header row (icon, title, optional count and actions). */
@@ -93,6 +94,9 @@ const codeClass = 'rounded-xs bg-muted px-1.5 py-0.5 font-mono text-[11px]';
 const preClass = 'overflow-x-auto whitespace-pre-wrap rounded-sm bg-muted/70 p-3 font-mono text-[11.5px] leading-relaxed';
 
 export function ToolDetail() {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.tools;
   const {
     tools,
     aliases,
@@ -131,29 +135,29 @@ export function ToolDetail() {
 
   const handleCreateLinkedAlias = async (data: CreateShellAliasInput | UpdateShellAliasInput) => {
     await createAlias(data as CreateShellAliasInput);
-    toast.success('Alias created');
+    toast.success(t.tools.aliases.created);
   };
 
   const handleUpdateLinkedAlias = async (data: CreateShellAliasInput | UpdateShellAliasInput) => {
     if (!editingAlias) return;
     await updateAlias(editingAlias.id, data as UpdateShellAliasInput);
-    toast.success('Alias updated');
+    toast.success(t.tools.aliases.updated);
   };
 
   const handleUpdate = async (data: UpdateToolInput) => {
     if (!tool) return;
     await updateTool(tool.id, data);
-    toast.success('Tool updated');
+    toast.success(m.updated);
   };
 
   const handleDelete = async () => {
     if (!tool) return;
     try {
       await deleteTool(tool.id);
-      toast.success('Tool deleted');
+      toast.success(m.deleted);
       setCurrentView('tools');
     } catch (e) {
-      toast.error('Failed to delete tool', { description: String(e) });
+      toast.error(m.deleteFailed, { description: String(e) });
     }
     setShowDeleteDialog(false);
   };
@@ -163,7 +167,7 @@ export function ToolDetail() {
     try {
       await openToolConfig(tool.id, index);
     } catch (e) {
-      toast.error('Failed to open config', { description: String(e) });
+      toast.error(sh.openConfigFailed, { description: String(e) });
     }
   };
 
@@ -172,7 +176,7 @@ export function ToolDetail() {
     try {
       await openToolLocation(tool.id);
     } catch (e) {
-      toast.error('Failed to open location', { description: String(e) });
+      toast.error(m.detail.openLocationFailed, { description: String(e) });
     }
   };
 
@@ -181,7 +185,7 @@ export function ToolDetail() {
     try {
       await openToolLocationVscode(tool.id);
     } catch (e) {
-      toast.error('Failed to open in VSCode', { description: String(e) });
+      toast.error(m.detail.openVscodeFailed, { description: String(e) });
     }
   };
 
@@ -197,7 +201,7 @@ export function ToolDetail() {
     try {
       await openToolUrl(url);
     } catch (e) {
-      toast.error('Failed to open URL', { description: String(e) });
+      toast.error(sh.openUrlFailed, { description: String(e) });
     }
   };
 
@@ -206,7 +210,7 @@ export function ToolDetail() {
     try {
       await updateTool(tool.id, { favorite: !tool.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(sh.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -217,15 +221,15 @@ export function ToolDetail() {
 
   if (!tool) {
     return (
-      <Screen title="Tool" eyebrow="Tools" onBack={() => setCurrentView('tools')} backLabel="Back to tools">
+      <Screen title={m.detail.title} eyebrow={m.title} onBack={() => setCurrentView('tools')} backLabel={m.detail.back}>
         <EmptyState
           icon={Wrench}
-          title="Tool not found"
-          description="It may have been removed from another window or from the CLI."
+          title={m.detail.notFound}
+          description={sh.notFoundDescription}
           action={
             <Button onClick={() => setCurrentView('tools')}>
               <ArrowLeft />
-              Back to tools
+              {m.detail.back}
             </Button>
           }
         />
@@ -238,7 +242,7 @@ export function ToolDetail() {
 
   return (
     <Screen
-      eyebrow="Tools"
+      eyebrow={m.title}
       title={
         <span className="inline-flex items-center gap-2">
           <ToolIcon color={tool.color} size="sm" />
@@ -248,7 +252,7 @@ export function ToolDetail() {
       }
       subtitle={tool.description || (tool.installLocation ? <span className="font-mono">{tool.installLocation}</span> : undefined)}
       onBack={() => setCurrentView('tools')}
-      backLabel="Back to tools"
+      backLabel={m.detail.back}
       actions={
         <>
           <Button
@@ -256,17 +260,17 @@ export function ToolDetail() {
             size="icon"
             aria-pressed={tool.favorite}
             onClick={handleToggleFavorite}
-            title={tool.favorite ? 'Remove from favorites' : 'Add to favorites'}
+            title={tool.favorite ? sh.removeFromFavorites : sh.addToFavorites}
           >
             <Star className={tool.favorite ? 'fill-warning text-warning' : ''} />
           </Button>
           {tool.installLocation && (
             <>
-              <Button variant="outline" onClick={handleOpenLocationVscode} title="Open install location in VSCode">
+              <Button variant="outline" onClick={handleOpenLocationVscode} title={m.detail.openLocationInVscode}>
                 <Code />
                 VSCode
               </Button>
-              <Button variant="outline" size="icon" onClick={handleOpenLocation} title="Open install folder" aria-label="Open install folder">
+              <Button variant="outline" size="icon" onClick={handleOpenLocation} title={m.detail.openInstallFolder} aria-label={m.detail.openInstallFolder}>
                 <FolderOpen />
               </Button>
             </>
@@ -274,30 +278,30 @@ export function ToolDetail() {
           {tool.homepage && (
             <Button variant="outline" onClick={() => handleOpenUrl(tool.homepage!)} title={tool.homepage}>
               <Globe />
-              Homepage
+              {sh.homepage}
             </Button>
           )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="More actions">
+              <Button variant="ghost" size="icon" aria-label={sh.moreActions}>
                 <MoreVertical />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => setShowEditForm(true)}>
                 <Pencil />
-                Edit tool
+                {m.edit}
               </DropdownMenuItem>
               {toolboxUrl && (
                 <DropdownMenuItem onClick={() => handleOpenUrl(toolboxUrl)}>
                   <Link2 />
-                  Open toolbox page
+                  {sh.openToolboxPage}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={() => setShowDeleteDialog(true)}>
                 <Trash2 />
-                Delete tool
+                {m.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -306,56 +310,56 @@ export function ToolDetail() {
     >
       <div className="space-y-4">
         {/* Information */}
-        <Section icon={Package} title="Information">
+        <Section icon={Package} title={sh.information}>
           <div className="grid grid-cols-[120px_1fr] items-center gap-x-4 gap-y-2.5">
-            <Row label="Status">
+            <Row label={sh.status}>
               {tool.status ? <StatusBadge status={tool.status} /> : <span className="text-xs text-faint">—</span>}
             </Row>
 
             {tool.version && (
-              <Row label="Version">
+              <Row label={sh.version}>
                 <code className={codeClass}>{tool.version}</code>
               </Row>
             )}
 
             {tool.installMethod && (
-              <Row label="Install method">
+              <Row label={m.installMethod}>
                 <code className={codeClass}>{tool.installMethod}</code>
               </Row>
             )}
 
             {tool.installLocation && (
-              <Row label="Location">
+              <Row label={m.detail.location}>
                 <TruncatedText className="min-w-0 flex-1 font-mono text-[11px] text-muted-foreground">{tool.installLocation}</TruncatedText>
-                <Button variant="ghost" size="icon-xs" onClick={handleOpenLocationVscode} title="Open in VSCode" aria-label="Open in VSCode">
+                <Button variant="ghost" size="icon-xs" onClick={handleOpenLocationVscode} title={m.detail.openInVscode} aria-label={m.detail.openInVscode}>
                   <Code />
                 </Button>
-                <Button variant="ghost" size="icon-xs" onClick={handleOpenLocation} title="Open in Explorer" aria-label="Open in Explorer">
+                <Button variant="ghost" size="icon-xs" onClick={handleOpenLocation} title={m.detail.openInExplorer} aria-label={m.detail.openInExplorer}>
                   <FolderOpen />
                 </Button>
               </Row>
             )}
 
             {tool.homepage && (
-              <Row label="Homepage">
+              <Row label={sh.homepage}>
                 <TruncatedText className="min-w-0 flex-1 text-xs text-muted-foreground">{tool.homepage}</TruncatedText>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(tool.homepage!)} title="Open homepage" aria-label="Open homepage">
+                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(tool.homepage!)} title={sh.openHomepage} aria-label={sh.openHomepage}>
                   <ExternalLink />
                 </Button>
               </Row>
             )}
 
             {toolboxUrl && (
-              <Row label="Toolbox">
+              <Row label={sh.toolbox}>
                 <TruncatedText className="min-w-0 flex-1 text-xs text-muted-foreground">{toolboxUrl}</TruncatedText>
-                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(toolboxUrl)} title="Open toolbox page" aria-label="Open toolbox page">
+                <Button variant="ghost" size="icon-xs" onClick={() => handleOpenUrl(toolboxUrl)} title={sh.openToolboxPage} aria-label={sh.openToolboxPage}>
                   <ExternalLink />
                 </Button>
               </Row>
             )}
 
             {tool.tags.length > 0 && (
-              <Row label="Tags">
+              <Row label={sh.tags}>
                 <div className="flex flex-wrap gap-1">
                   {tool.tags.map((tag) => (
                     <TagBadge key={tag} tag={tag} tagDefinitions={tagDefinitions} />
@@ -365,7 +369,7 @@ export function ToolDetail() {
             )}
 
             {replacementTool && (
-              <Row label="Replaced by">
+              <Row label={m.detail.replacedBy}>
                 <Button variant="link" size="sm" className="h-auto p-0" onClick={() => selectTool(replacementTool.id)}>
                   {replacementTool.name}
                 </Button>
@@ -376,7 +380,7 @@ export function ToolDetail() {
 
         {/* Configuration paths */}
         {configs > 0 && (
-          <Section icon={FileText} title="Configuration paths" count={configs}>
+          <Section icon={FileText} title={sh.configPaths} count={configs}>
             <div className="space-y-2">
               {tool.configPaths.map((config, index) => (
                 <div key={index} className="flex items-center gap-3 rounded-lg border border-border bg-background/40 px-3 py-2">
@@ -384,7 +388,7 @@ export function ToolDetail() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       {config.label && <span className="truncate text-sm font-medium">{config.label}</span>}
-                      {config.isDirectory && <Badge variant="outline">dir</Badge>}
+                      {config.isDirectory && <Badge variant="outline">{sh.dirBadge}</Badge>}
                     </div>
                     <p className="truncate font-mono text-[11px] text-muted-foreground" title={config.path}>{config.path}</p>
                   </div>
@@ -398,11 +402,11 @@ export function ToolDetail() {
                       size="sm"
                       onClick={() => {
                         const path = config.isDirectory ? config.path : config.path.replace(/[\\/][^\\/]*$/, '');
-                        openInExplorer(path).catch((err) => toast.error('Failed to open explorer', { description: String(err) }));
+                        openInExplorer(path).catch((err) => toast.error(sh.openExplorerFailed, { description: String(err) }));
                       }}
                     >
                       <FolderOpen />
-                      Explorer
+                      {sh.explorer}
                     </Button>
                   </div>
                 </div>
@@ -414,13 +418,13 @@ export function ToolDetail() {
         {/* Shell init */}
         <Section
           icon={SquareTerminal}
-          title="Shell init"
+          title={m.detail.shellInit}
           count={linkedAliases.length}
           actions={
             linkedAliases.length > 0 ? (
               <Button size="sm" variant="outline" onClick={() => openAliasForm()}>
                 <Plus />
-                Add alias
+                {m.detail.addAlias}
               </Button>
             ) : undefined
           }
@@ -430,12 +434,12 @@ export function ToolDetail() {
               <EmptyState
                 compact
                 icon={SquareTerminal}
-                title="No shell aliases for this tool"
-                description="Aliases linked to a tool show up here and in its shell init."
+                title={m.detail.noAliasesTitle}
+                description={m.detail.noAliasesDescription}
                 action={
                   <Button size="sm" variant="outline" onClick={() => openAliasForm()}>
                     <Plus />
-                    Add alias
+                    {m.detail.addAlias}
                   </Button>
                 }
               />
@@ -453,17 +457,17 @@ export function ToolDetail() {
                       >
                         {a.name}
                       </button>
-                      <Badge variant="outline">{a.aliasType || 'function'}</Badge>
+                      <Badge variant="outline">{t.tools.aliases.typeBadge[a.aliasType || 'function']}</Badge>
                     </div>
                     <Button variant="ghost" size="xs" onClick={() => openAliasForm(a)}>
                       <Pencil />
-                      Edit
+                      {t.common.edit}
                     </Button>
                   </div>
                   <pre className={preClass}>
                     {(a.aliasType || 'function') === 'function'
                       ? `function ${a.name} { ${a.command} @args }`
-                      : a.script?.powershell || a.script?.bash || a.command || '(no code)'}
+                      : a.script?.powershell || a.script?.bash || a.command || m.detail.noCode}
                   </pre>
                 </div>
               ))}
@@ -473,7 +477,7 @@ export function ToolDetail() {
 
         {/* Notes */}
         {tool.notes && (
-          <Section icon={StickyNote} title="Notes">
+          <Section icon={StickyNote} title={sh.notes}>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{tool.notes}</p>
           </Section>
         )}
@@ -510,15 +514,15 @@ export function ToolDetail() {
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete tool</AlertDialogTitle>
+            <AlertDialogTitle>{m.delete}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{tool.name}"? This cannot be undone.
+              {sh.deleteConfirm(tool.name)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDelete}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

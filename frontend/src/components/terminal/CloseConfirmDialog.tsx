@@ -13,6 +13,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { formatDuration } from '@/lib/terminalNames';
+import { useT } from '@/i18n';
 import { confirmQuit, describeTerminalLocation, useCloseConfirmStore, type RunningCommand } from './actions';
 
 /**
@@ -33,15 +34,16 @@ interface RunningTerminalPayload {
   startedAt?: number | null;
 }
 
-/** `for 3m 05s`, when we know when the command started. */
+/** `3m 05s`, when we know when the command started. */
 function elapsedLabel(startedAt: number | null, now: number): string | null {
   if (!startedAt) return null;
   const ms = now - startedAt;
   if (ms < 1000) return null;
-  return `for ${formatDuration(ms)}`;
+  return formatDuration(ms);
 }
 
 function RunningList({ running, now }: { running: RunningCommand[]; now: number }) {
+  const t = useT();
   return (
     <ul className="mt-3 max-h-52 space-y-1.5 overflow-y-auto rounded-md border border-border bg-surface-subtle p-2.5">
       {running.map((item) => {
@@ -49,11 +51,11 @@ function RunningList({ running, now }: { running: RunningCommand[]; now: number 
         return (
           <li key={item.terminalId} className="min-w-0 leading-tight">
             <p className="truncate font-mono text-xs text-foreground">
-              {item.command || '(unnamed command)'}
+              {item.command || t.terminal.closeConfirm.unnamedCommand}
             </p>
             <p className="truncate text-xs text-faint">
               {item.where}
-              {elapsed ? ` · running ${elapsed}` : ''}
+              {elapsed ? t.terminal.closeConfirm.runningFor(elapsed) : ''}
             </p>
           </li>
         );
@@ -63,6 +65,7 @@ function RunningList({ running, now }: { running: RunningCommand[]; now: number 
 }
 
 export function CloseConfirmDialog({ handleAppQuit = false }: { handleAppQuit?: boolean }) {
+  const t = useT();
   const request = useCloseConfirmStore((s) => s.request);
   const answer = useCloseConfirmStore((s) => s.answer);
 
@@ -102,19 +105,17 @@ export function CloseConfirmDialog({ handleAppQuit = false }: { handleAppQuit?: 
           <AlertDialogMedia className="bg-warning/15 text-warning">
             <AlertTriangle />
           </AlertDialogMedia>
-          <AlertDialogTitle>{request?.question ?? 'Close this terminal?'}</AlertDialogTitle>
+          <AlertDialogTitle>{request?.question ?? t.terminal.closeConfirm.fallbackQuestion}</AlertDialogTitle>
           <AlertDialogDescription>
-            {count === 1 ? 'A command is still running' : `${count} commands are still running`}
-            {request?.quitting
-              ? ' — quitting CortX stops them.'
-              : ' — closing kills it and everything it started.'}
+            {t.terminal.closeConfirm.stillRunning(count)}
+            {request?.quitting ? t.terminal.closeConfirm.quittingStops : t.terminal.closeConfirm.closingKills}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {request && <RunningList running={request.running} now={request.askedAt} />}
         <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => answer(false)}>Keep running</AlertDialogCancel>
+          <AlertDialogCancel onClick={() => answer(false)}>{t.terminal.closeConfirm.keepRunning}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={() => answer(true)}>
-            {request?.quitting ? 'Quit anyway' : 'Close anyway'}
+            {request?.quitting ? t.terminal.closeConfirm.quitAnyway : t.terminal.closeConfirm.closeAnyway}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

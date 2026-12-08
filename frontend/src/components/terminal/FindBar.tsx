@@ -11,6 +11,7 @@ import {
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves, tabsInScope } from '@/lib/terminalLayout';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useFindStore } from './actions';
 
@@ -132,6 +133,8 @@ function BarButton({ label, active, onClick, children }: { label: string; active
  * a keypress are not typing.
  */
 export function FindBar() {
+  const t = useT();
+  const tf = t.terminal.find;
   const open = useFindStore((s) => s.open);
   const terminalId = useFindStore((s) => s.terminalId);
   const closeFind = useFindStore((s) => s.closeFind);
@@ -307,9 +310,9 @@ export function FindBar() {
    */
   const counter = (() => {
     if (!query) return null;
-    if (!patternIsUsable(query, regex)) return 'Incomplete';
+    if (!patternIsUsable(query, regex)) return tf.incomplete;
     if (!result || result.query !== query) return null;
-    return result.count > 0 ? `${result.index + 1}/${result.count}` : 'No match';
+    return result.count > 0 ? `${result.index + 1}/${result.count}` : tf.noMatch;
   })();
 
   return (
@@ -342,8 +345,8 @@ export function FindBar() {
           // it. Enter still searches whatever is in there.
           if (next.length < MIN_INCREMENTAL_LENGTH) setSettledQuery('');
         }}
-        placeholder="Find…"
-        aria-label="Find in terminal"
+        placeholder={tf.placeholder}
+        aria-label={tf.ariaLabel}
         spellCheck={false}
         autoComplete="off"
         className="h-7 w-48 min-w-0 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
@@ -351,28 +354,28 @@ export function FindBar() {
       <span
         className={cn(
           'min-w-14 shrink-0 pr-1 text-right text-xs tabular-nums',
-          counter === 'No match' ? 'text-st-blocked' : 'text-faint'
+          counter === tf.noMatch ? 'text-st-blocked' : 'text-faint'
         )}
         aria-live="polite"
       >
         {counter}
       </span>
-      <BarButton label="Match case" active={caseSensitive} onClick={() => setCaseSensitive((v) => !v)}>
+      <BarButton label={tf.matchCase} active={caseSensitive} onClick={() => setCaseSensitive((v) => !v)}>
         <CaseSensitive className="size-3.5" />
       </BarButton>
-      <BarButton label="Whole word" active={wholeWord} onClick={() => setWholeWord((v) => !v)}>
+      <BarButton label={tf.wholeWord} active={wholeWord} onClick={() => setWholeWord((v) => !v)}>
         <WholeWord className="size-3.5" />
       </BarButton>
-      <BarButton label="Regular expression" active={regex} onClick={() => setRegex((v) => !v)}>
+      <BarButton label={tf.regex} active={regex} onClick={() => setRegex((v) => !v)}>
         <Regex className="size-3.5" />
       </BarButton>
-      <BarButton label="Previous match (Shift+Enter)" onClick={() => step(false)}>
+      <BarButton label={tf.previous} onClick={() => step(false)}>
         <ChevronUp className="size-3.5" />
       </BarButton>
-      <BarButton label="Next match (Enter)" onClick={() => step(true)}>
+      <BarButton label={tf.next} onClick={() => step(true)}>
         <ChevronDown className="size-3.5" />
       </BarButton>
-      <BarButton label="Close (Esc)" onClick={close}>
+      <BarButton label={tf.close} onClick={close}>
         <X className="size-3.5" />
       </BarButton>
     </div>

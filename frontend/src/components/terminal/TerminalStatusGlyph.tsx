@@ -8,7 +8,8 @@ import type { TerminalAgentInfo } from '@/types';
 import type { TabLiveState } from './model';
 import { useAgentPhase } from './agentsStore';
 import { backgroundWorkLabel, useBackgroundWork, type BackgroundWork } from './agent-view/backgroundWork';
-import { AGENT_PHASE_LABEL, type AgentPhase } from './agentPhase';
+import { agentPhaseLabel, type AgentPhase } from './agentPhase';
+import { useT } from '@/i18n';
 import type { CSSProperties } from 'react';
 
 const PHASE_COLOR: Record<AgentPhase, string> = {
@@ -43,10 +44,12 @@ export function AgentPhaseDot({
   /** Work left running after the turn (`agent-view/backgroundWork.ts`): a turning ring around the dot. */
   background?: BackgroundWork | null;
 }) {
+  const t = useT();
+  const phaseLabel = agentPhaseLabel(t.terminal.agentPhase, phase);
   const label =
     phase === 'needs-you' && needsInput
-      ? `${AGENT_PHASE_LABEL[phase]} · ${needsInput === 'question' ? 'a question' : 'a permission'}`
-      : AGENT_PHASE_LABEL[phase];
+      ? `${phaseLabel} · ${needsInput === 'question' ? t.terminal.status.aQuestion : t.terminal.status.aPermission}`
+      : phaseLabel;
   const base = provider ? `${PROVIDER_LABEL[provider]} · ${label}` : label;
   // While it works, its own pulse says enough.
   const ring = !!background && phase !== 'working';
@@ -97,16 +100,10 @@ export function TerminalAgentGlyph({ agent, className }: { agent: TerminalAgentI
   );
 }
 
-/** Tooltip of a terminal's runtime dot, per status. */
-const RUNTIME_LABEL: Record<string, string> = {
-  running: 'Running',
-  starting: 'Starting',
-  completed: 'Exited',
-  failed: 'Exited with an error',
-  error: 'Error',
-  stopped: 'Stopped',
-  idle: 'Idle',
-};
+/** Tooltip of a terminal's runtime dot, per status (`t.terminal.status.runtime`). */
+function runtimeLabel(labels: Record<string, string>, status: string): string | undefined {
+  return Object.prototype.hasOwnProperty.call(labels, status) ? labels[status] : undefined;
+}
 
 /**
  * The dot of a terminal nothing is happening in: no agent, no command running.
@@ -129,11 +126,17 @@ export function TerminalRuntimeDot({
   size?: number;
   className?: string;
 }) {
+  const t = useT();
   if (type === 'shell' && status === 'running') {
-    return <StatusDot tone="ready" size={size} title="Ready · no command running" className={className} />;
+    return <StatusDot tone="ready" size={size} title={t.terminal.status.ready} className={className} />;
   }
   return (
-    <StatusDot status={status ?? null} size={size} title={status ? RUNTIME_LABEL[status] : undefined} className={className} />
+    <StatusDot
+      status={status ?? null}
+      size={size}
+      title={status ? runtimeLabel(t.terminal.status.runtime, status) : undefined}
+      className={className}
+    />
   );
 }
 
@@ -154,12 +157,13 @@ export function TerminalItemDot({ item, className }: { item: TerminalItem; class
  * (quiet grey for a shell at its prompt).
  */
 export function TerminalStatusGlyph({ live, className }: { live: TabLiveState; className?: string }) {
+  const t = useT();
   if (live.agent) {
     return <TerminalAgentGlyph agent={live.agent} className={className} />;
   }
   if (live.running) {
     return (
-      <Loader2 className={cn('size-3 shrink-0 animate-spin text-primary', className)} aria-label="Command running" />
+      <Loader2 className={cn('size-3 shrink-0 animate-spin text-primary', className)} aria-label={t.terminal.status.commandRunning} />
     );
   }
   const attention = live.attention;
@@ -174,7 +178,7 @@ export function TerminalStatusGlyph({ live, className }: { live: TabLiveState; c
         )}
         title={
           attention.command
-            ? `${attention.command} finished (${ok ? 'ok' : `exit ${attention.exitCode}`}) in ${formatDuration(attention.durationMs)}`
+            ? t.terminal.status.finished(attention.command, ok ? 'ok' : `exit ${attention.exitCode}`, formatDuration(attention.durationMs))
             : undefined
         }
       >

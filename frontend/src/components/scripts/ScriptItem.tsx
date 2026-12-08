@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { useT } from '@/i18n';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +35,7 @@ interface ScriptItemProps {
 }
 
 export function ScriptItem({ script, services, onEdit, onDelete }: ScriptItemProps) {
+  const t = useT();
   const {
     scriptRuntimes,
     runScript,
@@ -51,18 +53,18 @@ export function ScriptItem({ script, services, onEdit, onDelete }: ScriptItemPro
   const handleRun = async () => {
     try {
       await runScript(script.id);
-      toast.success(`Running ${script.name}`);
+      toast.success(t.main.scripts.running(script.name));
     } catch (error) {
-      toast.error(`Failed to run ${script.name}: ${error}`);
+      toast.error(t.main.scripts.runFailed(script.name, error));
     }
   };
 
   const handleStop = async () => {
     try {
       await stopScript(script.id);
-      toast.success(`Stopped ${script.name}`);
+      toast.success(t.main.service.stopped(script.name));
     } catch (error) {
-      toast.error(`Failed to stop ${script.name}: ${error}`);
+      toast.error(t.main.service.stopFailed(script.name, error));
     }
   };
 
@@ -94,7 +96,7 @@ export function ScriptItem({ script, services, onEdit, onDelete }: ScriptItemPro
             <TruncatedText as="h3" className="font-display text-[15px] font-semibold tracking-tight">{script.name}</TruncatedText>
             <ScriptStatusBadge status={status} />
             {linkedServices.length > 0 && (
-              <span className="flex min-w-0 items-center gap-1" title="Linked services">
+              <span className="flex min-w-0 items-center gap-1" title={t.main.scripts.linkedServices}>
                 <Link2 className="size-3 shrink-0 text-faint" />
                 {linkedServices.map((service) => (
                   <Badge key={service.id} variant="secondary">
@@ -130,11 +132,11 @@ export function ScriptItem({ script, services, onEdit, onDelete }: ScriptItemPro
           {hasLogs && (
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="icon-sm" onClick={handleViewLogs} aria-label="View output">
+                <Button variant="ghost" size="icon-sm" onClick={handleViewLogs} aria-label={t.main.scripts.viewOutput}>
                   <Terminal className="size-3.5" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>View output</TooltipContent>
+              <TooltipContent>{t.main.scripts.viewOutput}</TooltipContent>
             </Tooltip>
           )}
 
@@ -143,38 +145,38 @@ export function ScriptItem({ script, services, onEdit, onDelete }: ScriptItemPro
               <TooltipTrigger asChild>
                 <Button variant="outline" size="sm" onClick={handleStop} className="ml-1 text-destructive hover:text-destructive">
                   <Square className="size-3.5" />
-                  Stop
+                  {t.common.stop}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Stop script</TooltipContent>
+              <TooltipContent>{t.main.scripts.stopScript}</TooltipContent>
             </Tooltip>
           ) : (
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button size="sm" className="ml-1" onClick={handleRun}>
                   <Play className="size-3.5" />
-                  Run
+                  {t.common.run}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Run script</TooltipContent>
+              <TooltipContent>{t.main.scripts.runScript}</TooltipContent>
             </Tooltip>
           )}
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Script actions">
+              <Button variant="ghost" size="icon-sm" aria-label={t.main.scripts.actions}>
                 <MoreVertical className="size-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onEdit}>
                 <Pencil />
-                Edit script
+                {t.main.scripts.edit}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem variant="destructive" onClick={onDelete}>
                 <Trash2 />
-                Delete script
+                {t.main.scripts.delete}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -185,13 +187,14 @@ export function ScriptItem({ script, services, onEdit, onDelete }: ScriptItemPro
 }
 
 function ScriptStatusBadge({ status }: { status: ScriptStatus }) {
+  const t = useT();
   switch (status) {
     case 'running':
-      return <Badge variant="info" className="shrink-0">Running</Badge>;
+      return <Badge variant="info" className="shrink-0">{t.main.scripts.status.running}</Badge>;
     case 'completed':
-      return <Badge variant="success" className="shrink-0">Completed</Badge>;
+      return <Badge variant="success" className="shrink-0">{t.main.scripts.status.completed}</Badge>;
     case 'failed':
-      return <Badge variant="destructive" className="shrink-0">Failed</Badge>;
+      return <Badge variant="destructive" className="shrink-0">{t.main.scripts.status.failed}</Badge>;
     default:
       return null;
   }

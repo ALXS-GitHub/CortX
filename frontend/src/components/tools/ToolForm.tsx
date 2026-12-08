@@ -24,6 +24,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { Plus, Trash2, FolderSearch } from 'lucide-react';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { Tool, TagDefinition, StatusDefinition, CreateToolInput, UpdateToolInput, ToolConfigPath } from '@/types';
 
 const TOOL_COLORS = [
@@ -45,6 +46,9 @@ interface ToolFormProps {
 }
 
 export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, statusDefinitions = [], onSubmit }: ToolFormProps) {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.tools.form;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('');
@@ -177,7 +181,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
 
   const handleBrowseInstallLocation = async () => {
     try {
-      const selected = await openDialog({ directory: true, multiple: false, title: 'Select Install Location' });
+      const selected = await openDialog({ directory: true, multiple: false, title: m.selectInstallLocation });
       if (selected && typeof selected === 'string') {
         setInstallLocation(selected);
       }
@@ -204,7 +208,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
       const selected = await openDialog({
         directory: isDir,
         multiple: false,
-        title: isDir ? 'Select Config Directory' : 'Select Config File',
+        title: isDir ? sh.selectConfigDirectory : sh.selectConfigFile,
       });
       if (selected && typeof selected === 'string') {
         updateConfigPath(index, 'path', selected);
@@ -219,7 +223,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
     setError(null);
 
     if (!name.trim()) {
-      setError('Tool name is required');
+      setError(m.nameRequired);
       return;
     }
 
@@ -257,11 +261,11 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
       <DialogContent className="sm:max-w-2xl">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit tool' : 'Add tool'}</DialogTitle>
+            <DialogTitle>{isEditing ? t.tools.tools.edit : t.tools.tools.add}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update the tool configuration.'
-                : 'Register a tool, CLI utility, or any dev environment component.'}
+                ? m.editDescription
+                : m.addDescription}
             </DialogDescription>
           </DialogHeader>
 
@@ -270,40 +274,40 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
               {/* Main */}
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <Label htmlFor="tool-name" className={labelClass}>Name *</Label>
+                  <Label htmlFor="tool-name" className={labelClass}>{sh.nameLabel}</Label>
                   <Input
                     id="tool-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., starship, wezterm, fzf"
+                    placeholder={m.namePlaceholder}
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="tool-description" className={labelClass}>Description</Label>
+                  <Label htmlFor="tool-description" className={labelClass}>{sh.description}</Label>
                   <Textarea
                     id="tool-description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="What is this tool?"
+                    placeholder={m.descriptionPlaceholder}
                     rows={2}
                   />
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="tool-status" className={labelClass}>Status</Label>
+                    <Label htmlFor="tool-status" className={labelClass}>{sh.status}</Label>
                     <ComboboxInput
                       id="tool-status"
                       value={status}
                       onChange={setStatus}
                       options={existingStatuses}
-                      placeholder="e.g., Active, To Test"
+                      placeholder={sh.statusExample}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className={labelClass}>Color</Label>
+                    <Label className={labelClass}>{sh.color}</Label>
                     <div className="flex h-9 items-center gap-2">
                       {TOOL_COLORS.map((c) => (
                         <button
@@ -325,13 +329,13 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
 
                 {status.toLowerCase() === 'replaced' && (
                   <div className="space-y-1.5">
-                    <Label htmlFor="tool-replaced-by" className={labelClass}>Replaced by</Label>
+                    <Label htmlFor="tool-replaced-by" className={labelClass}>{m.replacedBy}</Label>
                     <Select value={replacedBy || '__none__'} onValueChange={(v) => setReplacedBy(v === '__none__' ? '' : v)}>
                       <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select replacement tool" />
+                        <SelectValue placeholder={m.selectReplacement} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">None</SelectItem>
+                        <SelectItem value="__none__">{t.common.none}</SelectItem>
                         {tools.filter(t => t.id !== tool?.id).map((t) => (
                           <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
                         ))}
@@ -341,7 +345,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                 )}
 
                 <div className="space-y-1.5">
-                  <Label className={labelClass}>Tags</Label>
+                  <Label className={labelClass}>{sh.tags}</Label>
                   <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-sm border border-input bg-[var(--bg-input)] px-2 py-1.5 shadow-soft transition-[border-color,box-shadow] focus-within:border-accent-border focus-within:ring-2 focus-within:ring-ring/40">
                     {tags.map((tag) => (
                       <TagBadge key={tag} tag={tag} tagDefinitions={tagDefinitions} onRemove={() => removeTag(tag)} />
@@ -357,7 +361,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                         }}
                         onFocus={() => setShowTagSuggestions(true)}
                         onKeyDown={handleTagInputKeyDown}
-                        placeholder={tags.length === 0 ? 'Add tags…' : ''}
+                        placeholder={tags.length === 0 ? sh.addTags : ''}
                         className="w-full border-none bg-transparent py-0.5 text-sm outline-none placeholder:text-faint"
                       />
                       {showTagSuggestions && tagSuggestions.length > 0 && (
@@ -382,53 +386,53 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                       )}
                     </div>
                   </div>
-                  <p className={hintClass}>Type and press Enter to add a tag, or pick a suggestion.</p>
+                  <p className={hintClass}>{sh.tagsHint}</p>
                 </div>
               </div>
 
               {/* Installation */}
               <div className="space-y-4 border-t border-border pt-4">
-                <span className="eyebrow">Installation</span>
+                <span className="eyebrow">{m.installation}</span>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="tool-install-method" className={labelClass}>Install method</Label>
+                    <Label htmlFor="tool-install-method" className={labelClass}>{t.tools.tools.installMethod}</Label>
                     <Input
                       id="tool-install-method"
                       value={installMethod}
                       onChange={(e) => setInstallMethod(e.target.value)}
-                      placeholder="e.g., scoop, cargo, winget"
+                      placeholder={m.installMethodPlaceholder}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="tool-version" className={labelClass}>Version</Label>
+                    <Label htmlFor="tool-version" className={labelClass}>{sh.version}</Label>
                     <Input
                       id="tool-version"
                       value={version}
                       onChange={(e) => setVersion(e.target.value)}
-                      placeholder="e.g., 1.16.0"
+                      placeholder={sh.versionPlaceholder}
                       className="font-mono"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="tool-install-location" className={labelClass}>Install location</Label>
+                  <Label htmlFor="tool-install-location" className={labelClass}>{m.installLocation}</Label>
                   <div className="flex gap-2">
                     <Input
                       id="tool-install-location"
                       value={installLocation}
                       onChange={(e) => setInstallLocation(e.target.value)}
-                      placeholder="Path to installation directory"
+                      placeholder={m.installLocationPlaceholder}
                       className="flex-1 font-mono"
                     />
-                    <Button type="button" variant="outline" size="icon" onClick={handleBrowseInstallLocation} title="Browse" aria-label="Browse">
+                    <Button type="button" variant="outline" size="icon" onClick={handleBrowseInstallLocation} title={t.common.browse} aria-label={t.common.browse}>
                       <FolderSearch />
                     </Button>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="tool-homepage" className={labelClass}>Homepage URL</Label>
+                  <Label htmlFor="tool-homepage" className={labelClass}>{sh.homepageUrl}</Label>
                   <Input
                     id="tool-homepage"
                     value={homepage}
@@ -441,10 +445,10 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
               {/* Configuration paths */}
               <div className="space-y-3 border-t border-border pt-4">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="eyebrow">Configuration paths</span>
+                  <span className="eyebrow">{sh.configPaths}</span>
                   <Button type="button" variant="outline" size="xs" onClick={addConfigPath}>
                     <Plus />
-                    Add config
+                    {sh.addConfig}
                   </Button>
                 </div>
                 {configPaths.length > 0 ? (
@@ -456,7 +460,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                             <Input
                               value={cp.label}
                               onChange={(e) => updateConfigPath(index, 'label', e.target.value)}
-                              placeholder="Label (e.g., Main config)"
+                              placeholder={sh.configLabelPlaceholder}
                               className="flex-1"
                             />
                             <label className="flex shrink-0 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -464,17 +468,17 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                                 checked={cp.isDirectory}
                                 onCheckedChange={(v) => updateConfigPath(index, 'isDirectory', v === true)}
                               />
-                              Directory
+                              {sh.directory}
                             </label>
                           </div>
                           <div className="flex gap-2">
                             <Input
                               value={cp.path}
                               onChange={(e) => updateConfigPath(index, 'path', e.target.value)}
-                              placeholder="Path to config file or directory"
+                              placeholder={sh.configPathPlaceholder}
                               className="flex-1 font-mono"
                             />
-                            <Button type="button" variant="outline" size="icon" onClick={() => browseConfigPath(index)} title="Browse" aria-label="Browse">
+                            <Button type="button" variant="outline" size="icon" onClick={() => browseConfigPath(index)} title={t.common.browse} aria-label={t.common.browse}>
                               <FolderSearch />
                             </Button>
                           </div>
@@ -485,8 +489,8 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                           size="icon-sm"
                           className="shrink-0 text-destructive hover:text-destructive"
                           onClick={() => removeConfigPath(index)}
-                          title="Remove"
-                          aria-label="Remove config path"
+                          title={t.common.remove}
+                          aria-label={sh.removeConfigPath}
                         >
                           <Trash2 />
                         </Button>
@@ -494,29 +498,29 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
                     ))}
                   </div>
                 ) : (
-                  <p className={hintClass}>No configuration paths yet.</p>
+                  <p className={hintClass}>{sh.noConfigPaths}</p>
                 )}
               </div>
 
               {/* Documentation */}
               <div className="space-y-4 border-t border-border pt-4">
-                <span className="eyebrow">Documentation</span>
+                <span className="eyebrow">{sh.documentation}</span>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tool-toolbox-url" className={labelClass}>Toolbox URL</Label>
+                  <Label htmlFor="tool-toolbox-url" className={labelClass}>{sh.toolboxUrl}</Label>
                   <Input
                     id="tool-toolbox-url"
                     value={toolboxUrl}
                     onChange={(e) => setToolboxUrl(e.target.value)}
-                    placeholder="https://toolbox.example.com/tools/…"
+                    placeholder={m.toolboxPlaceholder}
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="tool-notes" className={labelClass}>Notes</Label>
+                  <Label htmlFor="tool-notes" className={labelClass}>{sh.notes}</Label>
                   <Textarea
                     id="tool-notes"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Any additional notes about this tool…"
+                    placeholder={m.notesPlaceholder}
                     rows={3}
                   />
                 </div>
@@ -528,10 +532,10 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Add tool'}
+              {isSubmitting ? sh.saving : isEditing ? sh.saveChanges : t.tools.tools.add}
             </Button>
           </DialogFooter>
         </form>

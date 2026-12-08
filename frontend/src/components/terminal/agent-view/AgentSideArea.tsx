@@ -7,6 +7,7 @@
  */
 import { useMemo, type ComponentType } from 'react';
 import { FileText, GitCompareArrows, Globe, Info, ListTodo, X } from 'lucide-react';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import { AgentSidePanel } from './AgentSidePanel';
@@ -15,12 +16,13 @@ import { closeSide, setSideTab, usePaneSide, type SideTab } from './sideArea';
 import { latestPlan } from './sidePaneModel';
 import type { GuiAgentState } from './streamJson';
 
-const TABS: { id: SideTab; label: string; icon: ComponentType<{ className?: string }> }[] = [
-  { id: 'session', label: 'Session', icon: Info },
-  { id: 'changes', label: 'Changes', icon: GitCompareArrows },
-  { id: 'plan', label: 'Plan', icon: ListTodo },
-  { id: 'file', label: 'File', icon: FileText },
-  { id: 'preview', label: 'Preview', icon: Globe },
+/** The tabs; their labels are `agentPanels.sideArea.tabs`. */
+const TABS: { id: SideTab; icon: ComponentType<{ className?: string }> }[] = [
+  { id: 'session', icon: Info },
+  { id: 'changes', icon: GitCompareArrows },
+  { id: 'plan', icon: ListTodo },
+  { id: 'file', icon: FileText },
+  { id: 'preview', icon: Globe },
 ];
 
 export function AgentSideArea({
@@ -38,11 +40,12 @@ export function AgentSideArea({
   cwd: string;
   overlay: boolean;
 }) {
+  const t = useT().agentPanels.sideArea;
   const side = usePaneSide(paneKey);
   const plan = useMemo(() => latestPlan(messages), [messages]);
   // The Plan and File tabs only once there is something to show in them.
-  const tabs = TABS.filter((t) => (t.id === 'plan' ? !!plan || side.tab === 'plan' : t.id === 'file' ? !!side.file : true));
-  const tab = tabs.some((t) => t.id === side.tab) ? side.tab : 'session';
+  const tabs = TABS.filter((x) => (x.id === 'plan' ? !!plan || side.tab === 'plan' : x.id === 'file' ? !!side.file : true));
+  const tab = tabs.some((x) => x.id === side.tab) ? side.tab : 'session';
   const dir = state.info.cwd ?? cwd;
   const wide = tab !== 'session';
 
@@ -55,22 +58,23 @@ export function AgentSideArea({
       )}
     >
       <div className="flex h-9 shrink-0 items-center gap-0.5 border-b border-border/60 px-1.5">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = t.id === tab;
+        {tabs.map((x) => {
+          const Icon = x.icon;
+          const active = x.id === tab;
+          const label = t.tabs[x.id];
           return (
             <button
-              key={t.id}
+              key={x.id}
               type="button"
-              onClick={() => setSideTab(paneKey, t.id)}
+              onClick={() => setSideTab(paneKey, x.id)}
               className={cn(
                 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-sm px-2 text-xs transition-colors',
                 active ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
               )}
-              title={t.label}
+              title={label}
             >
               <Icon className="size-3.5" />
-              {(active || wide) && <span>{t.label}</span>}
+              {(active || wide) && <span>{label}</span>}
             </button>
           );
         })}
@@ -79,7 +83,7 @@ export function AgentSideArea({
             type="button"
             onClick={() => closeSide(paneKey, true)}
             className="ml-auto grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent"
-            aria-label="Close the side area"
+            aria-label={t.close}
           >
             <X className="size-3.5" />
           </button>

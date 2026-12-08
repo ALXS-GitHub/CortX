@@ -16,6 +16,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { FolderOpen, FileSearch } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Script, Service, CreateScriptInput, UpdateScriptInput } from '@/types';
+import { useT } from '@/i18n';
 
 // Calculate relative path from base to target
 function getRelativePath(basePath: string, targetPath: string): string {
@@ -74,6 +75,8 @@ interface ScriptFormProps {
 }
 
 export function ScriptForm({ open, onOpenChange, script, services, projectPath, onSubmit }: ScriptFormProps) {
+  const t = useT();
+  const tf = t.main.scripts.form;
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [command, setCommand] = useState('');
@@ -94,7 +97,7 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
         directory: true,
         multiple: false,
         defaultPath: projectPath,
-        title: 'Select Working Directory',
+        title: t.main.service.form.pickFolder,
       });
 
       if (selected && typeof selected === 'string') {
@@ -114,10 +117,10 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
         directory: false,
         multiple: false,
         defaultPath: projectPath,
-        title: 'Select Script File',
+        title: tf.pickFile,
         filters: [
           {
-            name: 'Scripts',
+            name: t.main.scripts.title,
             extensions: ['sh', 'ps1', 'bat', 'cmd', 'py', 'js', 'ts', 'rb', 'pl', '*'],
           },
         ],
@@ -184,12 +187,12 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
     setError(null);
 
     if (!name.trim()) {
-      setError('Script name is required');
+      setError(tf.nameRequired);
       return;
     }
 
     if (!command.trim()) {
-      setError('Command is required');
+      setError(tf.commandRequired);
       return;
     }
 
@@ -207,7 +210,7 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
       await onSubmit(data);
       onOpenChange(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'An error occurred');
+      setError(e instanceof Error ? e.message : t.main.projects.form.genericError);
     } finally {
       setIsSubmitting(false);
     }
@@ -218,55 +221,55 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-5">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit script' : 'Add script'}</DialogTitle>
+            <DialogTitle>{isEditing ? t.main.scripts.edit : t.main.scripts.add}</DialogTitle>
             <DialogDescription>
               {isEditing
-                ? 'Update the script configuration.'
-                : 'Add a script for common tasks like builds, tests, or deployments.'}
+                ? tf.editDescription
+                : tf.addDescription}
             </DialogDescription>
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
             <div className="space-y-2">
-              <Label htmlFor="script-name">Script name *</Label>
+              <Label htmlFor="script-name">{tf.name}</Label>
               <Input
                 id="script-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Build, Test, Deploy"
+                placeholder={tf.namePlaceholder}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">{tf.description}</Label>
               <Textarea
                 id="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="What does this script do?"
+                placeholder={tf.descriptionPlaceholder}
                 rows={2}
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="command">Command *</Label>
+              <Label htmlFor="command">{tf.command}</Label>
               <Input
                 id="command"
                 value={command}
                 onChange={(e) => setCommand(e.target.value)}
-                placeholder="e.g., npm run build, ./deploy.sh"
+                placeholder={tf.commandPlaceholder}
                 className="font-mono text-[12px]"
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="script-path">Script path (optional)</Label>
+              <Label htmlFor="script-path">{tf.scriptPath}</Label>
               <div className="flex gap-2">
                 <Input
                   id="script-path"
                   value={scriptPath}
                   onChange={(e) => setScriptPath(e.target.value)}
-                  placeholder="e.g., scripts/deploy.sh"
+                  placeholder={tf.scriptPathPlaceholder}
                   className="flex-1 font-mono text-[12px]"
                 />
                 {projectPath && (
@@ -275,20 +278,20 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
                     variant="outline"
                     size="icon"
                     onClick={handleBrowseScriptPath}
-                    title="Browse for script file"
-                    aria-label="Browse for script file"
+                    title={tf.browseFile}
+                    aria-label={tf.browseFile}
                   >
                     <FileSearch />
                   </Button>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Relative path to the script file (for reference)
+                {tf.scriptPathHint}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="working-dir">Working directory</Label>
+              <Label htmlFor="working-dir">{t.main.service.form.workingDir}</Label>
               <div className="flex gap-2">
                 <Input
                   id="working-dir"
@@ -303,26 +306,26 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
                     variant="outline"
                     size="icon"
                     onClick={handleBrowseWorkingDir}
-                    title="Browse for working directory"
-                    aria-label="Browse for working directory"
+                    title={tf.browseFolder}
+                    aria-label={tf.browseFolder}
                   >
                     <FolderOpen />
                   </Button>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                Relative to project root. Use "." for project root.
+                {tf.workingDirHint}
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label>Color</Label>
+              <Label>{t.main.service.form.color}</Label>
               <div className="flex gap-2">
                 {SCRIPT_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
-                    aria-label={`Use colour ${c}`}
+                    aria-label={tf.useColor(c)}
                     aria-pressed={color === c}
                     className={cn(
                       'size-6 rounded-full transition-[box-shadow,transform] hover:scale-110',
@@ -337,7 +340,7 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
 
             {services.length > 0 && (
               <div className="space-y-2">
-                <Label>Linked services (for reference)</Label>
+                <Label>{tf.linkedServices}</Label>
                 <div className="max-h-32 space-y-2 overflow-y-auto rounded-sm border border-border bg-card/60 p-2.5">
                   {services.map((service) => (
                     <div key={service.id} className="flex items-center gap-2">
@@ -357,7 +360,7 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Optional: link related services for organization
+                  {tf.linkedServicesHint}
                 </p>
               </div>
             )}
@@ -367,10 +370,10 @@ export function ScriptForm({ open, onOpenChange, script, services, projectPath, 
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving…' : isEditing ? 'Save changes' : 'Add script'}
+              {isSubmitting ? tf.saving : isEditing ? t.main.projects.form.saveChanges : t.main.scripts.add}
             </Button>
           </DialogFooter>
         </form>

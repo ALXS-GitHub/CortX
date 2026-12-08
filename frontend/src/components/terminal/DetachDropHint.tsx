@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppWindow, ExternalLink, SquareTerminal } from 'lucide-react';
 import { TERMINAL_WINDOW_ID } from '@/stores/terminalLayoutStore';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { useDetachDragStore, type DetachEdge } from './useDetachDrag';
 import { initDetachGhost, useDetachGhostStore } from './detachGhost';
 
@@ -71,6 +72,7 @@ function IncomingGhost() {
 
 /** What releasing the tab will do, drawn by the window it is leaving. */
 function LeavingHint() {
+  const t = useT();
   const outside = useDetachDragStore((s) => s.dragging && s.outside);
   const targetName = useDetachDragStore((s) => s.targetName);
   const edge = useDetachDragStore((s) => s.edge);
@@ -86,7 +88,7 @@ function LeavingHint() {
       <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[100] flex justify-center">
         <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-popover px-3 text-[13px] text-popover-foreground shadow-pop">
           {targetName ? <AppWindow className="size-4 text-muted-foreground" /> : <ExternalLink className="size-4 text-muted-foreground" />}
-          {targetName ? `Release to move to ${targetName}` : 'Release to open in a new window'}
+          {targetName ? t.terminal.detach.releaseToMove(targetName) : t.terminal.detach.releaseToOpen}
         </div>
       </div>
     </>

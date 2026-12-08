@@ -6,7 +6,10 @@
  *
  * Pure, tested in `speakable.test.ts`.
  */
+import { msg } from '../i18n/index.ts';
+
 export function speakableText(markdown: string): string {
+  const spoken = msg().lib.voice.spoken;
   const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
   let fence: string | null = null;
@@ -20,11 +23,11 @@ export function speakableText(markdown: string): string {
     }
     if (fenceMark) {
       fence = fenceMark[1];
-      out.push('Code block.');
+      out.push(spoken.codeBlock);
       continue;
     }
     if (/^\s*\|.*\|\s*$/.test(line)) {
-      if (!inTable) out.push('Table.');
+      if (!inTable) out.push(spoken.table);
       inTable = true;
       continue;
     }

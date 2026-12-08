@@ -22,6 +22,7 @@ import { Segmented } from '@/components/ui/Segmented';
 import { patchTerminalSettings } from '../settings/useTerminalSettings';
 import type { AgentViewLineHeight, AgentViewWidth } from '@/types';
 import { useAppStore } from '@/stores/appStore';
+import { msg, useT } from '@/i18n';
 import { comboLabelFor } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
 import { AGENT_VIEW_FIND_EVENT, AGENT_VIEW_FOCUS_EVENT, closeGuiToShell } from './paneMode';
@@ -122,28 +123,9 @@ const LEADING: Record<string, number> = {
   relaxed: 1.85,
 };
 
-const MODES: { value: string; label: string; hint: string }[] = [
-  {
-    value: 'default',
-    label: 'Ask permissions',
-    hint: 'Ask before edits and commands',
-  },
-  {
-    value: 'acceptEdits',
-    label: 'Accept edits',
-    hint: 'Edit files without asking',
-  },
-  {
-    value: 'plan',
-    label: 'Plan mode',
-    hint: 'Explore and propose a plan, no changes',
-  },
-  {
-    value: 'bypassPermissions',
-    label: 'Bypass permissions',
-    hint: 'Never ask (careful)',
-  },
-];
+/** The permission modes (their words: `agent.view.modes`). */
+const MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions'] as const;
+type ModeValue = (typeof MODES)[number];
 
 /** Seconds since `since`, ticking. */
 function useElapsed(since: number | null): number {
@@ -181,6 +163,7 @@ interface SavedScroll {
 const SCROLL_MEMORY = new Map<string, SavedScroll>();
 
 export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, paneActions }: AgentViewProps) {
+  const t = useT();
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const background = useAppStore((s) => s.settings?.terminal?.agentViewBackground ?? 'terminal');
   const font = useAppStore((s) => s.settings?.terminal?.agentViewFont ?? 'interface');
@@ -240,12 +223,12 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const liveLabel =
     state?.activity ??
     (lastStreaming?.type === 'reasoning'
-      ? 'Thinking'
+      ? t.agent.view.live.thinking
       : lastStreaming?.type === 'text'
-        ? 'Writing'
+        ? t.agent.view.live.writing
         : lastStreaming?.type === 'tool-call'
-          ? `Preparing ${lastStreaming.name}`
-          : 'Working');
+          ? t.agent.view.live.preparing(lastStreaming.name)
+          : t.agent.view.live.working);
 
   const composerRef = useRef<AgentViewComposerHandle>(null);
 
@@ -271,7 +254,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   }, [busy]);
   const turnActions = useMemo<TurnActions>(() => {
     const okToStop = async () =>
-      !busyRef.current || (await ask('Claude is in the middle of a turn. Stop it and rewind?', { title: 'Rewind', kind: 'warning' }));
+      !busyRef.current || (await ask(msg().agent.view.rewindConfirm, { title: msg().agent.view.rewindTitle, kind: 'warning' }));
     return {
       copy: (text) => void writeText(text),
       edit: async (messageId, text) => {
@@ -538,7 +521,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     return () => window.removeEventListener('keydown', onKey);
   }, [active]);
 
-  const mode = MODES.find((m) => m.value === (state?.permissionMode ?? 'default')) ?? MODES[0];
+  const modeValue: ModeValue = MODES.find((m) => m === (state?.permissionMode ?? 'default')) ?? MODES[0];
+  const mode = { value: modeValue, ...t.agent.view.modes[modeValue] };
   const empty = messages.length === 0 && pane?.historyState !== 'loading';
 
   return (
@@ -590,7 +574,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                     ? 'animate-pulse bg-st-progress'
                     : 'bg-faint',
               )}
-              title={pane?.status}
+              title={pane ? t.agent.view.status[pane.status] : undefined}
             />
             {(mode.value === 'plan' || mode.value === 'acceptEdits') && (
               <span className="shrink-0 rounded-full bg-accent-text/12 px-2 py-0.5 text-[11px] font-medium text-primary" title={mode.hint}>
@@ -614,8 +598,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                 'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-surface-muted hover:text-foreground',
                 statusBarOn ? 'text-primary' : 'text-muted-foreground',
               )}
-              title={statusBarOn ? 'Hide the status bar (context, model, effort…)' : 'Show the status bar (context, model, effort…)'}
-              aria-label="Status bar"
+              title={statusBarOn ? t.agent.view.statusBarHide : t.agent.view.statusBarShow}
+              aria-label={t.agent.view.statusBar}
             >
               <Gauge className="size-3.5" />
             </button>
@@ -623,8 +607,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               type="button"
               onClick={() => setSideChat({ question: null })}
               className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-              title="Side chat (/btw): ask something without sending Claude off course"
-              aria-label="Side chat"
+              title={t.agent.view.sideChatTitle}
+              aria-label={t.agent.view.sideChat}
             >
               <MessageCircleDashed className="size-3.5" />
             </button>
@@ -639,20 +623,20 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                 'inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs transition-colors hover:bg-surface-muted hover:text-foreground',
                 showPanel ? 'bg-surface-muted text-foreground' : 'text-muted-foreground',
               )}
-              title={showPanel ? 'Hide the side panel (session, changes, plan, preview)' : 'Show the side panel (session, changes, plan, preview)'}
+              title={showPanel ? t.agent.view.panelHide : t.agent.view.panelShow}
               aria-pressed={showPanel}
             >
               <PanelRight className="size-3.5" />
-              Panel
+              {t.agent.view.panel}
             </button>
             <button
               type="button"
               onClick={onShowTerminal}
               className="inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-              title={`Continue this session in the terminal${viewCombo ? ` (${viewCombo})` : ''}`}
+              title={t.agent.view.continueInTerminal(viewCombo)}
             >
               <SquareTerminal className="size-3.5" />
-              Terminal
+              {t.agent.view.terminal}
             </button>
             {paneActions && (
               <div className="flex shrink-0 items-center gap-0.5 border-l border-border/60 pl-1.5">{paneActions}</div>
@@ -682,7 +666,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                 <div className={cn('mx-auto flex w-full flex-col gap-6 px-5 pt-6 pb-4', column)}>
                   {pane?.historyState === 'loading' && (
                     <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
-                      <Loader2 className="size-4 animate-spin" /> Loading the conversation…
+                      <Loader2 className="size-4 animate-spin" /> {t.agent.view.loading}
                     </div>
                   )}
                   {empty && (
@@ -690,9 +674,11 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                       <span className="grid size-11 place-items-center rounded-lg bg-accent-text/12 text-primary">
                         <Sparkles className="size-5" />
                       </span>
-                      <p className="font-display text-lg font-semibold tracking-tight text-foreground">What are we building?</p>
+                      <p className="font-display text-lg font-semibold tracking-tight text-foreground">{t.agent.view.emptyTitle}</p>
                       <p className="max-w-sm text-sm text-muted-foreground">
-                        Claude works in <span className="font-mono text-xs">{workDir || 'this folder'}</span>.
+                        {t.agent.view.worksIn.before}
+                        <span className="font-mono text-xs">{workDir || t.agent.view.worksIn.thisFolder}</span>
+                        {t.agent.view.worksIn.after}
                       </p>
                     </div>
                   )}
@@ -724,21 +710,21 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                       </span>
                       <Shimmer as="span" className="text-sm">{`${liveLabel}…`}</Shimmer>
                       <span className="font-mono text-xs text-faint">{formatElapsed(elapsed)}</span>
-                      <span className="text-xs text-faint">· Esc to stop</span>
+                      <span className="text-xs text-faint">{t.agent.view.escToStop}</span>
                     </div>
                   )}
                   {!busy && state?.lastResult?.isError && (
                     <div className="flex items-start gap-2 rounded-md border border-st-blocked/30 bg-st-blocked/10 px-3 py-2 text-xs text-st-blocked">
                       <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
                       <span className="whitespace-pre-wrap">
-                        {state.lastResult.text || `The turn ended with an error (${state.lastResult.subtype}).`}
+                        {state.lastResult.text || t.agent.view.turnError(state.lastResult.subtype)}
                       </span>
                     </div>
                   )}
                   {pane?.status === 'exited' && pane.error && (
                     <div className="space-y-2 rounded-md border border-st-blocked/30 bg-st-blocked/10 px-3 py-2.5 text-xs">
                       <p className="flex items-center gap-1.5 font-medium text-st-blocked">
-                        <TriangleAlert className="size-3.5" /> Claude Code stopped
+                        <TriangleAlert className="size-3.5" /> {t.agent.view.stopped}
                       </p>
                       <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
                         {pane.error}
@@ -748,7 +734,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                         onClick={() => void startPaneAgent(terminalId)}
                         className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-foreground hover:bg-accent"
                       >
-                        <RotateCcw className="size-3" /> Start again
+                        <RotateCcw className="size-3" /> {t.agent.view.startAgain}
                       </button>
                     </div>
                   )}
@@ -758,7 +744,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                     type="button"
                     onClick={jump}
                     className="sticky bottom-3 left-1/2 mb-2 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-pop hover:text-foreground"
-                    aria-label="Scroll to the latest message"
+                    aria-label={t.agent.view.scrollLatest}
                   >
                     <ArrowDown className="size-4" />
                   </button>
@@ -787,7 +773,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                 )}
                 {exitArmedAt !== null && (
                 <p className="text-center text-xs text-muted-foreground" role="status">
-                  Press <kbd className="kbd">Ctrl</kbd>+<kbd className="kbd">C</kbd> again to return to the terminal
+                  {t.agent.view.ctrlCAgain.before}
+                  <kbd className="kbd">Ctrl</kbd>+<kbd className="kbd">C</kbd>
+                  {t.agent.view.ctrlCAgain.after}
                 </p>
               )}
               <TaskListCard items={taskItems} working={busy} />
@@ -872,6 +860,8 @@ function ViewOptions({
   exportMarkdown: () => string;
   exportName: string;
 }) {
+  const t = useT();
+  const o = t.agent.view.options;
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const zoomIn = comboLabelFor('terminal.zoomIn', keybindings);
   return (
@@ -880,21 +870,21 @@ function ViewOptions({
         <button
           type="button"
           className="ml-auto grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground data-[state=open]:text-primary"
-          title="View options"
-          aria-label="View options"
+          title={o.title}
+          aria-label={o.title}
         >
           <SlidersHorizontal className="size-3.5" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3 p-3 text-xs">
         <div className="space-y-1.5">
-          <p className="font-medium text-foreground">Zoom</p>
+          <p className="font-medium text-foreground">{o.zoom}</p>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => adjustAgentViewZoom(terminalId, -1)}
               className="grid size-7 place-items-center rounded-md border border-border hover:bg-accent"
-              aria-label="Zoom out"
+              aria-label={o.zoomOut}
             >
               <Minus className="size-3.5" />
             </button>
@@ -903,48 +893,48 @@ function ViewOptions({
               type="button"
               onClick={() => adjustAgentViewZoom(terminalId, 1)}
               className="grid size-7 place-items-center rounded-md border border-border hover:bg-accent"
-              aria-label="Zoom in"
+              aria-label={o.zoomIn}
             >
               <Plus className="size-3.5" />
             </button>
             {zoom !== 1 && (
               <button type="button" onClick={() => resetAgentViewZoom(terminalId)} className="ml-1 text-xs text-primary hover:underline">
-                Reset
+                {t.common.reset}
               </button>
             )}
           </div>
-          <p className="text-xs text-faint">This pane only{zoomIn ? ` · ${zoomIn}, Ctrl + wheel` : ''}.</p>
+          <p className="text-xs text-faint">{o.thisPaneOnly(zoomIn)}</p>
         </div>
         <div className="space-y-1.5">
-          <p className="font-medium text-foreground">Width</p>
+          <p className="font-medium text-foreground">{o.width}</p>
           <Segmented<AgentViewWidth>
             size="sm"
             value={width}
             onChange={(v) => patchTerminalSettings({ agentViewWidth: v })}
             options={[
-              { value: 'narrow', label: 'Narrow' },
-              { value: 'wide', label: 'Wide' },
-              { value: 'full', label: 'Full' },
+              { value: 'narrow', label: o.narrow },
+              { value: 'wide', label: o.wide },
+              { value: 'full', label: o.full },
             ]}
           />
         </div>
         <div className="space-y-1.5">
-          <p className="font-medium text-foreground">Line spacing</p>
+          <p className="font-medium text-foreground">{o.lineSpacing}</p>
           <Segmented<AgentViewLineHeight>
             size="sm"
             value={lineHeight}
             onChange={(v) => patchTerminalSettings({ agentViewLineHeight: v })}
             options={[
-              { value: 'compact', label: 'Compact' },
-              { value: 'normal', label: 'Normal' },
-              { value: 'relaxed', label: 'Relaxed' },
+              { value: 'compact', label: o.compact },
+              { value: 'normal', label: o.normal },
+              { value: 'relaxed', label: o.relaxed },
             ]}
           />
         </div>
         <div className="space-y-1">
-          <p className="font-medium text-foreground">Permissions</p>
-          {!canSetMode && <p className="text-xs text-faint">Once the agent runs. New agents start as set in Settings &gt; Agents.</p>}
-          {MODES.map((m) => (
+          <p className="font-medium text-foreground">{o.permissions}</p>
+          {!canSetMode && <p className="text-xs text-faint">{o.permissionsLater}</p>}
+          {MODES.map((value) => ({ value, ...t.agent.view.modes[value] })).map((m) => (
             <button
               key={m.value}
               type="button"
@@ -961,18 +951,18 @@ function ViewOptions({
           ))}
         </div>
         <div className="space-y-1.5 border-t border-border pt-3">
-          <p className="font-medium text-foreground">Conversation</p>
+          <p className="font-medium text-foreground">{o.conversation}</p>
           <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() =>
                 void writeText(exportMarkdown())
-                  .then(() => toast.success('Conversation copied as Markdown'))
-                  .catch((e) => toast.error('Could not copy it', { description: String(e) }))
+                  .then(() => toast.success(o.copied))
+                  .catch((e) => toast.error(o.copyFailed, { description: String(e) }))
               }
               className="rounded-md border border-border px-2 py-1 hover:bg-accent"
             >
-              Copy as Markdown
+              {o.copy}
             </button>
             <button
               type="button"
@@ -982,18 +972,18 @@ function ViewOptions({
                   if (!path) return;
                   try {
                     await writeFile(path, new TextEncoder().encode(exportMarkdown()));
-                    toast.success('Conversation saved', { description: path });
+                    toast.success(o.saved, { description: path });
                   } catch (e) {
-                    toast.error('Could not save it', { description: String(e) });
+                    toast.error(o.saveFailed, { description: String(e) });
                   }
                 })()
               }
               className="rounded-md border border-border px-2 py-1 hover:bg-accent"
             >
-              Save as Markdown…
+              {o.save}
             </button>
           </div>
-          <p className="text-xs text-faint">Your prompts and the answers in full; each step in one line.</p>
+          <p className="text-xs text-faint">{o.exportHint}</p>
         </div>
       </PopoverContent>
     </Popover>
@@ -1016,29 +1006,30 @@ function QueuedRow({
   onSendNow: () => void;
   onTakeBack: () => void;
 }) {
+  const q = useT().agent.view.queued;
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="max-w-[85%] rounded-2xl rounded-br-md border border-dashed border-border-strong px-4 py-2.5 text-sm whitespace-pre-wrap break-words text-muted-foreground opacity-80">
-        {images > 0 && <span className="mb-1 block text-xs text-faint">{images === 1 ? '1 image' : `${images} images`}</span>}
+        {images > 0 && <span className="mb-1 block text-xs text-faint">{q.images(images)}</span>}
         <DictatedText text={text} />
       </div>
       <div className="flex items-center gap-1 text-[11px] text-faint">
-        <span>Queued</span>
+        <span>{q.queued}</span>
         <span>·</span>
         <button
           type="button"
           onClick={onSendNow}
           className="rounded-sm px-1.5 py-0.5 text-accent-text hover:bg-accent"
-          title="Send now (Ctrl+Enter)"
+          title={q.sendNowTitle}
         >
-          Send now
+          {q.sendNow}
         </button>
         <button
           type="button"
           onClick={onTakeBack}
           className="grid size-5 place-items-center rounded-sm hover:bg-accent hover:text-foreground"
-          title="Take it back to edit (↑)"
-          aria-label="Take the queued message back"
+          title={q.takeBackTitle}
+          aria-label={q.takeBack}
         >
           <X className="size-3" />
         </button>

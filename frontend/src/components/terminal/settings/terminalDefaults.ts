@@ -65,6 +65,7 @@ import {
   DEFAULT_NOTIFY_ONLY_WHEN_HIDDEN,
 } from './notificationPolicy.ts';
 import { DEFAULT_AGENT_COLORS } from '../agentColors.ts';
+import { msg } from '../../../i18n/index.ts';
 
 // ---------------------------------------------------------------------------
 // Values a setting can hold
@@ -385,8 +386,6 @@ export const GROUP_CARD: Record<GroupId, CardId> = {
 // ---------------------------------------------------------------------------
 
 interface SettingMeta {
-  /** Short name, for the "this will change" list of a group reset. */
-  readonly label: string;
   readonly group: GroupId;
   /**
    * The effective default: [`FROM_RUST`] when serde writes the field and the
@@ -407,9 +406,8 @@ interface SettingMeta {
  * all six defaults come from the backend: the table key `tabDisplay.cwd` is
  * also the path `rustDefault` walks into the answer.
  */
-function tabDisplayMeta(sub: keyof TerminalTabDisplay, label: string): SettingMeta {
+function tabDisplayMeta(sub: keyof TerminalTabDisplay): SettingMeta {
   return {
-    label,
     group: 'tabContents',
     fallback: FROM_RUST,
     read: (cfg: TerminalConfigLike) => cfg?.tabDisplay?.[sub] as SettingValue,
@@ -429,144 +427,142 @@ function tabDisplayMeta(sub: keyof TerminalTabDisplay, label: string): SettingMe
  */
 export const TERMINAL_SETTINGS = {
   // === Terminal › Shell & sessions ========================================
-  integratedShell: { label: 'Shell', group: 'shell', fallback: undefined },
-  shellIntegration: { label: 'Shell integration', group: 'shell', fallback: FROM_RUST },
+  integratedShell: { group: 'shell', fallback: undefined },
+  shellIntegration: { group: 'shell', fallback: FROM_RUST },
 
-  confirmCloseRunning: { label: 'Ask before closing a busy terminal', group: 'sessions', fallback: FROM_RUST },
-  restoreSessions: { label: 'Restore sessions on start', group: 'sessions', fallback: FROM_RUST },
-  restoreScrollback: { label: 'Restore scrollback', group: 'sessions', fallback: FROM_RUST },
-  restoreScrollbackLines: { label: 'Lines replayed on start', group: 'sessions', fallback: FROM_RUST },
+  confirmCloseRunning: { group: 'sessions', fallback: FROM_RUST },
+  restoreSessions: { group: 'sessions', fallback: FROM_RUST },
+  restoreScrollback: { group: 'sessions', fallback: FROM_RUST },
+  restoreScrollbackLines: { group: 'sessions', fallback: FROM_RUST },
 
-  openProcessesIn: { label: 'Services and scripts open in', group: 'targets', fallback: FROM_RUST },
-  openDevSessionsIn: { label: 'Dev sessions open in', group: 'targets', fallback: FROM_RUST },
+  openProcessesIn: { group: 'targets', fallback: FROM_RUST },
+  openDevSessionsIn: { group: 'targets', fallback: FROM_RUST },
 
   // === Terminal › Text =====================================================
-  fontFamily: { label: 'Font', group: 'text', fallback: undefined },
-  fontSize: { label: 'Font size', group: 'text', fallback: DEFAULT_FONT_SIZE },
+  fontFamily: { group: 'text', fallback: undefined },
+  fontSize: { group: 'text', fallback: DEFAULT_FONT_SIZE },
   // The one default that is not a constant: the browser renderer needs a line
   // box of exactly 1 or powerline separators show a hairline between rows.
   // Mirrors `defaultLineHeight` in `lib/terminalSessions.ts`.
   lineHeight: {
-    label: 'Line height',
     group: 'text',
     fallback: (cfg: TerminalConfigLike) => ((cfg?.renderer ?? 'canvas') === 'dom' ? 1 : 1.2),
   },
-  fontWeight: { label: 'Text weight', group: 'text', fallback: 400 },
-  fontWeightBold: { label: 'Bold weight', group: 'text', fallback: 700 },
-  letterSpacing: { label: 'Letter spacing', group: 'text', fallback: undefined },
-  ligatures: { label: 'Font ligatures', group: 'text', fallback: FROM_RUST },
-  renderer: { label: 'Renderer', group: 'text', fallback: FROM_RUST },
+  fontWeight: { group: 'text', fallback: 400 },
+  fontWeightBold: { group: 'text', fallback: 700 },
+  letterSpacing: { group: 'text', fallback: undefined },
+  ligatures: { group: 'text', fallback: FROM_RUST },
+  renderer: { group: 'text', fallback: FROM_RUST },
 
-  minimumContrastRatio: { label: 'Minimum text contrast', group: 'accessibility', fallback: FROM_RUST },
-  screenReaderMode: { label: 'Screen reader support', group: 'accessibility', fallback: FROM_RUST },
+  minimumContrastRatio: { group: 'accessibility', fallback: FROM_RUST },
+  screenReaderMode: { group: 'accessibility', fallback: FROM_RUST },
 
   // === Terminal › Theme & window ===========================================
-  themeDark: { label: 'Theme for dark mode', group: 'theme', fallback: 'dark-modern' },
-  themeLight: { label: 'Theme for light mode', group: 'theme', fallback: 'light-modern' },
-  themeFollowsApp: { label: "Follow the app's light / dark mode", group: 'theme', fallback: FROM_RUST },
-  dockTheme: { label: 'Theme in the dock', group: 'theme', fallback: 'app' },
+  themeDark: { group: 'theme', fallback: 'dark-modern' },
+  themeLight: { group: 'theme', fallback: 'light-modern' },
+  themeFollowsApp: { group: 'theme', fallback: FROM_RUST },
+  dockTheme: { group: 'theme', fallback: 'app' },
 
-  cursorStyle: { label: 'Cursor', group: 'cursor', fallback: FROM_RUST },
-  cursorBlink: { label: 'Cursor blink', group: 'cursor', fallback: FROM_RUST },
-  cursorInactiveStyle: { label: 'Cursor in an unfocused pane', group: 'cursor', fallback: FROM_RUST },
-  padding: { label: 'Padding', group: 'cursor', fallback: FROM_RUST },
-  selectionColor: { label: 'Selection colour', group: 'cursor', fallback: undefined },
+  cursorStyle: { group: 'cursor', fallback: FROM_RUST },
+  cursorBlink: { group: 'cursor', fallback: FROM_RUST },
+  cursorInactiveStyle: { group: 'cursor', fallback: FROM_RUST },
+  padding: { group: 'cursor', fallback: FROM_RUST },
+  selectionColor: { group: 'cursor', fallback: undefined },
 
-  windowOpacity: { label: 'Window opacity', group: 'window', fallback: FROM_RUST },
-  interfaceSize: { label: 'Interface size', group: 'window', fallback: 100 },
-  themeWindowLook: { label: 'Window look', group: 'window', fallback: 'theme' },
-  windowEffect: { label: 'Backdrop effect', group: 'window', fallback: FROM_RUST },
-  chromeOpacity: { label: 'Title bar and rail opacity', group: 'window', fallback: FROM_RUST },
-  chromeBlur: { label: 'Title bar and rail blur', group: 'window', fallback: FROM_RUST },
-  chromeMaterial: { label: 'Title bar and rail material', group: 'window', fallback: 'blur' },
+  windowOpacity: { group: 'window', fallback: FROM_RUST },
+  interfaceSize: { group: 'window', fallback: 100 },
+  themeWindowLook: { group: 'window', fallback: 'theme' },
+  windowEffect: { group: 'window', fallback: FROM_RUST },
+  chromeOpacity: { group: 'window', fallback: FROM_RUST },
+  chromeBlur: { group: 'window', fallback: FROM_RUST },
+  chromeMaterial: { group: 'window', fallback: 'blur' },
 
-  themeWallpaperLook: { label: 'Wallpaper look', group: 'wallpaper', fallback: undefined },
-  wallpaperScale: { label: 'Wallpaper image size', group: 'wallpaper', fallback: undefined },
-  wallpaperArea: { label: 'Wallpaper area', group: 'wallpaper', fallback: undefined },
-  wallpaperOpacity: { label: 'Wallpaper opacity', group: 'wallpaper', fallback: undefined },
-  wallpaperBlur: { label: 'Wallpaper blur', group: 'wallpaper', fallback: undefined },
-  wallpaperDim: { label: 'Wallpaper dimming', group: 'wallpaper', fallback: FROM_RUST },
-  wallpaperFit: { label: 'Wallpaper fit', group: 'wallpaper', fallback: undefined },
+  themeWallpaperLook: { group: 'wallpaper', fallback: undefined },
+  wallpaperScale: { group: 'wallpaper', fallback: undefined },
+  wallpaperArea: { group: 'wallpaper', fallback: undefined },
+  wallpaperOpacity: { group: 'wallpaper', fallback: undefined },
+  wallpaperBlur: { group: 'wallpaper', fallback: undefined },
+  wallpaperDim: { group: 'wallpaper', fallback: FROM_RUST },
+  wallpaperFit: { group: 'wallpaper', fallback: undefined },
 
   // === Terminal › Blocks ===================================================
-  blocks: { label: 'Command blocks', group: 'blocks', fallback: FROM_RUST },
-  blockLayout: { label: 'Block layout', group: 'blocks', fallback: FROM_RUST },
-  blockSpacing: { label: 'Block spacing', group: 'blocks', fallback: FROM_RUST },
-  blockDividers: { label: 'Block dividers', group: 'blocks', fallback: FROM_RUST },
-  blockActions: { label: 'Block actions on hover', group: 'blocks', fallback: FROM_RUST },
-  blockFailedWash: { label: 'Tint failed blocks', group: 'blocks', fallback: FROM_RUST },
-  blockStickyHeader: { label: 'Pin the command while scrolling', group: 'blocks', fallback: FROM_RUST },
-  blockGutter: { label: 'Block gutter', group: 'blocks', fallback: FROM_RUST },
-  blockCards: { label: 'Block cards', group: 'blocks', fallback: FROM_RUST },
-  blockJumpToBottom: { label: 'Jump to the end of a block', group: 'blocks', fallback: FROM_RUST },
+  blocks: { group: 'blocks', fallback: FROM_RUST },
+  blockLayout: { group: 'blocks', fallback: FROM_RUST },
+  blockSpacing: { group: 'blocks', fallback: FROM_RUST },
+  blockDividers: { group: 'blocks', fallback: FROM_RUST },
+  blockActions: { group: 'blocks', fallback: FROM_RUST },
+  blockFailedWash: { group: 'blocks', fallback: FROM_RUST },
+  blockStickyHeader: { group: 'blocks', fallback: FROM_RUST },
+  blockGutter: { group: 'blocks', fallback: FROM_RUST },
+  blockCards: { group: 'blocks', fallback: FROM_RUST },
+  blockJumpToBottom: { group: 'blocks', fallback: FROM_RUST },
 
   // === Terminal › Input & completion =======================================
-  inlineSuggestions: { label: 'Inline suggestions', group: 'completion', fallback: FROM_RUST },
-  suggestionsFromOutput: { label: 'Suggest from the last output', group: 'completion', fallback: FROM_RUST },
-  suggestionConfidence: { label: 'Suggest only when sure', group: 'completion', fallback: FROM_RUST },
-  completionMenu: { label: 'Completion menu', group: 'completion', fallback: FROM_RUST },
-  completionSpecs: { label: "Learn a command's flags", group: 'completion', fallback: FROM_RUST },
-  completionContext: { label: 'Complete from the directory', group: 'completion', fallback: FROM_RUST },
+  inlineSuggestions: { group: 'completion', fallback: FROM_RUST },
+  suggestionsFromOutput: { group: 'completion', fallback: FROM_RUST },
+  suggestionConfidence: { group: 'completion', fallback: FROM_RUST },
+  completionMenu: { group: 'completion', fallback: FROM_RUST },
+  completionSpecs: { group: 'completion', fallback: FROM_RUST },
+  completionContext: { group: 'completion', fallback: FROM_RUST },
 
-  inputPosition: { label: 'Input line position', group: 'inputLine', fallback: FROM_RUST },
-  inputEditor: { label: 'Universal input editor', group: 'inputLine', fallback: FROM_RUST },
-  inputEditorHandoff: { label: 'Hand unknown keys back to the shell', group: 'inputLine', fallback: FROM_RUST },
+  inputPosition: { group: 'inputLine', fallback: FROM_RUST },
+  inputEditor: { group: 'inputLine', fallback: FROM_RUST },
+  inputEditorHandoff: { group: 'inputLine', fallback: FROM_RUST },
 
   // === Terminal › Keyboard & mouse =========================================
-  shiftEnter: { label: 'Shift+Enter sends', group: 'keys', fallback: FROM_RUST },
-  macOptionAsMeta: { label: 'Option as the Meta key', group: 'keys', fallback: FROM_RUST },
-  ctrlTabBehavior: { label: 'Ctrl+Tab goes to', group: 'keys', fallback: FROM_RUST },
+  shiftEnter: { group: 'keys', fallback: FROM_RUST },
+  macOptionAsMeta: { group: 'keys', fallback: FROM_RUST },
+  ctrlTabBehavior: { group: 'keys', fallback: FROM_RUST },
 
-  copyOnSelect: { label: 'Copy on select', group: 'mouse', fallback: FROM_RUST },
-  smoothScrollDuration: { label: 'Smooth scrolling', group: 'mouse', fallback: FROM_RUST },
-  filePathLinks: { label: 'Clickable file paths', group: 'mouse', fallback: FROM_RUST },
-  linkTooltip: { label: "Show a link's target on hover", group: 'mouse', fallback: FROM_RUST },
+  copyOnSelect: { group: 'mouse', fallback: FROM_RUST },
+  smoothScrollDuration: { group: 'mouse', fallback: FROM_RUST },
+  filePathLinks: { group: 'mouse', fallback: FROM_RUST },
+  linkTooltip: { group: 'mouse', fallback: FROM_RUST },
 
-  osc52: { label: 'Clipboard access from programs', group: 'programs', fallback: FROM_RUST },
-  kittyGraphics: { label: 'Kitty graphics', group: 'programs', fallback: FROM_RUST },
+  osc52: { group: 'programs', fallback: FROM_RUST },
+  kittyGraphics: { group: 'programs', fallback: FROM_RUST },
 
   // === Terminal › Tabs =====================================================
-  tabsPlacement: { label: 'Terminal window tabs', group: 'tabs', fallback: FROM_RUST },
-  followProjectOnCd: { label: 'Tabs follow the working directory', group: 'tabs', fallback: FROM_RUST },
-  themeTabsLook: { label: 'Tabs look', group: 'tabLook', fallback: 'theme' },
-  tabCurrentMaterial: { label: 'Current tab material', group: 'tabLook', fallback: undefined },
-  tabCurrentColor: { label: 'Current tab colour', group: 'tabLook', fallback: undefined },
-  tabCurrentOpacity: { label: 'Current tab opacity', group: 'tabLook', fallback: undefined },
-  tabCurrentBlur: { label: 'Current tab blur', group: 'tabLook', fallback: undefined },
-  tabOtherMaterial: { label: 'Other tabs material', group: 'tabLook', fallback: undefined },
-  tabOtherColor: { label: 'Other tabs colour', group: 'tabLook', fallback: undefined },
-  tabOtherOpacity: { label: 'Other tabs opacity', group: 'tabLook', fallback: undefined },
-  tabOtherBlur: { label: 'Other tabs blur', group: 'tabLook', fallback: undefined },
-  tabCustomColors: { label: 'Your tab colours', group: 'tabLook', fallback: [] },
-  'tabDisplay.cwd': tabDisplayMeta('cwd', 'Tab shows the directory'),
-  'tabDisplay.command': tabDisplayMeta('command', 'Tab shows the running command'),
-  'tabDisplay.status': tabDisplayMeta('status', 'Tab shows the status'),
-  'tabDisplay.agent': tabDisplayMeta('agent', 'Tab shows the agent'),
-  'tabDisplay.agentActivity': tabDisplayMeta('agentActivity', 'Tab shows what the agent is at'),
-  'tabDisplay.colorBar': tabDisplayMeta('colorBar', 'Tab shows a colour bar'),
-  'tabDisplay.index': tabDisplayMeta('index', 'Tab number'),
+  tabsPlacement: { group: 'tabs', fallback: FROM_RUST },
+  followProjectOnCd: { group: 'tabs', fallback: FROM_RUST },
+  themeTabsLook: { group: 'tabLook', fallback: 'theme' },
+  tabCurrentMaterial: { group: 'tabLook', fallback: undefined },
+  tabCurrentColor: { group: 'tabLook', fallback: undefined },
+  tabCurrentOpacity: { group: 'tabLook', fallback: undefined },
+  tabCurrentBlur: { group: 'tabLook', fallback: undefined },
+  tabOtherMaterial: { group: 'tabLook', fallback: undefined },
+  tabOtherColor: { group: 'tabLook', fallback: undefined },
+  tabOtherOpacity: { group: 'tabLook', fallback: undefined },
+  tabOtherBlur: { group: 'tabLook', fallback: undefined },
+  tabCustomColors: { group: 'tabLook', fallback: [] },
+  'tabDisplay.cwd': tabDisplayMeta('cwd'),
+  'tabDisplay.command': tabDisplayMeta('command'),
+  'tabDisplay.status': tabDisplayMeta('status'),
+  'tabDisplay.agent': tabDisplayMeta('agent'),
+  'tabDisplay.agentActivity': tabDisplayMeta('agentActivity'),
+  'tabDisplay.colorBar': tabDisplayMeta('colorBar'),
+  'tabDisplay.index': tabDisplayMeta('index'),
 
   // === Terminal › History ==================================================
-  scrollbackLines: { label: 'Scrollback', group: 'scrollback', fallback: FROM_RUST },
-  historyMaxMb: { label: 'Command history size cap', group: 'history', fallback: FROM_RUST },
-  redactSecrets: { label: 'Mask secrets in the command history', group: 'history', fallback: FROM_RUST },
+  scrollbackLines: { group: 'scrollback', fallback: FROM_RUST },
+  historyMaxMb: { group: 'history', fallback: FROM_RUST },
+  redactSecrets: { group: 'history', fallback: FROM_RUST },
 
   // === Terminal › Shortcuts ================================================
-  keybindings: { label: 'Terminal shortcuts', group: 'keybindings', fallback: FROM_RUST },
+  keybindings: { group: 'keybindings', fallback: FROM_RUST },
 
   // === Terminal › External terminal ========================================
-  preset: { label: 'Terminal application', group: 'external', fallback: FROM_RUST },
-  customPath: { label: 'Custom terminal path', group: 'external', fallback: FROM_RUST },
-  customArgs: { label: 'Custom arguments', group: 'external', fallback: FROM_RUST },
+  preset: { group: 'external', fallback: FROM_RUST },
+  customPath: { group: 'external', fallback: FROM_RUST },
+  customArgs: { group: 'external', fallback: FROM_RUST },
 
   // === Notifications =======================================================
-  notifyWhen: { label: 'Notify me when', group: 'notifications', fallback: 'failed' },
-  longCommandSeconds: { label: '"Long" starts at', group: 'notifications', fallback: FROM_RUST },
+  notifyWhen: { group: 'notifications', fallback: 'failed' },
+  longCommandSeconds: { group: 'notifications', fallback: FROM_RUST },
   // The built-in list *is* the default, and the card lets it be edited back
   // to exactly that. Reading a verbatim copy as `undefined` keeps the marker
   // off a list that only looks changed.
   notifyMutedCommands: {
-    label: 'Never notify for these commands',
     group: 'notifications',
     fallback: undefined,
     read: (cfg: TerminalConfigLike) =>
@@ -575,104 +571,104 @@ export const TERMINAL_SETTINGS = {
         : undefined,
   },
 
-  agentNotifyNeedsYou: { label: 'Notify when an agent needs you', group: 'agentNotify', fallback: FROM_RUST },
-  agentNotifyDone: { label: 'Notify when an agent is done', group: 'agentNotify', fallback: FROM_RUST },
+  agentNotifyNeedsYou: { group: 'agentNotify', fallback: FROM_RUST },
+  agentNotifyDone: { group: 'agentNotify', fallback: FROM_RUST },
 
-  notifyStyle: { label: 'Show it as', group: 'delivery', fallback: 'both' },
+  notifyStyle: { group: 'delivery', fallback: 'both' },
   // One switch on screen, two fields in the file: commands and agents each
   // keep their own, so an older file that set them apart still reads right.
-  notifyOnlyWhenHidden: { label: 'Only for terminals out of sight', group: 'delivery', fallback: FROM_RUST },
-  agentNotifyOnlyWhenHidden: { label: 'Only for agents out of sight', group: 'delivery', fallback: FROM_RUST },
-  agentNotifyPosition: { label: 'Agent notifications appear', group: 'delivery', fallback: FROM_RUST },
-  toastOpacity: { label: 'Toast opacity', group: 'delivery', fallback: 100 },
-  toastMaterial: { label: 'Toast material', group: 'delivery', fallback: 'blur' },
-  toastBlur: { label: 'Toast blur', group: 'delivery', fallback: 12 },
+  notifyOnlyWhenHidden: { group: 'delivery', fallback: FROM_RUST },
+  agentNotifyOnlyWhenHidden: { group: 'delivery', fallback: FROM_RUST },
+  agentNotifyPosition: { group: 'delivery', fallback: FROM_RUST },
+  toastOpacity: { group: 'delivery', fallback: 100 },
+  toastMaterial: { group: 'delivery', fallback: 'blur' },
+  toastBlur: { group: 'delivery', fallback: 12 },
 
-  bell: { label: 'When a program rings the bell', group: 'bell', fallback: FROM_RUST },
+  bell: { group: 'bell', fallback: FROM_RUST },
 
   // === Agents ==============================================================
-  agentDefaultMode: { label: 'New agents open', group: 'agentNew', fallback: 'tui' },
-  agentLaunchCommand: { label: 'TUI mode runs', group: 'agentNew', fallback: FROM_RUST },
-  agentGuiCommand: { label: 'GUI mode runs', group: 'agentNew', fallback: 'claude' },
-  agentGuiPermissionMode: { label: 'GUI agents start in', group: 'agentNew', fallback: undefined },
-  agentGuiTaskList: { label: 'Task list in GUI mode', group: 'agentNew', fallback: true },
-  agentGuiPromptSuggestions: { label: 'Suggest the next prompt', group: 'agentNew', fallback: true },
-  voiceInput: { label: 'Dictation', group: 'agentVoice', fallback: 'off' },
-  voiceLanguage: { label: 'Dictation language', group: 'agentVoice', fallback: undefined },
-  voiceOutput: { label: 'Read answers aloud', group: 'agentVoice', fallback: 'off' },
-  voiceOutputVoice: { label: 'Reading voice', group: 'agentVoice', fallback: undefined },
-  voiceOutputRate: { label: 'Reading speed', group: 'agentVoice', fallback: 100 },
-  voiceOutputAuto: { label: 'Read each answer as it ends', group: 'agentVoice', fallback: false },
-  voiceLocalModel: { label: 'Local dictation model (before 1.0.18)', group: 'agentVoice', fallback: undefined },
-  voiceRealtimeModel: { label: 'Realtime model', group: 'agentVoice', fallback: undefined },
-  voiceOfflineModel: { label: 'Offline model', group: 'agentVoice', fallback: undefined },
-  voicePreview: { label: 'Preview while you speak', group: 'agentVoice', fallback: 'web' },
-  voiceBackgroundPasses: { label: 'Write phrases out at long pauses', group: 'agentVoice', fallback: true },
-  voiceLocalProcessor: { label: 'Local dictation runs on', group: 'agentVoice', fallback: 'auto' },
-  voiceLocalUnloadMinutes: { label: 'Unload the model after', group: 'agentVoice', fallback: 10 },
-  voiceLocalReplacements: { label: 'Words to correct', group: 'agentVoice', fallback: undefined },
-  voiceCleanup: { label: 'Tidy up with Claude', group: 'agentVoice', fallback: false },
-  voiceCleanupPreview: { label: 'Give Claude the preview', group: 'agentVoice', fallback: true },
-  voiceTagDictated: { label: 'Tag dictated text', group: 'agentVoice', fallback: true },
-  voiceTagDisplay: { label: 'Dictated text shows', group: 'agentVoice', fallback: 'highlight' },
-  voiceVersions: { label: 'Versions of a dictation', group: 'agentVoice', fallback: true },
-  voiceCleanupModel: { label: 'Tidying model', group: 'agentVoice', fallback: 'haiku' },
-  voiceCleanupInstructions: { label: 'Tidying instructions', group: 'agentVoice', fallback: undefined },
-  voiceContext: { label: 'Dictation context', group: 'agentVoice', fallback: undefined },
-  voiceVocabulary: { label: 'Your words', group: 'agentVoice', fallback: undefined },
+  agentDefaultMode: { group: 'agentNew', fallback: 'tui' },
+  agentLaunchCommand: { group: 'agentNew', fallback: FROM_RUST },
+  agentGuiCommand: { group: 'agentNew', fallback: 'claude' },
+  agentGuiPermissionMode: { group: 'agentNew', fallback: undefined },
+  agentGuiTaskList: { group: 'agentNew', fallback: true },
+  agentGuiPromptSuggestions: { group: 'agentNew', fallback: true },
+  voiceInput: { group: 'agentVoice', fallback: 'off' },
+  voiceLanguage: { group: 'agentVoice', fallback: undefined },
+  voiceOutput: { group: 'agentVoice', fallback: 'off' },
+  voiceOutputVoice: { group: 'agentVoice', fallback: undefined },
+  voiceOutputRate: { group: 'agentVoice', fallback: 100 },
+  voiceOutputAuto: { group: 'agentVoice', fallback: false },
+  voiceLocalModel: { group: 'agentVoice', fallback: undefined },
+  voiceRealtimeModel: { group: 'agentVoice', fallback: undefined },
+  voiceOfflineModel: { group: 'agentVoice', fallback: undefined },
+  voicePreview: { group: 'agentVoice', fallback: 'web' },
+  voiceBackgroundPasses: { group: 'agentVoice', fallback: true },
+  voiceLocalProcessor: { group: 'agentVoice', fallback: 'auto' },
+  voiceLocalUnloadMinutes: { group: 'agentVoice', fallback: 10 },
+  voiceLocalReplacements: { group: 'agentVoice', fallback: undefined },
+  voiceCleanup: { group: 'agentVoice', fallback: false },
+  voiceCleanupPreview: { group: 'agentVoice', fallback: true },
+  voiceTagDictated: { group: 'agentVoice', fallback: true },
+  voiceTagDisplay: { group: 'agentVoice', fallback: 'highlight' },
+  voiceVersions: { group: 'agentVoice', fallback: true },
+  voiceCleanupModel: { group: 'agentVoice', fallback: 'haiku' },
+  voiceCleanupInstructions: { group: 'agentVoice', fallback: undefined },
+  voiceContext: { group: 'agentVoice', fallback: undefined },
+  voiceVocabulary: { group: 'agentVoice', fallback: undefined },
 
-  agentViewBackground: { label: 'Agent view background', group: 'agentView', fallback: 'terminal' },
-  agentViewFont: { label: 'Agent view font', group: 'agentView', fallback: 'interface' },
-  agentViewScale: { label: 'Agent view size', group: 'agentView', fallback: 100 },
-  agentViewWidth: { label: 'Agent view width', group: 'agentView', fallback: 'wide' },
-  agentViewLineHeight: { label: 'Agent view line spacing', group: 'agentView', fallback: 'normal' },
-  agentViewBubbleColor: { label: 'Agent view messages colour', group: 'agentViewColors', fallback: undefined },
-  agentViewBubbleOpacity: { label: 'Agent view messages opacity', group: 'agentViewColors', fallback: 100 },
-  agentViewCodeColor: { label: 'Agent view code colour', group: 'agentViewColors', fallback: undefined },
-  agentViewCodeOpacity: { label: 'Agent view code opacity', group: 'agentViewColors', fallback: 100 },
-  agentViewTableColor: { label: 'Agent view tables colour', group: 'agentViewColors', fallback: undefined },
-  agentViewTableOpacity: { label: 'Agent view tables opacity', group: 'agentViewColors', fallback: 100 },
-  agentViewCardColor: { label: 'Agent view cards colour', group: 'agentViewColors', fallback: undefined },
-  agentViewCardOpacity: { label: 'Agent view cards opacity', group: 'agentViewColors', fallback: 75 },
-  agentViewComposerColor: { label: 'Agent view composer colour', group: 'agentViewColors', fallback: undefined },
-  agentViewComposerOpacity: { label: 'Agent view composer opacity', group: 'agentViewColors', fallback: 100 },
-  agentViewPanelColor: { label: 'Agent view side panel colour', group: 'agentViewColors', fallback: undefined },
-  agentViewPanelOpacity: { label: 'Agent view side panel opacity', group: 'agentViewColors', fallback: 40 },
-  agentViewSurfaceBlur: { label: 'Agent view blur', group: 'agentViewColors', fallback: 0 },
-  themeAgentViewLook: { label: 'Agent view look', group: 'agentViewColors', fallback: 'theme' },
-  agentViewBubbleMaterial: { label: 'Agent view messages material', group: 'agentViewColors', fallback: undefined },
-  agentViewBubbleBlur: { label: 'Agent view messages blur', group: 'agentViewColors', fallback: undefined },
-  agentViewCodeMaterial: { label: 'Agent view code material', group: 'agentViewColors', fallback: undefined },
-  agentViewCodeBlur: { label: 'Agent view code blur', group: 'agentViewColors', fallback: undefined },
-  agentViewTableMaterial: { label: 'Agent view tables material', group: 'agentViewColors', fallback: undefined },
-  agentViewTableBlur: { label: 'Agent view tables blur', group: 'agentViewColors', fallback: undefined },
-  agentViewCardMaterial: { label: 'Agent view cards material', group: 'agentViewColors', fallback: undefined },
-  agentViewCardBlur: { label: 'Agent view cards blur', group: 'agentViewColors', fallback: undefined },
-  agentViewComposerMaterial: { label: 'Agent view composer material', group: 'agentViewColors', fallback: undefined },
-  agentViewComposerBlur: { label: 'Agent view composer blur', group: 'agentViewColors', fallback: undefined },
-  agentViewPanelMaterial: { label: 'Agent view side panel material', group: 'agentViewColors', fallback: undefined },
-  agentViewPanelBlur: { label: 'Agent view side panel blur', group: 'agentViewColors', fallback: undefined },
-  agentViewStatusBar: { label: 'Agent view status bar', group: 'agentView', fallback: true },
-  agentAutocorrect: { label: 'Autocorrect when writing to an agent', group: 'agentView', fallback: false },
-  agentViewStatusItems: { label: 'Agent view status items', group: 'agentView', fallback: ['context', 'model', 'effort', 'mode'] },
+  agentViewBackground: { group: 'agentView', fallback: 'terminal' },
+  agentViewFont: { group: 'agentView', fallback: 'interface' },
+  agentViewScale: { group: 'agentView', fallback: 100 },
+  agentViewWidth: { group: 'agentView', fallback: 'wide' },
+  agentViewLineHeight: { group: 'agentView', fallback: 'normal' },
+  agentViewBubbleColor: { group: 'agentViewColors', fallback: undefined },
+  agentViewBubbleOpacity: { group: 'agentViewColors', fallback: 100 },
+  agentViewCodeColor: { group: 'agentViewColors', fallback: undefined },
+  agentViewCodeOpacity: { group: 'agentViewColors', fallback: 100 },
+  agentViewTableColor: { group: 'agentViewColors', fallback: undefined },
+  agentViewTableOpacity: { group: 'agentViewColors', fallback: 100 },
+  agentViewCardColor: { group: 'agentViewColors', fallback: undefined },
+  agentViewCardOpacity: { group: 'agentViewColors', fallback: 75 },
+  agentViewComposerColor: { group: 'agentViewColors', fallback: undefined },
+  agentViewComposerOpacity: { group: 'agentViewColors', fallback: 100 },
+  agentViewPanelColor: { group: 'agentViewColors', fallback: undefined },
+  agentViewPanelOpacity: { group: 'agentViewColors', fallback: 40 },
+  agentViewSurfaceBlur: { group: 'agentViewColors', fallback: 0 },
+  themeAgentViewLook: { group: 'agentViewColors', fallback: 'theme' },
+  agentViewBubbleMaterial: { group: 'agentViewColors', fallback: undefined },
+  agentViewBubbleBlur: { group: 'agentViewColors', fallback: undefined },
+  agentViewCodeMaterial: { group: 'agentViewColors', fallback: undefined },
+  agentViewCodeBlur: { group: 'agentViewColors', fallback: undefined },
+  agentViewTableMaterial: { group: 'agentViewColors', fallback: undefined },
+  agentViewTableBlur: { group: 'agentViewColors', fallback: undefined },
+  agentViewCardMaterial: { group: 'agentViewColors', fallback: undefined },
+  agentViewCardBlur: { group: 'agentViewColors', fallback: undefined },
+  agentViewComposerMaterial: { group: 'agentViewColors', fallback: undefined },
+  agentViewComposerBlur: { group: 'agentViewColors', fallback: undefined },
+  agentViewPanelMaterial: { group: 'agentViewColors', fallback: undefined },
+  agentViewPanelBlur: { group: 'agentViewColors', fallback: undefined },
+  agentViewStatusBar: { group: 'agentView', fallback: true },
+  agentAutocorrect: { group: 'agentView', fallback: false },
+  agentViewStatusItems: { group: 'agentView', fallback: ['context', 'model', 'effort', 'mode'] },
 
-  agentPromptBar: { label: 'Agent prompt (Ctrl+G)', group: 'agentPrompt', fallback: FROM_RUST },
-  agentStatusBar: { label: 'Agent status bar', group: 'agentPrompt', fallback: FROM_RUST },
-  agentPromptColor: { label: 'Agent prompt colour', group: 'agentPrompt', fallback: undefined },
-  agentPromptOpacity: { label: 'Agent prompt opacity', group: 'agentPrompt', fallback: FROM_RUST },
-  agentPromptMaterial: { label: 'Agent prompt material', group: 'agentPrompt', fallback: 'blur' },
-  agentPromptBlur: { label: 'Agent prompt blur', group: 'agentPrompt', fallback: 8 },
+  agentPromptBar: { group: 'agentPrompt', fallback: FROM_RUST },
+  agentStatusBar: { group: 'agentPrompt', fallback: FROM_RUST },
+  agentPromptColor: { group: 'agentPrompt', fallback: undefined },
+  agentPromptOpacity: { group: 'agentPrompt', fallback: FROM_RUST },
+  agentPromptMaterial: { group: 'agentPrompt', fallback: 'blur' },
+  agentPromptBlur: { group: 'agentPrompt', fallback: 8 },
 
-  agentModeHidesTabs: { label: 'Agent mode hides the rail', group: 'grid', fallback: FROM_RUST },
-  gridTilesInteractive: { label: 'Type into grid tiles', group: 'grid', fallback: FROM_RUST },
-  gridTilesKeepSize: { label: 'Tiles keep the session size', group: 'grid', fallback: FROM_RUST },
-  gridTileTextScale: { label: 'Grid tile text size', group: 'grid', fallback: FROM_RUST },
-  gridTileInfo: { label: 'Grid tiles show', group: 'grid', fallback: FROM_RUST },
+  agentModeHidesTabs: { group: 'grid', fallback: FROM_RUST },
+  gridTilesInteractive: { group: 'grid', fallback: FROM_RUST },
+  gridTilesKeepSize: { group: 'grid', fallback: FROM_RUST },
+  gridTileTextScale: { group: 'grid', fallback: FROM_RUST },
+  gridTileInfo: { group: 'grid', fallback: FROM_RUST },
 
-  agentColorWorking: { label: 'Agent working', group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.working },
-  agentColorNeedsYou: { label: 'Agent needs you', group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.needsYou },
-  agentColorDone: { label: 'Agent done, not seen', group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.done },
-  agentColorIdle: { label: 'Agent idle', group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.idle },
+  agentColorWorking: { group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.working },
+  agentColorNeedsYou: { group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.needsYou },
+  agentColorDone: { group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.done },
+  agentColorIdle: { group: 'agentColors', fallback: DEFAULT_AGENT_COLORS.idle },
 } satisfies Record<string, SettingMeta>;
 
 export type TerminalSettingKey = keyof typeof TERMINAL_SETTINGS;
@@ -850,15 +846,21 @@ export interface SettingChange {
   readonly to: string;
 }
 
+/** Short name of a setting, for the "this will change" list of a group reset (in the current language). */
+export function settingLabel(key: TerminalSettingKey): string {
+  return msg().settings.terminal.labels[key];
+}
+
 /** A number, a flag or a name as the confirmation should print it. */
 export function formatSettingValue(value: SettingValue): string {
-  if (value === undefined || value === null || value === '') return 'default';
-  if (typeof value === 'boolean') return value ? 'on' : 'off';
-  if (typeof value === 'number') return value.toLocaleString('en-US');
-  if (Array.isArray(value)) return value.length === 0 ? 'empty' : `${value.length} entries`;
+  const v = msg().settings.terminal.values;
+  if (value === undefined || value === null || value === '') return v.default;
+  if (typeof value === 'boolean') return value ? v.on : v.off;
+  if (typeof value === 'number') return v.number(value);
+  if (Array.isArray(value)) return value.length === 0 ? v.empty : v.entries(value.length);
   if (typeof value === 'object') {
     const size = Object.keys(value).length;
-    return size === 0 ? 'none' : `${size} changed`;
+    return size === 0 ? v.none : v.changed(size);
   }
   return String(value);
 }
@@ -867,7 +869,7 @@ export function formatSettingValue(value: SettingValue): string {
 export function settingChanges(cfg: TerminalConfigLike, keys: readonly TerminalSettingKey[]): SettingChange[] {
   return modifiedSettings(cfg, keys).map((key) => ({
     key,
-    label: TERMINAL_SETTINGS[key].label,
+    label: settingLabel(key),
     from: formatSettingValue(settingValue(cfg, key)),
     to: formatSettingValue(settingDefault(key, cfg)),
   }));

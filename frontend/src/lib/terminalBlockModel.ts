@@ -16,6 +16,7 @@
  * is the half that does. That split is what makes the interesting parts
  * testable (`terminalBlockModel.test.ts`).
  */
+import { msg } from '../i18n/index.ts';
 
 // ---------------------------------------------------------------------------
 // Markers
@@ -686,14 +687,15 @@ export function accentUsableAsEdge(accent: string | null | undefined, background
 
 /** Short human status of a block, for the gutter tooltip and the menu header. */
 export function blockStatusLabel(block: TerminalBlock): string {
+  const t = msg().lib.blocks.status;
   switch (block.status) {
     case 'prompt':
-      return 'Prompt';
+      return t.prompt;
     case 'running':
-      return 'Running';
+      return t.running;
     default:
-      if (block.exitCode === null) return 'Finished';
-      return block.exitCode === 0 ? 'Succeeded' : `Failed · exit ${block.exitCode}`;
+      if (block.exitCode === null) return t.finished;
+      return block.exitCode === 0 ? t.succeeded : t.failed(block.exitCode);
   }
 }
 
@@ -711,7 +713,7 @@ export function shortCommand(command: string | null, max = 48): string {
 
 /** `12 lines hidden`, for the fold cover. */
 export function foldLabel(count: number): string {
-  return count === 1 ? '1 line hidden' : `${count} lines hidden`;
+  return msg().lib.blocks.foldLabel(count);
 }
 
 // ---------------------------------------------------------------------------
@@ -776,47 +778,48 @@ export function blockActions(ctx: BlockActionContext): BlockActionSpec[] {
   // universal input editor on, the line the shell holds and the line CortX
   // shows are two different things — so that one is refused rather than
   // desynchronising them. Re-running is unaffected: it submits immediately.
-  const typeHint = busy ? 'busy' : inputEditor ? 'input editor' : undefined;
+  const t = msg().lib.blocks;
+  const typeHint = busy ? t.hints.busy : inputEditor ? t.hints.inputEditor : undefined;
   return [
-    { id: 'copyCommand', label: 'Copy command', disabled: !hasCommand, primary: true },
-    { id: 'copyOutput', label: 'Copy output', disabled: !hasOutput, primary: true },
+    { id: 'copyCommand', label: t.actions.copyCommand, disabled: !hasCommand, primary: true },
+    { id: 'copyOutput', label: t.actions.copyOutput, disabled: !hasOutput, primary: true },
     {
       id: 'copyBlock',
-      label: 'Copy command and output',
+      label: t.actions.copyBlock,
       hint: 'Ctrl Shift C',
       disabled: empty,
       primary: true,
     },
-    { id: 'copyMarkdown', label: 'Copy as Markdown', disabled: empty, primary: false },
+    { id: 'copyMarkdown', label: t.actions.copyMarkdown, disabled: empty, primary: false },
     {
       id: 'rerun',
-      label: 'Run again',
+      label: t.actions.rerun,
       separated: true,
-      hint: busy ? 'busy' : undefined,
+      hint: busy ? t.hints.busy : undefined,
       disabled: busy || !hasCommand,
       primary: true,
     },
     {
       id: 'reinput',
-      label: 'Put back at the prompt',
+      label: t.actions.reinput,
       hint: typeHint,
       disabled: busy || inputEditor || !hasCommand,
       primary: false,
     },
     {
       id: 'fold',
-      label: block.folded ? 'Unfold output' : 'Fold output',
+      label: block.folded ? t.actions.unfold : t.actions.fold,
       separated: true,
       hint: hasOutput ? foldLabel(hiddenLines) : undefined,
       disabled: !hasOutput,
       primary: true,
     },
-    { id: 'selectText', label: 'Select block', disabled: false, primary: false },
+    { id: 'selectText', label: t.actions.selectText, disabled: false, primary: false },
     // Warp's `terminal:scroll_to_top_of_selected_block` /
     // `…_bottom_of_selected_block`, which is how you get back to the command
     // that produced a screenful of output — and back down to its end.
-    { id: 'scrollTop', label: 'Scroll to top of block', separated: true, disabled: false, primary: false },
-    { id: 'scrollBottom', label: 'Scroll to bottom of block', disabled: !hasOutput, primary: false },
+    { id: 'scrollTop', label: t.actions.scrollTop, separated: true, disabled: false, primary: false },
+    { id: 'scrollBottom', label: t.actions.scrollBottom, disabled: !hasOutput, primary: false },
   ];
 }
 

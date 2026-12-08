@@ -9,12 +9,14 @@
  * becomes a backend query, and which of the block toolbar's actions a history
  * row inherits.
  *
- * Nothing here imports a value, so it runs under `node --test` — see
+ * Nothing here imports a value but the messages (by a relative `.ts` path),
+ * so it runs under `node --test` — see
  * `historyModel.test.ts`. The runtime glue (clipboard, PTY writes, Explorer)
  * lives in `historyActions.ts`.
  */
 import type { BlockActionContext, BlockActionId, TerminalBlock } from '@/lib/terminalBlockModel';
 import type { HistoryQuery, HistoryRecord } from '@/lib/tauri';
+import { msg } from '../../../i18n/index.ts';
 
 // ---------------------------------------------------------------------------
 // Defaults
@@ -96,19 +98,17 @@ const DAY = 24 * HOUR;
  */
 export function formatAge(ts: number, now: number): string {
   const ms = now - ts;
-  if (!Number.isFinite(ms) || ms < MINUTE) return 'just now';
-  if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min ago`;
-  if (ms < DAY) {
-    const h = Math.floor(ms / HOUR);
-    return h === 1 ? '1 h ago' : `${h} h ago`;
-  }
+  const t = msg().terminal.history.age;
+  if (!Number.isFinite(ms) || ms < MINUTE) return t.justNow;
+  if (ms < HOUR) return t.minutes(Math.floor(ms / MINUTE));
+  if (ms < DAY) return t.hours(Math.floor(ms / HOUR));
   const days = Math.floor(ms / DAY);
-  if (days === 1) return 'yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days === 1) return t.yesterday;
+  if (days < 7) return t.days(days);
   const weeks = Math.floor(days / 7);
-  if (weeks < 5) return weeks === 1 ? '1 week ago' : `${weeks} weeks ago`;
+  if (weeks < 5) return t.weeks(weeks);
   const months = Math.floor(days / 30);
-  return months <= 1 ? '1 month ago' : `${months} months ago`;
+  return t.months(months);
 }
 
 /**

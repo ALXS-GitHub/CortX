@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { tabsInScope } from '@/lib/terminalLayout';
 import { activeLeafOf } from './model';
@@ -55,6 +56,7 @@ const useDismissedStore = create<DismissedState>((set) => ({
 }));
 
 export function SubshellBanner() {
+  const t = useT();
   const win = useTerminalLayoutStore((s) => s.doc.window);
   const states = useAppStore((s) => s.terminalStates);
   const dismissed = useDismissedStore((s) => s.dismissed);
@@ -99,11 +101,11 @@ export function SubshellBanner() {
     <NoticeBar
       icon={Plug}
       onDismiss={() => dismiss(target.terminalId, target.command)}
-      dismissLabel="Not now"
+      dismissLabel={t.terminal.subshell.notNow}
       actions={
         <>
           <Button size="xs" disabled={busy} className="rounded-r-none" onClick={() => void run(suggested)}>
-            Enable
+            {t.terminal.subshell.enable}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -111,23 +113,23 @@ export function SubshellBanner() {
                 size="xs"
                 disabled={busy}
                 className="rounded-l-none border-l border-primary-foreground/25 px-1.5"
-                aria-label="Choose the sub-shell"
+                aria-label={t.terminal.subshell.chooseShell}
               >
                 <ChevronDown className="size-3.5" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-40">
-              <DropdownMenuLabel>Which shell is it?</DropdownMenuLabel>
+              <DropdownMenuLabel>{t.terminal.subshell.whichShell}</DropdownMenuLabel>
               {SHELLS.map((s) => (
                 <DropdownMenuItem key={s.id} onClick={() => void run(s.id)}>
                   {s.label}
-                  {s.id === suggested && <span className="ml-auto text-xs text-faint">detected</span>}
+                  {s.id === suggested && <span className="ml-auto text-xs text-faint">{t.terminal.subshell.detected}</span>}
                 </DropdownMenuItem>
               ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => dismiss(target.terminalId, target.command)}>
                 <X />
-                Not now
+                {t.terminal.subshell.notNow}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -135,12 +137,10 @@ export function SubshellBanner() {
       }
     >
       <p className="truncate">
-        <span className="font-medium">{target.match.what}</span> is running here without CortX shell
-        integration.
+        <span className="font-medium">{t.terminal.subshell.what[target.match.what]}</span>
+        {t.terminal.subshell.runningWithout}
       </p>
-      <p className="truncate text-xs text-muted-foreground">
-        Wait for its prompt, then enable it: CortX types one line to set up the cwd and command tracking.
-      </p>
+      <p className="truncate text-xs text-muted-foreground">{t.terminal.subshell.waitForPrompt}</p>
     </NoticeBar>
   );
 }

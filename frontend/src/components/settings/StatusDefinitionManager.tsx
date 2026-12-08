@@ -27,6 +27,7 @@ import {
 import { useAppStore } from '@/stores/appStore';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { StatusDefinition } from '@/types';
 
 const STATUS_COLORS = [
@@ -41,6 +42,8 @@ interface StatusDefinitionManagerProps {
 
 export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinitionManagerProps) {
   const { statusDefinitions, deleteStatusDefinition } = useAppStore();
+  const t = useT();
+  const st = t.settings.statuses;
 
   const [showForm, setShowForm] = useState(false);
   const [formStatus, setFormStatus] = useState<StatusDefinition | null>(null);
@@ -56,9 +59,9 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
     if (!deletingStatus) return;
     try {
       await deleteStatusDefinition(deletingStatus.name);
-      toast.success(`Status "${deletingStatus.name}" deleted`);
+      toast.success(st.deleted(deletingStatus.name));
     } catch (e) {
-      toast.error('Failed to delete status', { description: String(e) });
+      toast.error(st.deleteFailed, { description: String(e) });
     }
     setDeletingStatus(null);
   };
@@ -72,10 +75,8 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
       <Dialog open={open} onOpenChange={handleClose}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Manage statuses</DialogTitle>
-            <DialogDescription>
-              Create and edit status definitions. Statuses can be applied to tools, scripts, projects, apps, and aliases.
-            </DialogDescription>
+            <DialogTitle>{st.title}</DialogTitle>
+            <DialogDescription>{st.description}</DialogDescription>
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 overflow-y-auto px-6">
@@ -83,8 +84,8 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
               <EmptyState
                 compact
                 icon={CircleDot}
-                title="No statuses yet"
-                description="Create a status to track the lifecycle of your items."
+                title={st.emptyTitle}
+                description={st.emptyDescription}
               />
             ) : (
               <div className="space-y-1.5">
@@ -98,14 +99,14 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
                         {status.name}
                       </Chip>
                       {status.order != null && (
-                        <Badge variant="secondary" title="Display order">#{status.order}</Badge>
+                        <Badge variant="secondary" title={st.displayOrder}>#{status.order}</Badge>
                       )}
                     </div>
                     <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={`Edit ${status.name}`}
+                        aria-label={st.edit(status.name)}
                         onClick={() => {
                           setFormStatus(status);
                           setShowForm(true);
@@ -116,7 +117,7 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        aria-label={`Delete ${status.name}`}
+                        aria-label={st.delete(status.name)}
                         className="text-destructive hover:text-destructive"
                         onClick={() => setDeletingStatus(status)}
                       >
@@ -131,7 +132,7 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
 
           <DialogFooter>
             <Button variant="ghost" onClick={handleClose}>
-              Close
+              {t.common.close}
             </Button>
             <Button
               onClick={() => {
@@ -140,7 +141,7 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
               }}
             >
               <Plus />
-              New status
+              {st.newStatus}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -158,15 +159,13 @@ export function StatusDefinitionManager({ open, onOpenChange }: StatusDefinition
       <AlertDialog open={!!deletingStatus} onOpenChange={(o) => !o && setDeletingStatus(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete status</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete the status &quot;{deletingStatus?.name}&quot;? This will remove the definition but won&apos;t clear it from existing items.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{st.deleteTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{st.deleteDescription(deletingStatus?.name ?? '')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDelete}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -183,6 +182,8 @@ interface StatusFormProps {
 
 function StatusForm({ open, onOpenChange, status }: StatusFormProps) {
   const { createStatusDefinition, updateStatusDefinition } = useAppStore();
+  const t = useT();
+  const st = t.settings.statuses;
 
   const [name, setName] = useState('');
   const [color, setColor] = useState(STATUS_COLORS[0]);
@@ -207,13 +208,13 @@ function StatusForm({ open, onOpenChange, status }: StatusFormProps) {
 
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Status name is required');
+      setError(st.nameRequired);
       return;
     }
 
     const order = orderStr.trim() !== '' ? parseInt(orderStr, 10) : undefined;
     if (order !== undefined && isNaN(order)) {
-      setError('Order must be a number');
+      setError(st.orderNumber);
       return;
     }
 
@@ -221,10 +222,10 @@ function StatusForm({ open, onOpenChange, status }: StatusFormProps) {
     try {
       if (isEditing) {
         await updateStatusDefinition(status!.name, { name: trimmed, color, order });
-        toast.success('Status updated');
+        toast.success(st.updated);
       } else {
         await createStatusDefinition({ name: trimmed, color, order });
-        toast.success('Status created');
+        toast.success(st.created);
       }
       onOpenChange(false);
     } catch (e) {
@@ -239,26 +240,24 @@ function StatusForm({ open, onOpenChange, status }: StatusFormProps) {
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={handleSubmit} className="contents">
           <DialogHeader>
-            <DialogTitle>{isEditing ? 'Edit status' : 'New status'}</DialogTitle>
-            <DialogDescription>
-              {isEditing ? 'Update the status definition.' : 'Create a status to track item lifecycle.'}
-            </DialogDescription>
+            <DialogTitle>{isEditing ? st.editTitle : st.newStatus}</DialogTitle>
+            <DialogDescription>{isEditing ? st.editDescription : st.newDescription}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             <div className="grid gap-2">
-              <Label htmlFor="status-name" className="text-xs font-medium text-muted-foreground">Name *</Label>
+              <Label htmlFor="status-name" className="text-xs font-medium text-muted-foreground">{st.name}</Label>
               <Input
                 id="status-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., Active, WIP, Deprecated"
+                placeholder={st.namePlaceholder}
                 autoFocus
               />
             </div>
 
             <div className="grid gap-2">
-              <Label className="text-xs font-medium text-muted-foreground">Color</Label>
+              <Label className="text-xs font-medium text-muted-foreground">{st.color}</Label>
               <div className="flex flex-wrap items-center gap-2">
                 {STATUS_COLORS.map((c) => (
                   <button
@@ -275,25 +274,23 @@ function StatusForm({ open, onOpenChange, status }: StatusFormProps) {
                   />
                 ))}
                 <Chip color={color} className="ml-auto">
-                  {name.trim() || 'Preview'}
+                  {name.trim() || st.preview}
                 </Chip>
               </div>
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="status-order" className="text-xs font-medium text-muted-foreground">Order</Label>
+              <Label htmlFor="status-order" className="text-xs font-medium text-muted-foreground">{st.order}</Label>
               <Input
                 id="status-order"
                 type="number"
                 min="0"
                 value={orderStr}
                 onChange={(e) => setOrderStr(e.target.value)}
-                placeholder="Auto (last)"
+                placeholder={st.orderPlaceholder}
                 className="font-mono text-[12px]"
               />
-              <p className="text-xs text-muted-foreground">
-                Lower numbers appear first.
-              </p>
+              <p className="text-xs text-muted-foreground">{st.orderHint}</p>
             </div>
 
             {error && <p className="text-sm text-destructive">{error}</p>}
@@ -301,10 +298,10 @@ function StatusForm({ open, onOpenChange, status }: StatusFormProps) {
 
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Saving...' : isEditing ? 'Save' : 'Create'}
+              {isSubmitting ? st.saving : isEditing ? t.common.save : t.common.create}
             </Button>
           </DialogFooter>
         </form>

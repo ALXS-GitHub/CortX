@@ -31,6 +31,7 @@ import { AppForm } from './AppForm';
 import { ViewModeToggle } from '@/components/ui/view-mode-toggle';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { App, CreateAppInput, UpdateAppInput } from '@/types';
 
 type SortOption = 'name' | 'created';
@@ -38,6 +39,9 @@ type SortOption = 'name' | 'created';
 const DEFAULT_STATUSES = ['Active', 'Inactive', 'To Test', 'Archived', 'Replaced'];
 
 export function AppsView() {
+  const t = useT();
+  const sh = t.tools.shared;
+  const m = t.tools.apps;
   const {
     apps,
     tagDefinitions,
@@ -132,22 +136,22 @@ export function AppsView() {
 
   const handleCreateApp = async (data: CreateAppInput | UpdateAppInput) => {
     await createApp(data as CreateAppInput);
-    toast.success('App created');
+    toast.success(m.created);
   };
 
   const handleUpdateApp = async (data: CreateAppInput | UpdateAppInput) => {
     if (!editingApp) return;
     await updateAppItem(editingApp.id, data as UpdateAppInput);
-    toast.success('App updated');
+    toast.success(m.updated);
   };
 
   const handleDeleteApp = async () => {
     if (!deletingApp) return;
     try {
       await deleteApp(deletingApp.id);
-      toast.success('App deleted');
+      toast.success(m.deleted);
     } catch (e) {
-      toast.error('Failed to delete app', { description: String(e) });
+      toast.error(m.deleteFailed, { description: String(e) });
     }
     setDeletingApp(null);
   };
@@ -156,7 +160,7 @@ export function AppsView() {
     try {
       await updateAppItem(app.id, { favorite: !app.favorite });
     } catch (e) {
-      toast.error('Failed to update favorite', { description: String(e) });
+      toast.error(sh.favoriteFailed, { description: String(e) });
     }
   };
 
@@ -197,16 +201,16 @@ export function AppsView() {
     );
   };
 
-  const subtitle = `${apps.length} app${apps.length !== 1 ? 's' : ''}`;
+  const subtitle = m.count(apps.length);
 
   return (
     <Screen
-      title="Apps"
+      title={m.title}
       subtitle={subtitle}
       actions={
         <Button onClick={openAddForm}>
           <Plus />
-          Add app
+          {m.add}
         </Button>
       }
       toolbar={
@@ -214,7 +218,7 @@ export function AppsView() {
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder="Search apps…"
+              placeholder={m.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
@@ -226,10 +230,10 @@ export function AppsView() {
             onValueChange={(v) => setSelectedStatus(v === '__all__' ? null : v)}
           >
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Status" />
+              <SelectValue placeholder={sh.statusPlaceholder} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__all__">All statuses</SelectItem>
+              <SelectItem value="__all__">{sh.allStatuses}</SelectItem>
               {allStatuses.map((s) => (
                 <SelectItem key={s} value={s}>{s}</SelectItem>
               ))}
@@ -238,11 +242,11 @@ export function AppsView() {
 
           <Select value={sort} onValueChange={(v) => setSort(v as SortOption)}>
             <SelectTrigger className="w-[150px]">
-              <SelectValue placeholder="Sort by" />
+              <SelectValue placeholder={sh.sortBy} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="name">Name</SelectItem>
-              <SelectItem value="created">Date created</SelectItem>
+              <SelectItem value="name">{sh.sortName}</SelectItem>
+              <SelectItem value="created">{sh.sortCreated}</SelectItem>
             </SelectContent>
           </Select>
 
@@ -250,11 +254,11 @@ export function AppsView() {
             variant="outline"
             onClick={() => setFavoritesOnly((v) => !v)}
             aria-pressed={favoritesOnly}
-            title="Show favorites only"
+            title={sh.favoritesOnlyTitle}
             className={cn(favoritesOnly && 'border-accent-border bg-accent')}
           >
             <Star className={favoritesOnly ? 'fill-warning text-warning' : ''} />
-            Favorites
+            {sh.favorites}
           </Button>
 
           <div className="ml-auto">
@@ -286,7 +290,7 @@ export function AppsView() {
                   onClick={() => setSelectedTags(new Set())}
                   className="ml-1 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  Clear
+                  {sh.clearTags}
                 </button>
               )}
             </div>
@@ -298,17 +302,17 @@ export function AppsView() {
         apps.length === 0 ? (
           <EmptyState
             icon={AppWindow}
-            title="No apps yet"
-            description="Register your GUI applications to track them and launch them from here."
+            title={m.emptyTitle}
+            description={m.emptyDescription}
             action={
               <Button onClick={openAddForm}>
                 <Plus />
-                Add app
+                {m.add}
               </Button>
             }
           />
         ) : (
-          <EmptyState icon={Search} title="No matching apps" description="Try a different search or clear the filters." />
+          <EmptyState icon={Search} title={m.noMatchTitle} description={sh.noMatchDescription} />
         )
       ) : (
         renderAppList(filteredApps)
@@ -332,15 +336,15 @@ export function AppsView() {
       <AlertDialog open={!!deletingApp} onOpenChange={(open) => !open && setDeletingApp(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete app</AlertDialogTitle>
+            <AlertDialogTitle>{m.delete}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{deletingApp?.name}"? This cannot be undone.
+              {sh.deleteConfirm(deletingApp?.name ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={handleDeleteApp}>
-              Delete
+              {t.common.delete}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

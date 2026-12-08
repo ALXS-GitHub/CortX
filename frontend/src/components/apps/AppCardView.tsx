@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { AppIcon, AppMenu, hoverMenuClass } from './AppCard';
 import { useLaunchApp } from './useLaunchApp';
+import { useT } from '@/i18n';
 import type { App, TagDefinition } from '@/types';
 
 interface AppCardViewProps {
@@ -19,6 +20,7 @@ interface AppCardViewProps {
 
 /** Card (the "card" view mode). */
 export function AppCardView({ app, tagDefinitions, onEdit, onDelete, onClick, onToggleFavorite }: AppCardViewProps) {
+  const t = useT();
   const launch = useLaunchApp(app);
   const configs = app.configPaths.length;
 
@@ -52,16 +54,16 @@ export function AppCardView({ app, tagDefinitions, onEdit, onDelete, onClick, on
       <div className="mt-auto flex items-center gap-2 border-t border-border px-4 pt-3">
         <span className="inline-flex min-w-0 flex-1 items-center gap-1.5 truncate font-mono text-[11px] text-faint">
           <FileText className="size-3 shrink-0" />
-          {configs === 0 ? 'No config path' : `${configs} config${configs > 1 ? 's' : ''}`}
+          {configs === 0 ? t.tools.shared.noConfigPath : t.tools.shared.configCount(configs)}
         </span>
         {app.version && (
-          <span className="shrink-0 font-mono text-[11px] text-muted-foreground" title="Version">
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground" title={t.tools.shared.version}>
             v{app.version.replace(/^v/i, '')}
           </span>
         )}
         <Button size="sm" onClick={launch}>
           <Rocket className="size-3.5" />
-          Launch
+          {t.tools.apps.launch}
         </Button>
       </div>
     </Card>

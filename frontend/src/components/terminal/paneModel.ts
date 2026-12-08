@@ -16,6 +16,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { collectLeaves, type LeafNode, type TerminalTab } from '@/lib/terminalLayout';
 import { basename } from '@/lib/terminalNames';
 import { cn } from '@/lib/utils';
+import { msg } from '@/i18n';
 import { cwdLabel, tabSecondary, type ItemMap, type ResolvedTabDisplay, type TabLiveState, type TabSecondary } from './model';
 import type { TerminalItem } from '@/components/layout/terminal-dnd/types';
 
@@ -59,7 +60,7 @@ export function leafLabel(item: TerminalItem | undefined, number: number, useAge
     const agent = item?.agent?.name?.trim();
     if (agent) return agent;
   }
-  if (!item) return `Pane ${number}`;
+  if (!item) return msg().terminal.panes.pane(number);
   if (item.type === 'shell') return cwdLabel(item) ?? item.name;
   return item.name;
 }
@@ -75,7 +76,7 @@ export function leafName(item: TerminalItem | undefined, number: number, useAgen
     const agent = item?.agent?.name?.trim();
     if (agent) return agent;
   }
-  return item?.name ?? `Pane ${number}`;
+  return item?.name ?? msg().terminal.panes.pane(number);
 }
 
 /**
