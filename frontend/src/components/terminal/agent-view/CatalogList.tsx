@@ -87,7 +87,7 @@ export function SearchBar({
   right?: ReactNode;
 }) {
   return (
-    <div className="sticky top-0 z-10 -mx-2 -mt-2 mb-1 space-y-1.5 border-b border-border/60 bg-card px-2 pt-2 pb-1.5">
+    <div className="sticky -top-2 z-10 -mx-2 -mt-2 mb-1 space-y-1.5 border-b border-border/60 bg-card px-2 pt-2 pb-1.5">
       <div className="flex items-center gap-2">
         <label className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-background/60 px-2 focus-within:border-accent-text/50">
           <Search className="size-3.5 shrink-0 text-faint" />
