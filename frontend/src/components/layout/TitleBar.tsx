@@ -154,11 +154,20 @@ export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, traili
       {/* In the flow, not on top: between two equal flexible sides it sits in
           the middle while there is room, and is squeezed (never laid over the
           buttons) once there is not. */}
-      {center && <div className="flex h-full min-w-0 shrink items-center justify-center">{center}</div>}
+      {center && (
+        <div data-tauri-drag-region className="flex h-full min-w-0 shrink items-center justify-center">
+          {center}
+        </div>
+      )}
 
-      {/* Right: app menu + window controls */}
-      <div className={cn('flex h-full items-stretch', center && 'flex-1 basis-0 justify-end')}>
-        {trailing && <div className="flex items-center pr-1">{trailing}</div>}
+      {/* Right: app menu + window controls. Its empty part drags the window
+          too (a drag region counts only where it is itself under the pointer). */}
+      <div data-tauri-drag-region className={cn('flex h-full items-stretch', center && 'flex-1 basis-0 justify-end')}>
+        {trailing && (
+          <div data-tauri-drag-region className="flex items-center pr-1">
+            {trailing}
+          </div>
+        )}
         <DropdownMenu>
           <DropdownMenuTrigger
             className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus:outline-none"
