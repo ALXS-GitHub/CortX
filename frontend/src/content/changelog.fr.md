@@ -13,6 +13,7 @@
 - **Les terminaux restaurés au démarrage pouvaient ignorer votre profil** (zsh, bash, fish, nu) : ils écrivaient tous le même fichier de démarrage en même temps, et un shell pouvait le lire juste après qu’un autre l’avait vidé. Le fichier est désormais écrit en entier ou pas du tout, et seulement s’il a changé.
 - **Les commandes / et les mentions @ de la zone de saisie de la vue agent ne sélectionnaient pas toujours la première ligne** : en tapant vite, Entrée prenait la ligne choisie auparavant ; une liste affichée sous un pointeur immobile prenait la ligne sous lui. Une nouvelle liste commence désormais aussitôt à sa première ligne, et seul un pointeur qui bouge choisit une ligne.
 - Le champ de recherche des panneaux de liste de la vue agent reste désormais tout en haut : la liste ne défile plus dans un espace au-dessus de lui.
+- **La vue agent laissait parfois son bas hors de vue quand la zone de saisie prenait une ligne**, et une vue juste au-dessus du bas était tirée vers le bas. Désormais, une conversation tout en bas y reste quand la zone de saisie grandit ou rétrécit, et une conversation remontée, même un peu, reste où elle est.
 
 ## 1.0.21 — 2026-12-08
 

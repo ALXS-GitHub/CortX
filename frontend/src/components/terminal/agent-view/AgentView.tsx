@@ -162,6 +162,9 @@ interface SavedScroll {
 /** Per pane and conversation, for this run of the app: a pane shown again picks up where it was read. */
 const SCROLL_MEMORY = new Map<string, SavedScroll>();
 
+/** Within this (CSS px, a zoomed view rounds), the view is at its very bottom. */
+const BOTTOM_EPSILON = 3;
+
 export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, paneActions }: AgentViewProps) {
   const t = useT();
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
@@ -366,6 +369,9 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     scrollKeyRef.current = scrollKey;
   }, [scrollKey]);
   const stuck = useRef(saved ? saved.stuck : true);
+  // How far from the bottom the view was before its own size changed: only
+  // a view exactly at the bottom follows a taller or shorter composer.
+  const gapBefore = useRef(saved && !saved.stuck ? Infinity : 0);
   const lastTop = useRef(0);
   // While set, the place to keep in sight as the content settles (code
   // highlighted, images decoded…); a scroll of yours drops it.
@@ -389,6 +395,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useLayoutEffect(() => {
     toSavedPlace();
     toBottom();
+    const el = scrollRef.current;
+    if (el) gapBefore.current = el.scrollHeight - el.scrollTop - el.clientHeight;
   }, [messages, busy, permissions.length]);
   useEffect(() => {
     const el = scrollRef.current;
@@ -398,9 +406,22 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
       // Shown again after being hidden (a hidden view loses its scroll):
       // back to where it was read.
       if (height === 0 && el.clientHeight > 0 && !stuck.current) restoring.current = SCROLL_MEMORY.get(scrollKeyRef.current) ?? restoring.current;
+      const resized = height > 0 && el.clientHeight > 0 && el.clientHeight !== height;
       height = el.clientHeight;
+      // The view itself got taller or shorter (the composer took a line, or
+      // gave one back): exactly at the bottom, it stays there; anywhere
+      // else, the place read is left alone — whatever `stuck` says.
+      if (resized && !restoring.current) {
+        if (gapBefore.current <= BOTTOM_EPSILON) {
+          el.scrollTop = el.scrollHeight;
+          lastTop.current = el.scrollTop;
+        }
+        gapBefore.current = el.scrollHeight - el.scrollTop - el.clientHeight;
+        return;
+      }
       toSavedPlace();
       toBottom();
+      gapBefore.current = el.scrollHeight - el.scrollTop - el.clientHeight;
     });
     ro.observe(el);
     if (el.firstElementChild) ro.observe(el.firstElementChild);
@@ -437,6 +458,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
+    gapBefore.current = el.scrollHeight - el.scrollTop - el.clientHeight;
     const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
     if (atBottom) {
       stuck.current = true;

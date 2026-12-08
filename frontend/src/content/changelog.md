@@ -13,6 +13,7 @@
 - **Terminals restored at start could miss your profile** (zsh, bash, fish, nu): they all wrote the same start-up file at once, and a shell could read it while another had just emptied it. The file is now written whole or not at all, and only when it changed.
 - **Slash commands and @ mentions in the agent view's composer sometimes picked another line than the first**: typed quickly, Enter took the line picked before; a list drawn under a resting pointer took the line under it. A new list now starts at its first line at once, and only a pointer that moves picks a line.
 - The search field of the agent view's list panels now stays at the very top: the list no longer scrolls through a gap above it.
+- **The agent view kept its bottom out of sight when the composer took a line**, at times; and a view just above the bottom was pulled down. Now a conversation exactly at its bottom stays there as the composer grows or shrinks, and one scrolled up even a little is left where it is.
 
 ## 1.0.21 — 2026-12-08
 
