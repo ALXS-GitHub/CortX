@@ -442,14 +442,17 @@ La fenêtre Terminal porte son thème partout : barre de titre, rail, panneaux,
 - **Suivre le mode clair / sombre de l’application** : désactivé, le thème du mode sombre est utilisé en permanence.
 - **Le studio de thèmes** (**Nouveau thème…**, ou modifier un thème) crée un thème sans toucher au YAML : partez d’**une image** ou de **la couleur de fond** (cinq déclinaisons sont proposées : Sombre, Clair, Vif, Atténué, Contraste élevé, chacune vérifiée pour le contraste), puis ajustez les **couleurs principales** (fond, texte, accent, curseur, sélection), **clair ou sombre**, le **fond d’écran** (opacité, flou, ajustement) et les 16 **couleurs du terminal**. Chaque couleur est vérifiée par rapport à ce sur quoi elle se trouve, et un rapport de lisibilité nomme les problèmes.
   - **Autres couleurs** : le texte sous le curseur, le texte sélectionné, la sélection quand le panneau n’a pas le focus, la barre de défilement, les panneaux et les menus, la barre de titre et le rail, les bordures, le texte secondaire et l’onglet actif. Laissée vide, chacune est déduite des couleurs principales.
-  - **Fenêtre (suggestion)** : l’opacité de la fenêtre, l’effet d’arrière-plan, ainsi que la matière, l’opacité et le flou de la barre de titre et du rail que suggère le thème. Chacun est facultatif, et aucun n’est imposé (voir *Aspect de la fenêtre* ci-dessous).
+  - **Fenêtre (suggestion)** : l’opacité de la fenêtre, l’effet d’arrière-plan, la matière, l’opacité et le flou de la barre de titre et du rail, ainsi que la taille de l’interface que suggère le thème. Chacun est facultatif, et aucun n’est imposé (voir *Aspect de la fenêtre* ci-dessous).
+  - **Curseur et marge (suggestion)** : la forme du curseur, son clignotement, le curseur dans un panneau sans le focus et la marge intérieure des terminaux. Facultatifs, un par un (voir *Aspect du curseur et de la marge* ci-dessous).
+  - Le **fond d’écran** prend aussi une atténuation, une taille d’image (Mosaïque, Centrer) et une zone, chacune facultative.
   - **Vue agent (suggestion)** : une matière pour n’importe laquelle des surfaces de la vue agent. Facultatif, surface par surface, jamais imposé (voir *Aspect de la vue agent* dans Réglages > Agents).
-- **Curseur et sélection** : forme du curseur (barre par défaut, bloc, souligné), clignotement, curseur dans un panneau sans le focus (contour par défaut), marge intérieure, couleur de sélection.
-- **Fenêtre Terminal** : la matière de la **Fenêtre** sur le bureau — **Teinté** (la couleur du thème avec une opacité, le bureau net derrière), **Flouté** (le flou du système : Acrylic ou Mica sous Windows, Vibrancy sur macOS) ou **Uni** — et celle de la **Barre de titre et rail** : Transparent, Teinté, Flouté (par défaut), Givré ou Uni, avec l’opacité et le flou qu’utilise cette matière (voir *Matières* ci-dessous).
-  - **Aspect de la fenêtre** : un thème peut *suggérer* des valeurs pour ces réglages. **Suggestions du thème** (par défaut) applique celles qu’il suggère, et vos réglages pour le reste ; **Mes réglages** utilise toujours les vôtres. Changer d’option demande d’abord confirmation, en listant chaque valeur qui change, de l’ancienne à la nouvelle.
+- **Curseur et sélection** : forme du curseur (barre par défaut, bloc, souligné), clignotement, curseur dans un panneau sans le focus (contour par défaut), marge intérieure, couleur de sélection (vide : celle du thème).
+  - **Aspect du curseur et de la marge** : un thème peut suggérer le curseur et la marge. Cela fonctionne comme *Aspect de la fenêtre* ci-dessous : **Suggestions du thème** (par défaut) applique ce qu’il suggère, verrouillé, et vos réglages pour le reste ; **Mes réglages** utilise toujours les vôtres ; **Utiliser les valeurs du thème** et **Modifier les suggestions** comme pour la fenêtre.
+- **Fenêtre Terminal** : la matière de la **Fenêtre** sur le bureau — **Teinté** (la couleur du thème avec une opacité, le bureau net derrière), **Flouté** (le flou du système : Acrylic ou Mica sous Windows, Vibrancy sur macOS) ou **Uni** — et celle de la **Barre de titre et rail** : Transparent, Teinté, Flouté (par défaut), Givré ou Uni, avec l’opacité et le flou qu’utilise cette matière (voir *Matières* ci-dessous). **Taille de l’interface** : la taille du rail, des onglets, des barres et des panneaux des fenêtres Terminal.
+  - **Aspect de la fenêtre** : un thème peut *suggérer* des valeurs pour ces réglages, taille de l’interface comprise. **Suggestions du thème** (par défaut) applique celles qu’il suggère, et vos réglages pour le reste ; **Mes réglages** utilise toujours les vôtres. Changer d’option demande d’abord confirmation, en listant chaque valeur qui change, de l’ancienne à la nouvelle.
   - Tant que les suggestions du thème s’appliquent, ce qu’il suggère est **verrouillé** (son indication le précise) ; ce qu’il ne suggère pas reste à vous et modifiable. Pour changer vous-même une valeur suggérée, choisissez **Mes réglages** : vos propres valeurs y sont, intactes. **Utiliser les valeurs du thème** (dans Mes réglages) copie les suggestions du thème dans vos réglages, après avoir listé ce qui change, avec possibilité d’annuler.
   - **Modifier les suggestions** (dans Suggestions du thème) change ce que suggère le **thème** : les commandes se déverrouillent sur un brouillon, **Enregistrer dans le thème** l’écrit dans le fichier du thème après avoir listé ce qui change, **Annuler** l’abandonne. Vos propres réglages ne sont jamais touchés ; le fichier du thème ne change jamais que par ce biais.
-- **Fond d’écran** : opacité, flou, atténuation et **Ajustement** : Couvrir, Contenir, Étirer, Ajuster en largeur, Ajuster en hauteur, Mosaïque ou Centrer. Pour Mosaïque et Centrer, **Taille de l’image** règle la taille de l’image (100 % correspond à sa taille propre sur cet écran). **Zone** : toute la fenêtre (par défaut), ou les panneaux seulement (la barre de titre et le rail gardent la couleur du thème). **Aspect du fond d’écran** fonctionne comme l’aspect de la fenêtre : **Suggestions du thème** utilise les valeurs de fond d’écran du thème (verrouillées, avec **Modifier les suggestions** pour les changer dans le fichier du thème), **Mes réglages** les vôtres (ce que vous n’avez pas défini prend la valeur du thème). L’atténuation reste toujours à vous.
+- **Fond d’écran** : opacité, flou, atténuation et **Ajustement** : Couvrir, Contenir, Étirer, Ajuster en largeur, Ajuster en hauteur, Mosaïque ou Centrer. Pour Mosaïque et Centrer, **Taille de l’image** règle la taille de l’image (100 % correspond à sa taille propre sur cet écran). **Zone** : toute la fenêtre (par défaut), ou les panneaux seulement (la barre de titre et le rail gardent la couleur du thème). **Aspect du fond d’écran** fonctionne comme l’aspect de la fenêtre : **Suggestions du thème** utilise les valeurs de fond d’écran du thème (verrouillées, avec **Modifier les suggestions** pour les changer dans le fichier du thème), **Mes réglages** les vôtres (ce que vous n’avez pas défini prend la valeur du thème). Un thème peut tous les définir : opacité, flou, ajustement, atténuation, taille de l’image et zone.
 - **Texte** (**Réglages > Terminal > Texte**) : police (choisissez la version « Nerd Font Mono » d’une Nerd Font), taille, hauteur de ligne, graisse du texte et du gras, espacement des lettres, ligatures, moteur de rendu (**Canvas** par défaut, **GPU**, **Navigateur**), contraste minimal du texte, prise en charge des lecteurs d’écran.
 
 #### Fichiers de thème
@@ -482,12 +485,21 @@ cortx:                       # all optional: what is left out is worked out from
   tabActive: "#2dd4bf2e"
   blur: 6                    # px, on the wallpaper
   imageFit: cover            # cover | contain | stretch | fit-width | fit-height | tile | center
+  imageDim: 20               # 0–90 %, the wallpaper toned down in the theme colour
+  imageScale: 100            # 5–400 %, the picture's size for tile and center
+  imageArea: window          # window | content (the panes only)
+  terminal:                  # suggestions for the cursor and padding (see Cursor and padding look)
+    cursorStyle: bar         # block | underline | bar
+    cursorBlink: true
+    cursorInactiveStyle: outline   # outline | none | bar | block | underline
+    padding: 8               # px, 0–48
   window:                    # suggestions for the window (see Window look)
     opacity: 88              # 20–100 %
     effect: acrylic          # none | acrylic | mica (Windows) | vibrancy (macOS)
     chromeMaterial: frosted  # title bar and rail: clear | tint | blur | frosted | solid
     chromeOpacity: 60        # 0–100 %
     chromeBlur: 24           # px
+    interfaceSize: 100       # the Terminal window's interface, 50–200 %
   tabs:                      # suggestions for the tabs (see Tab look)
     current: { material: frosted, opacity: 60, blur: 16 }
     other: { material: clear }
@@ -501,7 +513,7 @@ cortx:                       # all optional: what is left out is worked out from
 
 - Les couleurs sont en hexadécimal : `#rgb`, `#rrggbb`, ou `#rrggbbaa` avec une composante alpha (pratique pour `selection`, `border`, `tabActive`). Les opacités vont de 0 à 100, les flous sont en px (60 au plus pour une surface).
 - `details` indique de quel côté se situe le thème. Accordez-le au fond (`darker` pour un thème sombre) : il détermine à quel point les panneaux et les cartes sont éclaircis vers le blanc, si bien qu’une erreur de côté peint des cartes pâles sous un texte clair.
-- `window`, `agentView` et les valeurs du fond d’écran (`background_image.opacity`, `blur`, `imageFit`) sont des **suggestions** : chaque utilisateur les applique ou non (**Aspect de la fenêtre**, **Aspect de la vue agent**, **Aspect du fond d’écran**), et peut les changer depuis les réglages avec **Modifier les suggestions** ; chaque partie est facultative. Un thème qui n’en définit aucune laisse à chacun ses propres réglages.
+- `window`, `terminal`, `tabs`, `agentView` et les valeurs du fond d’écran (`background_image.opacity`, `blur`, `imageFit`, `imageDim`, `imageScale`, `imageArea`) sont des **suggestions** : chaque utilisateur les applique ou non (**Aspect de la fenêtre**, **Aspect du curseur et de la marge**, **Aspect des onglets**, **Aspect de la vue agent**, **Aspect du fond d’écran**), et peut les changer depuis les réglages avec **Modifier les suggestions** ; chaque partie est facultative. Un thème qui n’en définit aucune laisse à chacun ses propres réglages.
 - Un fichier contenant une valeur incorrecte est refusé avec un message qui la nomme (`cortx.agentView.card.material must be …`) ; le studio de thèmes et le rapport de lisibilité du sélecteur vérifient le contraste.
 
 ### Configurations de lancement

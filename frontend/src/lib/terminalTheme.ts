@@ -24,6 +24,7 @@ import type {
   AppSettings,
   ChromeMaterialKind,
   TerminalConfig,
+  TerminalCursorInactiveStyle,
   TerminalTheme,
   TerminalThemeGradient,
   TerminalThemeImageFit,
@@ -256,8 +257,22 @@ export function themeToXterm(
 // derive from the app's CSS tokens as before).
 let xtermOverride: TerminalTheme | null = null;
 
+const overrideListeners = new Set<() => void>();
+
 export function setXtermThemeOverride(theme: TerminalTheme | null): void {
+  if (theme === xtermOverride) return;
   xtermOverride = theme;
+  for (const fn of overrideListeners) fn();
+}
+
+/**
+ * Called when the theme the terminals paint with changes: what it suggests
+ * for them (cursor, padding, the Terminal window's interface size) changes
+ * with it.
+ */
+export function onXtermThemeOverrideChange(fn: () => void): () => void {
+  overrideListeners.add(fn);
+  return () => overrideListeners.delete(fn);
 }
 
 export function getXtermThemeOverride(): TerminalTheme | null {
@@ -330,10 +345,10 @@ const CHROME_TOKENS = [
 ] as const;
 
 /**
- * The window's opacity, backdrop effect, and title bar and rail opacity and
- * blur, as they apply: the theme's own (`cortx.window`) for each it sets
- * while `terminal.themeWindowLook` follows the theme (the default), the
- * user's settings otherwise.
+ * The window's opacity, backdrop effect, title bar and rail opacity and
+ * blur, and the Terminal window's interface size, as they apply: the theme's
+ * own (`cortx.window`) for each it sets while `terminal.themeWindowLook`
+ * follows the theme (the default), the user's settings otherwise.
  */
 export function effectiveWindowLook(
   cfg: TerminalConfig | undefined | null,
@@ -344,6 +359,7 @@ export function effectiveWindowLook(
   chromeOpacity: number | undefined;
   chromeBlur: number | undefined;
   chromeMaterial: ChromeMaterialKind;
+  interfaceSize: number | undefined;
 } {
   const fromTheme = (cfg?.themeWindowLook ?? 'theme') === 'theme' ? theme?.cortx?.window : null;
   return {
@@ -352,6 +368,31 @@ export function effectiveWindowLook(
     chromeOpacity: fromTheme?.chromeOpacity ?? cfg?.chromeOpacity,
     chromeBlur: fromTheme?.chromeBlur ?? cfg?.chromeBlur,
     chromeMaterial: fromTheme?.chromeMaterial ?? cfg?.chromeMaterial ?? 'blur',
+    interfaceSize: fromTheme?.interfaceSize ?? cfg?.interfaceSize,
+  };
+}
+
+/** The cursor and padding as they apply (see `effectiveTerminalLook`). */
+export interface TerminalLook {
+  cursorStyle: 'block' | 'underline' | 'bar';
+  cursorBlink: boolean;
+  cursorInactiveStyle: TerminalCursorInactiveStyle;
+  padding: number;
+}
+
+/**
+ * The terminals' cursor and padding as they apply: the theme's
+ * (`cortx.terminal`) for each it suggests while `terminal.themeTerminalLook`
+ * follows the theme (the default), the user's settings otherwise.
+ */
+export function effectiveTerminalLook(cfg: Partial<TerminalConfig> | undefined | null, theme: TerminalTheme | null | undefined): TerminalLook {
+  const fromTheme = (cfg?.themeTerminalLook ?? 'theme') === 'theme' ? theme?.cortx?.terminal : null;
+  const padding = fromTheme?.padding ?? cfg?.padding;
+  return {
+    cursorStyle: fromTheme?.cursorStyle ?? cfg?.cursorStyle ?? 'bar',
+    cursorBlink: fromTheme?.cursorBlink ?? cfg?.cursorBlink ?? true,
+    cursorInactiveStyle: fromTheme?.cursorInactiveStyle ?? cfg?.cursorInactiveStyle ?? 'outline',
+    padding: padding === undefined || !Number.isFinite(padding) ? 8 : Math.min(48, Math.max(0, Math.round(padding))),
   };
 }
 
@@ -369,23 +410,37 @@ export function wallpaperFollowsTheme(cfg: TerminalConfig | undefined | null): b
 /**
  * The wallpaper's values as they apply. Following the theme: the theme's
  * where it has one, yours for the rest. Your settings: yours where set, the
- * theme's for the rest. The dimming is only ever yours (no theme sets it).
+ * theme's for the rest.
  */
 export function effectiveWallpaper(
   cfg: TerminalConfig | undefined | null,
   theme: TerminalTheme | null | undefined
 ): { opacity: number; blur: number; fit: TerminalThemeImageFit; dim: number; scale: number; area: 'window' | 'content' } {
-  const theirs = { opacity: theme?.background_image?.opacity, blur: theme?.cortx?.blur, fit: theme?.cortx?.imageFit };
-  const mine = { opacity: cfg?.wallpaperOpacity, blur: cfg?.wallpaperBlur, fit: cfg?.wallpaperFit };
+  const c = theme?.cortx;
+  const theirs = {
+    opacity: theme?.background_image?.opacity,
+    blur: c?.blur ?? undefined,
+    fit: c?.imageFit ?? undefined,
+    dim: c?.imageDim ?? undefined,
+    scale: c?.imageScale ?? undefined,
+    area: c?.imageArea ?? undefined,
+  };
+  const mine = {
+    opacity: cfg?.wallpaperOpacity,
+    blur: cfg?.wallpaperBlur,
+    fit: cfg?.wallpaperFit,
+    dim: cfg?.wallpaperDim,
+    scale: cfg?.wallpaperScale,
+    area: cfg?.wallpaperArea,
+  };
   const [first, then] = wallpaperFollowsTheme(cfg) ? [theirs, mine] : [mine, theirs];
   return {
     opacity: first.opacity ?? then.opacity ?? 100,
     blur: Math.max(0, first.blur ?? then.blur ?? 0),
     fit: first.fit ?? then.fit ?? 'cover',
-    dim: Math.max(0, Math.min(90, cfg?.wallpaperDim ?? 0)),
-    // Always yours: no theme sets them.
-    scale: Math.max(5, Math.min(400, cfg?.wallpaperScale ?? 100)),
-    area: cfg?.wallpaperArea === 'content' ? 'content' : 'window',
+    dim: Math.max(0, Math.min(90, first.dim ?? then.dim ?? 0)),
+    scale: Math.max(5, Math.min(400, first.scale ?? then.scale ?? 100)),
+    area: (first.area ?? then.area) === 'content' ? 'content' : 'window',
   };
 }
 

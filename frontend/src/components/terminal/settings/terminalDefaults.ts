@@ -467,6 +467,7 @@ export const TERMINAL_SETTINGS = {
   cursorBlink: { group: 'cursor', fallback: FROM_RUST },
   cursorInactiveStyle: { group: 'cursor', fallback: FROM_RUST },
   padding: { group: 'cursor', fallback: FROM_RUST },
+  themeTerminalLook: { group: 'cursor', fallback: 'theme' },
   selectionColor: { group: 'cursor', fallback: undefined },
 
   windowOpacity: { group: 'window', fallback: FROM_RUST },

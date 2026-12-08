@@ -8,6 +8,7 @@
 - **Plugins: a Marketplaces tab**, as in the terminal's /plugin: the marketplaces you install from, with their source; **add** one (a GitHub `owner/repo`, a URL or a folder), **update** one or all, **remove**. **Discover** draws the first 100 of the catalog's thousands of plugins; the search finds the others.
 - **The side chat is now a tab of the side area**, beside the conversation, with the agent view's conversation and composer: no more sheet over the view (whose background let the conversation show through, its **New** button under the close cross). It keeps its tab once opened; `/btw <question>` opens it with the question.
 - **Code blocks in the agent view wrap their long lines** instead of scrolling sideways, the rest of a line under its code (not under its number). Settings › Agents › Agent view › **Wrap long lines in code blocks**, on by default.
+- **A theme can now carry every setting of its page.** Besides the window, the tabs, the agent view and the wallpaper's opacity, blur and fit, it can suggest the **wallpaper's dimming, image size and area**, the **cursor** (shape, blink, in an unfocused pane), the **terminals' padding** and the Terminal window's **interface size**. A new **Cursor and padding look** (Settings › Terminal › Theme & window) applies the theme's or yours, as the other looks do; the dimming, size and area now follow **Wallpaper look**, and the interface size **Window look**. Each can be set in the theme studio, or from Settings with **Edit the suggestions** — whose confirmation lists only what will be written.
 
 ### Fixed
 

@@ -387,6 +387,8 @@ export interface TerminalConfig {
   themeAgentViewLook?: 'theme' | 'settings';
   /** Wallpaper: the theme's own values (`theme`) or yours. Unset: the theme's, unless one of yours was set before. */
   themeWallpaperLook?: 'theme' | 'settings';
+  /** Cursor and padding: the theme's suggestions (`cortx.terminal`, the default) or these settings. */
+  themeTerminalLook?: 'theme' | 'settings';
   /** Tabs: the theme's materials and palette (`theme`, default) or yours. */
   themeTabsLook?: 'theme' | 'settings';
   /** Tabs: the current tab's material (`lib/materials.ts`). Unset: CortX's look. */
@@ -1619,6 +1621,14 @@ export interface TerminalThemeCortxExt {
   /** Wallpaper blur in px. */
   blur?: number | null;
   imageFit?: TerminalThemeImageFit | null;
+  /** The wallpaper toned down in the theme colour, 0–90 %. */
+  imageDim?: number | null;
+  /** The picture's size for the tile and center fits, 5–400 %. */
+  imageScale?: number | null;
+  /** Where the wallpaper is painted: the whole window or the panes only. */
+  imageArea?: 'window' | 'content' | null;
+  /** The cursor and padding it suggests (used while "Cursor and padding" follows the theme). */
+  terminal?: TerminalThemeTerminal | null;
   /** The window settings the theme comes with (used while "Window look" follows the theme). */
   window?: TerminalThemeWindow | null;
   /** The agent view materials it suggests (used while "Agent view look" follows the theme). */
@@ -1637,6 +1647,17 @@ export interface TerminalThemeWindow {
   chromeBlur?: number | null;
   /** Title bar and rail material. */
   chromeMaterial?: ChromeMaterialKind | null;
+  /** The Terminal window's interface size, 50–200 %. */
+  interfaceSize?: number | null;
+}
+
+/** A theme's cursor and padding (each optional). */
+export interface TerminalThemeTerminal {
+  cursorStyle?: 'block' | 'underline' | 'bar' | null;
+  cursorBlink?: boolean | null;
+  cursorInactiveStyle?: TerminalCursorInactiveStyle | null;
+  /** px, 0–48. */
+  padding?: number | null;
 }
 
 /** One agent view surface's material, as a theme suggests it. */

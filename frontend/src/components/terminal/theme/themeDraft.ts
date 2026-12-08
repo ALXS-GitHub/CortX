@@ -16,7 +16,14 @@ import { readFile } from '@tauri-apps/plugin-fs';
 import { isDarkBackground, parseHex } from '@/lib/color';
 import { msg } from '@/i18n';
 import type { AnsiSet, ThemeDraft as Generated } from '@/lib/terminalThemeGen';
-import type { ChromeMaterialKind, TerminalTheme, TerminalThemeAgentView, TerminalThemeImageFit, TerminalThemeTabs } from '@/types';
+import type {
+  ChromeMaterialKind,
+  TerminalCursorInactiveStyle,
+  TerminalTheme,
+  TerminalThemeAgentView,
+  TerminalThemeImageFit,
+  TerminalThemeTabs,
+} from '@/types';
 
 export interface DraftImage {
   /**
@@ -30,6 +37,10 @@ export interface DraftImage {
   opacity: number;
   blur: number;
   fit: TerminalThemeImageFit;
+  /** Dimming, image size and area it suggests (null: none). */
+  dim: number | null;
+  scale: number | null;
+  area: 'window' | 'content' | null;
 }
 
 export interface Draft {
@@ -57,6 +68,8 @@ export interface Draft {
   extra: Record<ExtraColor, string>;
   /** The window settings the theme suggests (null: none for that one). */
   window: DraftWindow;
+  /** The cursor and padding it suggests (null: none for that one). */
+  terminal: DraftTerminal;
   /** The agent view materials it suggests (a surface missing: none for it). */
   agentView: TerminalThemeAgentView;
   /** The tabs' materials and palette it suggests. */
@@ -87,6 +100,15 @@ export interface DraftWindow {
   chromeOpacity: number | null;
   chromeBlur: number | null;
   chromeMaterial: ChromeMaterialKind | null;
+  interfaceSize: number | null;
+}
+
+/** The cursor and padding a theme suggests (null: none for that one). */
+export interface DraftTerminal {
+  cursorStyle: 'block' | 'underline' | 'bar' | null;
+  cursorBlink: boolean | null;
+  cursorInactiveStyle: TerminalCursorInactiveStyle | null;
+  padding: number | null;
 }
 
 function emptyExtra(): Record<ExtraColor, string> {
@@ -127,7 +149,8 @@ export function blankDraft(): Draft {
     cursor: '',
     selection: '',
     extra: emptyExtra(),
-    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null },
+    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null, interfaceSize: null },
+    terminal: { cursorStyle: null, cursorBlink: null, cursorInactiveStyle: null, padding: null },
     agentView: {},
     tabs: {},
     image: null,
@@ -165,6 +188,13 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
       chromeOpacity: theme.cortx?.window?.chromeOpacity ?? null,
       chromeBlur: theme.cortx?.window?.chromeBlur ?? null,
       chromeMaterial: theme.cortx?.window?.chromeMaterial ?? null,
+      interfaceSize: theme.cortx?.window?.interfaceSize ?? null,
+    },
+    terminal: {
+      cursorStyle: theme.cortx?.terminal?.cursorStyle ?? null,
+      cursorBlink: theme.cortx?.terminal?.cursorBlink ?? null,
+      cursorInactiveStyle: theme.cortx?.terminal?.cursorInactiveStyle ?? null,
+      padding: theme.cortx?.terminal?.padding ?? null,
     },
     agentView: { ...(theme.cortx?.agentView ?? {}) },
     tabs: { ...(theme.cortx?.tabs ?? {}) },
@@ -176,6 +206,9 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
             opacity: img.opacity ?? 30,
             blur: theme.cortx?.blur ?? 0,
             fit: theme.cortx?.imageFit ?? 'cover',
+            dim: theme.cortx?.imageDim ?? null,
+            scale: theme.cortx?.imageScale ?? null,
+            area: theme.cortx?.imageArea ?? null,
           }
         : null,
     normal: { ...DEFAULT_NORMAL, ...theme.terminal_colors?.normal },
@@ -221,6 +254,14 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     chromeOpacity: w.chromeOpacity ?? undefined,
     chromeBlur: w.chromeBlur ?? undefined,
     chromeMaterial: w.chromeMaterial ?? undefined,
+    interfaceSize: w.interfaceSize ?? undefined,
+  };
+  const tm = draft.terminal;
+  const terminal = {
+    cursorStyle: tm.cursorStyle ?? undefined,
+    cursorBlink: tm.cursorBlink ?? undefined,
+    cursorInactiveStyle: tm.cursorInactiveStyle ?? undefined,
+    padding: tm.padding ?? undefined,
   };
   const agentView = Object.fromEntries(Object.entries(draft.agentView).filter(([, v]) => v));
   const cortx = {
@@ -229,6 +270,10 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     ...Object.fromEntries(EXTRA_COLORS.map((c) => [c.key, draft.extra[c.key].trim() || undefined])),
     blur: draft.image && draft.image.blur > 0 ? draft.image.blur : undefined,
     imageFit: draft.image ? draft.image.fit : undefined,
+    imageDim: draft.image?.dim ?? undefined,
+    imageScale: draft.image?.scale ?? undefined,
+    imageArea: draft.image?.area ?? undefined,
+    terminal: Object.values(terminal).some((v) => v !== undefined) ? terminal : undefined,
     window: Object.values(window).some((v) => v !== undefined) ? window : undefined,
     agentView: Object.keys(agentView).length > 0 ? agentView : undefined,
     tabs: draft.tabs.current || draft.tabs.other || draft.tabs.palette?.length ? draft.tabs : undefined,

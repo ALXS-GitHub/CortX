@@ -33,7 +33,7 @@ import * as api from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { useTerminalAgentsStore } from '@/components/terminal/agentsStore';
-import { getXtermThemeOverride, isWindowThemeActive, themeToXterm } from '@/lib/terminalTheme';
+import { effectiveTerminalLook, getXtermThemeOverride, isWindowThemeActive, onXtermThemeOverrideChange, themeToXterm } from '@/lib/terminalTheme';
 import { IS_MAC } from '@/lib/keybindings';
 import {
   copyOnSelectEnabled,
@@ -723,18 +723,18 @@ const DEFAULT_PADDING = 8;
  */
 const DEFAULT_CURSOR_INACTIVE_STYLE: TerminalCursorInactiveStyle = 'outline';
 
-/** xterm cursor options from the user's settings. */
+/**
+ * xterm cursor options: the theme's (`cortx.terminal`, while "Cursor and
+ * padding" follows it) or the user's settings.
+ */
 export function terminalCursorOptions(): {
   cursorStyle: 'block' | 'underline' | 'bar';
   cursorBlink: boolean;
   cursorInactiveStyle: TerminalCursorInactiveStyle;
 } {
   const cfg = useAppStore.getState().settings?.terminal;
-  return {
-    cursorStyle: cfg?.cursorStyle ?? 'bar',
-    cursorBlink: cfg?.cursorBlink ?? true,
-    cursorInactiveStyle: cfg?.cursorInactiveStyle ?? DEFAULT_CURSOR_INACTIVE_STYLE,
-  };
+  const look = effectiveTerminalLook(cfg ? { cursorInactiveStyle: DEFAULT_CURSOR_INACTIVE_STYLE, ...cfg } : cfg, getXtermThemeOverride());
+  return { cursorStyle: look.cursorStyle, cursorBlink: look.cursorBlink, cursorInactiveStyle: look.cursorInactiveStyle };
 }
 
 /**
@@ -771,11 +771,11 @@ export function screenReaderModeEnabled(): boolean {
   return useAppStore.getState().settings?.terminal.screenReaderMode === true;
 }
 
-/** Inner padding of every terminal, in px (clamped 0–48). */
+/** Inner padding of every terminal, in px (clamped 0–48): the theme's or the user's. */
 export function terminalPadding(): number {
-  const raw = useAppStore.getState().settings?.terminal.padding;
-  if (raw === undefined || !Number.isFinite(raw)) return DEFAULT_PADDING;
-  return Math.min(48, Math.max(0, Math.round(raw)));
+  const cfg = useAppStore.getState().settings?.terminal;
+  const raw = cfg?.padding;
+  return effectiveTerminalLook({ ...cfg, padding: raw === undefined || !Number.isFinite(raw) ? DEFAULT_PADDING : raw }, getXtermThemeOverride()).padding;
 }
 
 /** Push the padding to `.cortx-xterm` (via `--terminal-padding`) and refit. */
@@ -844,9 +844,8 @@ function ensureSettingsSubscription() {
   };
   // The interface's zoom is no setting: it says so itself.
   onInterfaceScaleChange(checkFont);
-  useAppStore.subscribe(() => {
-    checkFont();
-    applyRendererToAll();
+  // The cursor and the padding: settings, or the theme that suggests them.
+  const checkLook = () => {
     const cursor = terminalCursorOptions();
     const cursorKey = JSON.stringify(cursor);
     if (cursorKey !== lastCursor) {
@@ -862,6 +861,12 @@ function ensureSettingsSubscription() {
       lastPadding = padding;
       applyTerminalPadding();
     }
+  };
+  onXtermThemeOverrideChange(checkLook);
+  useAppStore.subscribe(() => {
+    checkFont();
+    applyRendererToAll();
+    checkLook();
     const smooth = smoothScrollDuration();
     if (smooth !== lastSmoothScroll) {
       lastSmoothScroll = smooth;

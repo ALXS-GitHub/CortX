@@ -902,6 +902,11 @@ pub struct TerminalConfig {
     /// palette the theme suggests, where it does; `settings` yours.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme_tabs_look: Option<String>,
+    /// Cursor and padding look: `theme` (None, the default) uses the cursor
+    /// and padding the theme suggests (`cortx.terminal`), where it does;
+    /// `settings` yours. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_terminal_look: Option<String>,
     /// Tabs: the material of the current tab (`lib/materials.ts`). None = CortX's look.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tab_current_material: Option<String>,
@@ -1801,6 +1806,7 @@ impl Default for TerminalConfig {
             theme_agent_view_look: None,
             theme_wallpaper_look: None,
             theme_tabs_look: None,
+            theme_terminal_look: None,
             tab_current_material: None,
             tab_current_color: None,
             tab_current_opacity: None,

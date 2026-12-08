@@ -59,6 +59,7 @@ import {
   wallpaperStyle,
   EXTRA_COLORS,
   type Draft,
+  type DraftTerminal,
   type DraftWindow,
 } from './themeDraft';
 
@@ -330,7 +331,16 @@ export function ThemeStudio() {
       setPalette(quantize(img.pixels, 12, 1));
       setDraft((d) => ({
         ...d,
-        image: { path: img.path, url: img.url, opacity: d.image?.opacity ?? 30, blur: d.image?.blur ?? 0, fit: d.image?.fit ?? 'cover' },
+        image: {
+          path: img.path,
+          url: img.url,
+          opacity: d.image?.opacity ?? 30,
+          blur: d.image?.blur ?? 0,
+          fit: d.image?.fit ?? 'cover',
+          dim: d.image?.dim ?? null,
+          scale: d.image?.scale ?? null,
+          area: d.image?.area ?? null,
+        },
       }));
     } catch (err) {
       toast.error(msg().terminal.theme.studio.readImageFailed, { description: String(err) });
@@ -572,6 +582,78 @@ export function ThemeStudio() {
                   ))}
                 </select>
               </Row>
+              <SuggestedNumber
+                label={ts.interfaceSize}
+                unit="%"
+                min={50}
+                max={200}
+                fallback={100}
+                value={draft.window.interfaceSize}
+                onChange={(v) => patch({ window: { ...draft.window, interfaceSize: v } })}
+              />
+            </Group>
+
+            <Group title={ts.terminalSuggested}>
+              <p className="mb-2 text-xs leading-snug text-faint">{ts.terminalHint}</p>
+              <Row label={ts.cursorStyle}>
+                <select
+                  value={draft.terminal.cursorStyle ?? ''}
+                  onChange={(e) =>
+                    patch({ terminal: { ...draft.terminal, cursorStyle: (e.target.value || null) as DraftTerminal['cursorStyle'] } })
+                  }
+                  className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                  aria-label={ts.cursorStyle}
+                >
+                  <option value="">{ts.notSet}</option>
+                  {(['bar', 'block', 'underline'] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {ts.cursorStyles[k]}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <Row label={ts.cursorBlink}>
+                <select
+                  value={draft.terminal.cursorBlink === null ? '' : draft.terminal.cursorBlink ? 'on' : 'off'}
+                  onChange={(e) =>
+                    patch({ terminal: { ...draft.terminal, cursorBlink: e.target.value === '' ? null : e.target.value === 'on' } })
+                  }
+                  className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                  aria-label={ts.cursorBlink}
+                >
+                  <option value="">{ts.notSet}</option>
+                  <option value="on">{ts.blinkOn}</option>
+                  <option value="off">{ts.blinkOff}</option>
+                </select>
+              </Row>
+              <Row label={ts.cursorInactive}>
+                <select
+                  value={draft.terminal.cursorInactiveStyle ?? ''}
+                  onChange={(e) =>
+                    patch({
+                      terminal: { ...draft.terminal, cursorInactiveStyle: (e.target.value || null) as DraftTerminal['cursorInactiveStyle'] },
+                    })
+                  }
+                  className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                  aria-label={ts.cursorInactive}
+                >
+                  <option value="">{ts.notSet}</option>
+                  {(['outline', 'none', 'bar', 'block', 'underline'] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {ts.inactiveStyles[k]}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <SuggestedNumber
+                label={ts.padding}
+                unit="px"
+                min={0}
+                max={48}
+                fallback={8}
+                value={draft.terminal.padding}
+                onChange={(v) => patch({ terminal: { ...draft.terminal, padding: v } })}
+              />
             </Group>
 
             <Group title={ts.tabsSuggested}>
@@ -765,6 +847,36 @@ export function ThemeStudio() {
                       <option value="fit-height">{ts.fits.fitHeight}</option>
                       <option value="tile">{ts.fits.tile}</option>
                       <option value="center">{ts.fits.center}</option>
+                    </select>
+                  </Row>
+                  <SuggestedNumber
+                    label={ts.dimming}
+                    unit="%"
+                    min={0}
+                    max={90}
+                    fallback={20}
+                    value={draft.image.dim}
+                    onChange={(v) => patch({ image: { ...draft.image!, dim: v } })}
+                  />
+                  <SuggestedNumber
+                    label={ts.imageSize}
+                    unit="%"
+                    min={5}
+                    max={400}
+                    fallback={100}
+                    value={draft.image.scale}
+                    onChange={(v) => patch({ image: { ...draft.image!, scale: v } })}
+                  />
+                  <Row label={ts.area}>
+                    <select
+                      value={draft.image.area ?? ''}
+                      onChange={(e) => patch({ image: { ...draft.image!, area: (e.target.value || null) as 'window' | 'content' | null } })}
+                      className="h-7 w-40 rounded-sm border border-border bg-background/60 px-2 text-xs text-foreground"
+                      aria-label={ts.area}
+                    >
+                      <option value="">{ts.notSet}</option>
+                      <option value="window">{ts.areas.window}</option>
+                      <option value="content">{ts.areas.content}</option>
                     </select>
                   </Row>
                 </div>

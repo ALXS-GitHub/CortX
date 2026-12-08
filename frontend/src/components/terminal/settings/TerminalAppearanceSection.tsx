@@ -43,6 +43,7 @@ import {
   DEFAULT_THEME_LIGHT,
   clampOpacity,
   dockThemeMode,
+  effectiveTerminalLook,
   effectiveWallpaper,
   effectiveWindowLook,
   wallpaperFollowsTheme,
@@ -59,8 +60,10 @@ import type {
   TerminalDockTheme,
   TerminalThemeSummary,
   TerminalThemeImageFit,
+  TerminalThemeTerminal,
   TerminalThemeWindow,
 } from '@/types';
+import type { TerminalLook } from '@/lib/terminalTheme';
 
 const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 const IS_MAC = /Mac/i.test(navigator.userAgent);
@@ -82,7 +85,39 @@ function describeSuggestions(a: ThemeText, w: TerminalThemeWindow | null | undef
   if (w.chromeMaterial != null) out.push(s.chromeMaterial(materialKind(w.chromeMaterial).label.toLowerCase()));
   if (w.chromeOpacity != null) out.push(s.chromeOpacity(w.chromeOpacity));
   if (w.chromeBlur != null) out.push(s.blur(w.chromeBlur));
+  if (w.interfaceSize != null) out.push(s.interfaceSize(w.interfaceSize));
   return out;
+}
+
+/** A cursor shape in words ("Bar"). */
+const cursorWord = (a: ThemeText, style: string) =>
+  style === 'block' ? a.cursorBlock : style === 'underline' ? a.cursorUnderline : a.cursorBar;
+
+/** A theme's cursor and padding suggestions, in words ("bar cursor, steady"). */
+function describeTerminal(a: ThemeText, t: TerminalThemeTerminal | null | undefined): string[] {
+  if (!t) return [];
+  const s = a.suggestion;
+  const out: string[] = [];
+  if (t.cursorStyle) out.push(s.cursor(cursorWord(a, t.cursorStyle).toLowerCase()));
+  if (t.cursorBlink != null) out.push(s.blink(t.cursorBlink));
+  if (t.cursorInactiveStyle) out.push(s.inactive((a.inactiveWords[t.cursorInactiveStyle] ?? t.cursorInactiveStyle).toLowerCase()));
+  if (t.padding != null) out.push(s.padding(t.padding));
+  return out;
+}
+
+/** The rows a cursor and padding change shows, from two looks. */
+function terminalRows(a: ThemeText, from: TerminalLook | null, to: TerminalLook) {
+  const notSuggested = a.notSuggested;
+  return [
+    { label: a.cursor, from: from ? cursorWord(a, from.cursorStyle) : notSuggested, to: cursorWord(a, to.cursorStyle) },
+    { label: a.blink, from: from ? (from.cursorBlink ? a.blinkOn : a.blinkOff) : notSuggested, to: to.cursorBlink ? a.blinkOn : a.blinkOff },
+    {
+      label: a.inactive,
+      from: from ? (a.inactiveWords[from.cursorInactiveStyle] ?? from.cursorInactiveStyle) : notSuggested,
+      to: a.inactiveWords[to.cursorInactiveStyle] ?? to.cursorInactiveStyle,
+    },
+    { label: a.padding, from: from ? `${from.padding} px` : notSuggested, to: `${to.padding} px` },
+  ];
 }
 
 /** The title bar and rail as a material, in words ("Blurred, 72 %, 20 px"). */
@@ -99,6 +134,7 @@ function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<Ter
   if (look.chromeOpacity !== undefined) out.chromeOpacity = look.chromeOpacity;
   if (look.chromeBlur !== undefined) out.chromeBlur = look.chromeBlur;
   out.chromeMaterial = look.chromeMaterial;
+  if (look.interfaceSize !== undefined) out.interfaceSize = look.interfaceSize;
   return out;
 }
 type CursorStyle = NonNullable<TerminalConfig['cursorStyle']>;
@@ -135,6 +171,7 @@ interface WinValues {
   chromeMaterial: ChromeMaterialKind;
   chromeOpacity: number;
   chromeBlur: number;
+  interfaceSize: number;
 }
 
 function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
@@ -144,6 +181,7 @@ function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
     chromeMaterial: look.chromeMaterial,
     chromeOpacity: look.chromeOpacity ?? DEFAULT_CHROME_OPACITY,
     chromeBlur: look.chromeBlur ?? DEFAULT_CHROME_BLUR,
+    interfaceSize: look.interfaceSize ?? 100,
   };
 }
 
@@ -301,6 +339,7 @@ export function TerminalThemePage() {
   const a = t.settings.terminal.themePage;
   const EDITING_HINT = a.editingHint;
   const fitLabel = (fit: string) => a.fits[fit] ?? fit;
+  const areaLabel = (area: string) => (area === 'content' ? a.areaContentOption : a.areaWindowOption);
   const themeName = (name: string | undefined) => name ?? a.thisTheme;
   const themes = useTerminalThemeStore((s) => s.themes);
   const loaded = useTerminalThemeStore((s) => s.loaded);
@@ -334,8 +373,42 @@ export function TerminalThemePage() {
   const off = !terminal;
   const follows = value.themeFollowsApp ?? true;
   const dark = isAppDark(settings);
-  const cursorStyle: CursorStyle = value.cursorStyle ?? 'bar';
-  const padding = value.padding ?? 8;
+  // The cursor and padding as they apply: the theme's suggestions (while
+  // "Cursor and padding look" follows them) or your settings; locked, and
+  // editable as the theme's, the way the window's are below.
+  const suggestedTerminal = currentTheme?.cortx?.terminal ?? null;
+  const terminalSuggestions = describeTerminal(a, suggestedTerminal);
+  const terminalFollows = (value.themeTerminalLook ?? 'theme') === 'theme';
+  const termLook = effectiveTerminalLook(value, currentTheme);
+  const termLocked = {
+    cursorStyle: terminalFollows && !!suggestedTerminal?.cursorStyle,
+    cursorBlink: terminalFollows && suggestedTerminal?.cursorBlink != null,
+    cursorInactiveStyle: terminalFollows && !!suggestedTerminal?.cursorInactiveStyle,
+    padding: terminalFollows && suggestedTerminal?.padding != null,
+  };
+  const [termDraft, setTermDraft] = useState<(TerminalLook & { key: string }) | null>(null);
+  const editingTerm = terminalFollows && !!termDraft && termDraft.key === currentTheme?.key;
+  const shownTerm: TerminalLook = editingTerm && termDraft ? termDraft : termLook;
+  const applyTerm = (change: Partial<TerminalLook>) => {
+    if (editingTerm) setTermDraft((d) => (d ? { ...d, ...change } : d));
+    else patch(change);
+  };
+  const termHint = (k: keyof typeof termLocked, hint?: string) =>
+    editingTerm ? EDITING_HINT : termLocked[k] ? a.terminalLocked : hint;
+  const adoptTerminal = () => {
+    const undo: Partial<TerminalConfig> = {
+      cursorStyle: value.cursorStyle,
+      cursorBlink: value.cursorBlink,
+      cursorInactiveStyle: value.cursorInactiveStyle,
+      padding: value.padding,
+      themeTerminalLook: value.themeTerminalLook,
+    };
+    const theirs = effectiveTerminalLook({ ...value, themeTerminalLook: 'theme' }, currentTheme);
+    patch({ ...theirs, themeTerminalLook: 'settings' });
+    toast.success(a.adoptedTerminal, { action: { label: a.undo, onClick: () => patch(undo) } });
+  };
+  const cursorStyle: CursorStyle = shownTerm.cursorStyle;
+  const padding = shownTerm.padding;
   // The window's look as it applies: the theme's suggestions (while "Window
   // look" follows them) for what it suggests, your settings for the rest.
   const suggested = currentTheme?.cortx?.window ?? null;
@@ -354,6 +427,7 @@ export function TerminalThemePage() {
     effect: followsThemeLook && !!suggested?.effect,
     chrome:
       followsThemeLook && (suggested?.chromeMaterial != null || suggested?.chromeOpacity != null || suggested?.chromeBlur != null),
+    interfaceSize: followsThemeLook && suggested?.interfaceSize != null,
   };
   const LOCKED_HINT = a.lockedHint;
   const patchWindow = (change: Partial<TerminalConfig>) => patch(change);
@@ -365,6 +439,7 @@ export function TerminalThemePage() {
       chromeMaterial: value.chromeMaterial,
       chromeOpacity: value.chromeOpacity,
       chromeBlur: value.chromeBlur,
+      interfaceSize: value.interfaceSize,
       themeWindowLook: value.themeWindowLook,
     };
     patch({ ...windowValues(effectiveWindowLook({ ...value, themeWindowLook: 'theme' }, currentTheme)), themeWindowLook: 'settings' });
@@ -381,28 +456,55 @@ export function TerminalThemePage() {
     themeImage?.opacity != null ? a.suggestion.opacity(themeImage.opacity) : null,
     currentTheme?.cortx?.blur != null ? a.suggestion.blur(currentTheme.cortx.blur) : null,
     currentTheme?.cortx?.imageFit ? a.suggestion.fit(fitLabel(currentTheme.cortx.imageFit).toLowerCase()) : null,
+    currentTheme?.cortx?.imageDim != null ? a.suggestion.dim(currentTheme.cortx.imageDim) : null,
+    currentTheme?.cortx?.imageScale != null ? a.suggestion.scale(currentTheme.cortx.imageScale) : null,
+    currentTheme?.cortx?.imageArea ? a.suggestion.area(currentTheme.cortx.imageArea === 'content') : null,
   ].filter((x): x is string => !!x);
   const wallpaperLocked = {
     opacity: wallpaperFollows && themeImage?.opacity != null,
     blur: wallpaperFollows && currentTheme?.cortx?.blur != null,
     fit: wallpaperFollows && !!currentTheme?.cortx?.imageFit,
+    dim: wallpaperFollows && currentTheme?.cortx?.imageDim != null,
+    scale: wallpaperFollows && currentTheme?.cortx?.imageScale != null,
+    area: wallpaperFollows && !!currentTheme?.cortx?.imageArea,
   };
+  const wpHint = (k: keyof typeof wallpaperLocked, hint?: string) =>
+    editingWp ? EDITING_HINT : wallpaperLocked[k] ? WALLPAPER_LOCKED : hint;
+  /** The wallpaper rows a change shows (opacity, blur, fit, dimming, size, area). */
+  const wallpaperRows = (from: ReturnType<typeof effectiveWallpaper>, to: ReturnType<typeof effectiveWallpaper>) => [
+    { label: a.opacity, from: `${from.opacity} %`, to: `${to.opacity} %` },
+    { label: a.blur, from: `${from.blur} px`, to: `${to.blur} px` },
+    { label: a.fit, from: fitLabel(from.fit), to: fitLabel(to.fit) },
+    { label: a.dimming, from: `${from.dim} %`, to: `${to.dim} %` },
+    { label: a.imageSize, from: `${from.scale} %`, to: `${to.scale} %` },
+    { label: a.area, from: areaLabel(from.area), to: areaLabel(to.area) },
+  ];
   // Editing the theme's wallpaper values (from "Theme's suggestions" only).
-  const [wpDraft, setWpDraft] = useState<{ key: string; opacity: number; blur: number; fit: WallpaperFit } | null>(null);
+  type WpValues = Omit<ReturnType<typeof effectiveWallpaper>, 'fit'> & { fit: WallpaperFit };
+  const [wpDraft, setWpDraft] = useState<(WpValues & { key: string }) | null>(null);
   const editingWp = wallpaperFollows && !!wpDraft && wpDraft.key === currentTheme?.key;
-  const shownWp = editingWp && wpDraft ? wpDraft : wallpaper;
+  const shownWp: WpValues = editingWp && wpDraft ? wpDraft : wallpaper;
+  const applyWp = (change: Partial<WpValues>, mine: Partial<TerminalConfig>) =>
+    editingWp ? setWpDraft((d) => (d ? { ...d, ...change } : d)) : patch(mine);
   const WALLPAPER_LOCKED = a.wallpaperLocked;
   const adoptWallpaper = () => {
     const undo: Partial<TerminalConfig> = {
       wallpaperOpacity: value.wallpaperOpacity,
       wallpaperBlur: value.wallpaperBlur,
       wallpaperFit: value.wallpaperFit,
+      wallpaperDim: value.wallpaperDim,
+      wallpaperScale: value.wallpaperScale,
+      wallpaperArea: value.wallpaperArea,
       themeWallpaperLook: value.themeWallpaperLook,
     };
+    const c = currentTheme?.cortx;
     patch({
       ...(themeImage?.opacity != null ? { wallpaperOpacity: themeImage.opacity } : {}),
-      ...(currentTheme?.cortx?.blur != null ? { wallpaperBlur: currentTheme.cortx.blur } : {}),
-      ...(currentTheme?.cortx?.imageFit ? { wallpaperFit: currentTheme.cortx.imageFit } : {}),
+      ...(c?.blur != null ? { wallpaperBlur: c.blur } : {}),
+      ...(c?.imageFit ? { wallpaperFit: c.imageFit } : {}),
+      ...(c?.imageDim != null ? { wallpaperDim: c.imageDim } : {}),
+      ...(c?.imageScale != null ? { wallpaperScale: c.imageScale } : {}),
+      ...(c?.imageArea ? { wallpaperArea: c.imageArea === 'window' ? undefined : c.imageArea } : {}),
       themeWallpaperLook: 'settings',
     });
     toast.success(a.adoptedWallpaper, { action: { label: a.undo, onClick: () => patch(undo) } });
@@ -424,6 +526,7 @@ export function TerminalThemePage() {
               chromeMaterial: change.chromeMaterial ?? d.chromeMaterial,
               chromeOpacity: change.chromeOpacity ?? d.chromeOpacity,
               chromeBlur: change.chromeBlur ?? d.chromeBlur,
+              interfaceSize: change.interfaceSize ?? d.interfaceSize,
             }
           : d
       );
@@ -495,25 +598,111 @@ export function TerminalThemePage() {
       </Group>
 
       <Group group="cursor">
-        <SettingField k="cursorStyle" label={a.cursor}>
-          <Segmented<CursorStyle>
-            size="sm"
-            value={cursorStyle}
-            onChange={(v) => patch({ cursorStyle: v })}
-            options={[
-              { value: 'block', label: a.cursorBlock, icon: RectangleHorizontal },
-              { value: 'underline', label: a.cursorUnderline, icon: Underline },
-              { value: 'bar', label: a.cursorBar, icon: TextCursor },
-            ]}
+        <SettingField
+          k="themeTerminalLook"
+          label={a.terminalLook}
+          hint={
+            terminalSuggestions.length > 0 ? (
+              <>
+                {a.terminalSuggests(themeName(currentTheme?.name), terminalSuggestions.join(', '))}{' '}
+                {terminalFollows ? a.terminalApplied : a.terminalYours}
+              </>
+            ) : (
+              a.terminalNothing(themeName(currentTheme?.name))
+            )
+          }
+        >
+          <LookChoice
+            what={a.whatTerminal}
+            follows={terminalFollows}
+            disabled={off}
+            onFollow={(v) => patch({ themeTerminalLook: v ? 'theme' : 'settings' })}
+            switchChanges={(toTheme) =>
+              lookChanges(
+                terminalRows(a, termLook, effectiveTerminalLook({ ...value, themeTerminalLook: toTheme ? 'theme' : 'settings' }, currentTheme))
+              )
+            }
+            adopt={
+              terminalSuggestions.length > 0 && !terminalFollows
+                ? {
+                    changes: () =>
+                      lookChanges(terminalRows(a, termLook, effectiveTerminalLook({ ...value, themeTerminalLook: 'theme' }, currentTheme))),
+                    run: adoptTerminal,
+                  }
+                : null
+            }
+            suggestions={
+              currentTheme
+                ? {
+                    theme: currentTheme.name,
+                    editing: editingTerm,
+                    start: () => setTermDraft({ key: currentTheme.key, ...termLook }),
+                    cancel: () => setTermDraft(null),
+                    changes: () => {
+                      if (!termDraft) return [];
+                      const st = suggestedTerminal;
+                      const rows = terminalRows(a, termLook, termDraft);
+                      // "From": what the theme suggested, "Not suggested" where it did not.
+                      rows[0].from = st?.cursorStyle ? cursorWord(a, st.cursorStyle) : a.notSuggested;
+                      rows[1].from = st?.cursorBlink != null ? (st.cursorBlink ? a.blinkOn : a.blinkOff) : a.notSuggested;
+                      rows[2].from = st?.cursorInactiveStyle ? (a.inactiveWords[st.cursorInactiveStyle] ?? st.cursorInactiveStyle) : a.notSuggested;
+                      rows[3].from = st?.padding != null ? `${st.padding} px` : a.notSuggested;
+                      // Only what Save writes: what it suggested, or what you changed.
+                      const keys = ['cursorStyle', 'cursorBlink', 'cursorInactiveStyle', 'padding'] as const;
+                      return lookChanges(rows.filter((_, i) => st?.[keys[i]] != null || termDraft[keys[i]] !== termLook[keys[i]]));
+                    },
+                    save: async () => {
+                      if (!termDraft) return;
+                      const d = termDraft;
+                      const st = suggestedTerminal;
+                      const start = termLook;
+                      // What the theme suggested or what you changed; the rest stays yours.
+                      const keep = <K extends keyof TerminalLook>(k: K) => (st?.[k] != null || d[k] !== start[k] ? d[k] : undefined);
+                      await saveThemeSuggestions(currentTheme.key, (t) => ({
+                        ...t,
+                        cortx: {
+                          ...(t.cortx ?? {}),
+                          terminal: {
+                            cursorStyle: keep('cursorStyle'),
+                            cursorBlink: keep('cursorBlink'),
+                            cursorInactiveStyle: keep('cursorInactiveStyle'),
+                            padding: keep('padding'),
+                          },
+                        },
+                      }));
+                      setTermDraft(null);
+                    },
+                  }
+                : null
+            }
           />
+        </SettingField>
+        <SettingField k="cursorStyle" label={a.cursor} hint={termHint('cursorStyle')}>
+          {/* Locked: shown, not movable (the segmented control has no disabled state). */}
+          <div
+            aria-disabled={off || (termLocked.cursorStyle && !editingTerm) || undefined}
+            className={off || (termLocked.cursorStyle && !editingTerm) ? 'pointer-events-none opacity-50' : undefined}
+          >
+            <Segmented<CursorStyle>
+              size="sm"
+              value={cursorStyle}
+              onChange={(v) => applyTerm({ cursorStyle: v })}
+              options={[
+                { value: 'block', label: a.cursorBlock, icon: RectangleHorizontal },
+                { value: 'underline', label: a.cursorUnderline, icon: Underline },
+                { value: 'bar', label: a.cursorBar, icon: TextCursor },
+              ]}
+            />
+          </div>
         </SettingField>
         <SwitchField
           k="cursorBlink"
           id="terminal-cursor-blink"
           label={a.blink}
-          checked={value.cursorBlink ?? true}
-          onChange={(v) => patch({ cursorBlink: v })}
-          disabled={off}
+          hint={termHint('cursorBlink')}
+          checked={shownTerm.cursorBlink}
+          onChange={(v) => applyTerm({ cursorBlink: v })}
+          disabled={off || (termLocked.cursorBlink && !editingTerm)}
           indent
         />
         {/* Issue 52: with splits open, the cursor is the cheapest answer to
@@ -522,8 +711,8 @@ export function TerminalThemePage() {
           k="cursorInactiveStyle"
           id="terminal-cursor-inactive"
           label={a.inactive}
-          hint={a.inactiveHint}
-          value={value.cursorInactiveStyle ?? 'outline'}
+          hint={termHint('cursorInactiveStyle', a.inactiveHint)}
+          value={shownTerm.cursorInactiveStyle}
           options={[
             { value: 'outline', label: a.inactiveOutline },
             { value: 'none', label: a.inactiveNone },
@@ -531,21 +720,21 @@ export function TerminalThemePage() {
             { value: 'block', label: a.cursorBlock },
             { value: 'underline', label: a.cursorUnderline },
           ]}
-          onChange={(v) => patch({ cursorInactiveStyle: v })}
-          disabled={off}
+          onChange={(v) => applyTerm({ cursorInactiveStyle: v })}
+          disabled={off || (termLocked.cursorInactiveStyle && !editingTerm)}
           indent
         />
         <NumberField
           k="padding"
           id="terminal-padding"
           label={a.padding}
-          hint={a.paddingHint}
+          hint={termHint('padding', a.paddingHint)}
           value={padding}
           min={0}
           max={48}
           unit="px"
-          onCommit={(v) => patch({ padding: Math.round(v ?? 8) })}
-          disabled={off}
+          onCommit={(v) => applyTerm({ padding: Math.round(v ?? 8) })}
+          disabled={off || (termLocked.padding && !editingTerm)}
         />
         <SettingField
           k="selectionColor"
@@ -567,16 +756,6 @@ export function TerminalThemePage() {
       </Group>
 
       <Group group="window">
-        <SelectField<string>
-          k="interfaceSize"
-          id="terminal-interface-size"
-          label={a.interfaceSize}
-          hint={a.interfaceSizeHint}
-          value={String(terminal?.interfaceSize ?? 100)}
-          options={INTERFACE_SIZES.map((n) => ({ value: String(n), label: a.interfaceSizeOption(n) }))}
-          onChange={(v) => patch({ interfaceSize: Number(v) })}
-          disabled={off}
-        />
         <SettingField
           k="themeWindowLook"
           label={a.windowLook}
@@ -606,6 +785,7 @@ export function TerminalThemePage() {
                   from: chromeWords(now.chromeMaterial, now.chromeOpacity, now.chromeBlur),
                   to: chromeWords(next.chromeMaterial, next.chromeOpacity, next.chromeBlur),
                 },
+                { label: a.interfaceSize, from: `${now.interfaceSize ?? 100} %`, to: `${next.interfaceSize ?? 100} %` },
               ]);
             }}
             adopt={
@@ -624,6 +804,7 @@ export function TerminalThemePage() {
                           from: chromeWords(value.chromeMaterial, value.chromeOpacity, value.chromeBlur),
                           to: chromeWords(theirs.chromeMaterial, theirs.chromeOpacity, theirs.chromeBlur),
                         },
+                        { label: a.interfaceSize, from: `${value.interfaceSize ?? 100} %`, to: `${theirs.interfaceSize ?? 100} %` },
                       ]);
                     },
                     run: adoptSuggestions,
@@ -656,6 +837,15 @@ export function TerminalThemePage() {
                               : a.notSuggested,
                           to: chromeWords(winDraft.chromeMaterial, winDraft.chromeOpacity, winDraft.chromeBlur),
                         },
+                        ...(suggested?.interfaceSize != null || winDraft.interfaceSize !== shownWinOf(look).interfaceSize
+                          ? [
+                              {
+                                label: a.interfaceSize,
+                                from: suggested?.interfaceSize != null ? `${suggested.interfaceSize} %` : a.notSuggested,
+                                to: `${winDraft.interfaceSize} %`,
+                              },
+                            ]
+                          : []),
                       ]);
                     },
                     save: async () => {
@@ -671,6 +861,11 @@ export function TerminalThemePage() {
                             chromeMaterial: d.chromeMaterial,
                             chromeOpacity: d.chromeOpacity,
                             chromeBlur: d.chromeBlur,
+                            // Only when it suggested one or you changed it: a size is personal.
+                            interfaceSize:
+                              suggested?.interfaceSize != null || d.interfaceSize !== shownWinOf(look).interfaceSize
+                                ? d.interfaceSize
+                                : undefined,
                           },
                         },
                       }));
@@ -681,6 +876,21 @@ export function TerminalThemePage() {
             }
           />
         </SettingField>
+        <SelectField<string>
+          k="interfaceSize"
+          id="terminal-interface-size"
+          label={a.interfaceSize}
+          hint={editingWin ? EDITING_HINT : locked.interfaceSize ? LOCKED_HINT : a.interfaceSizeHint}
+          value={String(shownWin.interfaceSize)}
+          options={[
+            ...(INTERFACE_SIZES as readonly number[]).includes(shownWin.interfaceSize)
+              ? []
+              : [{ value: String(shownWin.interfaceSize), label: a.interfaceSizeOption(shownWin.interfaceSize) }],
+            ...INTERFACE_SIZES.map((n) => ({ value: String(n), label: a.interfaceSizeOption(n) })),
+          ]}
+          onChange={(v) => applyWin({ interfaceSize: Number(v) })}
+          disabled={off || (locked.interfaceSize && !editingWin)}
+        />
         <SettingField
           k={['windowOpacity', 'windowEffect']}
           label={a.window}
@@ -792,25 +1002,13 @@ export function TerminalThemePage() {
             follows={wallpaperFollows}
             disabled={off}
             onFollow={(v) => patch({ themeWallpaperLook: v ? 'theme' : 'settings' })}
-            switchChanges={(toTheme) => {
-              const next = effectiveWallpaper({ ...value, themeWallpaperLook: toTheme ? 'theme' : 'settings' }, currentTheme);
-              return lookChanges([
-                { label: a.opacity, from: `${wallpaper.opacity} %`, to: `${next.opacity} %` },
-                { label: a.blur, from: `${wallpaper.blur} px`, to: `${next.blur} px` },
-                { label: a.fit, from: fitLabel(wallpaper.fit), to: fitLabel(next.fit) },
-              ]);
-            }}
+            switchChanges={(toTheme) =>
+              lookChanges(wallpaperRows(wallpaper, effectiveWallpaper({ ...value, themeWallpaperLook: toTheme ? 'theme' : 'settings' }, currentTheme)))
+            }
             adopt={
               theirWallpaper.length > 0 && !wallpaperFollows
                 ? {
-                    changes: () => {
-                      const theirs = effectiveWallpaper({ ...value, themeWallpaperLook: 'theme' }, currentTheme);
-                      return lookChanges([
-                        { label: a.opacity, from: `${wallpaper.opacity} %`, to: `${theirs.opacity} %` },
-                        { label: a.blur, from: `${wallpaper.blur} px`, to: `${theirs.blur} px` },
-                        { label: a.fit, from: fitLabel(wallpaper.fit), to: fitLabel(theirs.fit) },
-                      ]);
-                    },
+                    changes: () => lookChanges(wallpaperRows(wallpaper, effectiveWallpaper({ ...value, themeWallpaperLook: 'theme' }, currentTheme))),
                     run: adoptWallpaper,
                   }
                 : null
@@ -820,32 +1018,37 @@ export function TerminalThemePage() {
                 ? {
                     theme: currentTheme.name,
                     editing: editingWp,
-                    start: () => setWpDraft({ key: currentTheme.key, opacity: wallpaper.opacity, blur: wallpaper.blur, fit: wallpaper.fit }),
+                    start: () => setWpDraft({ key: currentTheme.key, ...wallpaper }),
                     cancel: () => setWpDraft(null),
                     changes: () => {
                       if (!wpDraft) return [];
                       const img = currentTheme.background_image;
-                      return lookChanges([
-                        { label: a.opacity, from: img?.opacity != null ? `${img.opacity} %` : a.notSet, to: `${wpDraft.opacity} %` },
-                        {
-                          label: a.blur,
-                          from: currentTheme.cortx?.blur != null ? `${currentTheme.cortx.blur} px` : a.notSet,
-                          to: `${wpDraft.blur} px`,
-                        },
-                        {
-                          label: a.fit,
-                          from: currentTheme.cortx?.imageFit ? fitLabel(currentTheme.cortx.imageFit) : a.notSet,
-                          to: fitLabel(wpDraft.fit),
-                        },
-                      ]);
+                      const c = currentTheme.cortx;
+                      const rows = wallpaperRows(wallpaper, wpDraft);
+                      // "From": what the theme sets, "Not set" where it does not.
+                      rows[0].from = img?.opacity != null ? `${img.opacity} %` : a.notSet;
+                      rows[1].from = c?.blur != null ? `${c.blur} px` : a.notSet;
+                      rows[2].from = c?.imageFit ? fitLabel(c.imageFit) : a.notSet;
+                      rows[3].from = c?.imageDim != null ? `${c.imageDim} %` : a.notSet;
+                      rows[4].from = c?.imageScale != null ? `${c.imageScale} %` : a.notSet;
+                      rows[5].from = c?.imageArea ? areaLabel(c.imageArea) : a.notSet;
+                      // The dimming, size and area only when Save writes them (set by the theme, or changed).
+                      const written = [true, true, true, c?.imageDim != null || wpDraft.dim !== wallpaper.dim,
+                        c?.imageScale != null || wpDraft.scale !== wallpaper.scale, c?.imageArea != null || wpDraft.area !== wallpaper.area];
+                      return lookChanges(rows.filter((_, i) => written[i]));
                     },
                     save: async () => {
                       if (!wpDraft) return;
                       const d = wpDraft;
+                      const c = currentTheme.cortx;
+                      // The dimming, size and area only when the theme set them or you changed them.
+                      const dim = c?.imageDim != null || d.dim !== wallpaper.dim ? d.dim : undefined;
+                      const scale = c?.imageScale != null || d.scale !== wallpaper.scale ? d.scale : undefined;
+                      const area = c?.imageArea != null || d.area !== wallpaper.area ? d.area : undefined;
                       await saveThemeSuggestions(currentTheme.key, (t) => ({
                         ...t,
                         background_image: t.background_image ? { ...t.background_image, opacity: d.opacity } : t.background_image,
-                        cortx: { ...(t.cortx ?? {}), blur: d.blur, imageFit: d.fit },
+                        cortx: { ...(t.cortx ?? {}), blur: d.blur, imageFit: d.fit, imageDim: dim, imageScale: scale, imageArea: area },
                       }));
                       setWpDraft(null);
                     },
@@ -858,43 +1061,43 @@ export function TerminalThemePage() {
           k="wallpaperOpacity"
           id="terminal-wallpaper-opacity"
           label={a.opacity}
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.opacity ? WALLPAPER_LOCKED : themeValueHint(a, value.wallpaperOpacity)}
+          hint={wpHint('opacity', themeValueHint(a, value.wallpaperOpacity))}
           value={shownWp.opacity}
           min={0}
           max={100}
           unit="%"
-          onChange={(v) => (editingWp ? setWpDraft((d) => (d ? { ...d, opacity: v } : d)) : patch({ wallpaperOpacity: v }))}
+          onChange={(v) => applyWp({ opacity: v }, { wallpaperOpacity: v })}
           disabled={off || (wallpaperLocked.opacity && !editingWp)}
         />
         <SliderField
           k="wallpaperBlur"
           id="terminal-wallpaper-blur"
           label={a.blur}
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.blur ? WALLPAPER_LOCKED : themeValueHint(a, value.wallpaperBlur)}
+          hint={wpHint('blur', themeValueHint(a, value.wallpaperBlur))}
           value={shownWp.blur}
           min={0}
           max={40}
           unit="px"
-          onChange={(v) => (editingWp ? setWpDraft((d) => (d ? { ...d, blur: v } : d)) : patch({ wallpaperBlur: v }))}
+          onChange={(v) => applyWp({ blur: v }, { wallpaperBlur: v })}
           disabled={off || (wallpaperLocked.blur && !editingWp)}
         />
         <SliderField
           k="wallpaperDim"
           id="terminal-wallpaper-dim"
           label={a.dimming}
-          hint={a.dimmingHint}
-          value={value.wallpaperDim ?? 0}
+          hint={wpHint('dim', a.dimmingHint)}
+          value={shownWp.dim}
           min={0}
           max={90}
           unit="%"
-          onChange={(v) => patch({ wallpaperDim: v })}
-          disabled={off}
+          onChange={(v) => applyWp({ dim: v }, { wallpaperDim: v })}
+          disabled={off || (wallpaperLocked.dim && !editingWp)}
         />
         <SelectField<WallpaperFit | 'theme'>
           k="wallpaperFit"
           id="terminal-wallpaper-fit"
           label={a.fit}
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.fit ? WALLPAPER_LOCKED : a.fitHints[shownWp.fit]}
+          hint={wpHint('fit', a.fitHints[shownWp.fit])}
           value={editingWp ? shownWp.fit : wallpaperLocked.fit ? wallpaper.fit : ((value.wallpaperFit as WallpaperFit | undefined) ?? 'theme')}
           options={[
             { value: 'theme', label: a.themesFit(fitLabel(currentTheme?.cortx?.imageFit ?? 'cover')) },
@@ -912,27 +1115,27 @@ export function TerminalThemePage() {
             k="wallpaperScale"
             id="terminal-wallpaper-scale"
             label={a.imageSize}
-            hint={a.imageSizeHint}
-            value={wallpaper.scale}
+            hint={wpHint('scale', a.imageSizeHint)}
+            value={shownWp.scale}
             min={5}
             max={400}
             unit="%"
-            onChange={(v) => patch({ wallpaperScale: v })}
-            disabled={off}
+            onChange={(v) => applyWp({ scale: v }, { wallpaperScale: v })}
+            disabled={off || (wallpaperLocked.scale && !editingWp)}
           />
         )}
         <SelectField<'window' | 'content'>
           k="wallpaperArea"
           id="terminal-wallpaper-area"
           label={a.area}
-          hint={wallpaper.area === 'content' ? a.areaContent : a.areaWindow}
-          value={wallpaper.area}
+          hint={wpHint('area', shownWp.area === 'content' ? a.areaContent : a.areaWindow)}
+          value={shownWp.area}
           options={[
             { value: 'window', label: a.areaWindowOption },
             { value: 'content', label: a.areaContentOption },
           ]}
-          onChange={(v) => patch({ wallpaperArea: v === 'window' ? undefined : v })}
-          disabled={off}
+          onChange={(v) => applyWp({ area: v }, { wallpaperArea: v === 'window' ? undefined : v })}
+          disabled={off || (wallpaperLocked.area && !editingWp)}
         />
       </Group>
 
