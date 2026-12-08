@@ -1954,6 +1954,11 @@ pub struct AppSettings {
     /// Agents section (DEV-11): provider roots, toggles, live threshold.
     #[serde(default)]
     pub agents: AgentsSettings,
+    /// The app's language: "system" (default, the system's when it is
+    /// French, else English), "en" or "fr". The GUI only: the CLI and the
+    /// TUI stay in English.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 // Input types for commands

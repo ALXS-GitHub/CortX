@@ -840,6 +840,8 @@ export interface AppSettings {
   shimDir?: string;
   /** Agents (beta) section: provider roots, toggles and list defaults. */
   agents: AgentsSettings;
+  /** The app's language: 'system' (default), 'en' or 'fr'. The GUI only. */
+  language?: 'system' | 'en' | 'fr';
 }
 
 export type ServiceStatus = 'stopped' | 'starting' | 'running' | 'error';
