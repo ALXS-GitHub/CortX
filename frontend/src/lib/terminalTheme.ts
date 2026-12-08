@@ -267,8 +267,7 @@ export function setXtermThemeOverride(theme: TerminalTheme | null): void {
 
 /**
  * Called when the theme the terminals paint with changes: what it suggests
- * for them (cursor, padding, the Terminal window's interface size) changes
- * with it.
+ * for them (cursor, padding) changes with it.
  */
 export function onXtermThemeOverrideChange(fn: () => void): () => void {
   overrideListeners.add(fn);
@@ -345,10 +344,10 @@ const CHROME_TOKENS = [
 ] as const;
 
 /**
- * The window's opacity, backdrop effect, title bar and rail opacity and
- * blur, and the Terminal window's interface size, as they apply: the theme's
- * own (`cortx.window`) for each it sets while `terminal.themeWindowLook`
- * follows the theme (the default), the user's settings otherwise.
+ * The window's opacity, backdrop effect, and title bar and rail opacity and
+ * blur, as they apply: the theme's own (`cortx.window`) for each it sets
+ * while `terminal.themeWindowLook` follows the theme (the default), the
+ * user's settings otherwise.
  */
 export function effectiveWindowLook(
   cfg: TerminalConfig | undefined | null,
@@ -359,7 +358,6 @@ export function effectiveWindowLook(
   chromeOpacity: number | undefined;
   chromeBlur: number | undefined;
   chromeMaterial: ChromeMaterialKind;
-  interfaceSize: number | undefined;
 } {
   const fromTheme = (cfg?.themeWindowLook ?? 'theme') === 'theme' ? theme?.cortx?.window : null;
   return {
@@ -368,7 +366,6 @@ export function effectiveWindowLook(
     chromeOpacity: fromTheme?.chromeOpacity ?? cfg?.chromeOpacity,
     chromeBlur: fromTheme?.chromeBlur ?? cfg?.chromeBlur,
     chromeMaterial: fromTheme?.chromeMaterial ?? cfg?.chromeMaterial ?? 'blur',
-    interfaceSize: fromTheme?.interfaceSize ?? cfg?.interfaceSize,
   };
 }
 
@@ -378,17 +375,34 @@ export interface TerminalLook {
   cursorBlink: boolean;
   cursorInactiveStyle: TerminalCursorInactiveStyle;
   padding: number;
+  /** The selection colour to use over the theme's own (`themeSelection`); undefined: the theme's. */
+  selectionColor: string | undefined;
 }
 
 /**
- * The terminals' cursor and padding as they apply: the theme's
- * (`cortx.terminal`) for each it suggests while `terminal.themeTerminalLook`
- * follows the theme (the default), the user's settings otherwise.
+ * Whether the cursor, selection and padding take the theme's suggestions.
+ * Unset, they do — unless you had chosen a selection colour before this
+ * choice existed: it kept applying over the theme's then, and still does.
+ */
+export function terminalLookFollowsTheme(cfg: Partial<TerminalConfig> | undefined | null): boolean {
+  const look = cfg?.themeTerminalLook;
+  if (look) return look === 'theme';
+  return !cfg?.selectionColor?.trim();
+}
+
+/**
+ * The terminals' cursor, selection colour and padding as they apply: the
+ * theme's (`cortx.terminal`, `cortx.selection`) for each it suggests while
+ * `terminal.themeTerminalLook` follows the theme, the user's settings
+ * otherwise.
  */
 export function effectiveTerminalLook(cfg: Partial<TerminalConfig> | undefined | null, theme: TerminalTheme | null | undefined): TerminalLook {
-  const fromTheme = (cfg?.themeTerminalLook ?? 'theme') === 'theme' ? theme?.cortx?.terminal : null;
+  const follows = terminalLookFollowsTheme(cfg);
+  const fromTheme = follows ? theme?.cortx?.terminal : null;
+  const themeSelection = follows ? theme?.cortx?.selection : null;
   const padding = fromTheme?.padding ?? cfg?.padding;
   return {
+    selectionColor: themeSelection ?? (cfg?.selectionColor?.trim() || undefined),
     cursorStyle: fromTheme?.cursorStyle ?? cfg?.cursorStyle ?? 'bar',
     cursorBlink: fromTheme?.cursorBlink ?? cfg?.cursorBlink ?? true,
     cursorInactiveStyle: fromTheme?.cursorInactiveStyle ?? cfg?.cursorInactiveStyle ?? 'outline',

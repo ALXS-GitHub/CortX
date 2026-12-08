@@ -431,10 +431,9 @@ export const terminal: typeof en = {
       chromeMaterial: 'Matière de la barre de titre et du rail',
       chromeMaterialHint: 'L’opacité et le flou ci-dessus comptent là où elle les utilise.',
       suggestedChromeMaterial: 'Matière suggérée pour la barre de titre et le rail',
-      interfaceSize: 'Taille de l’interface',
       terminalSuggested: 'Curseur et marge (suggestion)',
       terminalHint:
-        'Le curseur et la marge des terminaux que le thème suggère. Dans Réglages › Terminal › Thème et fenêtre › Aspect du curseur et de la marge, chacun les applique ou garde les siens. Laissez-en un vide pour garder celui de l’utilisateur.',
+        'Le curseur et la marge des terminaux que le thème suggère. Dans Réglages › Terminal › Thème et fenêtre › Aspect du curseur et de la sélection (avec la couleur de sélection plus haut), chacun les applique ou garde les siens. Laissez-en un vide pour garder celui de l’utilisateur.',
       cursorStyle: 'Curseur',
       cursorStyles: { block: 'Bloc', underline: 'Souligné', bar: 'Barre' } as Record<string, string>,
       cursorBlink: 'Clignotement',

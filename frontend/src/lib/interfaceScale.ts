@@ -10,11 +10,10 @@
  * sizes of their own: they divide by this scale (`interfaceScale()`) so it
  * leaves them as they were.
  */
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { create } from 'zustand';
 import { useAppStore } from '@/stores/appStore';
-import { effectiveWindowLook, getXtermThemeOverride, onXtermThemeOverrideChange } from '@/lib/terminalTheme';
 
 /** The sizes offered in Settings, in %. */
 export const INTERFACE_SIZES = [80, 90, 100, 110, 125, 150] as const;
@@ -45,15 +44,9 @@ function readZoom(): number {
 /** The zoom of this window (remembered in this browser, a convenience). */
 export const useInterfaceZoom = create<{ zoom: number }>(() => ({ zoom: readZoom() }));
 
-/**
- * This window's size setting: the Terminal windows' own (or the one their
- * theme suggests, while "Window look" follows it), or the main window's.
- */
-function sizeSetting(
-  settings: ReturnType<typeof useAppStore.getState>['settings'],
-  theme: ReturnType<typeof getXtermThemeOverride> = getXtermThemeOverride()
-): unknown {
-  return IN_TERMINAL_WINDOW ? effectiveWindowLook(settings?.terminal, theme).interfaceSize : settings?.appearance?.interfaceSize;
+/** This window's size setting: the Terminal windows' own, or the main window's. */
+function sizeSetting(settings: ReturnType<typeof useAppStore.getState>['settings']): unknown {
+  return IN_TERMINAL_WINDOW ? settings?.terminal?.interfaceSize : settings?.appearance?.interfaceSize;
 }
 
 /** The size from the settings, as a factor (1 = 100 %). */
@@ -69,8 +62,7 @@ export function interfaceScale(): number {
 
 /** The same, in a component (re-renders when either changes). */
 export function useInterfaceScale(): number {
-  const theme = useSyncExternalStore(onXtermThemeOverrideChange, getXtermThemeOverride);
-  const size = useAppStore((s) => interfaceSize(sizeSetting(s.settings, theme)));
+  const size = useAppStore((s) => interfaceSize(sizeSetting(s.settings)));
   const zoom = useInterfaceZoom((s) => s.zoom);
   return size * zoom;
 }
@@ -119,11 +111,9 @@ export function useInterfaceScaleSync() {
     apply();
     const offSettings = useAppStore.subscribe(apply);
     const offZoom = useInterfaceZoom.subscribe(apply);
-    const offTheme = onXtermThemeOverrideChange(apply);
     return () => {
       offSettings();
       offZoom();
-      offTheme();
     };
   }, []);
 }

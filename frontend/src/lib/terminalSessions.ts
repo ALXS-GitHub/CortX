@@ -267,7 +267,8 @@ export function buildTerminalTheme(): ITheme {
 
 function buildPaletteTheme(): ITheme {
   const override = getXtermThemeOverride();
-  const selectionColor = useAppStore.getState().settings?.terminal.selectionColor;
+  // The theme's selection or yours, as "Cursor and selection look" says.
+  const selectionColor = effectiveTerminalLook(useAppStore.getState().settings?.terminal, override).selectionColor;
   if (override) {
     return themeToXterm(override, { transparentBackground: transparentCanvas(), selectionColor });
   }

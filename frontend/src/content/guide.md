@@ -442,14 +442,14 @@ The Terminal window wears its theme everywhere: title bar, rail, panes, with an 
 - **Follow the app's light / dark mode**: off, the dark-mode theme is used all the time.
 - **The theme studio** (**New theme…**, or edit a theme) builds a theme without touching YAML: start from **an image** or **the background colour** (five readings are offered: Dark, Light, Vivid, Muted, High contrast, each checked for contrast), then adjust the **core colours** (background, text, accent, cursor, selection), **light or dark**, the **wallpaper** (opacity, blur, fit) and the 16 **terminal colours**. Every colour is checked against what it sits on, and a legibility report names the problems.
   - **More colours**: the text under the cursor, the selected text, the selection when the pane is not focused, the scrollbar, panels and menus, the title bar and rail, borders, secondary text and the active tab. Left empty, each is worked out from the core colours.
-  - **Window (suggested)**: the window opacity, backdrop effect, title bar and rail material, opacity and blur, and interface size the theme suggests. Each is optional, and none is imposed (see *Window look* below).
-  - **Cursor and padding (suggested)**: the cursor shape, its blink, the cursor in an unfocused pane and the terminals' padding. Optional, one by one (see *Cursor and padding look* below).
+  - **Window (suggested)**: the window opacity, backdrop effect, and title bar and rail material, opacity and blur the theme suggests. Each is optional, and none is imposed (see *Window look* below).
+  - **Cursor and padding (suggested)**: the cursor shape, its blink, the cursor in an unfocused pane and the terminals' padding (with the **selection** colour above). Optional, one by one (see *Cursor and selection look* below).
   - The **wallpaper** also takes a dimming, an image size (Tile, Centre) and an area, each optional.
   - **Agent view (suggested)**: a material for any of the agent view's surfaces. Optional surface by surface, never imposed (see *Agent view look* in Settings > Agents).
 - **Cursor and selection**: cursor shape (bar by default, block, underline), blink, the cursor in an unfocused pane (outline by default), padding, selection colour (empty: the theme's).
-  - **Cursor and padding look**: a theme may suggest the cursor and the padding. It works like *Window look* below: **Theme's suggestions** (the default) applies what it suggests, locked, and your settings for the rest; **My settings** always uses yours; **Use the theme's values** and **Edit the suggestions** as for the window.
-- **Terminal window**: what the **Window** is made of over the desktop — **Tinted** (the theme colour at an opacity, the desktop sharp behind), **Blurred** (the system's blur: Acrylic or Mica on Windows, Vibrancy on macOS) or **Solid** — and what the **Title bar and rail** are made of: Transparent, Tinted, Blurred (the default), Frosted or Solid, with the opacity and blur that material uses (see *Materials* below). **Interface size**: the size of the Terminal windows' rail, tabs, bars and panels.
-  - **Window look**: a theme may *suggest* values for these, the interface size included. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. Switching asks first, listing each value that changes, from → to.
+  - **Cursor and selection look**: a theme may suggest the cursor, the selection colour and the padding. It works like *Window look* below: **Theme's suggestions** (the default) applies what it suggests, locked, and your settings for the rest; **My settings** always uses yours (an empty selection colour then takes the theme's); **Use the theme's values** and **Edit the suggestions** as for the window. If you had chosen a selection colour before this choice existed, it starts on **My settings**, so your colour stays.
+- **Terminal window**: what the **Window** is made of over the desktop — **Tinted** (the theme colour at an opacity, the desktop sharp behind), **Blurred** (the system's blur: Acrylic or Mica on Windows, Vibrancy on macOS) or **Solid** — and what the **Title bar and rail** are made of: Transparent, Tinted, Blurred (the default), Frosted or Solid, with the opacity and blur that material uses (see *Materials* below). **Interface size** is yours alone: no theme changes it.
+  - **Window look**: a theme may *suggest* values for these. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. Switching asks first, listing each value that changes, from → to.
   - While the theme's suggestions apply, what it suggests is **locked** (its hint says so); what it does not suggest stays yours and editable. To change a suggested value for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the theme's suggestions into your settings, after listing what changes, with an undo.
   - **Edit the suggestions** (in Theme's suggestions) changes what the **theme** suggests: the controls unlock on a draft, **Save to the theme** writes it into the theme's file after listing what changes, **Cancel** drops it. Your own settings are never touched; the theme's file only ever changes from there.
 - **Wallpaper**: opacity, blur, dimming and **Fit**: Cover, Contain, Stretch, Fit width, Fit height, Tile or Centre. For Tile and Centre, **Image size** sets the picture's size (100 % is its own size on this screen). **Area**: the whole window (default), or the panes only (the title bar and the rail keep the theme colour). **Wallpaper look** works like Window look: **Theme's suggestions** uses the theme's own wallpaper values (locked, with **Edit the suggestions** to change them in the theme's file), **My settings** yours (what you have not set takes the theme's). A theme may set every one of them: opacity, blur, fit, dimming, image size and area.
@@ -488,7 +488,7 @@ cortx:                       # all optional: what is left out is worked out from
   imageDim: 20               # 0–90 %, the wallpaper toned down in the theme colour
   imageScale: 100            # 5–400 %, the picture's size for tile and center
   imageArea: window          # window | content (the panes only)
-  terminal:                  # suggestions for the cursor and padding (see Cursor and padding look)
+  terminal:                  # suggestions for the cursor and padding (see Cursor and selection look)
     cursorStyle: bar         # block | underline | bar
     cursorBlink: true
     cursorInactiveStyle: outline   # outline | none | bar | block | underline
@@ -499,7 +499,6 @@ cortx:                       # all optional: what is left out is worked out from
     chromeMaterial: frosted  # title bar and rail: clear | tint | blur | frosted | solid
     chromeOpacity: 60        # 0–100 %
     chromeBlur: 24           # px
-    interfaceSize: 100       # the Terminal window's interface, 50–200 %
   tabs:                      # suggestions for the tabs (see Tab look)
     current: { material: frosted, opacity: 60, blur: 16 }
     other: { material: clear }
@@ -513,7 +512,7 @@ cortx:                       # all optional: what is left out is worked out from
 
 - Colours are hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` with an alpha (handy for `selection`, `border`, `tabActive`). Opacities are 0–100, blurs in px (at most 60 for a surface).
 - `details` says which side the theme is on. Set it to match the background (`darker` for a dark one): it decides how far panels and cards are lifted towards white, so the wrong side paints pale cards under light text.
-- `window`, `terminal`, `tabs`, `agentView` and the wallpaper values (`background_image.opacity`, `blur`, `imageFit`, `imageDim`, `imageScale`, `imageArea`) are **suggestions**: each user applies them or not (**Window look**, **Cursor and padding look**, **Tabs look**, **Agent view look**, **Wallpaper look**), and can change them from Settings with **Edit the suggestions**, and each part is optional. A theme that sets none leaves everyone's own settings.
+- `window`, `terminal`, `selection`, `tabs`, `agentView` and the wallpaper values (`background_image.opacity`, `blur`, `imageFit`, `imageDim`, `imageScale`, `imageArea`) are **suggestions**: each user applies them or not (**Window look**, **Cursor and selection look**, **Tabs look**, **Agent view look**, **Wallpaper look**), and can change them from Settings with **Edit the suggestions**, and each part is optional. A theme that sets none leaves everyone's own settings.
 - A file with a bad value is refused with a message naming it (`cortx.agentView.card.material must be …`); the theme studio and the picker's legibility report check the contrast.
 
 ### Launch configurations

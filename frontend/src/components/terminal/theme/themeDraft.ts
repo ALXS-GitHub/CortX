@@ -100,7 +100,6 @@ export interface DraftWindow {
   chromeOpacity: number | null;
   chromeBlur: number | null;
   chromeMaterial: ChromeMaterialKind | null;
-  interfaceSize: number | null;
 }
 
 /** The cursor and padding a theme suggests (null: none for that one). */
@@ -149,7 +148,7 @@ export function blankDraft(): Draft {
     cursor: '',
     selection: '',
     extra: emptyExtra(),
-    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null, interfaceSize: null },
+    window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null },
     terminal: { cursorStyle: null, cursorBlink: null, cursorInactiveStyle: null, padding: null },
     agentView: {},
     tabs: {},
@@ -188,7 +187,6 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
       chromeOpacity: theme.cortx?.window?.chromeOpacity ?? null,
       chromeBlur: theme.cortx?.window?.chromeBlur ?? null,
       chromeMaterial: theme.cortx?.window?.chromeMaterial ?? null,
-      interfaceSize: theme.cortx?.window?.interfaceSize ?? null,
     },
     terminal: {
       cursorStyle: theme.cortx?.terminal?.cursorStyle ?? null,
@@ -254,7 +252,6 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     chromeOpacity: w.chromeOpacity ?? undefined,
     chromeBlur: w.chromeBlur ?? undefined,
     chromeMaterial: w.chromeMaterial ?? undefined,
-    interfaceSize: w.interfaceSize ?? undefined,
   };
   const tm = draft.terminal;
   const terminal = {

@@ -17,7 +17,7 @@
 import { useMemo, type CSSProperties } from 'react';
 import { useAppStore } from '@/stores/appStore';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
-import { dockChromeTokens, dockThemeMode } from '@/lib/terminalTheme';
+import { dockChromeTokens, dockThemeMode, effectiveTerminalLook } from '@/lib/terminalTheme';
 import '@/styles/terminal-dock.css';
 
 export interface DockTheme {
@@ -39,7 +39,7 @@ export function useDockTheme(): DockTheme {
   const mode = dockThemeMode(terminal);
   const chromeOpacity = terminal?.chromeOpacity;
   const chromeBlur = terminal?.chromeBlur;
-  const selectionColor = terminal?.selectionColor;
+  const selectionColor = effectiveTerminalLook(terminal, theme).selectionColor;
 
   return useMemo(() => {
     if (mode !== 'chrome' || !theme) return NOT_THEMED;

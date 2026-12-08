@@ -30,6 +30,7 @@ import {
   applyWindowTheme,
   clampOpacity,
   dockThemeMode,
+  effectiveTerminalLook,
   effectiveWindowLook,
   isAppDark,
   resolveActiveThemeName,
@@ -300,7 +301,7 @@ export const useTerminalThemeStore = create<TerminalThemeState>()((set, get) => 
           chromeOpacity: look.chromeOpacity,
           chromeBlur: look.chromeBlur,
           chromeMaterial: look.chromeMaterial,
-          selectionColor: settings?.terminal.selectionColor,
+          selectionColor: effectiveTerminalLook(settings?.terminal, theme).selectionColor,
         },
       });
       // The system's window effect is a native call (slow on Windows, it

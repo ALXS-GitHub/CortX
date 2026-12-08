@@ -45,7 +45,6 @@
 //!     chromeOpacity: 60      # title bar and rail, 0–100 %
 //!     chromeBlur: 24         # px
 //!     chromeMaterial: frosted  # clear | tint | blur | frosted | solid
-//!     interfaceSize: 100     # the Terminal window's interface, 50–200 %
 //!   tabs:                    # the tabs (rail and strip), suggested
 //!     current: { material: frosted, opacity: 60, blur: 16 }
 //!     other: { material: clear }
@@ -422,9 +421,6 @@ pub struct ThemeWindow {
     /// Title bar and rail material: clear, tint, blur, frosted or solid.
     #[serde(default, alias = "chrome_material", skip_serializing_if = "Option::is_none")]
     pub chrome_material: Option<String>,
-    /// The Terminal window's interface size, 50–200 %.
-    #[serde(default, alias = "interface_size", skip_serializing_if = "Option::is_none")]
-    pub interface_size: Option<u16>,
 }
 
 impl ThemeWindow {
@@ -434,7 +430,6 @@ impl ThemeWindow {
             && self.chrome_opacity.is_none()
             && self.chrome_blur.is_none()
             && self.chrome_material.is_none()
-            && self.interface_size.is_none()
     }
 }
 
@@ -676,9 +671,6 @@ impl TerminalTheme {
                             m
                         ));
                     }
-                }
-                if w.interface_size.is_some_and(|n| !(50..=200).contains(&n)) {
-                    return Err("cortx.window.interfaceSize must be between 50 and 200".into());
                 }
             }
             if ext.image_dim.is_some_and(|d| d > 90) {
@@ -1426,7 +1418,6 @@ terminal_colors:
                 chrome_opacity: Some(60),
                 chrome_blur: Some(24),
                 chrome_material: Some("frosted".into()),
-                interface_size: Some(110),
             }),
             image_dim: Some(20),
             image_scale: Some(150),
@@ -1460,7 +1451,7 @@ terminal_colors:
             .unwrap_err()
             .contains("agentView.card"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("opacity: 88", "opacity: 5"), "aespa_wda").unwrap_err().contains("window.opacity"));
-        assert!(yaml.contains("imageDim: 20") && yaml.contains("imageArea: content") && yaml.contains("interfaceSize: 110"), "{yaml}");
+        assert!(yaml.contains("imageDim: 20") && yaml.contains("imageArea: content"), "{yaml}");
         assert!(yaml.contains("cursorStyle: underline") && yaml.contains("cursorInactiveStyle: none") && yaml.contains("padding: 12"), "{yaml}");
         assert!(TerminalTheme::from_yaml(&yaml.replace("imageDim: 20", "imageDim: 95"), "aespa_wda").unwrap_err().contains("imageDim"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("imageArea: content", "imageArea: sky"), "aespa_wda").unwrap_err().contains("imageArea"));
@@ -1468,7 +1459,6 @@ terminal_colors:
             .unwrap_err()
             .contains("cursorStyle"));
         assert!(TerminalTheme::from_yaml(&yaml.replace("padding: 12", "padding: 99"), "aespa_wda").unwrap_err().contains("padding"));
-        assert!(TerminalTheme::from_yaml(&yaml.replace("interfaceSize: 110", "interfaceSize: 20"), "aespa_wda").unwrap_err().contains("interfaceSize"));
         // An empty window block is no extension at all.
         let mut bare = TerminalTheme::from_yaml(AESPA, "aespa_wda").unwrap();
         bare.cortx = Some(CortxThemeExt { window: Some(ThemeWindow::default()), ..Default::default() });

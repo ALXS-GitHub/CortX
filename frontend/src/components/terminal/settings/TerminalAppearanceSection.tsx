@@ -44,6 +44,7 @@ import {
   clampOpacity,
   dockThemeMode,
   effectiveTerminalLook,
+  terminalLookFollowsTheme,
   effectiveWallpaper,
   effectiveWindowLook,
   wallpaperFollowsTheme,
@@ -85,7 +86,6 @@ function describeSuggestions(a: ThemeText, w: TerminalThemeWindow | null | undef
   if (w.chromeMaterial != null) out.push(s.chromeMaterial(materialKind(w.chromeMaterial).label.toLowerCase()));
   if (w.chromeOpacity != null) out.push(s.chromeOpacity(w.chromeOpacity));
   if (w.chromeBlur != null) out.push(s.blur(w.chromeBlur));
-  if (w.interfaceSize != null) out.push(s.interfaceSize(w.interfaceSize));
   return out;
 }
 
@@ -93,11 +93,12 @@ function describeSuggestions(a: ThemeText, w: TerminalThemeWindow | null | undef
 const cursorWord = (a: ThemeText, style: string) =>
   style === 'block' ? a.cursorBlock : style === 'underline' ? a.cursorUnderline : a.cursorBar;
 
-/** A theme's cursor and padding suggestions, in words ("bar cursor, steady"). */
-function describeTerminal(a: ThemeText, t: TerminalThemeTerminal | null | undefined): string[] {
-  if (!t) return [];
+/** A theme's cursor, selection and padding suggestions, in words ("bar cursor, steady"). */
+function describeTerminal(a: ThemeText, t: TerminalThemeTerminal | null | undefined, selection: string | null | undefined): string[] {
   const s = a.suggestion;
   const out: string[] = [];
+  if (selection) out.push(s.selection(selection));
+  if (!t) return out;
   if (t.cursorStyle) out.push(s.cursor(cursorWord(a, t.cursorStyle).toLowerCase()));
   if (t.cursorBlink != null) out.push(s.blink(t.cursorBlink));
   if (t.cursorInactiveStyle) out.push(s.inactive((a.inactiveWords[t.cursorInactiveStyle] ?? t.cursorInactiveStyle).toLowerCase()));
@@ -117,6 +118,11 @@ function terminalRows(a: ThemeText, from: TerminalLook | null, to: TerminalLook)
       to: a.inactiveWords[to.cursorInactiveStyle] ?? to.cursorInactiveStyle,
     },
     { label: a.padding, from: from ? `${from.padding} px` : notSuggested, to: `${to.padding} px` },
+    {
+      label: a.selection,
+      from: from ? (from.selectionColor ?? a.selectionPlaceholder) : notSuggested,
+      to: to.selectionColor ?? a.selectionPlaceholder,
+    },
   ];
 }
 
@@ -134,7 +140,6 @@ function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<Ter
   if (look.chromeOpacity !== undefined) out.chromeOpacity = look.chromeOpacity;
   if (look.chromeBlur !== undefined) out.chromeBlur = look.chromeBlur;
   out.chromeMaterial = look.chromeMaterial;
-  if (look.interfaceSize !== undefined) out.interfaceSize = look.interfaceSize;
   return out;
 }
 type CursorStyle = NonNullable<TerminalConfig['cursorStyle']>;
@@ -171,7 +176,6 @@ interface WinValues {
   chromeMaterial: ChromeMaterialKind;
   chromeOpacity: number;
   chromeBlur: number;
-  interfaceSize: number;
 }
 
 function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
@@ -181,7 +185,6 @@ function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
     chromeMaterial: look.chromeMaterial,
     chromeOpacity: look.chromeOpacity ?? DEFAULT_CHROME_OPACITY,
     chromeBlur: look.chromeBlur ?? DEFAULT_CHROME_BLUR,
-    interfaceSize: look.interfaceSize ?? 100,
   };
 }
 
@@ -373,18 +376,20 @@ export function TerminalThemePage() {
   const off = !terminal;
   const follows = value.themeFollowsApp ?? true;
   const dark = isAppDark(settings);
-  // The cursor and padding as they apply: the theme's suggestions (while
-  // "Cursor and padding look" follows them) or your settings; locked, and
-  // editable as the theme's, the way the window's are below.
+  // The cursor, selection and padding as they apply: the theme's suggestions
+  // (while "Cursor and selection look" follows them) or your settings;
+  // locked, and editable as the theme's, the way the window's are below.
   const suggestedTerminal = currentTheme?.cortx?.terminal ?? null;
-  const terminalSuggestions = describeTerminal(a, suggestedTerminal);
-  const terminalFollows = (value.themeTerminalLook ?? 'theme') === 'theme';
+  const suggestedSelection = currentTheme?.cortx?.selection ?? null;
+  const terminalSuggestions = describeTerminal(a, suggestedTerminal, suggestedSelection);
+  const terminalFollows = terminalLookFollowsTheme(value);
   const termLook = effectiveTerminalLook(value, currentTheme);
   const termLocked = {
     cursorStyle: terminalFollows && !!suggestedTerminal?.cursorStyle,
     cursorBlink: terminalFollows && suggestedTerminal?.cursorBlink != null,
     cursorInactiveStyle: terminalFollows && !!suggestedTerminal?.cursorInactiveStyle,
     padding: terminalFollows && suggestedTerminal?.padding != null,
+    selectionColor: terminalFollows && !!suggestedSelection,
   };
   const [termDraft, setTermDraft] = useState<(TerminalLook & { key: string }) | null>(null);
   const editingTerm = terminalFollows && !!termDraft && termDraft.key === currentTheme?.key;
@@ -401,6 +406,7 @@ export function TerminalThemePage() {
       cursorBlink: value.cursorBlink,
       cursorInactiveStyle: value.cursorInactiveStyle,
       padding: value.padding,
+      selectionColor: value.selectionColor,
       themeTerminalLook: value.themeTerminalLook,
     };
     const theirs = effectiveTerminalLook({ ...value, themeTerminalLook: 'theme' }, currentTheme);
@@ -427,7 +433,6 @@ export function TerminalThemePage() {
     effect: followsThemeLook && !!suggested?.effect,
     chrome:
       followsThemeLook && (suggested?.chromeMaterial != null || suggested?.chromeOpacity != null || suggested?.chromeBlur != null),
-    interfaceSize: followsThemeLook && suggested?.interfaceSize != null,
   };
   const LOCKED_HINT = a.lockedHint;
   const patchWindow = (change: Partial<TerminalConfig>) => patch(change);
@@ -439,7 +444,6 @@ export function TerminalThemePage() {
       chromeMaterial: value.chromeMaterial,
       chromeOpacity: value.chromeOpacity,
       chromeBlur: value.chromeBlur,
-      interfaceSize: value.interfaceSize,
       themeWindowLook: value.themeWindowLook,
     };
     patch({ ...windowValues(effectiveWindowLook({ ...value, themeWindowLook: 'theme' }, currentTheme)), themeWindowLook: 'settings' });
@@ -526,7 +530,6 @@ export function TerminalThemePage() {
               chromeMaterial: change.chromeMaterial ?? d.chromeMaterial,
               chromeOpacity: change.chromeOpacity ?? d.chromeOpacity,
               chromeBlur: change.chromeBlur ?? d.chromeBlur,
-              interfaceSize: change.interfaceSize ?? d.interfaceSize,
             }
           : d
       );
@@ -647,9 +650,11 @@ export function TerminalThemePage() {
                       rows[1].from = st?.cursorBlink != null ? (st.cursorBlink ? a.blinkOn : a.blinkOff) : a.notSuggested;
                       rows[2].from = st?.cursorInactiveStyle ? (a.inactiveWords[st.cursorInactiveStyle] ?? st.cursorInactiveStyle) : a.notSuggested;
                       rows[3].from = st?.padding != null ? `${st.padding} px` : a.notSuggested;
+                      rows[4].from = suggestedSelection ?? a.notSuggested;
                       // Only what Save writes: what it suggested, or what you changed.
-                      const keys = ['cursorStyle', 'cursorBlink', 'cursorInactiveStyle', 'padding'] as const;
-                      return lookChanges(rows.filter((_, i) => st?.[keys[i]] != null || termDraft[keys[i]] !== termLook[keys[i]]));
+                      const keys = ['cursorStyle', 'cursorBlink', 'cursorInactiveStyle', 'padding', 'selectionColor'] as const;
+                      const suggests = [st?.cursorStyle, st?.cursorBlink, st?.cursorInactiveStyle, st?.padding, suggestedSelection];
+                      return lookChanges(rows.filter((_, i) => suggests[i] != null || termDraft[keys[i]] !== termLook[keys[i]]));
                     },
                     save: async () => {
                       if (!termDraft) return;
@@ -657,11 +662,14 @@ export function TerminalThemePage() {
                       const st = suggestedTerminal;
                       const start = termLook;
                       // What the theme suggested or what you changed; the rest stays yours.
-                      const keep = <K extends keyof TerminalLook>(k: K) => (st?.[k] != null || d[k] !== start[k] ? d[k] : undefined);
+                      const keep = <K extends keyof TerminalThemeTerminal & keyof TerminalLook>(k: K) =>
+                        st?.[k] != null || d[k] !== start[k] ? d[k] : undefined;
+                      const selection = suggestedSelection != null || d.selectionColor !== start.selectionColor ? d.selectionColor : suggestedSelection;
                       await saveThemeSuggestions(currentTheme.key, (t) => ({
                         ...t,
                         cortx: {
                           ...(t.cortx ?? {}),
+                          selection: selection ?? undefined,
                           terminal: {
                             cursorStyle: keep('cursorStyle'),
                             cursorBlink: keep('cursorBlink'),
@@ -739,16 +747,16 @@ export function TerminalThemePage() {
         <SettingField
           k="selectionColor"
           label={a.selection}
-          hint={a.selectionHint}
+          hint={termHint('selectionColor', a.selectionHint)}
         >
           <ColorField
-            value={value.selectionColor ?? ''}
-            onChange={(hex) => patch({ selectionColor: hex || undefined })}
+            value={shownTerm.selectionColor ?? ''}
+            onChange={(hex) => applyTerm({ selectionColor: hex || undefined })}
             allowAlpha
             clearable
             placeholder={a.selectionPlaceholder}
             swatches={selectionSwatches}
-            disabled={off}
+            disabled={off || (termLocked.selectionColor && !editingTerm)}
             aria-label={a.selection}
             className={CONTROL_WIDTH}
           />
@@ -756,6 +764,16 @@ export function TerminalThemePage() {
       </Group>
 
       <Group group="window">
+        <SelectField<string>
+          k="interfaceSize"
+          id="terminal-interface-size"
+          label={a.interfaceSize}
+          hint={a.interfaceSizeHint}
+          value={String(terminal?.interfaceSize ?? 100)}
+          options={INTERFACE_SIZES.map((n) => ({ value: String(n), label: a.interfaceSizeOption(n) }))}
+          onChange={(v) => patch({ interfaceSize: Number(v) })}
+          disabled={off}
+        />
         <SettingField
           k="themeWindowLook"
           label={a.windowLook}
@@ -785,7 +803,6 @@ export function TerminalThemePage() {
                   from: chromeWords(now.chromeMaterial, now.chromeOpacity, now.chromeBlur),
                   to: chromeWords(next.chromeMaterial, next.chromeOpacity, next.chromeBlur),
                 },
-                { label: a.interfaceSize, from: `${now.interfaceSize ?? 100} %`, to: `${next.interfaceSize ?? 100} %` },
               ]);
             }}
             adopt={
@@ -804,7 +821,6 @@ export function TerminalThemePage() {
                           from: chromeWords(value.chromeMaterial, value.chromeOpacity, value.chromeBlur),
                           to: chromeWords(theirs.chromeMaterial, theirs.chromeOpacity, theirs.chromeBlur),
                         },
-                        { label: a.interfaceSize, from: `${value.interfaceSize ?? 100} %`, to: `${theirs.interfaceSize ?? 100} %` },
                       ]);
                     },
                     run: adoptSuggestions,
@@ -837,15 +853,6 @@ export function TerminalThemePage() {
                               : a.notSuggested,
                           to: chromeWords(winDraft.chromeMaterial, winDraft.chromeOpacity, winDraft.chromeBlur),
                         },
-                        ...(suggested?.interfaceSize != null || winDraft.interfaceSize !== shownWinOf(look).interfaceSize
-                          ? [
-                              {
-                                label: a.interfaceSize,
-                                from: suggested?.interfaceSize != null ? `${suggested.interfaceSize} %` : a.notSuggested,
-                                to: `${winDraft.interfaceSize} %`,
-                              },
-                            ]
-                          : []),
                       ]);
                     },
                     save: async () => {
@@ -861,11 +868,6 @@ export function TerminalThemePage() {
                             chromeMaterial: d.chromeMaterial,
                             chromeOpacity: d.chromeOpacity,
                             chromeBlur: d.chromeBlur,
-                            // Only when it suggested one or you changed it: a size is personal.
-                            interfaceSize:
-                              suggested?.interfaceSize != null || d.interfaceSize !== shownWinOf(look).interfaceSize
-                                ? d.interfaceSize
-                                : undefined,
                           },
                         },
                       }));
@@ -876,21 +878,6 @@ export function TerminalThemePage() {
             }
           />
         </SettingField>
-        <SelectField<string>
-          k="interfaceSize"
-          id="terminal-interface-size"
-          label={a.interfaceSize}
-          hint={editingWin ? EDITING_HINT : locked.interfaceSize ? LOCKED_HINT : a.interfaceSizeHint}
-          value={String(shownWin.interfaceSize)}
-          options={[
-            ...(INTERFACE_SIZES as readonly number[]).includes(shownWin.interfaceSize)
-              ? []
-              : [{ value: String(shownWin.interfaceSize), label: a.interfaceSizeOption(shownWin.interfaceSize) }],
-            ...INTERFACE_SIZES.map((n) => ({ value: String(n), label: a.interfaceSizeOption(n) })),
-          ]}
-          onChange={(v) => applyWin({ interfaceSize: Number(v) })}
-          disabled={off || (locked.interfaceSize && !editingWin)}
-        />
         <SettingField
           k={['windowOpacity', 'windowEffect']}
           label={a.window}

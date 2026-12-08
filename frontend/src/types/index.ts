@@ -1647,8 +1647,6 @@ export interface TerminalThemeWindow {
   chromeBlur?: number | null;
   /** Title bar and rail material. */
   chromeMaterial?: ChromeMaterialKind | null;
-  /** The Terminal window's interface size, 50–200 %. */
-  interfaceSize?: number | null;
 }
 
 /** A theme's cursor and padding (each optional). */

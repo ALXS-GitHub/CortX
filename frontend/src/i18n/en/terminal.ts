@@ -446,10 +446,9 @@ export const terminal = {
       chromeMaterial: 'Title bar and rail material',
       chromeMaterialHint: 'Opacity and blur above count where it uses them.',
       suggestedChromeMaterial: 'Suggested title bar and rail material',
-      interfaceSize: 'Interface size',
       terminalSuggested: 'Cursor and padding (suggested)',
       terminalHint:
-        "The cursor and the terminals' padding the theme suggests. In Settings › Terminal › Theme & window › Cursor and padding look, each user applies them or keeps their own. Leave one unset to keep the user's.",
+        "The cursor and the terminals' padding the theme suggests. In Settings › Terminal › Theme & window › Cursor and selection look (with the selection colour above), each user applies them or keeps their own. Leave one unset to keep the user's.",
       cursorStyle: 'Cursor',
       cursorStyles: { block: 'Block', underline: 'Underline', bar: 'Bar' } as Record<string, string>,
       cursorBlink: 'Blink',

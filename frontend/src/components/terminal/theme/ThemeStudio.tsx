@@ -582,15 +582,6 @@ export function ThemeStudio() {
                   ))}
                 </select>
               </Row>
-              <SuggestedNumber
-                label={ts.interfaceSize}
-                unit="%"
-                min={50}
-                max={200}
-                fallback={100}
-                value={draft.window.interfaceSize}
-                onChange={(v) => patch({ window: { ...draft.window, interfaceSize: v } })}
-              />
             </Group>
 
             <Group title={ts.terminalSuggested}>
