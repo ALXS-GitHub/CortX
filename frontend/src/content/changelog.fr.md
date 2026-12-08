@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Après une mise à jour sous Windows, les terminaux s’ouvraient dans Windows PowerShell 5.1 au lieu de PowerShell 7** — un autre shell avec un autre profil : pas de prompt oh-my-posh, aucune de vos fonctions ni de vos alias. Relancé par l’outil de mise à jour, CortX pouvait garder `system32` dans son PATH mais perdre le dossier de PowerShell 7, et sa réparation ne cherchait que `system32`. Il ajoute désormais chaque dossier de votre PATH qui lui manque, et cherche PowerShell 7 là où il s’installe (Program Files, le registre, le Microsoft Store) quand le PATH ne l’a pas.
+
 ## 1.0.22 — 2026-12-08
 
 ### Nouveautés

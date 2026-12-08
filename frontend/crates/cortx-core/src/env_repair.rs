@@ -27,20 +27,54 @@ pub fn repair_process_env() -> Vec<Repair> {
     let current = |name: &str| std::env::var(name).ok().filter(|v| !v.trim().is_empty());
     let mut repairs = Vec::new();
     for (name, value) in wanted {
-        let set = if name.eq_ignore_ascii_case("PATH") {
-            match current("PATH") {
-                None => true,
-                Some(path) => path_lost_system(&path),
+        if name.eq_ignore_ascii_case("PATH") {
+            let merged = merge_path(current("PATH").as_deref(), &value);
+            if current("PATH").as_deref() != Some(merged.as_str()) && !merged.trim().is_empty() {
+                std::env::set_var("PATH", &merged);
+                repairs.push(Repair { name, value: merged });
             }
-        } else {
-            current(&name).is_none()
-        };
-        if set && !value.trim().is_empty() {
+            continue;
+        }
+        if current(&name).is_none() && !value.trim().is_empty() {
             std::env::set_var(&name, &value);
             repairs.push(Repair { name, value });
         }
     }
     repairs
+}
+
+const PATH_SEP: char = if cfg!(windows) { ';' } else { ':' };
+
+/// One PATH entry, compared as Windows does (case, a trailing slash).
+fn path_key(entry: &str) -> String {
+    let e = entry.trim().trim_end_matches(['\\', '/']);
+    if cfg!(windows) {
+        e.to_ascii_lowercase()
+    } else {
+        e.to_string()
+    }
+}
+
+/// The PATH to run with: yours, then each folder of the one a normal start
+/// gets (`wanted`) that it lacks — a start by the updater can keep the
+/// system's folders and lose others (PowerShell 7's, the user's), so the
+/// whole of it is checked, not only `system32`. A PATH that lost the system
+/// (or kept it unexpanded) takes the wanted one first.
+pub fn merge_path(current: Option<&str>, wanted: &str) -> String {
+    let split = |p: &str| -> Vec<String> { p.split(PATH_SEP).map(str::trim).filter(|e| !e.is_empty()).map(str::to_string).collect() };
+    let (first, then) = match current.filter(|c| !c.trim().is_empty()) {
+        None => return split(wanted).join(&PATH_SEP.to_string()),
+        Some(c) if path_lost_system(c) => (split(wanted), split(c).into_iter().filter(|e| !e.contains('%')).collect()),
+        Some(c) => (split(c), split(wanted)),
+    };
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for e in first.into_iter().chain(then) {
+        if seen.insert(path_key(&e)) {
+            out.push(e);
+        }
+    }
+    out.join(&PATH_SEP.to_string())
 }
 
 /// The PATH has lost the system's own folders (or kept them unexpanded).
@@ -190,13 +224,8 @@ fn wanted_env() -> Vec<(String, String)> {
             }
         }
     }
-    // The system's folders, after whatever PATH there is.
-    let system = "/usr/bin:/bin:/usr/sbin:/sbin";
-    let path = match std::env::var("PATH").ok().filter(|p| !p.trim().is_empty()) {
-        Some(p) => format!("{}:{}", p.trim_end_matches(':'), system),
-        None => system.to_string(),
-    };
-    out.push(("PATH".to_string(), path));
+    // The system's folders (added after whatever PATH there is: `merge_path`).
+    out.push(("PATH".to_string(), "/usr/bin:/bin:/usr/sbin:/sbin".to_string()));
     out
 }
 
@@ -234,6 +263,28 @@ mod tests {
         let wanted = wanted_env();
         assert!(wanted.iter().any(|(k, v)| k == "HOME" && !v.is_empty()));
         let path = &wanted.iter().find(|(k, _)| k == "PATH").unwrap().1;
-        assert!(path.ends_with("/usr/bin:/bin:/usr/sbin:/sbin"));
+        assert_eq!(path, "/usr/bin:/bin:/usr/sbin:/sbin");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_path_keeps_its_order_and_gains_what_it_lacks() {
+        assert_eq!(merge_path(Some("/opt/homebrew/bin:/usr/bin"), "/usr/bin:/bin"), "/opt/homebrew/bin:/usr/bin:/bin");
+        // Nothing lacking: unchanged (no repair noted).
+        assert_eq!(merge_path(Some("/a:/usr/bin:/bin"), "/usr/bin:/bin"), "/a:/usr/bin:/bin");
+        assert_eq!(merge_path(None, "/usr/bin:/bin"), "/usr/bin:/bin");
+        // Lost the system: the wanted one first, then what it had.
+        assert_eq!(merge_path(Some("/opt/x/bin"), "/usr/bin:/bin"), "/usr/bin:/bin:/opt/x/bin");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_windows_path_gains_powershell_7_after_an_update() {
+        // A start by the updater: system32 still there, PowerShell 7 and the user's folders gone.
+        let merged = merge_path(
+            Some("C:\\Windows\\system32;C:\\Windows"),
+            "C:\\Windows\\System32\\;C:\\Program Files\\PowerShell\\7\\;C:\\Users\\a\\bin",
+        );
+        assert_eq!(merged, "C:\\Windows\\system32;C:\\Windows;C:\\Program Files\\PowerShell\\7\\;C:\\Users\\a\\bin");
     }
 }

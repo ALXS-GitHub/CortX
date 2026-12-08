@@ -1848,6 +1848,12 @@ pub fn resolve_shell(explicit: Option<&str>) -> (String, Vec<String>) {
         if find_on_path("pwsh.exe").is_some() {
             return ("pwsh.exe".to_string(), vec!["-NoLogo".to_string()]);
         }
+        // Not on CortX's own PATH (a start by the updater can lose it):
+        // where PowerShell 7 installs, before falling back to Windows
+        // PowerShell — another shell, with another profile.
+        if let Some(pwsh) = find_pwsh_installed() {
+            return (pwsh.to_string_lossy().into_owned(), vec!["-NoLogo".to_string()]);
+        }
         ("powershell.exe".to_string(), vec!["-NoLogo".to_string()])
     }
 
@@ -1870,6 +1876,39 @@ pub fn resolve_shell(explicit: Option<&str>) -> (String, Vec<String>) {
         };
         (shell, args)
     }
+}
+
+/// PowerShell 7 where it installs: Program Files (`7`, then any other
+/// version folder), the registry's App Paths, the Microsoft Store's alias.
+#[cfg(target_os = "windows")]
+fn find_pwsh_installed() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    for var in ["ProgramW6432", "ProgramFiles"] {
+        if let Some(base) = std::env::var_os(var) {
+            let dir = PathBuf::from(base).join("PowerShell");
+            candidates.push(dir.join("7").join("pwsh.exe"));
+            if let Ok(entries) = std::fs::read_dir(&dir) {
+                let mut others: Vec<PathBuf> = entries.flatten().map(|e| e.path().join("pwsh.exe")).collect();
+                others.sort();
+                candidates.extend(others.into_iter().rev());
+            }
+        }
+    }
+    {
+        use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+        use winreg::RegKey;
+        for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE] {
+            if let Ok(key) = RegKey::predef(root).open_subkey("SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\pwsh.exe") {
+                if let Ok(path) = key.get_value::<String, _>("") {
+                    candidates.push(PathBuf::from(path.trim_matches('"')));
+                }
+            }
+        }
+    }
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        candidates.push(PathBuf::from(local).join("Microsoft").join("WindowsApps").join("pwsh.exe"));
+    }
+    candidates.into_iter().find(|p| p.exists())
 }
 
 /// Locate an executable on PATH.
