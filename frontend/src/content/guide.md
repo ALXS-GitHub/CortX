@@ -453,6 +453,7 @@ The Terminal window wears its theme everywhere: title bar, rail, panes, with an 
   - While the theme's suggestions apply, what it suggests is **locked** (its hint says so); what it does not suggest stays yours and editable. To change a suggested value for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the theme's suggestions into your settings, after listing what changes, with an undo.
   - **Edit the suggestions** (in Theme's suggestions) changes what the **theme** suggests: the controls unlock on a draft, **Save to the theme** writes it into the theme's file after listing what changes, **Cancel** drops it. Your own settings are never touched; the theme's file only ever changes from there.
 - **Wallpaper**: opacity, blur, dimming and **Fit**: Cover, Contain, Stretch, Fit width, Fit height, Tile or Centre. For Tile and Centre, **Image size** sets the picture's size (100 % is its own size on this screen). **Area**: the whole window (default), or the panes only (the title bar and the rail keep the theme colour). **Wallpaper look** works like Window look: **Theme's suggestions** uses the theme's own wallpaper values (locked, with **Edit the suggestions** to change them in the theme's file), **My settings** yours (what you have not set takes the theme's). A theme may set every one of them: opacity, blur, fit, dimming, image size and area.
+- **Video wallpaper**: a theme can play a video over its picture (which is its poster and its picture-picker preview). In the theme studio, under Wallpaper › **Video**: **Choose a video…** (MP4 or WebM; its path is kept relative to the themes folder or CortX's data folder when it is inside one, absolute otherwise; a frame becomes the poster when the theme has no picture), or paste a **YouTube link**: its thumbnail becomes the picture, and CortX **downloads** the video with **yt-dlp** (fetched once into its data folder, `tools/`; the picture in up to 1080p) — a badge at the bottom right shows how far. Only **one** YouTube video is kept: choosing a theme with another deletes it and downloads the new one. The wallpaper's opacity, blur, fit, dimming and area apply to the video as to a picture (Tile covers). It plays **muted**: **Video sound** (Settings › Terminal › Theme & window › Wallpaper) turns its sound on, with a volume — a YouTube video then downloads its sound too. It pauses while the window is hidden. YouTube videos need a JavaScript runtime for yt-dlp: Deno, or Node or Bun on your PATH.
 - **Text** (**Settings > Terminal > Text**): font (pick the "Nerd Font Mono" build of a Nerd Font), size, line height, text and bold weight, letter spacing, ligatures, renderer (**Canvas** by default, **GPU**, **Browser**), minimum text contrast, screen reader support.
 
 #### Theme files
@@ -488,6 +489,9 @@ cortx:                       # all optional: what is left out is worked out from
   imageDim: 20               # 0–90 %, the wallpaper toned down in the theme colour
   imageScale: 100            # 5–400 %, the picture's size for tile and center
   imageArea: window          # window | content (the panes only)
+  video:                     # a video as the wallpaper; background_image is its poster
+    path: rain.mp4           # relative to the themes folder, then CortX's data folder; or absolute
+    # youtube: https://www.youtube.com/watch?v=…   (instead of path: CortX downloads it)
   terminal:                  # suggestions for the cursor and padding (see Cursor and selection look)
     cursorStyle: bar         # block | underline | bar
     cursorBlink: true
@@ -512,7 +516,7 @@ cortx:                       # all optional: what is left out is worked out from
 
 - Colours are hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` with an alpha (handy for `selection`, `border`, `tabActive`). Opacities are 0–100, blurs in px (at most 60 for a surface).
 - `details` says which side the theme is on. Set it to match the background (`darker` for a dark one): it decides how far panels and cards are lifted towards white, so the wrong side paints pale cards under light text.
-- `window`, `terminal`, `selection`, `tabs`, `agentView` and the wallpaper values (`background_image.opacity`, `blur`, `imageFit`, `imageDim`, `imageScale`, `imageArea`) are **suggestions**: each user applies them or not (**Window look**, **Cursor and selection look**, **Tabs look**, **Agent view look**, **Wallpaper look**), and can change them from Settings with **Edit the suggestions**, and each part is optional. A theme that sets none leaves everyone's own settings.
+- `window`, `terminal`, `selection`, `tabs`, `agentView` and the wallpaper values (`background_image.opacity`, `blur`, `imageFit`, `imageDim`, `imageScale`, `imageArea`; the `video` comes with the theme) are **suggestions**: each user applies them or not (**Window look**, **Cursor and selection look**, **Tabs look**, **Agent view look**, **Wallpaper look**), and can change them from Settings with **Edit the suggestions**, and each part is optional. A theme that sets none leaves everyone's own settings.
 - A file with a bad value is refused with a message naming it (`cortx.agentView.card.material must be …`); the theme studio and the picker's legibility report check the contrast.
 
 ### Launch configurations

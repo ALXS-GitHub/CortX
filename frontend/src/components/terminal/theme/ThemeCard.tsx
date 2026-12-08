@@ -9,7 +9,7 @@
  * opening the picker with 40 imported themes does not inline 40 images.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Image as ImageIcon, Moon, Pencil, Sun } from 'lucide-react';
+import { Check, Copy, Image as ImageIcon, Moon, Pencil, Sun, Film } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { themeAccentCss, themeCanvasCss } from '@/lib/terminalTheme';
 import { loadThemeThumbnail, useTerminalThemeStore } from '@/stores/terminalThemeStore';
@@ -179,7 +179,11 @@ export function ThemeCard({ theme, selected, usedElsewhere, onPick, onHover, onL
               {tc.inUse}
             </span>
           )}
-          {theme.hasImage && <ImageIcon className="size-3 shrink-0 text-faint" aria-label={tc.hasWallpaper} />}
+          {theme.hasVideo ? (
+            <Film className="size-3 shrink-0 text-faint" aria-label={tc.hasVideo} />
+          ) : (
+            theme.hasImage && <ImageIcon className="size-3 shrink-0 text-faint" aria-label={tc.hasWallpaper} />
+          )}
           {dark ? (
             <Moon className="size-3 shrink-0 text-faint" aria-label={tc.darkTheme} />
           ) : (

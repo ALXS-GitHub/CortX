@@ -96,6 +96,9 @@ mockIPC(
         return { loaded: [{ id: 'parakeet-v3', device: 'GPU (DirectML)', ramMb: 256 }, { id: 'nemotron-3.5-streaming-int8', device: 'GPU (AMD Radeon RX 9070 XT, Vulkan0)', ramMb: 99 }], recording: false };
       case 'voice_local_mark':
         return ((window as any).__demoVoiceGen = ((window as any).__demoVoiceGen ?? 0) + 1);
+      // A theme's video wallpaper (set by a script).
+      case 'theme_video_source':
+        return (window as any).__demoVideoSource ?? null;
       case 'voice_local_downloads':
         return [];
       // A dictation: what the "microphone" writes out when it stops (set by a script).

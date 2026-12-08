@@ -30,7 +30,7 @@
  * it is ever shown — see that file for the floors.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Image as ImageIcon, Loader2, Palette, Trash2, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Film, Image as ImageIcon, Loader2, Palette, Trash2, Wand2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { open } from '@tauri-apps/plugin-dialog';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,10 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/Segmented';
 import { ColorField } from '@/components/ui/ColorField';
-import { getTerminalTheme, readTerminalThemeImage } from '@/lib/tauri';
+import { getTerminalTheme, readTerminalThemeImage, themeVideoPath, youtubeThumbnail } from '@/lib/tauri';
+
+/** A YouTube video link or bare id (checked again, strictly, when the theme is saved). */
+const YOUTUBE_LINK = /^(?:[\w-]{11}|(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?\S*v=|shorts\/|embed\/|live\/)|youtu\.be\/)[\w-]{11}\S*)$/;
 import { parseHex, type Rgb } from '@/lib/color';
 import { auditTheme, paletteFromColor, quantize, variants, VARIANTS, type AnsiSet, type Swatch } from '@/lib/terminalThemeGen';
 import { useTerminalThemeStore } from '@/stores/terminalThemeStore';
@@ -54,6 +57,7 @@ import {
   blankDraft,
   draftFromTheme,
   draftToTheme,
+  captureVideoFrame,
   loadImage,
   resolvedDetails,
   wallpaperStyle,
@@ -249,6 +253,11 @@ export function ThemeStudio() {
   const removeTheme = useTerminalThemeStore((s) => s.remove);
 
   const [draft, setDraft] = useState<Draft>(blankDraft);
+  // For callbacks that read the draft as it is now.
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
   const [palette, setPalette] = useState<Swatch[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -321,11 +330,8 @@ export function ThemeStudio() {
     return [...new Set(out.filter((c) => parseHex(c)))];
   }, [draft]);
 
-  const chooseImage = useCallback(async () => {
-    const picked = await open({ multiple: false, filters: [imageFilter()] });
-    if (typeof picked !== 'string') return;
-    setBusy(true);
-    try {
+  /** A picture as the wallpaper (and the palette's source). */
+  const adoptPicture = useCallback(async (picked: string) => {
       const img = await loadImage(picked);
       blobs.current.push(img.url);
       setPalette(quantize(img.pixels, 12, 1));
@@ -342,12 +348,60 @@ export function ThemeStudio() {
           area: d.image?.area ?? null,
         },
       }));
+  }, []);
+
+  const chooseImage = useCallback(async () => {
+    const picked = await open({ multiple: false, filters: [imageFilter()] });
+    if (typeof picked !== 'string') return;
+    setBusy(true);
+    try {
+      await adoptPicture(picked);
     } catch (err) {
       toast.error(msg().terminal.theme.studio.readImageFailed, { description: String(err) });
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [adoptPicture]);
+
+  /** A video file: its path as the theme writes it, a frame as its poster when it has no picture. */
+  const chooseVideo = useCallback(async () => {
+    const picked = await open({ multiple: false, filters: [{ name: 'Video', extensions: ['mp4', 'webm', 'mov', 'm4v', 'ogv'] }] });
+    if (typeof picked !== 'string') return;
+    setBusy(true);
+    try {
+      const path = await themeVideoPath(picked);
+      setDraft((d) => ({ ...d, video: { path } }));
+      if (!draftRef.current.image) {
+        const poster = await captureVideoFrame(picked);
+        if (poster) await adoptPicture(poster);
+      }
+    } catch (err) {
+      toast.error(msg().terminal.theme.studio.readImageFailed, { description: String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }, [adoptPicture]);
+
+  /** A YouTube link: the video, and its thumbnail as the picture (poster and preview). */
+  const [youtube, setYoutube] = useState('');
+  const applyYoutube = useCallback(async () => {
+    const link = youtube.trim();
+    if (!YOUTUBE_LINK.test(link)) {
+      toast.error(msg().terminal.theme.studio.notYoutube);
+      return;
+    }
+    setBusy(true);
+    try {
+      setDraft((d) => ({ ...d, video: { youtube: link } }));
+      setYoutube('');
+      const thumb = await youtubeThumbnail(link);
+      await adoptPicture(thumb);
+    } catch (err) {
+      toast.error(msg().terminal.theme.studio.thumbnailFailed, { description: String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }, [youtube, adoptPicture]);
 
   const fromColour = useCallback(() => {
     const seed: Rgb | null = parseHex(draft.background);
@@ -877,6 +931,40 @@ export function ThemeStudio() {
                   {ts.choosePicture}
                 </Button>
               )}
+              <div className="mt-3 flex flex-col gap-2 border-t border-border/60 pt-3">
+                <span className="eyebrow">{ts.video}</span>
+                <p className="text-xs leading-snug text-faint">{ts.videoHint}</p>
+                {draft.video && (draft.video.path || draft.video.youtube) ? (
+                  <div className="flex items-center gap-2">
+                    <Film className="size-4 shrink-0 text-faint" />
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs text-faint">
+                      {draft.video.youtube ? ts.videoYoutube(draft.video.youtube) : ts.videoFile(draft.video.path ?? '')}
+                    </span>
+                    <Button variant="ghost" size="xs" onClick={() => patch({ video: null })} title={ts.removeVideo}>
+                      {t.common.remove}
+                    </Button>
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="xs" onClick={() => void chooseVideo()} disabled={busy}>
+                    <Film />
+                    {ts.chooseVideo}
+                  </Button>
+                  <Input
+                    value={youtube}
+                    onChange={(e) => setYoutube(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void applyYoutube();
+                    }}
+                    placeholder={ts.youtubePlaceholder}
+                    aria-label={ts.youtubeLink}
+                    className="h-7 min-w-0 flex-1 text-xs"
+                  />
+                  <Button variant="outline" size="xs" onClick={() => void applyYoutube()} disabled={busy || !youtube.trim()}>
+                    {ts.useYoutube}
+                  </Button>
+                </div>
+              </div>
             </Group>
 
             <Group title={ts.terminalColours}>

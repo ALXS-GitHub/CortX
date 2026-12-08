@@ -339,6 +339,7 @@ export const terminal: typeof en = {
       usedByOther: 'Utilisé par l’autre mode',
       inUse: 'utilisé',
       hasWallpaper: 'A un fond d’écran',
+      hasVideo: 'A un fond d’écran vidéo',
       darkTheme: 'Thème sombre',
       lightTheme: 'Thème clair',
       bundled: 'intégré',
@@ -371,6 +372,11 @@ export const terminal: typeof en = {
       warpTheme: 'Thème Warp',
       importFolderTitle: 'Importer tous les thèmes Warp d’un dossier',
       openFolderFailed: 'Impossible d’ouvrir le dossier des thèmes',
+    },
+    /** A theme's video wallpaper (VideoWallpaper.tsx). */
+    video: {
+      downloading: (stage: string, percent: number | null): string =>
+        `${stage === 'tool' ? 'Récupération de yt-dlp' : stage === 'audio' ? 'Téléchargement du son du fond d’écran' : 'Téléchargement du fond d’écran vidéo'}${percent === null ? '…' : ` · ${percent}\u00a0%`}`,
     },
     studio: {
       imageFilter: 'Image',
@@ -486,6 +492,18 @@ export const terminal: typeof en = {
         tile: 'Mosaïque',
         center: 'Centrer',
       },
+      video: 'Vidéo',
+      videoHint:
+        'Jouée par-dessus l’image, qui lui sert d’affiche et d’aperçu. Un fichier\u00a0: relatif au dossier des thèmes ou au dossier de données de CortX quand il s’y trouve, sinon son chemin complet. Un lien YouTube\u00a0: CortX télécharge la vidéo (une seule à la fois) avec yt-dlp.',
+      chooseVideo: 'Choisir une vidéo…',
+      youtubeLink: 'Lien YouTube',
+      youtubePlaceholder: 'https://www.youtube.com/watch?v=…',
+      useYoutube: 'Utiliser',
+      notYoutube: 'Ce n’est pas un lien de vidéo YouTube.',
+      thumbnailFailed: 'La miniature YouTube n’a pas pu être récupérée',
+      removeVideo: 'Retirer la vidéo',
+      videoFile: (path: string) => `Fichier\u00a0: ${path}`,
+      videoYoutube: (link: string) => `YouTube\u00a0: ${link}`,
       choosePicture: 'Choisir une image…',
       terminalColours: 'Couleurs du terminal',
       normal: 'Normal',

@@ -954,6 +954,12 @@ pub struct TerminalConfig {
     /// colour tones the picture down.
     #[serde(default)]
     pub wallpaper_dim: u8,
+    /// A video wallpaper plays its sound (off: muted). Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wallpaper_video_sound: Option<bool>,
+    /// Its volume, 0–100 (None = 50). Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wallpaper_video_volume: Option<u8>,
     /// Title bar + sessions rail background alpha, 0–100 (%).
     #[serde(default = "default_chrome_opacity")]
     pub chrome_opacity: u8,
@@ -1826,6 +1832,8 @@ impl Default for TerminalConfig {
             wallpaper_scale: None,
             wallpaper_area: None,
             wallpaper_dim: 0,
+            wallpaper_video_sound: None,
+            wallpaper_video_volume: None,
             chrome_opacity: default_chrome_opacity(),
             chrome_blur: default_chrome_blur(),
             chrome_material: None,

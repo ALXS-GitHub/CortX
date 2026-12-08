@@ -354,6 +354,7 @@ export const terminal = {
       usedByOther: 'Used by the other mode',
       inUse: 'in use',
       hasWallpaper: 'Has a wallpaper',
+      hasVideo: 'Has a video wallpaper',
       darkTheme: 'Dark theme',
       lightTheme: 'Light theme',
       bundled: 'bundled',
@@ -386,6 +387,11 @@ export const terminal = {
       warpTheme: 'Warp theme',
       importFolderTitle: 'Import every Warp theme in a folder',
       openFolderFailed: 'Could not open the themes folder',
+    },
+    /** A theme's video wallpaper (VideoWallpaper.tsx). */
+    video: {
+      downloading: (stage: string, percent: number | null): string =>
+        `${stage === 'tool' ? 'Getting yt-dlp' : stage === 'audio' ? 'Downloading the wallpaper’s sound' : 'Downloading the video wallpaper'}${percent === null ? '…' : ` · ${percent} %`}`,
     },
     studio: {
       imageFilter: 'Image',
@@ -501,6 +507,18 @@ export const terminal = {
         tile: 'Tile',
         center: 'Centre',
       },
+      video: 'Video',
+      videoHint:
+        "Played over the picture, which is its poster and its preview. A file: relative to the themes folder or CortX's data folder when inside, else its full path. A YouTube link: CortX downloads the video (one at a time) with yt-dlp.",
+      chooseVideo: 'Choose a video…',
+      youtubeLink: 'YouTube link',
+      youtubePlaceholder: 'https://www.youtube.com/watch?v=…',
+      useYoutube: 'Use',
+      notYoutube: 'Not a YouTube video link.',
+      thumbnailFailed: 'The YouTube thumbnail could not be fetched',
+      removeVideo: 'Remove the video',
+      videoFile: (path: string) => `File: ${path}`,
+      videoYoutube: (link: string) => `YouTube: ${link}`,
       choosePicture: 'Choose a picture…',
       terminalColours: 'Terminal colours',
       normal: 'Normal',

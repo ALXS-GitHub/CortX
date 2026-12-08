@@ -32,6 +32,7 @@ import type {
   TerminalTheme,
   TerminalThemeSummary,
   TerminalThemeImportReport,
+  ThemeVideoSource,
   ServiceExitPayload,
   ServicePortsPayload,
   ScriptLogPayload,
@@ -1216,6 +1217,34 @@ export async function readTerminalThemeImage(name: string): Promise<string | nul
  * Terminal one — so a dropped-in or imported theme shows up without a
  * restart. The watcher starts with the first `listTerminalThemes()`.
  */
+/** What a theme's video wallpaper plays; a YouTube video not there yet starts downloading. */
+export async function themeVideoSource(name: string, audio: boolean): Promise<ThemeVideoSource | null> {
+  return invoke('theme_video_source', { name, audio });
+}
+
+/** A YouTube video's thumbnail, saved to a temporary file (its path). */
+export async function youtubeThumbnail(link: string): Promise<string> {
+  return invoke('youtube_thumbnail', { link });
+}
+
+/** A video file's path as a theme writes it (relative to the themes or data folder when inside). */
+export async function themeVideoPath(path: string): Promise<string> {
+  return invoke('theme_video_path', { path });
+}
+
+/** How a YouTube wallpaper's download goes. */
+export interface ThemeVideoEvent {
+  id: string;
+  stage: 'tool' | 'video' | 'audio';
+  percent: number | null;
+  state: 'running' | 'done' | 'error' | 'cancelled';
+  error: string | null;
+}
+
+export async function onThemeVideo(callback: (e: ThemeVideoEvent) => void): Promise<UnlistenFn> {
+  return listen<ThemeVideoEvent>('theme-video', (event) => callback(event.payload));
+}
+
 export async function onTerminalThemesChanged(
   callback: (keys: string[]) => void
 ): Promise<UnlistenFn> {

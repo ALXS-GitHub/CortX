@@ -415,6 +415,10 @@ export interface TerminalConfig {
   wallpaperArea?: 'window' | 'content';
   /** Darkening overlay on the wallpaper, 0–90 %. Default 0. */
   wallpaperDim?: number;
+  /** A video wallpaper plays its sound (off by default: muted). */
+  wallpaperVideoSound?: boolean;
+  /** Its volume, 0–100 (default 50). */
+  wallpaperVideoVolume?: number;
   /** Title bar + rail background alpha 0–100 %. Default 72. */
   chromeOpacity?: number;
   /** Title bar + rail backdrop blur in px. Default 20. */
@@ -1627,7 +1631,9 @@ export interface TerminalThemeCortxExt {
   imageScale?: number | null;
   /** Where the wallpaper is painted: the whole window or the panes only. */
   imageArea?: 'window' | 'content' | null;
-  /** The cursor and padding it suggests (used while "Cursor and padding" follows the theme). */
+  /** A video as the wallpaper, over `background_image` (its poster). */
+  video?: TerminalThemeVideo | null;
+  /** The cursor and padding it suggests (used while "Cursor and selection look" follows the theme). */
   terminal?: TerminalThemeTerminal | null;
   /** The window settings the theme comes with (used while "Window look" follows the theme). */
   window?: TerminalThemeWindow | null;
@@ -1649,7 +1655,23 @@ export interface TerminalThemeWindow {
   chromeMaterial?: ChromeMaterialKind | null;
 }
 
-/** A theme's cursor and padding (each optional). */
+/** A theme's video wallpaper: a file, or a YouTube video CortX downloads. */
+export interface TerminalThemeVideo {
+  /** Relative to the themes folder (then CortX's data folder), or absolute. */
+  path?: string | null;
+  /** A YouTube link or video id. */
+  youtube?: string | null;
+}
+
+/** What a video wallpaper plays (`theme_video_source`). */
+export interface ThemeVideoSource {
+  video: string | null;
+  audio: string | null;
+  downloading: boolean;
+  youtubeId: string | null;
+}
+
+/** A cursor and padding (each optional). */
 export interface TerminalThemeTerminal {
   cursorStyle?: 'block' | 'underline' | 'bar' | null;
   cursorBlink?: boolean | null;
@@ -1711,6 +1733,8 @@ export interface TerminalThemeSummary {
   foreground: string;
   details: TerminalThemeDetails;
   hasImage: boolean;
+  /** It has a video wallpaper (`cortx.video`). */
+  hasVideo?: boolean;
   /** Wallpaper opacity in percent, as the theme file asks for it. */
   imageOpacity?: number | null;
   source: TerminalThemeSource;

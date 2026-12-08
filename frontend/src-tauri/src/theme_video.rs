@@ -170,10 +170,14 @@ pub async fn youtube_thumbnail(link: String) -> Result<String, String> {
 }
 
 /// A video file's path as a theme writes it: relative to the themes folder
-/// or to CortX's data folder when it is inside one, absolute otherwise.
+/// or to CortX's data folder when it is inside one, absolute otherwise. The
+/// file (chosen by you in the theme studio) may be played from then on.
 #[tauri::command]
-pub fn theme_video_path(state: State<'_, AppState>, path: String) -> String {
+pub fn theme_video_path(app: AppHandle, state: State<'_, AppState>, path: String) -> String {
     let file = Path::new(&path);
+    if file.is_file() {
+        let _ = allow(&app, file);
+    }
     let themes = state.storage.terminal_dir().join("themes");
     for base in [themes.as_path(), state.storage.app_dir()] {
         if let Ok(rel) = file.strip_prefix(base) {

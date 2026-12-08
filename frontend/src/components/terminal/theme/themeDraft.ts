@@ -12,7 +12,9 @@
  * rejected, it is only ever *audited* (`auditTheme`), and the conversion back
  * happens once, on Save.
  */
-import { readFile } from '@tauri-apps/plugin-fs';
+import { readFile, writeFile } from '@tauri-apps/plugin-fs';
+import { convertFileSrc } from '@tauri-apps/api/core';
+import { join, tempDir } from '@tauri-apps/api/path';
 import { isDarkBackground, parseHex } from '@/lib/color';
 import { msg } from '@/i18n';
 import type { AnsiSet, ThemeDraft as Generated } from '@/lib/terminalThemeGen';
@@ -23,6 +25,7 @@ import type {
   TerminalThemeAgentView,
   TerminalThemeImageFit,
   TerminalThemeTabs,
+  TerminalThemeVideo,
 } from '@/types';
 
 export interface DraftImage {
@@ -70,6 +73,8 @@ export interface Draft {
   window: DraftWindow;
   /** The cursor and padding it suggests (null: none for that one). */
   terminal: DraftTerminal;
+  /** Its video wallpaper (a file or a YouTube link), over the picture. */
+  video: TerminalThemeVideo | null;
   /** The agent view materials it suggests (a surface missing: none for it). */
   agentView: TerminalThemeAgentView;
   /** The tabs' materials and palette it suggests. */
@@ -150,6 +155,7 @@ export function blankDraft(): Draft {
     extra: emptyExtra(),
     window: { opacity: null, effect: null, chromeOpacity: null, chromeBlur: null, chromeMaterial: null },
     terminal: { cursorStyle: null, cursorBlink: null, cursorInactiveStyle: null, padding: null },
+    video: null,
     agentView: {},
     tabs: {},
     image: null,
@@ -194,6 +200,7 @@ export function draftFromTheme(theme: TerminalTheme, imageUrl: string | null, co
       cursorInactiveStyle: theme.cortx?.terminal?.cursorInactiveStyle ?? null,
       padding: theme.cortx?.terminal?.padding ?? null,
     },
+    video: theme.cortx?.video ?? null,
     agentView: { ...(theme.cortx?.agentView ?? {}) },
     tabs: { ...(theme.cortx?.tabs ?? {}) },
     image:
@@ -271,6 +278,7 @@ export function draftToTheme(draft: Draft): TerminalTheme {
     imageScale: draft.image?.scale ?? undefined,
     imageArea: draft.image?.area ?? undefined,
     terminal: Object.values(terminal).some((v) => v !== undefined) ? terminal : undefined,
+    video: draft.video?.path?.trim() || draft.video?.youtube?.trim() ? draft.video : undefined,
     window: Object.values(window).some((v) => v !== undefined) ? window : undefined,
     agentView: Object.keys(agentView).length > 0 ? agentView : undefined,
     tabs: draft.tabs.current || draft.tabs.other || draft.tabs.palette?.length ? draft.tabs : undefined,
@@ -335,6 +343,44 @@ export async function loadImage(path: string): Promise<LoadedImage> {
   const pixels = ctx.getImageData(0, 0, w, h).data;
   bitmap.close();
   return { path, url, pixels };
+}
+
+/**
+ * A frame of a video (a second in, or its middle when shorter), saved as a
+ * JPEG in the temporary folder: the poster of a video wallpaper. `null`
+ * when the webview cannot draw it (a format it does not play).
+ */
+export async function captureVideoFrame(path: string): Promise<string | null> {
+  const video = document.createElement('video');
+  video.muted = true;
+  video.preload = 'auto';
+  video.crossOrigin = 'anonymous';
+  video.src = convertFileSrc(path);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => {
+        video.currentTime = Math.min(1, (video.duration || 2) / 2);
+      };
+      video.onseeked = () => resolve();
+      video.onerror = () => reject(new Error('unreadable'));
+      setTimeout(() => reject(new Error('timeout')), 15_000);
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d')?.drawImage(video, 0, 0);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    if (!blob) return null;
+    const name = (path.split(/[\\/]/).pop() ?? 'video').replace(/\.[^.]+$/, '');
+    const out = await join(await tempDir(), `cortx-poster-${name}.jpg`);
+    await writeFile(out, new Uint8Array(await blob.arrayBuffer()));
+    return out;
+  } catch {
+    return null;
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
 }
 
 /** CSS for the wallpaper layer of a preview, matching how the window paints it. */

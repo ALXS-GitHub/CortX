@@ -484,6 +484,8 @@ export const TERMINAL_SETTINGS = {
   wallpaperOpacity: { group: 'wallpaper', fallback: undefined },
   wallpaperBlur: { group: 'wallpaper', fallback: undefined },
   wallpaperDim: { group: 'wallpaper', fallback: FROM_RUST },
+  wallpaperVideoSound: { group: 'wallpaper', fallback: false },
+  wallpaperVideoVolume: { group: 'wallpaper', fallback: 50 },
   wallpaperFit: { group: 'wallpaper', fallback: undefined },
 
   // === Terminal › Blocks ===================================================

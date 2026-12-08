@@ -1124,6 +1124,28 @@ export function TerminalThemePage() {
           onChange={(v) => applyWp({ area: v }, { wallpaperArea: v === 'window' ? undefined : v })}
           disabled={off || (wallpaperLocked.area && !editingWp)}
         />
+        <SwitchField
+          k="wallpaperVideoSound"
+          id="terminal-wallpaper-video-sound"
+          label={a.videoSound}
+          hint={currentTheme?.cortx?.video ? a.videoSoundHint : a.videoSoundNoVideo(themeName(currentTheme?.name))}
+          checked={value.wallpaperVideoSound === true}
+          onChange={(v) => patch({ wallpaperVideoSound: v })}
+          disabled={off}
+        />
+        {value.wallpaperVideoSound === true && (
+          <SliderField
+            k="wallpaperVideoVolume"
+            id="terminal-wallpaper-video-volume"
+            label={a.videoVolume}
+            value={value.wallpaperVideoVolume ?? 50}
+            min={0}
+            max={100}
+            unit="%"
+            onChange={(v) => patch({ wallpaperVideoVolume: v })}
+            disabled={off}
+          />
+        )}
       </Group>
 
       {/* The picker edits the same three fields as the selects above. */}

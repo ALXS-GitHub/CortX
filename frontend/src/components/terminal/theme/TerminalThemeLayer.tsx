@@ -5,6 +5,7 @@ import { useAppStore } from '@/stores/appStore';
 import { loadThemeImage, loadThemeThumbnail, useCurrentTerminalTheme, useTerminalThemeStore } from '@/stores/terminalThemeStore';
 
 import type { TerminalThemeImageFit } from '@/types';
+import { VideoWallpaper } from './VideoWallpaper';
 
 type Fit = TerminalThemeImageFit;
 
@@ -111,7 +112,11 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
 
   // A stale `src` (previous theme) is ignored rather than cleared: the key
   // check below hides it until the new wallpaper is in.
-  if (!theme || !imagePath || !src || src.key !== theme.key) return null;
+  const video = theme?.cortx?.video;
+  const hasVideo = !!(video?.path?.trim() || video?.youtube?.trim());
+  if (!theme) return null;
+  const picture = imagePath && src && src.key === theme.key ? src : null;
+  if (!picture && !hasVideo) return null;
 
   // The theme's values or yours, as Wallpaper look says (`effectiveWallpaper`).
   const wallpaper = effectiveWallpaper(look, theme);
@@ -126,24 +131,39 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
   const fit: Fit = wallpaper.fit;
   // Tile and centre are sized from the picture's own pixels: the thumbnail's
   // would be wrong, so they wait for the full one.
-  if (src.thumb && (fit === 'tile' || fit === 'center')) return null;
+  const showPicture = !!picture && !(picture.thumb && (fit === 'tile' || fit === 'center'));
+  if (!showPicture && !hasVideo) return null;
   const blur = wallpaper.blur;
   const dim = wallpaper.dim / 100;
-  const style: CSSProperties = {
-    backgroundImage: `url("${src.url}")`,
-    backgroundSize: backgroundSize(fit, natural && natural.url === src.url ? natural : null, wallpaper.scale),
-    backgroundRepeat: fit === 'tile' ? 'repeat' : 'no-repeat',
-    opacity,
-  };
+  // Opacity, blur and its bleed: the picture's and the video's alike.
+  const layer: CSSProperties = { opacity };
   if (blur > 0) {
-    style.filter = `blur(${blur}px)`;
+    layer.filter = `blur(${blur}px)`;
     // Bleed past the edges so the blur never fades to transparent there.
-    style.inset = `${-blur * 2}px`;
+    layer.inset = `${-blur * 2}px`;
   }
+  const style: CSSProperties = picture
+    ? {
+        ...layer,
+        backgroundImage: `url("${picture.url}")`,
+        backgroundSize: backgroundSize(fit, natural && natural.url === picture.url ? natural : null, wallpaper.scale),
+        backgroundRepeat: fit === 'tile' ? 'repeat' : 'no-repeat',
+      }
+    : layer;
   return (
     // A clipping box: the blur's bleed stays inside the area it paints.
     <div aria-hidden className="terminal-theme-area">
-      <div aria-hidden className="terminal-theme-layer" style={style} />
+      {showPicture && <div aria-hidden className="terminal-theme-layer" style={style} />}
+      {hasVideo && (
+        <VideoWallpaper
+          themeKey={theme.key}
+          fit={fit}
+          scale={wallpaper.scale}
+          layerStyle={layer}
+          sound={look?.wallpaperVideoSound === true}
+          volume={look?.wallpaperVideoVolume ?? 50}
+        />
+      )}
       {dim > 0 && (
         // Black, not the theme colour: dimming must darken the picture, not
         // tint it further (set the wallpaper opacity to 100 and dim to taste
