@@ -70,7 +70,7 @@ export function LaunchConfigsSection() {
     setDeleting(null);
     try {
       await deleteLaunchConfig(target.id);
-      toast.success(`Deleted "${target.name}"`);
+      toast.success(tl.deleted(target.name));
       await reload();
     } catch (e) {
       toast.error(tl.deleteFailed, { description: String(e) });

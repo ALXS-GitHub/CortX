@@ -277,6 +277,7 @@ export const terminal: typeof en = {
     namePlaceholder: 'ex. Dev full stack',
     saving: 'Enregistrement…',
     duplicated: (name: string) => `Dupliquée sous «\u00a0${name}\u00a0»`,
+    deleted: (name: string) => `«\u00a0${name}\u00a0» supprimée`,
     duplicateFailed: 'Impossible de dupliquer la configuration',
     deleteFailed: 'Impossible de supprimer la configuration',
     sectionTitle: 'Configurations de lancement',

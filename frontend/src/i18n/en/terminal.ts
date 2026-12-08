@@ -292,6 +292,7 @@ export const terminal = {
     namePlaceholder: 'e.g. Full stack dev',
     saving: 'Saving…',
     duplicated: (name: string) => `Duplicated as "${name}"`,
+    deleted: (name: string) => `Deleted "${name}"`,
     duplicateFailed: 'Failed to duplicate the configuration',
     deleteFailed: 'Failed to delete the configuration',
     sectionTitle: 'Launch configurations',

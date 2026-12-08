@@ -121,7 +121,7 @@ export function groupHeadline(title: string): string {
 
 /** `2 panes`, `3 panes` — what a group label says after the tab's name. */
 export function paneCountLabel(count: number): string {
-  return `${count} panes`;
+  return msg().terminal.panes.count(count);
 }
 
 /**
