@@ -75,7 +75,7 @@ export const ALPHABETS: Record<Exclude<AlphabetId, 'custom'>, string> = {
 };
 
 /** In menu order; their names are in the messages (`tools.utilities.idGenerator.alphabets`). */
-export const ALPHABETS: AlphabetId[] = [
+export const ALPHABET_IDS: AlphabetId[] = [
   'base62',
   'alnum-upper',
   'hex-lower',

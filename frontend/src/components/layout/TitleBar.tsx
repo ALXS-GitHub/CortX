@@ -13,6 +13,7 @@ import { quitApp } from '@/lib/tauri';
 import { useAppStore } from '@/stores/appStore';
 
 import { appWindow, isMac } from './windowChrome';
+import { useT } from '@/i18n';
 
 /* --- 10px glyphs, pixel-aligned, stroke = currentColor --- */
 export function IconMinimize() {
@@ -101,7 +102,10 @@ interface TitleBarProps {
   onClose?: () => void;
 }
 
-export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, trailing, closeLabel = 'Hide to tray', onClose }: TitleBarProps) {
+export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, trailing, closeLabel: closeLabelProp, onClose }: TitleBarProps) {
+  const t = useT();
+  const tw = t.main.layout.window;
+  const closeLabel = closeLabelProp ?? tw.hideToTray;
   const [isMaximized, setIsMaximized] = useState(false);
   const [appVersion, setAppVersion] = useState<string>('');
   const paletteShortcut = useAppStore((s) => s.settings?.globalHotkey);
@@ -158,8 +162,8 @@ export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, traili
         <DropdownMenu>
           <DropdownMenuTrigger
             className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus:outline-none"
-            aria-label="App menu"
-            title="App menu"
+            aria-label={tw.appMenu}
+            title={tw.appMenu}
           >
             <ChevronDown className="size-4" />
           </DropdownMenuTrigger>
@@ -168,7 +172,7 @@ export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, traili
               <>
                 <DropdownMenuItem onClick={onOpenPalette}>
                   <Search />
-                  Command palette
+                  {tw.commandPalette}
                   {paletteShortcut && <span className="ml-auto text-xs text-faint">{paletteShortcut}</span>}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -180,17 +184,17 @@ export function TitleBar({ onOpenPalette, title = 'CortX', badge, center, traili
             </DropdownMenuItem>
             <DropdownMenuItem onClick={handleQuit} variant="destructive">
               <LogOut />
-              Quit CortX
+              {tw.quit}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
         {!isMac && (
           <>
-            <WinButton label="Minimize" onClick={() => appWindow.minimize()}>
+            <WinButton label={tw.minimize} onClick={() => appWindow.minimize()}>
               <IconMinimize />
             </WinButton>
-            <WinButton label={isMaximized ? 'Restore' : 'Maximize'} onClick={() => appWindow.toggleMaximize()}>
+            <WinButton label={isMaximized ? tw.restore : tw.maximize} onClick={() => appWindow.toggleMaximize()}>
               {isMaximized ? <IconRestore /> : <IconMaximize />}
             </WinButton>
             <WinButton label={closeLabel} danger onClick={handleHide}>

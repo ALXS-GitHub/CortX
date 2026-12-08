@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { TerminalItemDot } from '@/components/terminal/TerminalStatusGlyph';
 import { formatDuration } from '@/lib/terminalNames';
 import type { TerminalItem } from './types';
+import { useT, type Messages } from '@/i18n';
 
 interface SortableTerminalTabProps {
   terminal: TerminalItem;
@@ -16,18 +17,19 @@ interface SortableTerminalTabProps {
 }
 
 /** Native tooltip text: cwd, running / last command. */
-function describe(terminal: TerminalItem): string | undefined {
+function describe(t: Messages, terminal: TerminalItem): string | undefined {
+  const tt = t.main.layout.tab;
   const shell = terminal.shell;
   const lines: string[] = [];
   const cwd = shell?.cwd ?? terminal.cwd;
   if (cwd) lines.push(cwd);
   if (shell?.phase === 'running') {
-    lines.push(`Running: ${shell.command ?? '(command)'}`);
+    lines.push(tt.running(shell.command ?? tt.command));
   } else if (shell?.lastCommand) {
     const code = shell.lastExitCode;
-    const status = code == null ? 'ended' : code === 0 ? 'ok' : `exit ${code}`;
+    const status = code == null ? tt.ended : code === 0 ? tt.ok : tt.exit(code);
     const dur = shell.lastDurationMs != null ? ` · ${formatDuration(shell.lastDurationMs)}` : '';
-    lines.push(`Last: ${shell.lastCommand} → ${status}${dur}`);
+    lines.push(tt.last(shell.lastCommand, status, dur));
   }
   return lines.length > 0 ? lines.join('\n') : undefined;
 }
@@ -45,6 +47,8 @@ export function SortableTerminalTab({
   onSelect,
   onHide,
 }: SortableTerminalTabProps) {
+  const t = useT();
+  const tt = t.main.layout.tab;
   const {
     attributes,
     listeners,
@@ -94,15 +98,15 @@ export function SortableTerminalTab({
       {/* An agent keeps `claude` running for its whole session: its own
           state (working / waiting) says more than the spinner would. */}
       {running && !terminal.agent ? (
-        <Loader2 className="pointer-events-none size-3 shrink-0 animate-spin text-primary" aria-label="Command running" />
+        <Loader2 className="pointer-events-none size-3 shrink-0 animate-spin text-primary" aria-label={tt.commandRunning} />
       ) : (
         <TerminalItemDot item={terminal} className="pointer-events-none" />
       )}
-      <span className="pointer-events-none truncate" title={describe(terminal)}>{terminal.name}</span>
+      <span className="pointer-events-none truncate" title={describe(t, terminal)}>{terminal.name}</span>
       {terminal.type === 'service' && terminal.detectedPorts.length > 0 && (
         <span
           className="pointer-events-none shrink-0 rounded-full bg-primary/15 px-1.5 font-mono text-[10px] leading-4 text-primary"
-          title={terminal.detectedPorts.length > 1 ? `Listening on: ${terminal.detectedPorts.join(', ')}` : undefined}
+          title={terminal.detectedPorts.length > 1 ? tt.listeningOn(terminal.detectedPorts.join(', ')) : undefined}
         >
           :{terminal.detectedPorts[0]}
           {terminal.detectedPorts.length > 1 && `+${terminal.detectedPorts.length - 1}`}
@@ -116,7 +120,7 @@ export function SortableTerminalTab({
           )}
           title={
             attention.command
-              ? `${attention.command} finished (${attentionOk ? 'ok' : `exit ${attention.exitCode}`}) in ${formatDuration(attention.durationMs)}`
+              ? tt.finished(attention.command, attentionOk ? tt.ok : tt.exit(attention.exitCode), formatDuration(attention.durationMs))
               : undefined
           }
         >
@@ -132,8 +136,8 @@ export function SortableTerminalTab({
           onHide();
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        title="Hide tab (the process keeps running)"
-        aria-label="Hide tab"
+        title={tt.hideTitle}
+        aria-label={tt.hide}
       >
         <X className="pointer-events-none size-3" />
       </button>

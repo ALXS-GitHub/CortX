@@ -10,6 +10,7 @@ import {
 } from '@/lib/terminalSessions';
 import { attachSuggestions } from '@/lib/terminalSuggest';
 import { CompletionMenu } from '@/components/terminal/complete/CompletionMenu';
+import { useT } from '@/i18n';
 
 interface XtermViewProps {
   /** Canonical terminal id (`service:<id>`, `script:<id>`, `shell:<id>`, ...). */
@@ -23,6 +24,7 @@ interface XtermViewProps {
  * The session outlives the component: unmounting only detaches the DOM.
  */
 export function XtermView({ terminalId, autoFocus = false }: XtermViewProps) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -81,8 +83,8 @@ export function XtermView({ terminalId, autoFocus = false }: XtermViewProps) {
             focusTerminal(terminalId);
           }}
           className="absolute bottom-3 left-1/2 z-10 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-pop hover:text-foreground"
-          title="Back to the bottom"
-          aria-label="Back to the bottom"
+          title={t.main.layout.backToBottom}
+          aria-label={t.main.layout.backToBottom}
         >
           <ArrowDown className="size-4" />
         </button>

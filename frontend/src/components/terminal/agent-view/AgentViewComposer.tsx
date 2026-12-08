@@ -377,10 +377,16 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   };
 
   // Slash commands: `/` at the start, no space yet.
-  const [pick, setPick] = useState(0);
   const slash = /^\/[^\s]*$/.test(draft.text) ? draft.text.slice(1).toLowerCase() : null;
   const matches = useMemo(() => (slash === null ? [] : matchCommands(slash, commands)), [slash, commands]);
-  useEffect(() => setPick(0), [slash]);
+  // The picked line belongs to the list it was picked in: a new list (a
+  // letter typed, the commands reloaded) starts again at its first line, in
+  // the same render — a reset in an effect came one render late, and an
+  // Enter typed quickly took the old line.
+  const [picked, setPicked] = useState<{ list: readonly SlashItem[]; index: number }>({ list: [], index: 0 });
+  const pick = picked.list === matches && picked.index < matches.length ? picked.index : 0;
+  const setPick = (next: number | ((i: number) => number)) =>
+    setPicked({ list: matches, index: typeof next === 'function' ? next(pick) : next });
   // The picked command stays in sight as ↑ / ↓ walk the list.
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1089,7 +1095,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               aria-selected={i === mpick}
               data-index={i}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setMpick(i)}
+              // Only a pointer that moves picks: a list drawn under a resting one did not mean it.
+              onMouseMove={() => i !== mpick && setMpick(i)}
               onClick={() => chooseMention(it)}
               className={cn(
                 'flex w-full items-center gap-2 rounded-sm px-3 py-1.5 text-left text-xs',
@@ -1126,7 +1133,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               aria-selected={i === pick}
               data-index={i}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setPick(i)}
+              // Only a pointer that moves picks: a list drawn under a resting one did not mean it.
+              onMouseMove={() => i !== pick && setPick(i)}
               onClick={() => choose(c)}
               className={cn(
                 'flex w-full items-baseline gap-3 rounded-sm px-3 py-1.5 text-left text-xs',

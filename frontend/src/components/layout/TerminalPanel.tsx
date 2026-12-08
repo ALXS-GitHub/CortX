@@ -40,6 +40,7 @@ import { SortableTerminalTab } from './terminal-dnd/SortableTerminalTab';
 import { useDockTheme } from '@/components/terminal/theme/DockThemeLayer';
 import { TerminalItemDot } from '@/components/terminal/TerminalStatusGlyph';
 import { TerminalTypeIcon } from './terminal-dnd/TerminalTypeIcon';
+import { msg, useT } from '@/i18n';
 
 /** Height of the collapsed dock strip. */
 export const TERMINAL_BAR_HEIGHT = 32;
@@ -66,7 +67,7 @@ class TerminalErrorBoundary extends Component<{ children: ReactNode; onReset: ()
       return (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-muted-foreground">
           <AlertTriangle className="size-8 text-warning" />
-          <p className="text-sm">Terminal display error occurred</p>
+          <p className="text-sm">{msg().main.layout.dock.displayError}</p>
           <Button
             variant="outline"
             size="sm"
@@ -75,7 +76,7 @@ class TerminalErrorBoundary extends Component<{ children: ReactNode; onReset: ()
               this.props.onReset();
             }}
           >
-            Reset Terminal
+            {msg().main.layout.dock.resetTerminal}
           </Button>
         </div>
       );
@@ -138,6 +139,7 @@ function DroppablePaneContent({
   onFocusPane: () => void;
   showRemoveButton: boolean;
 }) {
+  const td = useT().main.layout.dock;
   // Main pane drop zone (for dropping into center)
   const { setNodeRef: setPaneRef, isOver: isOverPane } = useDroppable({
     id: `pane-drop-${pane.id}`,
@@ -183,7 +185,7 @@ function DroppablePaneContent({
       />
       {isOverLeftEdge && (
         <div className="pointer-events-none absolute bottom-0 left-0 top-9 z-20 flex w-[25%] items-center justify-center rounded-bl border-2 border-dashed border-primary bg-primary/10">
-          <span className="text-xs text-muted-foreground">New pane</span>
+          <span className="text-xs text-muted-foreground">{td.newPane}</span>
         </div>
       )}
 
@@ -194,7 +196,7 @@ function DroppablePaneContent({
       />
       {isOverRightEdge && (
         <div className="pointer-events-none absolute bottom-0 right-0 top-9 z-20 flex w-[25%] items-center justify-center rounded-br border-2 border-dashed border-primary bg-primary/10">
-          <span className="text-xs text-muted-foreground">New pane</span>
+          <span className="text-xs text-muted-foreground">{td.newPane}</span>
         </div>
       )}
 
@@ -221,7 +223,7 @@ function DroppablePaneContent({
               />
             ))
           ) : (
-            <div className="flex items-center px-3 text-faint">Empty pane</div>
+            <div className="flex items-center px-3 text-faint">{td.emptyPane}</div>
           )}
         </SortableContext>
 
@@ -236,8 +238,8 @@ function DroppablePaneContent({
                 e.stopPropagation();
                 onRemovePane();
               }}
-              title="Close pane"
-              aria-label="Close pane"
+              title={td.closePane}
+              aria-label={td.closePane}
             >
               <X className="size-3" />
             </Button>
@@ -255,7 +257,7 @@ function DroppablePaneContent({
         </TerminalErrorBoundary>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-faint">
-          <p className="text-sm">Drop a terminal here or start a service</p>
+          <p className="text-sm">{td.dropHere}</p>
         </div>
       )}
     </div>
@@ -268,6 +270,7 @@ function DroppablePaneContent({
  * one-line strip.
  */
 export function TerminalPanel() {
+  const td = useT().main.layout.dock;
   const {
     terminalPanelOpen,
     toggleTerminalPanel,
@@ -442,7 +445,7 @@ export function TerminalPanel() {
       await openShell({ projectId: newShellProjectId });
     } catch (error) {
       console.error('Failed to open shell:', error);
-      toast.error(`Failed to open terminal: ${String(error)}`);
+      toast.error(msg().main.layout.dock.openFailed(error));
     }
   }, [openShell, newShellProjectId]);
 
@@ -541,7 +544,7 @@ export function TerminalPanel() {
     else if (parsed.kind === 'service') clearServiceLogs(parsed.runtimeKey);
   }, [resolveTerminal, clearScriptLogs, clearServiceLogs, clearGlobalScriptLogs]);
 
-  const newShellLabel = newShellProjectName ? `New terminal in ${newShellProjectName}` : 'New terminal';
+  const newShellLabel = newShellProjectName ? td.newTerminalIn(newShellProjectName) : td.newTerminal;
 
   // "Close all" kills every shell in the dock: ask first when commands are
   // still running (same prompt as the Terminal window, see CloseConfirmDialog).
@@ -556,7 +559,7 @@ export function TerminalPanel() {
     // it with: with no Terminal window holding anything, "in the dock" is
     // noise. With one, it is the whole point of the ticket.
     const inWindows = alive.length - ids.length;
-    void confirmCloseTerminals(ids, inWindows > 0 ? 'Close all terminals in the dock?' : 'Close all terminals?').then(
+    void confirmCloseTerminals(ids, inWindows > 0 ? msg().main.layout.dock.closeAllInDock : msg().main.layout.dock.closeAllQuestion).then(
       (ok) => {
         if (ok) closeAllTerminals();
       }
@@ -574,22 +577,22 @@ export function TerminalPanel() {
           type="button"
           onClick={toggleTerminalPanel}
           className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          title="Show the terminal panel"
+          title={td.showPanel}
         >
           <Terminal className="size-3.5 text-faint" />
-          <span className="font-medium">Terminal</span>
+          <span className="font-medium">{td.terminal}</span>
           {totalActiveCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-faint">
-              <span className="tabular-nums">{totalActiveCount} active</span>
+              <span className="tabular-nums">{td.active(totalActiveCount)}</span>
               {runningCount > 0 && (
                 <span className="inline-flex items-center gap-1 text-st-done">
                   <StatusDot tone="running" size={6} />
-                  {runningCount} running
+                  {td.running(runningCount)}
                 </span>
               )}
             </span>
           ) : (
-            <span className="text-faint">No active terminal</span>
+            <span className="text-faint">{td.noActive}</span>
           )}
           <ChevronUp className="ml-auto size-3.5" />
         </button>
@@ -633,11 +636,11 @@ export function TerminalPanel() {
         {/* Toolbar */}
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-border bg-[var(--dock-chrome)] px-3">
           <Terminal className="size-3.5 text-faint" />
-          <span className="text-xs font-medium">Terminal</span>
+          <span className="text-xs font-medium">{td.terminal}</span>
           <span className="text-xs tabular-nums text-faint">
-            {visibleTerminals.length} open
-            {hiddenTerminals.length > 0 && ` · ${hiddenTerminals.length} hidden`}
-            {runningCount > 0 && ` · ${runningCount} running`}
+            {td.open(visibleTerminals.length)}
+            {hiddenTerminals.length > 0 && td.hiddenSuffix(hiddenTerminals.length)}
+            {runningCount > 0 && td.runningSuffix(runningCount)}
           </span>
 
           <div className="ml-auto flex items-center gap-0.5">
@@ -649,12 +652,12 @@ export function TerminalPanel() {
             {hiddenTerminals.length > 0 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon-sm" className="size-7 rounded-sm" title="Hidden terminals" aria-label="Hidden terminals">
+                  <Button variant="ghost" size="icon-sm" className="size-7 rounded-sm" title={td.hiddenTerminals} aria-label={td.hiddenTerminals}>
                     <Eye className="size-3.5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-56">
-                  <DropdownMenuLabel>Hidden terminals</DropdownMenuLabel>
+                  <DropdownMenuLabel>{td.hiddenTerminals}</DropdownMenuLabel>
                   {hiddenTerminals.map((item) => {
                     return (
                       <DropdownMenuItem key={item.id} onClick={() => handleShowTerminal(item)}>
@@ -675,7 +678,7 @@ export function TerminalPanel() {
 
             {currentTerminal && (
               <>
-                <DockButton label="Clear output" onClick={handleClearCurrent}>
+                <DockButton label={td.clearOutput} onClick={handleClearCurrent}>
                   <Trash2 className="size-3.5" />
                 </DockButton>
                 {canStopCurrent && (
@@ -683,10 +686,10 @@ export function TerminalPanel() {
                     danger
                     label={
                       currentTerminal.type === 'shell'
-                        ? 'Kill shell'
+                        ? td.killShell
                         : currentTerminal.type === 'service'
-                          ? 'Stop service'
-                          : 'Stop script'
+                          ? td.stopService
+                          : td.stopScript
                     }
                     onClick={handleStopCurrent}
                   >
@@ -697,12 +700,12 @@ export function TerminalPanel() {
             )}
 
             {visibleTerminals.length > 0 && (
-              <DockButton label="Close all terminals" onClick={handleCloseAll}>
+              <DockButton label={td.closeAll} onClick={handleCloseAll}>
                 <XCircle className="size-3.5" />
               </DockButton>
             )}
 
-            <DockButton label="Minimize" onClick={toggleTerminalPanel}>
+            <DockButton label={td.minimize} onClick={toggleTerminalPanel}>
               <ChevronDown className="size-4" />
             </DockButton>
           </div>
@@ -720,8 +723,8 @@ export function TerminalPanel() {
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-muted-foreground">
               <p className="text-sm">
                 {hiddenTerminals.length > 0
-                  ? 'All terminals are hidden — use the eye button to bring one back.'
-                  : 'No active terminal. Start a service or a script, or open a shell.'}
+                  ? td.allHidden
+                  : td.noActiveHint}
               </p>
               <Button variant="outline" size="sm" onClick={handleNewShell}>
                 <Plus className="size-3.5" />

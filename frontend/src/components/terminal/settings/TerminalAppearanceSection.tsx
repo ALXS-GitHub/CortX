@@ -35,6 +35,7 @@ import { saveThemeSuggestions } from './themeSuggestions';
 import { describeMaterial, materialKind, readMaterial, type MaterialKind } from '@/lib/materials';
 import { useTerminalThemeStore, useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { useAppStore } from '@/stores/appStore';
+import { useT, type Messages } from '@/i18n';
 import {
   DEFAULT_CHROME_BLUR,
   DEFAULT_CHROME_OPACITY,
@@ -65,23 +66,24 @@ const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 const IS_MAC = /Mac/i.test(navigator.userAgent);
 
 type WindowEffect = NonNullable<TerminalConfig['windowEffect']>;
+/** This page's texts. */
+type ThemeText = Messages['settings']['terminal']['themePage'];
 
 /** The title bar and rail are the theme's own chrome: no "Theme" material. */
 const CHROME_KINDS: readonly MaterialKind[] = ['clear', 'tint', 'blur', 'frosted', 'solid'];
 
 /** A theme's window suggestions, in words ("88 % opacity, acrylic"). */
-function describeSuggestions(w: TerminalThemeWindow | null | undefined): string[] {
+function describeSuggestions(a: ThemeText, w: TerminalThemeWindow | null | undefined): string[] {
   if (!w) return [];
+  const s = a.suggestion;
   const out: string[] = [];
-  if (w.opacity != null) out.push(`${w.opacity} % opacity`);
-  if (w.effect) out.push(w.effect === 'none' ? 'no backdrop effect' : `${w.effect} backdrop`);
-  if (w.chromeMaterial != null) out.push(`title bar and rail ${materialKind(w.chromeMaterial).label.toLowerCase()}`);
-  if (w.chromeOpacity != null) out.push(`title bar and rail at ${w.chromeOpacity} %`);
-  if (w.chromeBlur != null) out.push(`${w.chromeBlur} px blur`);
+  if (w.opacity != null) out.push(s.opacity(w.opacity));
+  if (w.effect) out.push(w.effect === 'none' ? s.noEffect : s.effect(w.effect));
+  if (w.chromeMaterial != null) out.push(s.chromeMaterial(materialKind(w.chromeMaterial).label.toLowerCase()));
+  if (w.chromeOpacity != null) out.push(s.chromeOpacity(w.chromeOpacity));
+  if (w.chromeBlur != null) out.push(s.blur(w.chromeBlur));
   return out;
 }
-
-const EFFECT_LABEL: Record<string, string> = { none: 'None', acrylic: 'Acrylic', mica: 'Mica', vibrancy: 'Vibrancy' };
 
 /** The title bar and rail as a material, in words ("Blurred, 72 %, 20 px"). */
 function chromeWords(kind: ChromeMaterialKind | null | undefined, opacity: number | null | undefined, blur: number | null | undefined) {
@@ -102,29 +104,17 @@ function windowValues(look: ReturnType<typeof effectiveWindowLook>): Partial<Ter
 type CursorStyle = NonNullable<TerminalConfig['cursorStyle']>;
 type WallpaperFit = TerminalThemeImageFit;
 
-const EFFECT_OPTIONS: { value: WindowEffect; label: string; hint: string }[] = IS_WINDOWS
-  ? [
-      { value: 'none', label: 'None', hint: 'A plain window; the opacity alone lets the desktop through.' },
-      { value: 'acrylic', label: 'Acrylic', hint: 'Frosted blur tinted with the theme colour (Windows 10 1809+).' },
-      { value: 'mica', label: 'Mica', hint: 'Desktop wallpaper tint, no blur (Windows 11).' },
-    ]
-  : IS_MAC
-    ? [
-        { value: 'none', label: 'None', hint: 'A plain window; the opacity alone lets the desktop through.' },
-        { value: 'vibrancy', label: 'Vibrancy', hint: 'The macOS translucent material behind the window.' },
-      ]
-    : [{ value: 'none', label: 'None', hint: 'Backdrop effects are not available on this platform.' }];
+/** The backdrop effects of this platform (their names: `themePage.effects`). */
+const EFFECT_OPTIONS: WindowEffect[] = IS_WINDOWS ? ['none', 'acrylic', 'mica'] : IS_MAC ? ['none', 'vibrancy'] : ['none'];
 
 /** The system blur a "Blurred" window uses here (none on Linux). */
 const SYSTEM_BLUR: WindowEffect | null = IS_WINDOWS ? 'acrylic' : IS_MAC ? 'vibrancy' : null;
 const WINDOW_KINDS: readonly MaterialKind[] = SYSTEM_BLUR ? ['tint', 'blur', 'solid'] : ['tint', 'solid'];
-const WINDOW_HINTS: Partial<Record<MaterialKind, string>> = {
-  tint: 'The theme colour at an opacity: the desktop shows through, sharp.',
-  blur: IS_WINDOWS
-    ? 'The theme colour at an opacity over the desktop, blurred by Windows (Acrylic) or tinted by your wallpaper (Mica).'
-    : 'The theme colour at an opacity over the desktop, blurred by macOS (Vibrancy).',
-  solid: 'The theme colour, opaque: nothing of the desktop shows.',
-};
+const windowHints = (a: ThemeText): Partial<Record<MaterialKind, string>> => ({
+  tint: a.windowHints.tint,
+  blur: IS_WINDOWS ? a.windowHints.blurWindows : a.windowHints.blurMac,
+  solid: a.windowHints.solid,
+});
 
 /** The window as a material: its opacity and the system effect behind it. */
 function windowMaterial(opacity: number, effect: WindowEffect) {
@@ -132,10 +122,10 @@ function windowMaterial(opacity: number, effect: WindowEffect) {
 }
 
 /** The window in words ("Tinted, 85 %", "Acrylic, 90 %", "Solid"). */
-function windowWords(opacity: number | undefined, effect: WindowEffect): string {
+function windowWords(a: ThemeText, opacity: number | undefined, effect: WindowEffect): string {
   const o = clampOpacity(opacity);
-  if (effect !== 'none') return `${EFFECT_LABEL[effect] ?? effect}, ${o} %`;
-  return o >= 100 ? 'Solid' : `Tinted, ${o} %`;
+  if (effect !== 'none') return a.windowWords.effect(a.effects[effect] ?? effect, o);
+  return o >= 100 ? a.windowWords.solid : a.windowWords.tinted(o);
 }
 
 /** The window's look as one set of values (a draft of the theme's suggestions, or what applies). */
@@ -157,26 +147,8 @@ function shownWinOf(look: ReturnType<typeof effectiveWindowLook>): WinValues {
   };
 }
 
-const EDITING_HINT = "Editing the theme's suggestion: saved into the theme's file with Save to the theme, above.";
-
-const FIT_LABEL: Record<string, string> = {
-  cover: 'Cover',
-  contain: 'Contain',
-  stretch: 'Stretch',
-  'fit-width': 'Fit width',
-  'fit-height': 'Fit height',
-  tile: 'Tile',
-  center: 'Centre',
-};
-const FIT_HINT: Record<string, string> = {
-  cover: 'Fills the area, cropped to keep its proportions.',
-  contain: 'Whole, as large as fits; the theme colour around.',
-  stretch: 'Fills the area exactly, its proportions not kept.',
-  'fit-width': 'As wide as the area, cropped or bordered top and bottom.',
-  'fit-height': 'As tall as the area, cropped or bordered left and right.',
-  tile: 'Repeated, at its image size below.',
-  center: 'Once, in the middle, at its image size below.',
-};
+/** The wallpaper fits, in the order the select shows them (their names: `themePage.fits`). */
+const FITS: WallpaperFit[] = ['cover', 'contain', 'stretch', 'fit-width', 'fit-height', 'tile', 'center'];
 
 function ThemeSelect({
   id,
@@ -193,6 +165,7 @@ function ThemeSelect({
   disabled?: boolean;
   onChange: (key: string) => void;
 }) {
+  const a = useT().settings.terminal.themePage;
   const bundled = themes.filter((t) => t.source === 'bundled');
   const imported = themes.filter((t) => t.source !== 'bundled');
   const current = value?.trim() || fallback;
@@ -208,23 +181,23 @@ function ThemeSelect({
   return (
     <Select value={current} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger id={id} className={CONTROL_WIDTH}>
-        <SelectValue placeholder="Choose a theme" />
+        <SelectValue placeholder={a.chooseTheme} />
       </SelectTrigger>
       <SelectContent>
         {!known && (
           <SelectItem value={current}>
-            <span className="text-muted-foreground">{current} (missing)</span>
+            <span className="text-muted-foreground">{a.missing(current)}</span>
           </SelectItem>
         )}
         {bundled.length > 0 && (
           <SelectGroup>
-            <SelectLabel>Bundled</SelectLabel>
+            <SelectLabel>{a.bundled}</SelectLabel>
             {bundled.map(item)}
           </SelectGroup>
         )}
         {imported.length > 0 && (
           <SelectGroup>
-            <SelectLabel>Imported</SelectLabel>
+            <SelectLabel>{a.imported}</SelectLabel>
             {imported.map(item)}
           </SelectGroup>
         )}
@@ -250,10 +223,11 @@ function PreviewStrip({
   cursorStyle: CursorStyle;
   padding: number;
 }) {
+  const a = useT().settings.terminal.themePage;
   if (!theme) {
     return (
       <div className="grid h-28 place-items-center rounded-sm border border-dashed border-border-strong text-xs text-faint">
-        Theme preview
+        {a.previewEmpty}
       </div>
     );
   }
@@ -317,12 +291,17 @@ function PreviewStrip({
 }
 
 /** "Follows the theme" under a slider whose value is still the theme's. */
-function themeValueHint(value: number | undefined): string | undefined {
-  return value === undefined ? "The theme's own value, until you move it." : undefined;
+function themeValueHint(a: ThemeText, value: number | undefined): string | undefined {
+  return value === undefined ? a.themeValue : undefined;
 }
 
 export function TerminalThemePage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const a = t.settings.terminal.themePage;
+  const EDITING_HINT = a.editingHint;
+  const fitLabel = (fit: string) => a.fits[fit] ?? fit;
+  const themeName = (name: string | undefined) => name ?? a.thisTheme;
   const themes = useTerminalThemeStore((s) => s.themes);
   const loaded = useTerminalThemeStore((s) => s.loaded);
   const loading = useTerminalThemeStore((s) => s.loading);
@@ -360,7 +339,7 @@ export function TerminalThemePage() {
   // The window's look as it applies: the theme's suggestions (while "Window
   // look" follows them) for what it suggests, your settings for the rest.
   const suggested = currentTheme?.cortx?.window ?? null;
-  const suggestions = describeSuggestions(suggested);
+  const suggestions = describeSuggestions(a, suggested);
   const followsThemeLook = (value.themeWindowLook ?? 'theme') === 'theme';
   const look = effectiveWindowLook(value, currentTheme);
   const opacity = clampOpacity(look.opacity);
@@ -376,7 +355,7 @@ export function TerminalThemePage() {
     chrome:
       followsThemeLook && (suggested?.chromeMaterial != null || suggested?.chromeOpacity != null || suggested?.chromeBlur != null),
   };
-  const LOCKED_HINT = 'Suggested by the theme, locked while Window look follows it — choose My settings to change it.';
+  const LOCKED_HINT = a.lockedHint;
   const patchWindow = (change: Partial<TerminalConfig>) => patch(change);
   /** The theme's suggestions copied into your settings (undo in the toast). */
   const adoptSuggestions = () => {
@@ -389,8 +368,8 @@ export function TerminalThemePage() {
       themeWindowLook: value.themeWindowLook,
     };
     patch({ ...windowValues(effectiveWindowLook({ ...value, themeWindowLook: 'theme' }, currentTheme)), themeWindowLook: 'settings' });
-    toast.success("The theme's window suggestions copied into your settings", {
-      action: { label: 'Undo', onClick: () => patch(undo) },
+    toast.success(a.adoptedWindow, {
+      action: { label: a.undo, onClick: () => patch(undo) },
     });
   };
   // The wallpaper: the theme's values or yours (Wallpaper look), locked
@@ -399,9 +378,9 @@ export function TerminalThemePage() {
   const wallpaperFollows = wallpaperFollowsTheme(value);
   const themeImage = currentTheme?.background_image;
   const theirWallpaper = [
-    themeImage?.opacity != null ? `${themeImage.opacity} % opacity` : null,
-    currentTheme?.cortx?.blur != null ? `${currentTheme.cortx.blur} px blur` : null,
-    currentTheme?.cortx?.imageFit ? `${FIT_LABEL[currentTheme.cortx.imageFit].toLowerCase()} fit` : null,
+    themeImage?.opacity != null ? a.suggestion.opacity(themeImage.opacity) : null,
+    currentTheme?.cortx?.blur != null ? a.suggestion.blur(currentTheme.cortx.blur) : null,
+    currentTheme?.cortx?.imageFit ? a.suggestion.fit(fitLabel(currentTheme.cortx.imageFit).toLowerCase()) : null,
   ].filter((x): x is string => !!x);
   const wallpaperLocked = {
     opacity: wallpaperFollows && themeImage?.opacity != null,
@@ -412,7 +391,7 @@ export function TerminalThemePage() {
   const [wpDraft, setWpDraft] = useState<{ key: string; opacity: number; blur: number; fit: WallpaperFit } | null>(null);
   const editingWp = wallpaperFollows && !!wpDraft && wpDraft.key === currentTheme?.key;
   const shownWp = editingWp && wpDraft ? wpDraft : wallpaper;
-  const WALLPAPER_LOCKED = 'Set by the theme, locked while Wallpaper look follows it — choose My settings to change it.';
+  const WALLPAPER_LOCKED = a.wallpaperLocked;
   const adoptWallpaper = () => {
     const undo: Partial<TerminalConfig> = {
       wallpaperOpacity: value.wallpaperOpacity,
@@ -426,7 +405,7 @@ export function TerminalThemePage() {
       ...(currentTheme?.cortx?.imageFit ? { wallpaperFit: currentTheme.cortx.imageFit } : {}),
       themeWallpaperLook: 'settings',
     });
-    toast.success("The theme's wallpaper values copied into your settings", { action: { label: 'Undo', onClick: () => patch(undo) } });
+    toast.success(a.adoptedWallpaper, { action: { label: a.undo, onClick: () => patch(undo) } });
   };
   // Editing the theme's window suggestions (from "Theme's suggestions"
   // only): a draft shown in the controls, written to the theme on Save.
@@ -463,23 +442,21 @@ export function TerminalThemePage() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Button variant="outline" size="sm" onClick={openPicker}>
               <Palette />
-              Choose theme…
+              {a.chooseThemeButton}
             </Button>
-            <span className="text-xs text-muted-foreground">
-              Search, preview live, import Warp theme files or a whole folder.
-            </span>
+            <span className="text-xs text-muted-foreground">{a.chooseThemeHint}</span>
           </div>
         </SectionBody>
         <SwitchField
           k="themeFollowsApp"
           id="terminal-theme-follows"
-          label="Follow the app's light / dark mode"
-          hint="Off: the dark-mode theme is used all the time."
+          label={a.followsApp}
+          hint={a.followsAppHint}
           checked={follows}
           onChange={(v) => patch({ themeFollowsApp: v })}
           disabled={off}
         />
-        <SettingField k="themeDark" label={follows ? 'Theme in dark mode' : 'Theme'} htmlFor="terminal-theme-dark">
+        <SettingField k="themeDark" label={follows ? a.themeDark : a.theme} htmlFor="terminal-theme-dark">
           <ThemeSelect
             id="terminal-theme-dark"
             value={value.themeDark}
@@ -490,7 +467,7 @@ export function TerminalThemePage() {
           />
         </SettingField>
         {follows && (
-          <SettingField k="themeLight" label="Theme in light mode" htmlFor="terminal-theme-light">
+          <SettingField k="themeLight" label={a.themeLight} htmlFor="terminal-theme-light">
             <ThemeSelect
               id="terminal-theme-light"
               value={value.themeLight}
@@ -504,13 +481,13 @@ export function TerminalThemePage() {
         <SelectField<TerminalDockTheme>
           k="dockTheme"
           id="terminal-dock-theme"
-          label="In the dock, the theme colours"
-          hint="The Terminal window always wears the whole theme. The dock is a panel of the app, so it is a choice."
+          label={a.dockTheme}
+          hint={a.dockThemeHint}
           value={dockThemeMode(value)}
           options={[
-            { value: 'app', label: 'Nothing (default)' },
-            { value: 'canvas', label: 'The terminals only' },
-            { value: 'chrome', label: 'The whole dock' },
+            { value: 'app', label: a.dockApp },
+            { value: 'canvas', label: a.dockCanvas },
+            { value: 'chrome', label: a.dockChrome },
           ]}
           onChange={(v) => patch({ dockTheme: v })}
           disabled={off}
@@ -518,22 +495,22 @@ export function TerminalThemePage() {
       </Group>
 
       <Group group="cursor">
-        <SettingField k="cursorStyle" label="Cursor">
+        <SettingField k="cursorStyle" label={a.cursor}>
           <Segmented<CursorStyle>
             size="sm"
             value={cursorStyle}
             onChange={(v) => patch({ cursorStyle: v })}
             options={[
-              { value: 'block', label: 'Block', icon: RectangleHorizontal },
-              { value: 'underline', label: 'Underline', icon: Underline },
-              { value: 'bar', label: 'Bar', icon: TextCursor },
+              { value: 'block', label: a.cursorBlock, icon: RectangleHorizontal },
+              { value: 'underline', label: a.cursorUnderline, icon: Underline },
+              { value: 'bar', label: a.cursorBar, icon: TextCursor },
             ]}
           />
         </SettingField>
         <SwitchField
           k="cursorBlink"
           id="terminal-cursor-blink"
-          label="Blink"
+          label={a.blink}
           checked={value.cursorBlink ?? true}
           onChange={(v) => patch({ cursorBlink: v })}
           disabled={off}
@@ -544,15 +521,15 @@ export function TerminalThemePage() {
         <SelectField<TerminalCursorInactiveStyle>
           k="cursorInactiveStyle"
           id="terminal-cursor-inactive"
-          label="In a pane without the focus"
-          hint="With splits open, it shows which pane your keys go to."
+          label={a.inactive}
+          hint={a.inactiveHint}
           value={value.cursorInactiveStyle ?? 'outline'}
           options={[
-            { value: 'outline', label: 'Outline (default)' },
-            { value: 'none', label: 'Nothing' },
-            { value: 'bar', label: 'Bar' },
-            { value: 'block', label: 'Block' },
-            { value: 'underline', label: 'Underline' },
+            { value: 'outline', label: a.inactiveOutline },
+            { value: 'none', label: a.inactiveNone },
+            { value: 'bar', label: a.cursorBar },
+            { value: 'block', label: a.cursorBlock },
+            { value: 'underline', label: a.cursorUnderline },
           ]}
           onChange={(v) => patch({ cursorInactiveStyle: v })}
           disabled={off}
@@ -561,8 +538,8 @@ export function TerminalThemePage() {
         <NumberField
           k="padding"
           id="terminal-padding"
-          label="Padding"
-          hint="Space around the text of every terminal."
+          label={a.padding}
+          hint={a.paddingHint}
           value={padding}
           min={0}
           max={48}
@@ -572,18 +549,18 @@ export function TerminalThemePage() {
         />
         <SettingField
           k="selectionColor"
-          label="Selection colour"
-          hint="Empty = the theme's own. A selection is a wash, so it wants an opacity."
+          label={a.selection}
+          hint={a.selectionHint}
         >
           <ColorField
             value={value.selectionColor ?? ''}
             onChange={(hex) => patch({ selectionColor: hex || undefined })}
             allowAlpha
             clearable
-            placeholder="Theme"
+            placeholder={a.selectionPlaceholder}
             swatches={selectionSwatches}
             disabled={off}
-            aria-label="Selection colour"
+            aria-label={a.selection}
             className={CONTROL_WIDTH}
           />
         </SettingField>
@@ -593,31 +570,29 @@ export function TerminalThemePage() {
         <SelectField<string>
           k="interfaceSize"
           id="terminal-interface-size"
-          label="Interface size"
-          hint="The Terminal windows' rail, tabs, bars and panels — apart from the main window's (Settings > Appearance). The terminals' text keeps its own size, and so does the agent view."
+          label={a.interfaceSize}
+          hint={a.interfaceSizeHint}
           value={String(terminal?.interfaceSize ?? 100)}
-          options={INTERFACE_SIZES.map((n) => ({ value: String(n), label: `${n} %${n === 100 ? ' (default)' : ''}` }))}
+          options={INTERFACE_SIZES.map((n) => ({ value: String(n), label: a.interfaceSizeOption(n) }))}
           onChange={(v) => patch({ interfaceSize: Number(v) })}
           disabled={off}
         />
         <SettingField
           k="themeWindowLook"
-          label="Window look"
+          label={a.windowLook}
           hint={
             suggestions.length > 0 ? (
               <>
-                {currentTheme?.name ?? 'This theme'} suggests: {suggestions.join(', ')}.{' '}
-                {followsThemeLook
-                  ? 'Applied, and locked below; what it does not suggest stays yours. Choose My settings to change them — your own values are kept there.'
-                  : 'Your settings apply below.'}
+                {a.suggests(themeName(currentTheme?.name), suggestions.join(', '))}{' '}
+                {followsThemeLook ? a.suggestsApplied : a.suggestsYours}
               </>
             ) : (
-              `${currentTheme?.name ?? 'This theme'} suggests no window settings: yours apply.`
+              a.suggestsNothing(themeName(currentTheme?.name))
             )
           }
         >
           <LookChoice
-            what="the window"
+            what={a.whatWindow}
             follows={followsThemeLook}
             disabled={off}
             onFollow={(v) => patch({ themeWindowLook: v ? 'theme' : 'settings' })}
@@ -625,9 +600,9 @@ export function TerminalThemePage() {
               const now = look;
               const next = effectiveWindowLook({ ...value, themeWindowLook: toTheme ? 'theme' : 'settings' }, currentTheme);
               return lookChanges([
-                { label: 'Window', from: windowWords(now.opacity, now.effect), to: windowWords(next.opacity, next.effect) },
+                { label: a.window, from: windowWords(a, now.opacity, now.effect), to: windowWords(a, next.opacity, next.effect) },
                 {
-                  label: 'Title bar and rail',
+                  label: a.chrome,
                   from: chromeWords(now.chromeMaterial, now.chromeOpacity, now.chromeBlur),
                   to: chromeWords(next.chromeMaterial, next.chromeOpacity, next.chromeBlur),
                 },
@@ -640,12 +615,12 @@ export function TerminalThemePage() {
                       const theirs = effectiveWindowLook({ ...value, themeWindowLook: 'theme' }, currentTheme);
                       return lookChanges([
                         {
-                          label: 'Window',
-                          from: windowWords(value.windowOpacity, value.windowEffect ?? 'none'),
-                          to: windowWords(theirs.opacity, theirs.effect),
+                          label: a.window,
+                          from: windowWords(a, value.windowOpacity, value.windowEffect ?? 'none'),
+                          to: windowWords(a, theirs.opacity, theirs.effect),
                         },
                         {
-                          label: 'Title bar and rail',
+                          label: a.chrome,
                           from: chromeWords(value.chromeMaterial, value.chromeOpacity, value.chromeBlur),
                           to: chromeWords(theirs.chromeMaterial, theirs.chromeOpacity, theirs.chromeBlur),
                         },
@@ -666,19 +641,19 @@ export function TerminalThemePage() {
                       if (!winDraft) return [];
                       return lookChanges([
                         {
-                          label: 'Window',
+                          label: a.window,
                           from:
                             suggested?.opacity != null || suggested?.effect
-                              ? windowWords(suggested?.opacity ?? 100, suggested?.effect ?? 'none')
-                              : 'Not suggested',
-                          to: windowWords(winDraft.opacity, winDraft.effect),
+                              ? windowWords(a, suggested?.opacity ?? 100, suggested?.effect ?? 'none')
+                              : a.notSuggested,
+                          to: windowWords(a, winDraft.opacity, winDraft.effect),
                         },
                         {
-                          label: 'Title bar and rail',
+                          label: a.chrome,
                           from:
                             suggested && (suggested.chromeMaterial || suggested.chromeOpacity != null || suggested.chromeBlur != null)
                               ? chromeWords(suggested.chromeMaterial, suggested.chromeOpacity, suggested.chromeBlur)
-                              : 'Not suggested',
+                              : a.notSuggested,
                           to: chromeWords(winDraft.chromeMaterial, winDraft.chromeOpacity, winDraft.chromeBlur),
                         },
                       ]);
@@ -708,22 +683,22 @@ export function TerminalThemePage() {
         </SettingField>
         <SettingField
           k={['windowOpacity', 'windowEffect']}
-          label="Window"
+          label={a.window}
           wide
           hint={
             editingWin
               ? EDITING_HINT
               : locked.opacity || locked.effect
                 ? LOCKED_HINT
-                : 'What the window itself is made of, over the desktop. Its blur is the system\'s (no slider): Transparent is not offered, a window cannot vanish.'
+                : a.windowHint
           }
         >
           <div className="flex w-full items-start gap-3">
             <div className="min-w-0 flex-1">
               <MaterialPicker
-                label="Window"
+                label={a.window}
                 kinds={WINDOW_KINDS}
-                hints={WINDOW_HINTS}
+                hints={windowHints(a)}
                 colorable={false}
                 blurControl={false}
                 minOpacity={20}
@@ -742,24 +717,24 @@ export function TerminalThemePage() {
               >
                 {shownWin.effect !== 'none' && EFFECT_OPTIONS.length > 2 && (
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="w-14 shrink-0 text-muted-foreground">Effect</span>
+                    <span className="w-14 shrink-0 text-muted-foreground">{a.effect}</span>
                     <Select value={shownWin.effect} onValueChange={(v) => applyWin({ windowEffect: v as WindowEffect })}>
                       <SelectTrigger className="h-7 w-40 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {EFFECT_OPTIONS.filter((o) => o.value !== 'none').map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            {o.label}
+                        {EFFECT_OPTIONS.filter((e) => e !== 'none').map((e) => (
+                          <SelectItem key={e} value={e}>
+                            {a.effects[e] ?? e}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                 )}
-                {shownWin.effect !== 'none' && !EFFECT_OPTIONS.some((o) => o.value === shownWin.effect) && (
+                {shownWin.effect !== 'none' && !EFFECT_OPTIONS.includes(shownWin.effect) && (
                   <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Minus className="size-3" /> {shownWin.effect}: an effect of another platform, none here.
+                    <Minus className="size-3" /> {a.otherPlatformEffect(shownWin.effect)}
                   </p>
                 )}
               </MaterialPicker>
@@ -772,20 +747,20 @@ export function TerminalThemePage() {
         </SettingField>
         <SettingField
           k={['chromeMaterial', 'chromeOpacity', 'chromeBlur']}
-          label="Title bar and rail"
+          label={a.chrome}
           wide
           hint={
             editingWin
               ? EDITING_HINT
               : locked.chrome
                 ? LOCKED_HINT
-                : "What the title bar and the sessions rail are made of, in the theme's chrome colour (Theme Studio › More colours)."
+                : a.chromeHint
           }
         >
           <div className="flex w-full items-start gap-3">
             <div className="min-w-0 flex-1">
               <MaterialPicker
-                label="Title bar and rail"
+                label={a.chrome}
                 kinds={CHROME_KINDS}
                 colorable={false}
                 value={shownChrome}
@@ -801,30 +776,28 @@ export function TerminalThemePage() {
       <Group group="wallpaper">
         <SettingField
           k="themeWallpaperLook"
-          label="Wallpaper look"
+          label={a.wallpaperLook}
           hint={
             !currentTheme?.background_image
-              ? `${currentTheme?.name ?? 'This theme'} has no wallpaper: these settings wait for one that has.`
+              ? a.noWallpaper(themeName(currentTheme?.name))
               : theirWallpaper.length > 0
-                ? `${currentTheme.name} sets: ${theirWallpaper.join(', ')}. ${
-                    wallpaperFollows
-                      ? 'Applied, and locked below; the dimming stays yours. Choose My settings to change them — your own values are kept there.'
-                      : 'Your settings apply below; what you have not set takes the theme\'s.'
+                ? `${a.wallpaperSets(currentTheme.name, theirWallpaper.join(', '))} ${
+                    wallpaperFollows ? a.wallpaperApplied : a.wallpaperYours
                   }`
-                : `${currentTheme.name} sets no wallpaper values: yours apply.`
+                : a.wallpaperNothing(currentTheme.name)
           }
         >
           <LookChoice
-            what="the wallpaper"
+            what={a.whatWallpaper}
             follows={wallpaperFollows}
             disabled={off}
             onFollow={(v) => patch({ themeWallpaperLook: v ? 'theme' : 'settings' })}
             switchChanges={(toTheme) => {
               const next = effectiveWallpaper({ ...value, themeWallpaperLook: toTheme ? 'theme' : 'settings' }, currentTheme);
               return lookChanges([
-                { label: 'Opacity', from: `${wallpaper.opacity} %`, to: `${next.opacity} %` },
-                { label: 'Blur', from: `${wallpaper.blur} px`, to: `${next.blur} px` },
-                { label: 'Fit', from: FIT_LABEL[wallpaper.fit], to: FIT_LABEL[next.fit] },
+                { label: a.opacity, from: `${wallpaper.opacity} %`, to: `${next.opacity} %` },
+                { label: a.blur, from: `${wallpaper.blur} px`, to: `${next.blur} px` },
+                { label: a.fit, from: fitLabel(wallpaper.fit), to: fitLabel(next.fit) },
               ]);
             }}
             adopt={
@@ -833,9 +806,9 @@ export function TerminalThemePage() {
                     changes: () => {
                       const theirs = effectiveWallpaper({ ...value, themeWallpaperLook: 'theme' }, currentTheme);
                       return lookChanges([
-                        { label: 'Opacity', from: `${wallpaper.opacity} %`, to: `${theirs.opacity} %` },
-                        { label: 'Blur', from: `${wallpaper.blur} px`, to: `${theirs.blur} px` },
-                        { label: 'Fit', from: FIT_LABEL[wallpaper.fit], to: FIT_LABEL[theirs.fit] },
+                        { label: a.opacity, from: `${wallpaper.opacity} %`, to: `${theirs.opacity} %` },
+                        { label: a.blur, from: `${wallpaper.blur} px`, to: `${theirs.blur} px` },
+                        { label: a.fit, from: fitLabel(wallpaper.fit), to: fitLabel(theirs.fit) },
                       ]);
                     },
                     run: adoptWallpaper,
@@ -853,16 +826,16 @@ export function TerminalThemePage() {
                       if (!wpDraft) return [];
                       const img = currentTheme.background_image;
                       return lookChanges([
-                        { label: 'Opacity', from: img?.opacity != null ? `${img.opacity} %` : 'Not set', to: `${wpDraft.opacity} %` },
+                        { label: a.opacity, from: img?.opacity != null ? `${img.opacity} %` : a.notSet, to: `${wpDraft.opacity} %` },
                         {
-                          label: 'Blur',
-                          from: currentTheme.cortx?.blur != null ? `${currentTheme.cortx.blur} px` : 'Not set',
+                          label: a.blur,
+                          from: currentTheme.cortx?.blur != null ? `${currentTheme.cortx.blur} px` : a.notSet,
                           to: `${wpDraft.blur} px`,
                         },
                         {
-                          label: 'Fit',
-                          from: currentTheme.cortx?.imageFit ? FIT_LABEL[currentTheme.cortx.imageFit] : 'Not set',
-                          to: FIT_LABEL[wpDraft.fit],
+                          label: a.fit,
+                          from: currentTheme.cortx?.imageFit ? fitLabel(currentTheme.cortx.imageFit) : a.notSet,
+                          to: fitLabel(wpDraft.fit),
                         },
                       ]);
                     },
@@ -884,8 +857,8 @@ export function TerminalThemePage() {
         <SliderField
           k="wallpaperOpacity"
           id="terminal-wallpaper-opacity"
-          label="Opacity"
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.opacity ? WALLPAPER_LOCKED : themeValueHint(value.wallpaperOpacity)}
+          label={a.opacity}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.opacity ? WALLPAPER_LOCKED : themeValueHint(a, value.wallpaperOpacity)}
           value={shownWp.opacity}
           min={0}
           max={100}
@@ -896,8 +869,8 @@ export function TerminalThemePage() {
         <SliderField
           k="wallpaperBlur"
           id="terminal-wallpaper-blur"
-          label="Blur"
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.blur ? WALLPAPER_LOCKED : themeValueHint(value.wallpaperBlur)}
+          label={a.blur}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.blur ? WALLPAPER_LOCKED : themeValueHint(a, value.wallpaperBlur)}
           value={shownWp.blur}
           min={0}
           max={40}
@@ -908,8 +881,8 @@ export function TerminalThemePage() {
         <SliderField
           k="wallpaperDim"
           id="terminal-wallpaper-dim"
-          label="Dimming"
-          hint="Tones the picture down with the theme colour. Always yours: no theme sets it."
+          label={a.dimming}
+          hint={a.dimmingHint}
           value={value.wallpaperDim ?? 0}
           min={0}
           max={90}
@@ -920,18 +893,12 @@ export function TerminalThemePage() {
         <SelectField<WallpaperFit | 'theme'>
           k="wallpaperFit"
           id="terminal-wallpaper-fit"
-          label="Fit"
-          hint={editingWp ? EDITING_HINT : wallpaperLocked.fit ? WALLPAPER_LOCKED : FIT_HINT[shownWp.fit]}
+          label={a.fit}
+          hint={editingWp ? EDITING_HINT : wallpaperLocked.fit ? WALLPAPER_LOCKED : a.fitHints[shownWp.fit]}
           value={editingWp ? shownWp.fit : wallpaperLocked.fit ? wallpaper.fit : ((value.wallpaperFit as WallpaperFit | undefined) ?? 'theme')}
           options={[
-            { value: 'theme', label: `The theme's (${FIT_LABEL[currentTheme?.cortx?.imageFit ?? 'cover']})` },
-            { value: 'cover', label: 'Cover' },
-            { value: 'contain', label: 'Contain' },
-            { value: 'stretch', label: 'Stretch' },
-            { value: 'fit-width', label: 'Fit width' },
-            { value: 'fit-height', label: 'Fit height' },
-            { value: 'tile', label: 'Tile' },
-            { value: 'center', label: 'Centre' },
+            { value: 'theme', label: a.themesFit(fitLabel(currentTheme?.cortx?.imageFit ?? 'cover')) },
+            ...FITS.map((fit) => ({ value: fit, label: fitLabel(fit) })),
           ]}
           onChange={(v) =>
             editingWp
@@ -944,8 +911,8 @@ export function TerminalThemePage() {
           <SliderField
             k="wallpaperScale"
             id="terminal-wallpaper-scale"
-            label="Image size"
-            hint="For Tile and Centre: 100 % is the picture at its own size on this screen (its pixels over the screen's scale). Always yours."
+            label={a.imageSize}
+            hint={a.imageSizeHint}
             value={wallpaper.scale}
             min={5}
             max={400}
@@ -957,16 +924,12 @@ export function TerminalThemePage() {
         <SelectField<'window' | 'content'>
           k="wallpaperArea"
           id="terminal-wallpaper-area"
-          label="Area"
-          hint={
-            wallpaper.area === 'content'
-              ? 'Only the panes: the title bar and the rail keep the theme colour. Always yours.'
-              : 'The whole window, behind the title bar and the rail too. Always yours.'
-          }
+          label={a.area}
+          hint={wallpaper.area === 'content' ? a.areaContent : a.areaWindow}
           value={wallpaper.area}
           options={[
-            { value: 'window', label: 'Whole window (default)' },
-            { value: 'content', label: 'Panes only' },
+            { value: 'window', label: a.areaWindowOption },
+            { value: 'content', label: a.areaContentOption },
           ]}
           onChange={(v) => patch({ wallpaperArea: v === 'window' ? undefined : v })}
           disabled={off}

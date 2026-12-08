@@ -6,6 +6,7 @@
  * format is edited at the container level, leaving the compressed image data
  * byte-for-byte identical.
  */
+import { msg } from '@/i18n';
 
 export interface StripOptions {
   /** Keep the embedded ICC colour profile (drop it and colours can shift). */
@@ -97,7 +98,7 @@ function stripJpeg(bytes: Uint8Array, options: StripOptions): StripResult {
 
     if (drop) {
       removed.add(
-        isComment ? 'Comment' : APP_NAMES[marker] ?? `APP${(marker & 0x0f).toString()}`,
+        isComment ? msg().tools.utilities.stripExif.comment : APP_NAMES[marker] ?? `APP${(marker & 0x0f).toString()}`,
       );
     } else {
       kept.push(bytes.subarray(offset, end));
@@ -213,6 +214,6 @@ export function stripMetadata(bytes: Uint8Array, options: StripOptions): StripRe
     case 'webp':
       return stripWebp(bytes, options);
     default:
-      throw new Error('Only JPEG, PNG and WebP can be stripped without re-encoding');
+      throw new Error(msg().tools.utilities.stripExif.unsupported);
   }
 }

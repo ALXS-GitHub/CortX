@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
 import { PanelLayout, Row, Toggle } from '../../fields';
@@ -16,9 +17,11 @@ const DEFAULT_OPTIONS: StripOptions = {
   keepDensity: false,
 };
 
-const FILTERS = [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp'] }];
+const EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
 export default function StripExifPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.stripExif;
   const { options, update, reset } = usePanelOptions<StripOptions>(ctx, DEFAULT_OPTIONS);
   const [removed, setRemoved] = useState<string[]>([]);
   const job = useFileJob(ctx, { suffix: '-clean' });
@@ -45,38 +48,36 @@ export default function StripExifPanel({ ctx }: UtilityPanelProps) {
           <JobInputs
             files={ctx.files}
             job={job}
-            pickOptions={{ title: 'Pick images', filters: FILTERS }}
-            dropLabel="Drop one or more images here"
+            pickOptions={{ title: m.pickImages, filters: [{ name: t.tools.utilities.image.filterName, extensions: EXTENSIONS }] }}
+            dropLabel={m.dropImages}
           />
 
           <Toggle
-            label="Keep the colour profile (ICC)"
+            label={m.keepColorProfile}
             checked={options.keepColorProfile}
             onChange={(keepColorProfile) => update({ keepColorProfile })}
           />
           <Toggle
-            label="Keep resolution / density hints"
+            label={m.keepDensity}
             checked={options.keepDensity}
             onChange={(keepDensity) => update({ keepDensity })}
           />
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel="Strip metadata">
+        <JobResults job={job} onRun={process} actionLabel={m.strip}>
           {job.inputs.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              The pixels are copied byte for byte — only the metadata blocks are dropped, so there is
-              no quality loss. Note that removing EXIF also removes the orientation tag: an image
-              that relied on it may appear rotated.
+              {m.emptyHint}
             </p>
           ) : (
             removed.length > 0 && (
-              <Row label="Removed">
+              <Row label={m.removed}>
                 <div className="flex flex-wrap gap-1.5">
                   {removed.map((entry) => (
                     <Badge key={entry} variant="outline">

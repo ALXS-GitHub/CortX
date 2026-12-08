@@ -12,6 +12,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
 import { SectionNote } from '@/components/settings/SettingsPrimitives';
+import { useT } from '@/i18n';
 import { describeMaterial, readMaterial, type Material } from '@/lib/materials';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import type { TerminalConfig } from '@/types';
@@ -57,6 +58,7 @@ function keysOf(s: SurfaceDef): TerminalSettingKey[] {
 
 export function AgentSurfacesSettings() {
   const { terminal, patch } = useTerminalSettings();
+  const sv = useT().settings.terminal.surfaces;
   const off = !terminal;
   const cfg = terminal as unknown as Record<string, unknown> | null;
   const theme = useCurrentTerminalTheme();
@@ -66,7 +68,7 @@ export function AgentSurfacesSettings() {
     const m = suggestedMaterial(suggestions, s);
     return m ? [{ s, m }] : [];
   });
-  const themeName = theme?.name ?? 'This theme';
+  const themeName = theme?.name ?? sv.thisTheme;
   // Editing the theme's suggestions (from "Theme's suggestions" only): a
   // draft for every surface, written into the theme's file on Save.
   const [draft, setDraft] = useState<{ key: string; surfaces: Record<SurfaceId, Material> } | null>(null);
@@ -89,13 +91,13 @@ export function AgentSurfacesSettings() {
   const withUndo = (change: Partial<TerminalConfig>, message: string) => {
     const undo = snapshot();
     patch(change);
-    toast.success(message, { action: { label: 'Undo', onClick: () => patch(undo) } });
+    toast.success(message, { action: { label: sv.undo, onClick: () => patch(undo) } });
   };
   /** Every surface back to CortX's default look (the theme's colours, nothing set). */
   const resetAll = () =>
     withUndo(
       Object.fromEntries([LEGACY_BLUR_KEY, ...SURFACES.flatMap((s) => keysOf(s))].map((k) => [k, undefined])) as Partial<TerminalConfig>,
-      'Agent view surfaces back to the default look'
+      sv.resetDone
     );
   const anyOwn = SURFACES.some((s) => surfaceMaterial(cfg, s).kind !== 'theme');
 
@@ -103,23 +105,23 @@ export function AgentSurfacesSettings() {
     <Group group="agentViewColors">
       <SettingField
         k="themeAgentViewLook"
-        label="Agent view look"
+        label={sv.label}
         hint={
           suggested.length > 0 ? (
             <>
-              {themeName} suggests a look for{' '}
-              {suggested.length === SURFACES.length ? 'every surface' : suggested.map(({ s }) => s.label.toLowerCase()).join(', ')}.{' '}
-              {follows
-                ? 'Applied, and locked while they are: those cards say “from the theme”. To change one, choose My settings — your own values are kept there.'
-                : 'Not applied: your settings below. Use the theme\'s values copies them into yours.'}
+              {sv.suggests(
+                themeName,
+                suggested.length === SURFACES.length ? sv.everySurface : suggested.map(({ s }) => s.label.toLowerCase()).join(', ')
+              )}{' '}
+              {follows ? sv.applied : sv.notApplied}
             </>
           ) : (
-            `${themeName} suggests nothing for the agent view: your settings apply. Separate from the window look.`
+            sv.suggestsNothing(themeName)
           )
         }
       >
         <LookChoice
-          what="the agent view"
+          what={sv.whatAgentView}
           follows={follows}
           disabled={off}
           onFollow={(v) => patch({ themeAgentViewLook: v ? 'theme' : 'settings' })}
@@ -142,7 +144,7 @@ export function AgentSurfacesSettings() {
                   run: () =>
                     withUndo(
                       adoptSurfaces({ ...cfg, themeAgentViewLook: 'theme' }, suggestions) as Partial<TerminalConfig>,
-                      "The theme's suggestions copied into your settings"
+                      sv.adopted
                     ),
                 }
               : null
@@ -168,8 +170,8 @@ export function AgentSurfacesSettings() {
                             const next = draft.surfaces[s.id];
                             return {
                               label: s.label,
-                              from: sug && sug.kind !== 'theme' ? surfaceWords(sug) : 'Not suggested',
-                              to: next.kind === 'theme' ? 'Not suggested' : surfaceWords(next),
+                              from: sug && sug.kind !== 'theme' ? surfaceWords(sug) : sv.notSuggested,
+                              to: next.kind === 'theme' ? sv.notSuggested : surfaceWords(next),
                             };
                           })
                         )
@@ -193,8 +195,8 @@ export function AgentSurfacesSettings() {
           }
           extra={
             anyOwn && !follows ? (
-              <Button variant="ghost" size="xs" onClick={resetAll} title="Every surface back to CortX's default look (undo in the toast)">
-                All to default
+              <Button variant="ghost" size="xs" onClick={resetAll} title={sv.allToDefaultTitle}>
+                {sv.allToDefault}
               </Button>
             ) : null
           }
@@ -219,7 +221,7 @@ export function AgentSurfacesSettings() {
                       <>
                         <span className="whitespace-nowrap">{s.label}</span>
                         <span className="shrink-0 rounded-full bg-st-progress/15 px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-st-progress">
-                          theme's suggestion · editing
+                          {sv.editing}
                         </span>
                       </>
                     ) : from === 'theme' ? (
@@ -227,9 +229,9 @@ export function AgentSurfacesSettings() {
                         <span className="whitespace-nowrap">{s.label}</span>
                         <span
                           className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-accent-text"
-                          title="Suggested by the theme, and locked while Agent view look follows it. Choose My settings to set it yourself."
+                          title={sv.lockedTitle}
                         >
-                          from the theme · locked
+                          {sv.fromTheme}
                         </span>
                       </>
                     ) : (
@@ -243,7 +245,7 @@ export function AgentSurfacesSettings() {
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{s.hint}</p>
                   <p className="mt-1 text-[11px] text-faint">
-                    {material.kind === 'theme' ? `CortX's default: ${s.themeLook}, in the theme's colours.` : describeMaterial(material)}
+                    {material.kind === 'theme' ? sv.cortxDefault(s.themeLook) : describeMaterial(material)}
                   </p>
                 </div>
                 <MaterialPreview material={material} base={s.token} themeLook={THEME_LOOK[s.id]} />
@@ -262,9 +264,8 @@ export function AgentSurfacesSettings() {
       </div>
 
       <SectionNote>
-        <strong>Tinted, Blurred, Frosted</strong> differ only where something is behind the surface — a wallpaper, a see-through window
-        (Settings › Terminal › Window opacity), the conversation scrolling under the composer. Over a plain background a blur has nothing to
-        blur: Blurred and Frosted then look like Tinted. Opacity always shows: it is how much of what is behind comes through.
+        <strong>{sv.noteStrong}</strong>
+        {sv.note}
       </SectionNote>
     </Group>
   );

@@ -125,8 +125,7 @@ export function UtilitiesView() {
 
     // By name in the current language (the registry sorts by the English one).
     return result.slice().sort((a, b) => a.meta.name.localeCompare(b.meta.name));
-    // `t` is read through the localized meta: a change of language re-sorts and re-filters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `t`: the localized names and keywords follow the language
   }, [search, category, t]);
 
   if (openId) {

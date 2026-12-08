@@ -42,6 +42,7 @@ import {
 } from '@/lib/terminalLayout';
 import type { View } from '@/types';
 import { RAIL_WIDTH } from './AppTopBar';
+import { msg, useT, type Messages } from '@/i18n';
 
 
 interface NavItem {
@@ -50,23 +51,26 @@ interface NavItem {
   matches: View[];
   label: string;
   icon: ComponentType<{ className?: string }>;
-  group: string;
+  group: 'workspace' | 'library';
   beta?: boolean;
 }
 
 function openTerminalApp() {
-  openTerminalWindow(undefined, { revealSiblings: true }).catch((error) => toast.error(`Failed to open the terminal window: ${String(error)}`));
+  openTerminalWindow(undefined, { revealSiblings: true }).catch((error) => toast.error(msg().main.layout.sidebar.openTerminalFailed(error)));
 }
 
-const NAV: NavItem[] = [
-  { view: 'dashboard', matches: ['dashboard', 'project'], label: 'Projects', icon: FolderKanban, group: 'Workspace' },
-  { view: 'scripts', matches: ['scripts', 'script-detail'], label: 'Scripts', icon: ScrollText, group: 'Workspace' },
-  { view: 'agents', matches: ['agents'], label: 'Agents', icon: Bot, group: 'Workspace', beta: true },
-  { view: 'tools', matches: ['tools', 'tool-detail'], label: 'Tools', icon: Wrench, group: 'Library' },
-  { view: 'apps', matches: ['apps', 'app-detail'], label: 'Apps', icon: AppWindow, group: 'Library' },
-  { view: 'aliases', matches: ['aliases', 'alias-detail'], label: 'Shell Config', icon: SquareTerminal, group: 'Library' },
-  { view: 'utilities', matches: ['utilities'], label: 'Utilities', icon: Wand2, group: 'Library' },
-];
+const navItems = (t: Messages): NavItem[] => {
+  const n = t.main.layout.sidebar.nav;
+  return [
+    { view: 'dashboard', matches: ['dashboard', 'project'], label: n.projects, icon: FolderKanban, group: 'workspace' },
+    { view: 'scripts', matches: ['scripts', 'script-detail'], label: n.scripts, icon: ScrollText, group: 'workspace' },
+    { view: 'agents', matches: ['agents'], label: n.agents, icon: Bot, group: 'workspace', beta: true },
+    { view: 'tools', matches: ['tools', 'tool-detail'], label: n.tools, icon: Wrench, group: 'library' },
+    { view: 'apps', matches: ['apps', 'app-detail'], label: n.apps, icon: AppWindow, group: 'library' },
+    { view: 'aliases', matches: ['aliases', 'alias-detail'], label: n.aliases, icon: SquareTerminal, group: 'library' },
+    { view: 'utilities', matches: ['utilities'], label: n.utilities, icon: Wand2, group: 'library' },
+  ];
+};
 
 type RunKind = 'service' | 'script' | 'global-script';
 
@@ -117,6 +121,8 @@ function windowShares(tabs: TerminalTab[], terminalIds: string[]): WindowShare[]
  * the expanded width is drag-resizable.
  */
 export function AppSidebar() {
+  const t = useT();
+  const ts = t.main.layout.sidebar;
   const {
     currentView,
     setCurrentView,
@@ -251,7 +257,7 @@ export function AppSidebar() {
         id: `global-script:${scriptId}`,
         kind: 'global-script',
         key: scriptId,
-        name: script?.name || 'Unknown script',
+        name: script?.name || ts.unknownScript,
         status: runtime.status,
         hidden: visibilityOf('global-script', scriptId) === 'hidden',
       });
@@ -264,7 +270,7 @@ export function AppSidebar() {
       runningTotal: running,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serviceRuntimes, scriptRuntimes, globalScriptRuntimes, projects, globalScripts, terminals]);
+  }, [serviceRuntimes, scriptRuntimes, globalScriptRuntimes, projects, globalScripts, terminals, ts]);
 
   const hasActivity = serviceGroups.length + scriptGroups.length + globalRows.length > 0;
 
@@ -277,7 +283,7 @@ export function AppSidebar() {
     await updateSettings({ ...settings, appearance: { ...settings.appearance, theme: next } });
   };
   const ThemeIcon = themeMode === 'light' ? Sun : themeMode === 'dark' ? Moon : MonitorCog;
-  const themeLabel = themeMode === 'light' ? 'Light theme' : themeMode === 'dark' ? 'Dark theme' : 'Theme follows the system';
+  const themeLabel = themeMode === 'light' ? ts.theme.light : themeMode === 'dark' ? ts.theme.dark : ts.theme.system;
 
   // ---- Row actions ----
   const startRow = (row: ActivityRow) => {
@@ -314,8 +320,8 @@ export function AppSidebar() {
 
   const collapsed = sidebarCollapsed;
   const groups = useMemo(() => {
-    const out: { name: string; items: NavItem[] }[] = [];
-    for (const item of NAV) {
+    const out: { name: NavItem['group']; items: NavItem[] }[] = [];
+    for (const item of navItems(t)) {
       let g = out.find((x) => x.name === item.group);
       if (!g) {
         g = { name: item.group, items: [] };
@@ -324,7 +330,7 @@ export function AppSidebar() {
       g.items.push(item);
     }
     return out;
-  }, []);
+  }, [t]);
 
   return (
     <aside
@@ -338,7 +344,7 @@ export function AppSidebar() {
       <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden px-2 pb-2 pt-1">
         {groups.map((g, gi) => (
           <div key={g.name} className="flex flex-col gap-0.5">
-            {!collapsed && gi > 0 && <div className="eyebrow px-2 pb-1 pt-4">{g.name}</div>}
+            {!collapsed && gi > 0 && <div className="eyebrow px-2 pb-1 pt-4">{ts.groups[g.name]}</div>}
             {collapsed && gi > 0 && <div className="mx-auto my-2 h-px w-6 bg-border" />}
             {g.items.map((item) => {
               const Icon = item.icon;
@@ -363,11 +369,11 @@ export function AppSidebar() {
             })}
             {/* The Terminal app: its own window (its terminals are its own, apart from this dock's). */}
             {gi === 0 && (
-              <NavButton active={false} collapsed={collapsed} label="Terminal — open its window" onClick={openTerminalApp}>
+              <NavButton active={false} collapsed={collapsed} label={ts.terminalOpenWindow} onClick={openTerminalApp}>
                 <SquareTerminal />
                 {!collapsed && (
                   <>
-                    <span className="flex-1 truncate text-left">Terminal</span>
+                    <span className="flex-1 truncate text-left">{ts.terminal}</span>
                     <SquareArrowOutUpRight className="size-3.5 text-faint" />
                   </>
                 )}
@@ -382,7 +388,7 @@ export function AppSidebar() {
             <NavButton
               active={terminalPanelOpen}
               collapsed
-              label={`Terminal — ${runningTotal} running`}
+              label={ts.terminalRunning(runningTotal)}
               onClick={toggleTerminalPanel}
             >
               <span className="relative">
@@ -398,7 +404,7 @@ export function AppSidebar() {
         {hasActivity && !collapsed && (
           <div>
             <div className="flex items-center gap-2 px-2 pb-1 pt-4">
-              <span className="eyebrow">Running</span>
+              <span className="eyebrow">{ts.running}</span>
               {runningTotal > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-xs tabular-nums text-faint">
                   <StatusDot tone="running" size={6} />
@@ -420,16 +426,16 @@ export function AppSidebar() {
                   actions={
                     <>
                       {stopped.length > 0 && (
-                        <RowAction tone="start" title="Start all services" onClick={() => stopped.forEach((r) => startService(r.key))}>
+                        <RowAction tone="start" title={ts.startAllServices} onClick={() => stopped.forEach((r) => startService(r.key))}>
                           <Play className="size-3" />
                         </RowAction>
                       )}
                       {running.length > 0 && (
-                        <RowAction tone="stop" title="Stop all services" onClick={() => running.forEach((r) => stopService(r.key))}>
+                        <RowAction tone="stop" title={ts.stopAllServices} onClick={() => running.forEach((r) => stopService(r.key))}>
                           <Square className="size-3" />
                         </RowAction>
                       )}
-                      {running.length === 0 && <CloseAllAction rows={group.rows} subject="Close all terminals" />}
+                      {running.length === 0 && <CloseAllAction rows={group.rows} subject={ts.closeAllTerminals} />}
                     </>
                   }
                 >
@@ -460,12 +466,12 @@ export function AppSidebar() {
                   actions={
                     <>
                       {running.length > 0 && (
-                        <RowAction tone="stop" title="Stop all scripts" onClick={() => running.forEach((r) => stopScript(r.key))}>
+                        <RowAction tone="stop" title={ts.stopAllScripts} onClick={() => running.forEach((r) => stopScript(r.key))}>
                           <Square className="size-3" />
                         </RowAction>
                       )}
                       {running.length === 0 && (
-                        <CloseAllAction rows={group.rows} subject="Close all script terminals" />
+                        <CloseAllAction rows={group.rows} subject={ts.closeAllScriptTerminals} />
                       )}
                     </>
                   }
@@ -488,16 +494,16 @@ export function AppSidebar() {
             {globalRows.length > 0 && (
               <ActivityGroupBlock
                 icon={ScrollText}
-                name="Global scripts"
+                name={ts.globalScripts}
                 count={globalRows.length}
                 onOpen={() => navigate('scripts')}
                 actions={
                   globalRows.some((r) => r.status === 'running') ? (
-                    <RowAction tone="stop" title="Stop all" onClick={() => globalRows.filter((r) => r.status === 'running').forEach((r) => stopGlobalScript(r.key))}>
+                    <RowAction tone="stop" title={ts.stopAll} onClick={() => globalRows.filter((r) => r.status === 'running').forEach((r) => stopGlobalScript(r.key))}>
                       <Square className="size-3" />
                     </RowAction>
                   ) : (
-                    <CloseAllAction rows={globalRows} subject="Close all" />
+                    <CloseAllAction rows={globalRows} subject={ts.closeAll} />
                   )
                 }
               >
@@ -523,17 +529,17 @@ export function AppSidebar() {
         <NavButton
           active={currentView === 'settings'}
           collapsed={collapsed}
-          label="Settings"
+          label={t.common.settings}
           onClick={() => navigate('settings')}
           className={collapsed ? undefined : 'flex-1'}
         >
           <Settings />
-          {!collapsed && <span className="flex-1 truncate text-left">Settings</span>}
+          {!collapsed && <span className="flex-1 truncate text-left">{t.common.settings}</span>}
         </NavButton>
-        <RailButton label={`${themeLabel} — click to change`} onClick={cycleTheme}>
+        <RailButton label={ts.theme.clickToChange(themeLabel)} onClick={cycleTheme}>
           <ThemeIcon className="size-4" />
         </RailButton>
-        <RailButton label={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'} onClick={toggleSidebar}>
+        <RailButton label={collapsed ? ts.expand : ts.collapse} onClick={toggleSidebar}>
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
         </RailButton>
       </div>
@@ -696,6 +702,8 @@ function RowAction({
  * open, in the words `closeReach` gives the Terminal windows.
  */
 function CloseAllAction({ rows, subject }: { rows: ActivityRow[]; subject: string }) {
+  const t = useT();
+  const ts = t.main.layout.sidebar;
   const closeTerminal = useAppStore((s) => s.closeTerminal);
   const surfaces = useAppStore((s) => s.terminalSurfaces);
   const tabs = useTerminalLayoutStore((s) => s.doc.window.tabs);
@@ -710,16 +718,14 @@ function CloseAllAction({ rows, subject }: { rows: ActivityRow[]; subject: strin
         // The reach names the window, which is also where the close has to be
         // pressed instead — so the sentence says where without saying "them",
         // which would have to know whether it is one terminal or five.
-        title: reach
-          ? `Nothing to close in this window — ${reach}`
-          : 'Nothing to close in this window',
+        title: reach ? ts.nothingToCloseReach(reach) : ts.nothingToClose,
       };
     }
     return {
       here: inDock,
-      title: reach ? `${subject} in this window — leaves ${reach}` : subject,
+      title: reach ? ts.closeHereLeaves(subject, reach) : subject,
     };
-  }, [rows, surfaces, tabs, subject]);
+  }, [rows, surfaces, tabs, subject, ts]);
 
   return (
     <RowAction
@@ -782,6 +788,7 @@ function ActivityRowItem({
   onStop: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const running = row.status === 'running';
   return (
     <div
@@ -789,7 +796,7 @@ function ActivityRowItem({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
-      title={row.hidden ? `${row.name} — hidden from the terminal panel` : row.name}
+      title={row.hidden ? t.main.layout.sidebar.hiddenRow(row.name) : row.name}
       className="group/row flex h-7 w-full items-center gap-2 rounded-sm pl-2 pr-1.5 text-xs text-muted-foreground transition-colors hover:bg-surface-subtle hover:text-foreground"
     >
       <Icon className="size-3.5 shrink-0 text-faint" />
@@ -797,15 +804,15 @@ function ActivityRowItem({
       <StatusDot status={row.status} size={7} className="group-hover/row:hidden" />
       <div className="hidden items-center gap-0.5 group-hover/row:flex">
         {running ? (
-          <RowAction tone="stop" title="Stop" onClick={onStop}>
+          <RowAction tone="stop" title={t.common.stop} onClick={onStop}>
             <Square className="size-3" />
           </RowAction>
         ) : (
           <>
-            <RowAction tone="start" title={row.kind === 'service' ? 'Start' : 'Run'} onClick={onStart}>
+            <RowAction tone="start" title={row.kind === 'service' ? t.common.start : t.common.run} onClick={onStart}>
               <Play className="size-3" />
             </RowAction>
-            <RowAction tone="close" title="Close terminal" onClick={onClose}>
+            <RowAction tone="close" title={t.main.layout.sidebar.closeTerminal} onClick={onClose}>
               <X className="size-3" />
             </RowAction>
           </>

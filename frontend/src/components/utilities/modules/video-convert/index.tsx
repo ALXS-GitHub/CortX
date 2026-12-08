@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Loader2, Play, RotateCcw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { FileDropZone, OutputFields, SelectedFiles } from '../../FileFields';
 import { ToolStatusNotice } from '../../ToolStatusNotice';
@@ -45,30 +46,19 @@ const DEFAULT_OPTIONS: VideoOptions = {
   audioBitrate: 192,
 };
 
-const MODE_OPTIONS: { value: Mode; label: string }[] = [
-  { value: 'gif', label: 'Convert to GIF' },
-  { value: 'trim', label: 'Trim (cut a section)' },
-  { value: 'audio', label: 'Extract the audio' },
-];
+const MODES: Mode[] = ['gif', 'trim', 'audio'];
 
-const DITHER_OPTIONS = [
-  { value: 'sierra2_4a', label: 'Sierra 2-4A (default)' },
-  { value: 'bayer', label: 'Bayer (banded, smaller)' },
-  { value: 'floyd_steinberg', label: 'Floyd–Steinberg' },
-  { value: 'none', label: 'None (flat, smallest)' },
-];
+const DITHERS = ['sierra2_4a', 'bayer', 'floyd_steinberg', 'none'];
 
 const AUDIO_FORMATS = [
-  { value: 'mp3', label: 'MP3', codec: 'libmp3lame' },
-  { value: 'm4a', label: 'AAC (m4a)', codec: 'aac' },
-  { value: 'opus', label: 'Opus', codec: 'libopus' },
-  { value: 'flac', label: 'FLAC (lossless)', codec: 'flac' },
-  { value: 'wav', label: 'WAV (uncompressed)', codec: 'pcm_s16le' },
+  { value: 'mp3', codec: 'libmp3lame' },
+  { value: 'm4a', codec: 'aac' },
+  { value: 'opus', codec: 'libopus' },
+  { value: 'flac', codec: 'flac' },
+  { value: 'wav', codec: 'pcm_s16le' },
 ];
 
-const VIDEO_FILTERS = [
-  { name: 'Video', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v', 'gif', 'wmv', 'flv'] },
-];
+const VIDEO_EXTENSIONS = ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v', 'gif', 'wmv', 'flv'];
 
 /** `undefined` means "keep the input's extension", which is what trim wants. */
 function extensionFor(options: VideoOptions): string | undefined {
@@ -78,6 +68,12 @@ function extensionFor(options: VideoOptions): string | undefined {
 }
 
 export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const u = t.tools.utilities;
+  const m = u.video;
+  const modeOptions = MODES.map((value) => ({ value, label: m.modes[value] }));
+  const ditherOptions = DITHERS.map((value) => ({ value, label: m.dithers[value] }));
+  const audioOptions = AUDIO_FORMATS.map(({ value }) => ({ value, label: m.audioFormats[value] }));
   const { options, update, reset } = usePanelOptions<VideoOptions>(ctx, DEFAULT_OPTIONS);
   const ffmpeg = useExternalTool(ctx, 'ffmpeg');
 
@@ -155,7 +151,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
       if (result.code !== 0) {
         // ffmpeg writes everything to stderr, including its own errors.
         const tail = result.stderr.trim().split('\n').slice(-4).join('\n');
-        throw new Error(tail || `ffmpeg exited with code ${result.code}`);
+        throw new Error(tail || u.externalTool.exitCode('ffmpeg', result.code));
       }
 
       setSaved(output);
@@ -164,7 +160,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
     } finally {
       setRunning(false);
     }
-  }, [ctx, input, args, target]);
+  }, [ctx, input, args, target, u]);
 
   return (
     <PanelLayout
@@ -173,26 +169,26 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
           <ToolStatusNotice
             tool={ffmpeg}
             name="ffmpeg"
-            installHint="Install it (winget install ffmpeg, brew install ffmpeg, or apt install ffmpeg) and reopen this tool. Everything here is a thin wrapper around it."
+            installHint={m.installHint}
           />
 
           <FileDropZone
             files={ctx.files}
             onFiles={(paths) => setInput(paths[0] ?? null)}
-            pickOptions={{ title: 'Pick a video', filters: VIDEO_FILTERS }}
-            label="Drop a video here"
+            pickOptions={{ title: m.pickVideo, filters: [{ name: m.videoFilter, extensions: VIDEO_EXTENSIONS }] }}
+            label={m.dropVideo}
           />
           <SelectedFiles paths={input ? [input] : []} />
 
           <SelectField
-            label="What to do"
+            label={m.whatToDo}
             value={options.mode}
             onChange={(mode) => update({ mode })}
-            options={MODE_OPTIONS}
+            options={modeOptions}
           />
 
           <Toggle
-            label="Only a section of the clip"
+            label={m.useRange}
             checked={options.useRange}
             onChange={(useRange) => update({ useRange })}
           />
@@ -200,15 +196,15 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
           {options.useRange && (
             <div className="grid grid-cols-2 gap-3">
               <TextField
-                label="Start"
+                label={m.start}
                 hint="hh:mm:ss"
                 mono
                 value={options.start}
                 onChange={(start) => update({ start })}
               />
               <TextField
-                label="End"
-                hint="Blank = to the end"
+                label={m.end}
+                hint={m.endHint}
                 mono
                 value={options.end}
                 onChange={(end) => update({ end })}
@@ -220,7 +216,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
             <>
               <div className="grid grid-cols-2 gap-3">
                 <NumberField
-                  label="Frame rate"
+                  label={m.frameRate}
                   min={1}
                   max={50}
                   suffix="fps"
@@ -228,8 +224,8 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
                   onChange={(fps) => update({ fps })}
                 />
                 <NumberField
-                  label="Width"
-                  hint="Height follows."
+                  label={m.width}
+                  hint={m.heightFollows}
                   min={16}
                   max={1920}
                   suffix="px"
@@ -238,34 +234,34 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
                 />
               </div>
               <NumberField
-                label="Colors"
-                hint="A palette is computed from the clip itself."
+                label={m.colors}
+                hint={m.colorsHint}
                 min={2}
                 max={256}
                 value={options.colors}
                 onChange={(colors) => update({ colors })}
               />
               <SelectField
-                label="Dithering"
+                label={m.dithering}
                 value={options.dither}
                 onChange={(dither) => update({ dither })}
-                options={DITHER_OPTIONS}
+                options={ditherOptions}
               />
-              <Toggle label="Loop forever" checked={options.loop} onChange={(loop) => update({ loop })} />
+              <Toggle label={m.loop} checked={options.loop} onChange={(loop) => update({ loop })} />
             </>
           )}
 
           {options.mode === 'trim' && (
             <>
               <Toggle
-                label="Re-encode (slower, cuts exactly)"
+                label={m.reencode}
                 checked={options.reencode}
                 onChange={(reencode) => update({ reencode })}
               />
               {options.reencode ? (
                 <NumberField
-                  label="Quality (CRF)"
-                  hint="Lower is better quality and a bigger file. 18-24 is the usual range."
+                  label={m.crf}
+                  hint={m.crfHint}
                   min={0}
                   max={51}
                   value={options.crf}
@@ -273,8 +269,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
                 />
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Stream copy is instant but can only cut on a keyframe, so the start may shift by up
-                  to a second.
+                  {m.streamCopyHint}
                 </p>
               )}
             </>
@@ -283,14 +278,14 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
           {options.mode === 'audio' && (
             <>
               <SelectField
-                label="Audio format"
+                label={m.audioFormat}
                 value={options.audioFormat}
                 onChange={(audioFormat) => update({ audioFormat })}
-                options={AUDIO_FORMATS.map(({ value, label }) => ({ value, label }))}
+                options={audioOptions}
               />
               {options.audioFormat !== 'flac' && options.audioFormat !== 'wav' && (
                 <NumberField
-                  label="Bitrate"
+                  label={m.bitrate}
                   min={32}
                   max={512}
                   suffix="kbps"
@@ -305,7 +300,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {u.resetDefaults}
           </Button>
         </>
       }
@@ -316,11 +311,11 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
             disabled={running || !input || !target.ready || ffmpeg.status !== 'ready'}
           >
             {running ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-            {options.mode === 'gif' ? 'Make GIF' : options.mode === 'trim' ? 'Trim' : 'Extract audio'}
+            {options.mode === 'gif' ? m.makeGif : options.mode === 'trim' ? m.trim : m.extractAudio}
           </Button>
 
           {input && (
-            <Row label="Command">
+            <Row label={m.command}>
               <pre className="max-h-24 overflow-auto rounded-md border p-3 font-mono text-[11px]">
                 ffmpeg {args.join(' ')} {'<output>'}
               </pre>
@@ -328,7 +323,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
           )}
 
           {log.length > 0 && (
-            <Row label="ffmpeg output">
+            <Row label={m.output}>
               <pre className="max-h-64 overflow-auto rounded-md border p-3 font-mono text-[11px]">
                 {log.join('\n')}
               </pre>
@@ -339,7 +334,7 @@ export default function VideoConvertPanel({ ctx }: UtilityPanelProps) {
             <div className="flex items-center gap-2 text-xs">
               <code className="min-w-0 flex-1 truncate font-mono">{saved}</code>
               <Button size="sm" variant="outline" onClick={() => ctx.files.reveal(saved)}>
-                Show in folder
+                {u.showInFolder}
               </Button>
             </div>
           )}

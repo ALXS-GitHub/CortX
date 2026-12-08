@@ -10,7 +10,8 @@ import { Plus, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { MaterialPicker, MaterialPreview } from '@/components/settings/MaterialPicker';
-import { SectionNote } from '@/components/settings/SettingsPrimitives';
+import { Interleave, SectionNote } from '@/components/settings/SettingsPrimitives';
+import { msg, useT } from '@/i18n';
 import { describeMaterial, readMaterial, type Material } from '@/lib/materials';
 import { TAB_COLORS } from '@/lib/theme';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
@@ -26,7 +27,7 @@ import { saveThemeSuggestions } from './themeSuggestions';
 import type { TabSurfaceId } from '../tabSurfaces';
 
 function words(m: Material): string {
-  if (m.kind === 'theme') return 'Default';
+  if (m.kind === 'theme') return msg().settings.terminal.tabLook.default;
   const w = describeMaterial(m);
   return m.color && m.kind !== 'clear' ? `${w}, ${m.color}` : w;
 }
@@ -34,6 +35,7 @@ function words(m: Material): string {
 /** A + that adds a colour picked with the system's picker (on its `change`). */
 function AddColor({ onAdd }: { onAdd: (hex: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
+  const tl = useT().settings.terminal.tabLook;
   const addRef = useRef(onAdd);
   useEffect(() => {
     addRef.current = onAdd;
@@ -48,10 +50,10 @@ function AddColor({ onAdd }: { onAdd: (hex: string) => void }) {
   return (
     <label
       className="grid size-5 cursor-pointer place-items-center rounded-full border border-dashed border-border-strong text-faint hover:text-foreground"
-      title="Add a colour"
+      title={tl.addColour}
     >
       <Plus className="size-3" />
-      <input ref={ref} type="color" className="sr-only" defaultValue="#0d9488" aria-label="Add a tab colour" />
+      <input ref={ref} type="color" className="sr-only" defaultValue="#0d9488" aria-label={tl.addTabColour} />
     </label>
   );
 }
@@ -64,6 +66,7 @@ interface TabsDraft {
 
 export function TabLookSettings() {
   const { terminal, patch } = useTerminalSettings();
+  const tl = useT().settings.terminal.tabLook;
   const off = !terminal;
   const cfg = terminal as unknown as Record<string, unknown> | null;
   const theme = useCurrentTerminalTheme();
@@ -72,7 +75,7 @@ export function TabLookSettings() {
   const themePalette = suggestions?.palette ?? null;
   const { colors, fromTheme, custom } = tabPalette(cfg, themePalette, TAB_COLORS);
   const suggested = TAB_SURFACES.filter((s) => suggestedMaterial(suggestions, s));
-  const themeName = theme?.name ?? 'This theme';
+  const themeName = theme?.name ?? tl.thisTheme;
   const suggestsAnything = suggested.length > 0 || (themePalette?.length ?? 0) > 0;
 
   // Editing the theme's tab suggestions (from "Theme's suggestions" only):
@@ -87,20 +90,23 @@ export function TabLookSettings() {
     <Group group="tabLook">
       <SettingField
         k="themeTabsLook"
-        label="Tabs look"
+        label={tl.label}
         hint={
           suggestsAnything
-            ? `${themeName} suggests ${[
-                suggested.length > 0 ? `a look for ${suggested.map((s) => s.label.toLowerCase()).join(' and ')}` : null,
-                themePalette?.length ? `${themePalette.length} tab colours` : null,
-              ]
-                .filter(Boolean)
-                .join(' and ')}. ${follows ? 'Applied, and locked below; choose My settings to set them yourself.' : 'Not applied: your settings below.'}`
-            : `${themeName} suggests nothing for the tabs: your settings apply.`
+            ? `${tl.suggests(
+                themeName,
+                [
+                  suggested.length > 0 ? tl.suggestsLook(suggested.map((s) => s.label.toLowerCase()).join(tl.and)) : null,
+                  themePalette?.length ? tl.suggestsColours(themePalette.length) : null,
+                ]
+                  .filter(Boolean)
+                  .join(tl.and)
+              )} ${follows ? tl.applied : tl.notApplied}`
+            : tl.suggestsNothing(themeName)
         }
       >
         <LookChoice
-          what="the tabs"
+          what={tl.whatTabs}
           follows={follows}
           disabled={off}
           onFollow={(v) => patch({ themeTabsLook: v ? 'theme' : 'settings' })}
@@ -112,9 +118,9 @@ export function TabLookSettings() {
                 to: words(effectiveSurface(asLook(toTheme), s, suggestions, TABS_LOOK_KEY).material),
               })),
               {
-                label: 'Tab colours',
-                from: tabPalette(cfg, themePalette, TAB_COLORS).fromTheme ? "The theme's" : "CortX's",
-                to: tabPalette(asLook(toTheme), themePalette, TAB_COLORS).fromTheme ? "The theme's" : "CortX's",
+                label: tl.tabColours,
+                from: tabPalette(cfg, themePalette, TAB_COLORS).fromTheme ? tl.themes : tl.cortx,
+                to: tabPalette(asLook(toTheme), themePalette, TAB_COLORS).fromTheme ? tl.themes : tl.cortx,
               },
             ])
           }
@@ -136,8 +142,8 @@ export function TabLookSettings() {
                     const change: Record<string, unknown> = {};
                     for (const s of suggested) Object.assign(change, surfacePatch(s, suggestedMaterial(suggestions, s)!));
                     patch(change as Partial<TerminalConfig>);
-                    toast.success("The theme's tab suggestions copied into your settings", {
-                      action: { label: 'Undo', onClick: () => patch(undo) },
+                    toast.success(tl.adopted, {
+                      action: { label: tl.undo, onClick: () => patch(undo) },
                     });
                   },
                 }
@@ -165,14 +171,14 @@ export function TabLookSettings() {
                             const next = draft.surfaces[sf.id];
                             return {
                               label: sf.label,
-                              from: sug && sug.kind !== 'theme' ? words(sug) : 'Not suggested',
-                              to: next.kind === 'theme' ? 'Not suggested' : words(next),
+                              from: sug && sug.kind !== 'theme' ? words(sug) : tl.notSuggested,
+                              to: next.kind === 'theme' ? tl.notSuggested : words(next),
                             };
                           }),
                           {
-                            label: 'Tab colours',
-                            from: themePalette?.length ? themePalette.join(' ') : "CortX's",
-                            to: draft.palette.length ? draft.palette.join(' ') : "CortX's",
+                            label: tl.tabColours,
+                            from: themePalette?.length ? themePalette.join(' ') : tl.cortx,
+                            to: draft.palette.length ? draft.palette.join(' ') : tl.cortx,
                           },
                         ])
                       : [],
@@ -211,14 +217,14 @@ export function TabLookSettings() {
                       <>
                         <span className="whitespace-nowrap">{s.label}</span>
                         <span className="shrink-0 rounded-full bg-st-progress/15 px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-st-progress">
-                          theme's suggestion · editing
+                          {tl.editing}
                         </span>
                       </>
                     ) : from === 'theme' ? (
                       <>
                         <span className="whitespace-nowrap">{s.label}</span>
                         <span className="shrink-0 rounded-full bg-accent-soft px-1.5 py-px text-[10px] font-medium whitespace-nowrap text-accent-text">
-                          from the theme · locked
+                          {tl.fromTheme}
                         </span>
                       </>
                     ) : (
@@ -232,7 +238,7 @@ export function TabLookSettings() {
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">{s.hint}</p>
                   <p className="mt-1 text-[11px] text-faint">
-                    {material.kind === 'theme' ? `CortX's default: ${s.themeLook}.` : words(material)}
+                    {material.kind === 'theme' ? tl.cortxDefault(s.themeLook) : words(material)}
                   </p>
                 </div>
                 <MaterialPreview material={material} base={s.token} />
@@ -254,15 +260,13 @@ export function TabLookSettings() {
 
       <SettingField
         k="tabCustomColors"
-        label="Tab colours"
+        label={tl.tabColours}
         wide
-        hint={`What a tab's menu offers (right-click a tab › Colour): ${
-          fromTheme ? `${themeName}'s palette` : "CortX's palette"
-        }, then the colours you added there with +.`}
+        hint={tl.paletteHint(fromTheme ? tl.themePalette(themeName) : tl.cortxPalette)}
       >
         {editing && draft ? (
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs text-st-progress">The theme's palette, editing:</span>
+            <span className="mr-1 text-xs text-st-progress">{tl.editingPalette}</span>
             {draft.palette.map((c, i) => (
               <button
                 key={`${c}-${i}`}
@@ -270,12 +274,12 @@ export function TabLookSettings() {
                 onClick={() => setDraft((d) => (d ? { ...d, palette: d.palette.filter((_, j) => j !== i) } : d))}
                 className="size-5 rounded-full border border-border"
                 style={{ backgroundColor: c }}
-                title={`${c} — click to remove`}
-                aria-label={`Remove ${c}`}
+                title={tl.clickToRemove(c)}
+                aria-label={tl.remove(c)}
               />
             ))}
             <AddColor onAdd={(hex) => setDraft((d) => (d ? { ...d, palette: [...d.palette, hex] } : d))} />
-            {draft.palette.length === 0 && <span className="text-xs text-faint">Empty: CortX's palette.</span>}
+            {draft.palette.length === 0 && <span className="text-xs text-faint">{tl.emptyPalette}</span>}
           </div>
         ) : (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -286,15 +290,15 @@ export function TabLookSettings() {
                 <span
                   className="block size-5 rounded-full border border-border"
                   style={{ backgroundColor: c.value }}
-                  title={mine ? `${c.value} (yours)` : c.name}
+                  title={mine ? tl.yours(c.value) : c.name}
                 />
                 {mine && (
                   <button
                     type="button"
                     onClick={() => removeCustom(c.value)}
                     className="absolute -top-1 -right-1 hidden size-3.5 place-items-center rounded-full bg-popover text-foreground shadow-sm group-hover/sw:grid"
-                    title="Remove this colour"
-                    aria-label={`Remove ${c.value}`}
+                    title={tl.removeColour}
+                    aria-label={tl.remove(c.value)}
                   >
                     <X className="size-2.5" />
                   </button>
@@ -304,15 +308,14 @@ export function TabLookSettings() {
           })}
           {custom.length > 0 && (
             <Button variant="ghost" size="xs" onClick={() => patch({ tabCustomColors: [] })} disabled={off}>
-              Remove yours
+              {tl.removeYours}
             </Button>
           )}
         </div>
         )}
       </SettingField>
       <SectionNote>
-        A tab you coloured keeps its colour, whatever the materials. A theme sets its palette under{' '}
-        <code>cortx.tabs.palette</code> (Theme Studio › Tabs).
+        <Interleave parts={tl.note} nodes={[<code key="a">cortx.tabs.palette</code>]} />
       </SectionNote>
     </Group>
   );

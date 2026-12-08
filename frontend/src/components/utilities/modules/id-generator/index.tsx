@@ -10,7 +10,7 @@ import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '.
 import { usePanelOptions } from '../../options';
 import type { UtilityPanelProps } from '../../types';
 import {
-  ALPHABETS,
+  ALPHABET_IDS,
   DEFAULT_OPTIONS,
   KINDS,
   PRESETS,
@@ -29,7 +29,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
   const t = useT();
   const m = t.tools.utilities.idGenerator;
   const kindOptions = KINDS.map((value) => ({ value, label: m.kinds[value] }));
-  const alphabetOptions = ALPHABETS.map((value) => ({ value, label: m.alphabets[value] }));
+  const alphabetOptions = ALPHABET_IDS.map((value) => ({ value, label: m.alphabets[value] }));
   const caseOptions = CASES.map((value) => ({ value, label: m.cases[value] }));
   const { options, update, reset } = usePanelOptions<GeneratorOptions>(ctx, DEFAULT_OPTIONS);
   const [results, setResults] = useState<string[]>(() => generate(options));

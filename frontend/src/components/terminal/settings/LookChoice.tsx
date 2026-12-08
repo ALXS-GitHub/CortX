@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 import type { LookChange } from './lookChanges';
 
@@ -68,6 +69,8 @@ export function LookChoice({
   what: string;
 }) {
   const [pending, setPending] = useState<Pending | null>(null);
+  const t = useT();
+  const l = t.settings.terminal.look;
 
   const choose = (value: 'theme' | 'settings') => {
     const toTheme = value === 'theme';
@@ -77,11 +80,9 @@ export function LookChoice({
     const changes = switchChanges(toTheme);
     if (changes.length === 0) return onFollow(toTheme);
     setPending({
-      title: toTheme ? "Use the theme's suggestions?" : 'Use your settings?',
-      description: toTheme
-        ? `The theme's suggestions for ${what} apply, and lock what they set. Your settings are kept, for when you come back.`
-        : `Your own settings for ${what} apply. The theme's suggestions stay available.`,
-      confirm: toTheme ? "Theme's suggestions" : 'My settings',
+      title: toTheme ? l.toThemeTitle : l.toSettingsTitle,
+      description: toTheme ? l.toThemeDescription(what) : l.toSettingsDescription(what),
+      confirm: toTheme ? l.themes : l.mine,
       changes,
       run: () => onFollow(toTheme),
     });
@@ -95,38 +96,38 @@ export function LookChoice({
           value={follows ? 'theme' : 'settings'}
           onChange={choose}
           options={[
-            { value: 'theme', label: "Theme's suggestions" },
-            { value: 'settings', label: 'My settings' },
+            { value: 'theme', label: l.themes },
+            { value: 'settings', label: l.mine },
           ]}
         />
         {adopt && (
           <Button
             variant="ghost"
             size="xs"
-            title="Copy the theme's suggestions into your settings"
+            title={l.adoptTitle}
             onClick={() => {
               const changes = adopt.changes();
               if (changes.length === 0) return adopt.run();
               setPending({
-                title: "Copy the theme's values into your settings?",
-                description: `These settings of yours for ${what} take the theme's values. The toast that follows can undo it.`,
-                confirm: 'Copy them',
+                title: l.adoptDialogTitle,
+                description: l.adoptDescription(what),
+                confirm: l.adoptConfirm,
                 changes,
                 run: adopt.run,
               });
             }}
           >
-            Use the theme's values
+            {l.adopt}
           </Button>
         )}
         {suggestions && follows && !suggestions.editing && (
           <Button
             variant="ghost"
             size="xs"
-            title={`Change what ${suggestions.theme} suggests for ${what}, in its file (your settings are not touched)`}
+            title={l.editTitle(suggestions.theme, what)}
             onClick={suggestions.start}
           >
-            Edit the suggestions
+            {l.edit}
           </Button>
         )}
         {suggestions && follows && suggestions.editing && (
@@ -136,23 +137,23 @@ export function LookChoice({
               onClick={() => {
                 const changes = suggestions.changes();
                 if (changes.length === 0) {
-                  toast('Nothing changed');
+                  toast(l.nothingChanged);
                   suggestions.cancel();
                   return;
                 }
                 setPending({
-                  title: `Save to ${suggestions.theme}?`,
-                  description: `These suggestions for ${what} are written into the theme's file. Your own settings do not change.`,
-                  confirm: 'Save to the theme',
+                  title: l.saveTitle(suggestions.theme),
+                  description: l.saveDescription(what),
+                  confirm: l.save,
                   changes,
                   run: suggestions.save,
                 });
               }}
             >
-              Save to the theme
+              {l.save}
             </Button>
             <Button variant="ghost" size="xs" onClick={suggestions.cancel}>
-              Cancel
+              {t.common.cancel}
             </Button>
           </>
         )}
@@ -177,7 +178,7 @@ export function LookChoice({
             ))}
           </ul>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 void pending?.run();

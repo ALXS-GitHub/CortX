@@ -4,6 +4,7 @@ import { ArrowLeftRight, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { PanelLayout, Row, SelectField, Toggle } from '../../fields';
@@ -17,11 +18,7 @@ import {
   type Granularity,
 } from './diff';
 
-const GRANULARITY_OPTIONS: { value: Granularity; label: string }[] = [
-  { value: 'line', label: 'By line' },
-  { value: 'word', label: 'By word' },
-  { value: 'char', label: 'By character' },
-];
+const GRANULARITIES: Granularity[] = ['line', 'word', 'char'];
 
 const ROW_STYLES: Record<string, string> = {
   equal: '',
@@ -31,6 +28,9 @@ const ROW_STYLES: Record<string, string> = {
 };
 
 export default function TextDiffPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.textDiff;
+  const granularityOptions = GRANULARITIES.map((value) => ({ value, label: m.granularities[value] }));
   const { options, update, reset } = usePanelOptions<DiffOptions>(ctx, DEFAULT_DIFF_OPTIONS);
   const [left, setLeft] = useState('');
   const [right, setRight] = useState('');
@@ -46,19 +46,19 @@ export default function TextDiffPanel({ ctx }: UtilityPanelProps) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
-        <Row label="Original">
+        <Row label={m.original}>
           <Textarea
             value={left}
             onChange={(e) => setLeft(e.target.value)}
-            placeholder="Paste the original text…"
+            placeholder={m.originalPlaceholder}
             className="min-h-36 font-mono text-sm"
           />
         </Row>
-        <Row label="Changed">
+        <Row label={m.changed}>
           <Textarea
             value={right}
             onChange={(e) => setRight(e.target.value)}
-            placeholder="Paste the modified text…"
+            placeholder={m.changedPlaceholder}
             className="min-h-36 font-mono text-sm"
           />
         </Row>
@@ -68,29 +68,29 @@ export default function TextDiffPanel({ ctx }: UtilityPanelProps) {
         options={
           <>
             <SelectField
-              label="Granularity"
+              label={m.granularity}
               value={options.granularity}
               onChange={(granularity) => update({ granularity })}
-              options={GRANULARITY_OPTIONS}
+              options={granularityOptions}
             />
             <Toggle
-              label="Side by side"
+              label={m.sideBySide}
               checked={options.sideBySide}
               onChange={(sideBySide) => update({ sideBySide })}
             />
             <Toggle
-              label="Ignore case"
+              label={m.ignoreCase}
               checked={options.ignoreCase}
               onChange={(ignoreCase) => update({ ignoreCase })}
             />
             <Toggle
-              label="Ignore whitespace"
+              label={m.ignoreWhitespace}
               checked={options.ignoreWhitespace}
               onChange={(ignoreWhitespace) => update({ ignoreWhitespace })}
             />
             {options.granularity === 'line' && (
               <Toggle
-                label="Ignore blank lines"
+                label={m.ignoreBlankLines}
                 checked={options.ignoreBlankLines}
                 onChange={(ignoreBlankLines) => update({ ignoreBlankLines })}
               />
@@ -99,11 +99,11 @@ export default function TextDiffPanel({ ctx }: UtilityPanelProps) {
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={swap} disabled={!left && !right}>
                 <ArrowLeftRight className="size-4" />
-                Swap sides
+                {m.swap}
               </Button>
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
                 <RotateCcw className="size-3.5" />
-                Reset
+                {t.common.reset}
               </Button>
             </div>
           </>
@@ -118,7 +118,7 @@ export default function TextDiffPanel({ ctx }: UtilityPanelProps) {
                 −{result.removed}
               </Badge>
               {result.added === 0 && result.removed === 0 && (left || right) && (
-                <span className="text-xs text-muted-foreground">Both sides are identical.</span>
+                <span className="text-xs text-muted-foreground">{m.identical}</span>
               )}
             </div>
 
