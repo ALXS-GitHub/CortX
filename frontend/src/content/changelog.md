@@ -2,10 +2,17 @@
 
 ## Unreleased
 
+### New
+
+- **CortX in French.** Settings › General › **Language**: System (French when your system is, else English), English or Français. Every fixed text of the app follows at once, in every window — settings, the main window, the Terminal window, the agent view, the tools and utilities, notifications — and the Guide and the Changelog are in French too. What is dynamic (names, outputs, conversations), what is sent to Claude and what is written to files stay as they are; the CLI and the TUI stay in English. The settings search and the command palette find in both languages.
+- **Plugins: a Marketplaces tab**, as in the terminal's /plugin: the marketplaces you install from, with their source; **add** one (a GitHub `owner/repo`, a URL or a folder), **update** one or all, **remove**. **Discover** draws the first 100 of the catalog's thousands of plugins; the search finds the others.
+
 ### Fixed
 
 - **After an update, the terminals found no command** until CortX was restarted by hand. Started again by its updater, CortX could lack variables a normal start has: on Windows the terminals' PATH, rebuilt from the registry, kept `%SystemRoot%\system32` and the like unexpanded. CortX now fills in what is missing at start, from the registry (Windows) or the user database (macOS, Linux), and notes what it had to fill in in `runtime/start-environment.txt` in its data folder.
 - **Terminals restored at start could miss your profile** (zsh, bash, fish, nu): they all wrote the same start-up file at once, and a shell could read it while another had just emptied it. The file is now written whole or not at all, and only when it changed.
+- **Slash commands and @ mentions in the agent view's composer sometimes picked another line than the first**: typed quickly, Enter took the line picked before; a list drawn under a resting pointer took the line under it. A new list now starts at its first line at once, and only a pointer that moves picks a line.
+- The search field of the agent view's list panels now stays at the very top: the list no longer scrolls through a gap above it.
 
 ## 1.0.21 — 2026-12-08
 
