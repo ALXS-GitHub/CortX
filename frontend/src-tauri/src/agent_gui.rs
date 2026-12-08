@@ -607,12 +607,38 @@ const CLAUDE_CLI_ALLOWED: &[&[&str]] = &[
     &["plugin", "update"],
     &["plugin", "marketplace", "list"],
     &["plugin", "marketplace", "update"],
+    &["plugin", "marketplace", "add"],
+    &["plugin", "marketplace", "remove"],
     &["edit-skill-overrides"],
 ];
 
-/// An argument as it goes on a shell line: words, plugin ids, flags.
+/// An argument the panels may pass: a word, a plugin id, a flag, or a
+/// marketplace's source (`owner/repo`, a URL, a folder — spaces and `\`
+/// allowed, quoted on the line by [`quote_cli_arg`]). Nothing a shell would
+/// read as more than text: no quote, no `%` `^` `&` `|` `<` `>` `$` `` ` ``,
+/// no control character.
 fn safe_cli_arg(arg: &str) -> bool {
-    !arg.is_empty() && arg.len() <= 200 && arg.chars().all(|c| c.is_ascii_alphanumeric() || "@._:/=+-".contains(c))
+    if arg.is_empty() || arg.len() > 400 {
+        return false;
+    }
+    // Flags: only those the panels use.
+    if arg.starts_with('-') {
+        return matches!(arg, "--json" | "--available" | "--scope");
+    }
+    arg.chars().all(|c| !c.is_control() && !"\"'%^&|<>$`!;(){}*?~#".contains(c))
+}
+
+/// One argument on the line `shell_command` runs: quoted when it holds a
+/// space or a `\` (single quotes for `sh`, double quotes for `cmd`).
+fn quote_cli_arg(arg: &str) -> String {
+    if !arg.contains(' ') && !arg.contains('\\') {
+        return arg.to_string();
+    }
+    if cfg!(windows) {
+        format!("\"{}\"", arg)
+    } else {
+        format!("'{}'", arg)
+    }
 }
 
 fn allowed_claude_cli(args: &[String]) -> bool {
@@ -637,7 +663,7 @@ pub async fn agent_claude_cli(cwd: String, args: Vec<String>, stdin: Option<Stri
 }
 
 fn run_claude_cli(cwd: &str, args: &[String], input: Option<&str>) -> Result<ShellOutput, String> {
-    let line = format!("claude {}", args.join(" "));
+    let line = format!("claude {}", args.iter().map(|a| quote_cli_arg(a)).collect::<Vec<_>>().join(" "));
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
         cmd.current_dir(cwd);
@@ -1034,6 +1060,12 @@ mod tests {
         assert!(!allowed_claude_cli(&args("mcp add evil")));
         assert!(!allowed_claude_cli(&args("plugin install x;rm")));
         assert!(!allowed_claude_cli(&args("-p hello")));
+        assert!(allowed_claude_cli(&args("plugin marketplace add anthropics/claude-plugins-official")));
+        assert!(allowed_claude_cli(&["plugin".into(), "marketplace".into(), "add".into(), "C:\\Users\\me\\My plugins".into()]));
+        assert!(!allowed_claude_cli(&args("plugin marketplace add $(rm)")));
+        assert!(!allowed_claude_cli(&["plugin".into(), "marketplace".into(), "add".into(), "a'b".into()]));
+        assert!(!allowed_claude_cli(&args("plugin install x --dangerous")));
+        assert_eq!(quote_cli_arg("a b"), if cfg!(windows) { "\"a b\"" } else { "'a b'" });
     }
 
     #[test]
