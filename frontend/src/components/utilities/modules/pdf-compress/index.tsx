@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Loader2, Play, RotateCcw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { FileDropZone, OutputFields, SelectedFiles } from '../../FileFields';
 import { ToolStatusNotice } from '../../ToolStatusNotice';
@@ -55,19 +56,11 @@ const DEFAULT_OPTIONS: PdfOptions = {
   keepLarger: false,
 };
 
-const MODE_OPTIONS: { value: Mode; label: string }[] = [
-  { value: 'auto', label: 'Auto — lossless first, downsample if needed' },
-  { value: 'lossless', label: 'Lossless only — never touches the images' },
-  { value: 'downsample', label: 'Downsample images — for scans and slides' },
-];
+const MODES: Mode[] = ['auto', 'lossless', 'downsample'];
 
-const PRESET_OPTIONS: { value: Preset; label: string }[] = [
-  { value: 'screen', label: 'Screen — 72 dpi, smallest' },
-  { value: 'ebook', label: 'Ebook — 150 dpi, good default' },
-  { value: 'printer', label: 'Printer — 300 dpi' },
-  { value: 'prepress', label: 'Prepress — 300 dpi, colour preserved' },
-  { value: 'custom', label: 'Custom dpi' },
-];
+const PRESETS: Preset[] = ['screen', 'ebook', 'printer', 'prepress', 'custom'];
+
+const COMPATIBILITY = ['1.3', '1.4', '1.5', '1.7'] as const;
 
 const PDF_FILTERS = [{ name: 'PDF', extensions: ['pdf'] }];
 
@@ -78,6 +71,12 @@ interface Attempt {
 }
 
 export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const u = t.tools.utilities;
+  const m = u.pdfCompress;
+  const modeOptions = MODES.map((value) => ({ value, label: m.modes[value] }));
+  const presetOptions = PRESETS.map((value) => ({ value, label: m.presets[value] }));
+  const compatibilityOptions = COMPATIBILITY.map((value) => ({ value: value as string, label: m.compatibility[value] }));
   const { options, update, reset } = usePanelOptions<PdfOptions>(ctx, DEFAULT_OPTIONS);
 
   const qpdf = useExternalTool(ctx, 'qpdf', ['--version']);
@@ -163,11 +162,11 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
       const attempts: Attempt[] = [];
 
       const runQpdf = async (destination: string) => {
-        setStatus('Rewriting the structure with qpdf…');
+        setStatus(m.rewriting);
         const run = await ctx.run('qpdf', qpdfArgs(input, destination));
         // qpdf exits 3 on warnings but still writes a valid file.
         if (run.code !== 0 && run.code !== 3) {
-          throw new Error(run.stderr.trim() || `qpdf exited with code ${run.code}`);
+          throw new Error(run.stderr.trim() || u.externalTool.exitCode('qpdf', run.code));
         }
         attempts.push({
           backend: 'qpdf',
@@ -177,11 +176,11 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
       };
 
       const runGhostscript = async (destination: string) => {
-        if (!ghostscript.program) throw new Error('Ghostscript was not found');
-        setStatus('Downsampling images with Ghostscript…');
+        if (!ghostscript.program) throw new Error(u.externalTool.notFound('Ghostscript'));
+        setStatus(m.downsampling);
         const run = await ctx.run(ghostscript.program, ghostscriptArgs(input, destination));
         if (run.code !== 0) {
-          throw new Error(run.stderr.trim() || `Ghostscript exited with code ${run.code}`);
+          throw new Error(run.stderr.trim() || u.externalTool.exitCode('Ghostscript', run.code));
         }
         attempts.push({
           backend: 'ghostscript',
@@ -220,24 +219,21 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
       setResult({ path: output, before, after, backend: best.backend });
       setStatus(
         attempts.length > 1
-          ? `qpdf reached ${formatBytes(attempts[0].size)}, Ghostscript ${formatBytes(attempts[1].size)} — kept ${best.backend}.`
+          ? m.both(formatBytes(attempts[0].size), formatBytes(attempts[1].size), best.backend)
           : null,
       );
 
       // Both backends will happily rewrite an already-optimised PDF into a
       // bigger one; saying so beats silently "compressing" it upwards.
       if (!options.keepLarger && after >= before) {
-        setError(
-          `The result is not smaller (${formatBytes(after)} vs ${formatBytes(before)}). ` +
-            'It was written anyway — this PDF is probably already optimised.',
-        );
+        setError(m.notSmaller(formatBytes(after), formatBytes(before)));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setRunning(false);
     }
-  }, [ctx, input, target, options, qpdfArgs, ghostscriptArgs, ghostscript.program]);
+  }, [ctx, input, target, options, qpdfArgs, ghostscriptArgs, ghostscript.program, m, u]);
 
   return (
     <PanelLayout
@@ -246,37 +242,37 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
           <FileDropZone
             files={ctx.files}
             onFiles={(paths) => setInput(paths[0] ?? null)}
-            pickOptions={{ title: 'Pick a PDF', filters: PDF_FILTERS }}
-            label="Drop a PDF here"
+            pickOptions={{ title: m.pickPdf, filters: PDF_FILTERS }}
+            label={m.dropPdf}
           />
           <SelectedFiles paths={input ? [input] : []} />
 
           <SelectField
-            label="Mode"
+            label={m.mode}
             value={options.mode}
             onChange={(mode) => update({ mode })}
-            options={MODE_OPTIONS}
+            options={modeOptions}
           />
 
           {needsQpdf && (
             <ToolStatusNotice
               tool={qpdf}
               name="qpdf"
-              installHint="Install it (winget install qpdf, brew install qpdf, or apt install qpdf) — it does the lossless pass, and never degrades the document."
+              installHint={m.qpdfHint}
             />
           )}
           {needsGhostscript && (
             <ToolStatusNotice
               tool={ghostscript}
               name="Ghostscript"
-              installHint="Install it (winget install Ghostscript, brew install ghostscript, or apt install ghostscript) — it is the only one that can downsample the images in a scan."
+              installHint={m.ghostscriptHint}
             />
           )}
 
           {options.mode === 'auto' && (
             <NumberField
-              label="Fall back below"
-              hint="If the lossless pass saves less than this, Ghostscript is tried too."
+              label={m.fallBack}
+              hint={m.fallBackHint}
               min={0}
               max={90}
               suffix="%"
@@ -288,16 +284,16 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
           {needsGhostscript && (
             <>
               <SelectField
-                label="Downsampling preset"
+                label={m.preset}
                 value={options.preset}
                 onChange={(preset) => update({ preset })}
-                options={PRESET_OPTIONS}
+                options={presetOptions}
               />
 
               {options.preset === 'custom' && (
                 <>
                   <NumberField
-                    label="Image resolution"
+                    label={m.imageResolution}
                     min={36}
                     max={600}
                     suffix="dpi"
@@ -305,7 +301,7 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
                     onChange={(imageDpi) => update({ imageDpi })}
                   />
                   <Toggle
-                    label="Downsample images above that resolution"
+                    label={m.downsample}
                     checked={options.downsample}
                     onChange={(downsample) => update({ downsample })}
                   />
@@ -313,35 +309,30 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
               )}
 
               <Toggle
-                label="Convert to grayscale"
+                label={m.grayscale}
                 checked={options.grayscale}
                 onChange={(grayscale) => update({ grayscale })}
               />
 
               <SelectField
-                label="PDF compatibility"
+                label={m.pdfCompatibility}
                 value={options.compatibility}
                 onChange={(compatibility) => update({ compatibility })}
-                options={[
-                  { value: '1.3', label: '1.3 — most compatible' },
-                  { value: '1.4', label: '1.4' },
-                  { value: '1.5', label: '1.5 — default' },
-                  { value: '1.7', label: '1.7 — newest features' },
-                ]}
+                options={compatibilityOptions}
               />
             </>
           )}
 
           {needsQpdf && (
             <Toggle
-              label="Linearize (fast web view)"
+              label={m.linearize}
               checked={options.linearize}
               onChange={(linearize) => update({ linearize })}
             />
           )}
 
           <Toggle
-            label="Don't warn when the result is bigger"
+            label={m.keepLarger}
             checked={options.keepLarger}
             onChange={(keepLarger) => update({ keepLarger })}
           />
@@ -350,7 +341,7 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {u.resetDefaults}
           </Button>
         </>
       }
@@ -358,20 +349,17 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
         <>
           <Button onClick={run} disabled={running || !input || !target.ready || !ready}>
             {running ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-            Compress
+            {m.compress}
           </Button>
 
           {!input && (
             <p className="text-sm text-muted-foreground">
-              Lossless keeps form fields, annotations and tagging intact but cannot shrink a scan.
-              Downsampling is the opposite: it is the only thing that helps on scanned pages, and it
-              can flatten interactive parts of the document. Auto runs the safe one first and only
-              escalates when it wasn't enough.
+              {m.emptyHint}
             </p>
           )}
 
           {input && (
-            <Row label="Commands">
+            <Row label={m.commands}>
               <pre className="max-h-32 overflow-auto rounded-md border p-3 font-mono text-[11px]">
                 {needsQpdf && `qpdf ${qpdfArgs('<input>', '<output>').join(' ')}\n`}
                 {needsGhostscript &&
@@ -391,7 +379,7 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
                 {Math.abs(Math.round((1 - result.after / result.before) * 100))}%) · {result.backend}
               </p>
               <Button size="sm" variant="outline" onClick={() => ctx.files.reveal(result.path)}>
-                Show in folder
+                {u.showInFolder}
               </Button>
             </div>
           )}

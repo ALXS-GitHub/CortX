@@ -4,6 +4,7 @@ import { Copy, Pipette } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { NumberField, PanelLayout, Row, Toggle } from '../../fields';
@@ -55,6 +56,8 @@ function Swatch({ color, className }: { color: Rgb; className?: string }) {
 }
 
 export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.colorConverter;
   const { options, update, reset } = usePanelOptions<ColorOptions>(ctx, DEFAULT_OPTIONS);
   const [pickerError, setPickerError] = useState<string | null>(null);
 
@@ -83,7 +86,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
   const pickFromScreen = async () => {
     const EyeDropperCtor = (window as unknown as { EyeDropper?: new () => EyeDropperApi }).EyeDropper;
     if (!EyeDropperCtor) {
-      setPickerError('The screen picker is not available in this webview.');
+      setPickerError(m.noPicker);
       return;
     }
     try {
@@ -99,7 +102,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <Row label="Color" hint="hex, rgb(), hsl(), oklch() or a common name.">
+          <Row label={m.color} hint={m.colorHint}>
             <div className="flex gap-2">
               <Input
                 value={options.input}
@@ -107,7 +110,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
                 placeholder="#6366f1"
                 className={cn('font-mono', !parsed && options.input && 'border-destructive')}
               />
-              <Button variant="outline" size="icon" onClick={pickFromScreen} title="Pick from screen">
+              <Button variant="outline" size="icon" onClick={pickFromScreen} title={m.pickFromScreen}>
                 <Pipette className="size-4" />
               </Button>
             </div>
@@ -115,7 +118,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
 
           {pickerError && <p className="text-xs text-destructive">{pickerError}</p>}
 
-          <Row label="Presets">
+          <Row label={m.presets}>
             <div className="flex flex-wrap gap-1.5">
               {PRESETS.map((preset) => (
                 <button
@@ -131,7 +134,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
           </Row>
 
           <NumberField
-            label="Alpha"
+            label={m.alpha}
             min={0}
             max={100}
             suffix="%"
@@ -139,7 +142,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
             onChange={(alpha) => update({ alpha })}
           />
 
-          <Row label="Contrast against">
+          <Row label={m.contrastAgainst}>
             <Input
               value={options.contrastAgainst}
               onChange={(e) => update({ contrastAgainst: e.target.value })}
@@ -149,19 +152,19 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
           </Row>
 
           <Toggle
-            label="Show 50 → 950 scale"
+            label={m.showScale}
             checked={options.showScale}
             onChange={(showScale) => update({ showScale })}
           />
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
         !color ? (
-          <p className="text-sm text-muted-foreground">Enter a color to convert.</p>
+          <p className="text-sm text-muted-foreground">{m.enterColor}</p>
         ) : (
           <>
             <div
@@ -187,7 +190,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
                   key={format.label}
                   type="button"
                   onClick={() => ctx.copy(format.value)}
-                  title="Click to copy"
+                  title={t.tools.utilities.clickToCopy}
                   className="group flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent/50"
                 >
                   <span className="w-16 shrink-0 text-xs text-muted-foreground">{format.label}</span>
@@ -198,7 +201,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
             </div>
 
             {scale.length > 0 && (
-              <Row label="Scale">
+              <Row label={m.scale}>
                 <div className="overflow-hidden rounded-md border">
                   <div className="flex">
                     {scale.map(({ step, color: shade }) => (
@@ -227,20 +230,20 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
                   }
                 >
                   <Copy className="size-4" />
-                  Copy scale
+                  {m.copyScale}
                 </Button>
               </Row>
             )}
 
             {background && (
-              <Row label="Preview on background">
+              <Row label={m.previewOnBackground}>
                 <div
                   className="flex items-center gap-3 rounded-md border p-4"
                   style={{ backgroundColor: formatRgb(background) }}
                 >
                   <Swatch color={color} className="size-10" />
                   <span className="font-medium" style={{ color: formatRgb(color) }}>
-                    The quick brown fox jumps over the lazy dog
+                    {m.pangram}
                   </span>
                 </div>
               </Row>

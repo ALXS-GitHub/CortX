@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 /**
  * Colour-coded pill (tags, project statuses, agent states). The colour tints
@@ -28,6 +29,7 @@ export function Chip({
   title?: string;
   style?: CSSProperties;
 }) {
+  const t = useT();
   return (
     <span
       className={cn('chip', neutral && !color && 'chip-neutral', className)}
@@ -44,7 +46,7 @@ export function Chip({
             e.stopPropagation();
             onRemove();
           }}
-          aria-label="Remove"
+          aria-label={t.common.remove}
         >
           <X className="size-[11px]" />
         </button>

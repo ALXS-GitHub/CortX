@@ -16,8 +16,9 @@ import { listLaunchConfigs } from '@/lib/tauri';
 import { openTerminalWindow } from '@/components/terminal/terminalWindows';
 import { runLaunchConfig } from '@/lib/launchConfigs';
 import type { LaunchConfig } from '@/types';
+import { msg, useT, type Messages } from '@/i18n';
 
-import { buildEntities } from './buildEntities';
+import { buildEntities, kw } from './buildEntities';
 import { buildItemValue, commandFilter, parseQuery } from './searchFilter';
 import { formatShortcut, matchesShortcut, SHORTCUTS } from './shortcuts';
 import type { CommandEntity, EntityAction, EntityCategory } from './types';
@@ -25,6 +26,29 @@ import type { CommandEntity, EntityAction, EntityCategory } from './types';
 interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+}
+
+/** A category's name on screen (the id stays English: it is also a search scope). */
+function categoryLabel(t: Messages, category: EntityCategory): string {
+  const c = t.main.palette.categories;
+  const labels: Record<EntityCategory, string> = {
+    Navigation: c.navigation,
+    Apps: c.apps,
+    Services: c.services,
+    Scripts: c.scripts,
+    Projects: c.projects,
+    Tools: c.tools,
+    Utilities: c.utilities,
+    Agents: c.agents,
+    'Launch configurations': c.launchConfigurations,
+    'Shell Config': c.shellConfig,
+  };
+  return labels[category];
+}
+
+/** The `value` of an entity's item: what the search filter reads. */
+function itemValue(t: Messages, e: CommandEntity): string {
+  return buildItemValue(e.category, e.label, e.keywords, categoryLabel(t, e.category));
 }
 
 const CATEGORY_ORDER: EntityCategory[] = [
@@ -40,6 +64,8 @@ const CATEGORY_ORDER: EntityCategory[] = [
 ];
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
+  const t = useT();
+  const tp = t.main.palette;
   const store = useAppStore();
   const [query, setQuery] = useState('');
   const [selectedValue, setSelectedValue] = useState('');
@@ -67,13 +93,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       {
         id: 'terminal:open-window',
         category: 'Navigation',
-        label: 'Open the Terminal window (beta)',
+        label: tp.openTerminalWindow,
         icon: <SquareTerminal className="size-4" />,
-        keywords: 'terminal window shell sessions',
+        keywords: kw('terminal window shell sessions', tp.keywords.terminalWindow),
         actions: [
           {
             id: 'open',
-            label: 'Open',
+            label: t.common.open,
             shortcut: SHORTCUTS.primary,
             run: () => openTerminalWindow(undefined, { revealSiblings: true }),
           },
@@ -81,31 +107,31 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       },
     ];
     for (const config of launchConfigs.slice().sort((a, b) => a.name.localeCompare(b.name))) {
-      const projectName = config.projectId ? projects.find((p) => p.id === config.projectId)?.name ?? 'Unknown project' : 'Global';
+      const projectName = config.projectId ? projects.find((p) => p.id === config.projectId)?.name ?? tp.unknownProject : tp.global;
       list.push({
         id: `launch:${config.id}`,
         category: 'Launch configurations',
-        label: `Run ${config.name}`,
+        label: tp.runConfig(config.name),
         subtitle: projectName,
         icon: <Rocket className="size-4" />,
-        keywords: `launch dev session terminal ${projectName}`,
+        keywords: kw(`launch dev session terminal ${projectName}`, tp.keywords.launch),
         actions: [
           {
             id: 'run',
-            label: 'Run',
+            label: t.common.run,
             shortcut: SHORTCUTS.primary,
             run: async () => {
               await runLaunchConfig(config);
-              toast.success(`Opened "${config.name}"`);
+              toast.success(msg().main.palette.opened(config.name));
             },
           },
         ],
       });
     }
     return list;
-  }, [launchConfigs, projects]);
+  }, [launchConfigs, projects, t, tp]);
 
-  const entities = useMemo(() => [...buildEntities(store), ...launchEntities], [store, launchEntities]);
+  const entities = useMemo(() => [...buildEntities(store, t), ...launchEntities], [store, t, launchEntities]);
   const grouped = useMemo(() => groupByCategory(entities), [entities]);
   const activeScope = useMemo(() => parseQuery(query).scope, [query]);
 
@@ -113,10 +139,10 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const entityByValue = useMemo(() => {
     const m = new Map<string, CommandEntity>();
     for (const e of entities) {
-      m.set(buildItemValue(e.category, e.label, e.keywords), e);
+      m.set(itemValue(t, e), e);
     }
     return m;
-  }, [entities]);
+  }, [entities, t]);
 
   const closeAndReset = useCallback(() => {
     onOpenChange(false);
@@ -130,7 +156,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       try {
         await action.run();
       } catch (err) {
-        toast.error(`Failed: ${err}`);
+        toast.error(msg().main.palette.failed(err));
       }
     },
     [closeAndReset],
@@ -220,28 +246,28 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       onValueChange={setSelectedValue}
     >
       <CommandInput
-        placeholder="Type a command, or @tools / @apps / @services..."
+        placeholder={tp.placeholder}
         value={query}
         onValueChange={setQuery}
       />
       {activeScope && (
         <div className="border-b border-border bg-card/40 px-4 py-1.5 text-xs text-muted-foreground">
-          Filtered by scope: <span className="font-mono font-medium text-primary">@{activeScope}</span>
+          {tp.filteredByScope}<span className="font-mono font-medium text-primary">@{activeScope}</span>
         </div>
       )}
       <CommandList>
-        <CommandEmpty>No results.</CommandEmpty>
+        <CommandEmpty>{tp.noResults}</CommandEmpty>
         {CATEGORY_ORDER.map((cat, i) => {
           const items = grouped.get(cat);
           if (!items || items.length === 0) return null;
           return (
             <div key={cat}>
               {i > 0 && <CommandSeparator />}
-              <CommandGroup heading={cat}>
+              <CommandGroup heading={categoryLabel(t, cat)}>
                 {items.map((entity) => (
                   <CommandItem
                     key={entity.id}
-                    value={buildItemValue(entity.category, entity.label, entity.keywords)}
+                    value={itemValue(t, entity)}
                     onSelect={() => {
                       const primary = entity.actions[0];
                       if (primary) void runAction(primary);
@@ -294,16 +320,17 @@ function ActionsPanel({
   onPick: (action: EntityAction) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <div className="max-h-64 overflow-y-auto border-t border-border bg-card/40 px-2 py-2">
       <div className="flex items-center justify-between px-2.5 py-1">
-        <span className="eyebrow truncate">Actions for {entity.label}</span>
+        <span className="eyebrow truncate">{t.main.palette.actionsFor(entity.label)}</span>
         <button
           type="button"
           onClick={onClose}
           className="text-xs text-muted-foreground hover:text-foreground"
         >
-          Close
+          {t.common.close}
         </button>
       </div>
       <div className="flex flex-col">
@@ -331,22 +358,23 @@ function Footer({
   primaryLabel?: string;
   hasActions: boolean;
 }) {
+  const t = useT();
   return (
     <div className="flex items-center justify-between gap-3 border-t border-border bg-card/40 px-4 py-2 text-xs text-faint">
       <div className="flex items-center gap-1.5">
         <kbd className="kbd">↵</kbd>
-        <span>{primaryLabel ?? 'Select'}</span>
+        <span>{primaryLabel ?? t.main.palette.select}</span>
       </div>
       <div className="flex items-center gap-3">
         {hasActions && (
           <div className="flex items-center gap-1.5">
             <Kbd shortcut={SHORTCUTS.toggleActions} />
-            <span>Actions</span>
+            <span>{t.main.palette.actionsLabel}</span>
           </div>
         )}
         <div className="flex items-center gap-1.5">
           <kbd className="kbd">Esc</kbd>
-          <span>Close</span>
+          <span>{t.common.close}</span>
         </div>
       </div>
     </div>

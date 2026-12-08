@@ -3,11 +3,12 @@ import { RotateCcw } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
 import { NumberField, PanelLayout, Row, TextField, Toggle } from '../../fields';
 import { useFileJob, type Processed } from '../../job';
-import { IMAGE_FILTERS, blobToBytes, loadBitmap, renderBitmap } from '../../lib/image';
+import { blobToBytes, imageFilters, loadBitmap, renderBitmap } from '../../lib/image';
 import { usePanelOptions } from '../../options';
 import type { UtilityPanelProps } from '../../types';
 import { buildIco } from './ico';
@@ -30,12 +31,14 @@ const DEFAULT_OPTIONS: IconSetOptions = {
   prefix: 'icon',
 };
 
-const PRESETS: { label: string; sizes: string; icoSizes?: string }[] = [
-  { label: 'Web complete', sizes: '16, 32, 48, 180, 192, 512', icoSizes: '16, 32, 48' },
-  { label: 'Favicon only', sizes: '16, 32, 48', icoSizes: '16, 32, 48' },
-  { label: 'PWA', sizes: '192, 512' },
-  { label: 'Tauri', sizes: '32, 128, 256, 512', icoSizes: '16, 32, 48, 256' },
-  { label: 'Apple touch', sizes: '120, 152, 167, 180' },
+type PresetId = 'web' | 'favicon' | 'pwa' | 'tauri' | 'apple';
+
+const PRESETS: { id: PresetId; sizes: string; icoSizes?: string }[] = [
+  { id: 'web', sizes: '16, 32, 48, 180, 192, 512', icoSizes: '16, 32, 48' },
+  { id: 'favicon', sizes: '16, 32, 48', icoSizes: '16, 32, 48' },
+  { id: 'pwa', sizes: '192, 512' },
+  { id: 'tauri', sizes: '32, 128, 256, 512', icoSizes: '16, 32, 48, 256' },
+  { id: 'apple', sizes: '120, 152, 167, 180' },
 ];
 
 /** "16, 32, x, 48" -> [16, 32, 48], deduped and ordered. */
@@ -48,6 +51,8 @@ function parseSizes(value: string): number[] {
 }
 
 export default function IconSetPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.iconSet;
   const { options, update, reset } = usePanelOptions<IconSetOptions>(ctx, DEFAULT_OPTIONS);
   const job = useFileJob(ctx, { suffix: '-icons', ext: 'png' });
 
@@ -86,10 +91,10 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
 
       bitmap.close();
 
-      if (outputs.length === 0) throw new Error('No sizes requested');
+      if (outputs.length === 0) throw new Error(m.noSizes);
       return outputs;
     });
-  }, [job, options, sizes, icoSizes]);
+  }, [job, options, sizes, icoSizes, m.noSizes]);
 
   return (
     <PanelLayout
@@ -98,15 +103,15 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
           <JobInputs
             files={ctx.files}
             job={job}
-            pickOptions={{ title: 'Pick a source image', filters: IMAGE_FILTERS, multiple: false }}
-            dropLabel="Drop the source image — square works best"
+            pickOptions={{ title: m.pickSource, filters: imageFilters(t), multiple: false }}
+            dropLabel={m.dropSource}
           />
 
-          <Row label="Presets">
+          <Row label={m.presetsLabel}>
             <div className="flex flex-wrap gap-1.5">
               {PRESETS.map((preset) => (
                 <Badge
-                  key={preset.label}
+                  key={preset.id}
                   variant="outline"
                   className="cursor-pointer hover:bg-accent"
                   onClick={() =>
@@ -117,30 +122,30 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
                     })
                   }
                 >
-                  {preset.label}
+                  {m.presets[preset.id]}
                 </Badge>
               ))}
             </div>
           </Row>
 
           <TextField
-            label="PNG sizes"
-            hint={`${sizes.length} size${sizes.length === 1 ? '' : 's'} — comma separated, in pixels.`}
+            label={m.pngSizes}
+            hint={m.pngSizesHint(sizes.length)}
             mono
             value={options.sizes}
             onChange={(value) => update({ sizes: value })}
           />
 
           <Toggle
-            label="Also build a .ico"
+            label={m.makeIco}
             checked={options.makeIco}
             onChange={(makeIco) => update({ makeIco })}
           />
 
           {options.makeIco && (
             <TextField
-              label="Sizes inside the .ico"
-              hint="256 max — larger entries are dropped."
+              label={m.icoSizes}
+              hint={m.icoSizesHint}
               mono
               value={options.icoSizes}
               onChange={(value) => update({ icoSizes: value })}
@@ -148,14 +153,14 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
           )}
 
           <TextField
-            label="File prefix"
+            label={m.prefix}
             value={options.prefix}
             onChange={(prefix) => update({ prefix })}
           />
 
           <NumberField
-            label="Padding"
-            hint="Empty margin around the artwork."
+            label={m.padding}
+            hint={m.paddingHint}
             min={0}
             max={45}
             suffix="%"
@@ -164,8 +169,8 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
           />
 
           <TextField
-            label="Background"
-            hint="Transparent by default. Use a solid colour for iOS icons."
+            label={m.background}
+            hint={m.backgroundHint}
             mono
             value={options.background}
             onChange={(background) => update({ background })}
@@ -173,17 +178,15 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel="Generate">
+        <JobResults job={job} onRun={process} actionLabel={m.generate}>
           {job.inputs.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              Drop one image on the left. It produces {sizes.length} PNG
-              {options.makeIco ? ' plus a multi-size .ico' : ''}, written next to the source unless
-              you point the output folder elsewhere.
+              {m.emptyHint(sizes.length, options.makeIco)}
             </p>
           )}
         </JobResults>

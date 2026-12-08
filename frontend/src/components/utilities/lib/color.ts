@@ -7,6 +7,7 @@
  * scales, mixing) goes through Oklch, which keeps hue and chroma stable where
  * HSL visibly drifts.
  */
+import { msg } from '@/i18n';
 
 export interface Rgb {
   r: number; // 0-255
@@ -274,8 +275,8 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 export function wcagRating(ratio: number): string {
   if (ratio >= 7) return 'AAA';
   if (ratio >= 4.5) return 'AA';
-  if (ratio >= 3) return 'AA large';
-  return 'Fail';
+  if (ratio >= 3) return msg().tools.utilities.wcag.aaLarge;
+  return msg().tools.utilities.wcag.fail;
 }
 
 /** Black or white, whichever reads better on the given colour. */

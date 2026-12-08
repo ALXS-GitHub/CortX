@@ -31,6 +31,7 @@ import { RAIL_WIDTH_COLLAPSED, useTerminalWindowPrefsStore } from '@/stores/term
 import { collectLeaves, type TerminalTab } from '@/lib/terminalLayout';
 import { comboLabelFor, tabShortcutNumber } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { TerminalStatusGlyph } from './TerminalStatusGlyph';
 import { closeTabAndRelease, closeWorkspaceTabs, openNewTerminal, tabsElsewhere, tabsOfWorkspace } from './actions';
 import { describeCloseReach } from '@/lib/closeReach';
@@ -187,6 +188,7 @@ function SessionRow({
   onSelect: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const item = tabItem(tab, items);
   const live = tabLiveState(tab, items);
   // Also decides the row's icon, below.
@@ -301,7 +303,7 @@ function SessionRow({
         // pane count sharing it (`dense`).
         <TabRowBody icon={icon} title={headline} secondary={secondary} dense={grouped} />
       )}
-      {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label="Pinned" />}
+      {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label={t.terminal.tabStrip.pinned} />}
       {/* Only the rows a Ctrl+N actually reaches get a number (ticket
           #34): 1…8, then 9 on the last one, where Ctrl+9 goes. */}
       {display.index !== 'never' && shortcutNumber !== null && !rename.editing && (
@@ -332,8 +334,8 @@ function SessionRow({
         }}
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
-        title={grouped ? `Close tab and its ${panes.length} panes` : 'Close tab'}
-        aria-label={grouped ? `Close tab and its ${panes.length} panes` : 'Close tab'}
+        title={grouped ? t.terminal.rail.closeTabAndPanes(panes.length) : t.terminal.tabStrip.closeTab}
+        aria-label={grouped ? t.terminal.rail.closeTabAndPanes(panes.length) : t.terminal.tabStrip.closeTab}
       >
         {grouped ? (
           <XCircle className="pointer-events-none size-3.5" />
@@ -403,7 +405,8 @@ function SessionGroupRows({
   onSelect: (tabId: string) => void;
   onReorder: (workspaceId: string, orderedIds: string[]) => void;
 }) {
-  const ids = useMemo(() => group.tabs.map((t) => t.id), [group.tabs]);
+  const t = useT();
+  const ids = useMemo(() => group.tabs.map((x) => x.id), [group.tabs]);
   // A small distance threshold keeps plain clicks (select, rename, close)
   // from being swallowed by the drag sensor.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -414,8 +417,8 @@ function SessionGroupRows({
   // over another Terminal window, that window draws the tab it describes.
   const detach = useDetachDrag({
     describe: (tabId) => {
-      const tab = group.tabs.find((t) => t.id === tabId);
-      if (!tab) return { title: 'Terminal', panes: 1, color: null };
+      const tab = group.tabs.find((x) => x.id === tabId);
+      if (!tab) return { title: t.terminal.actions.terminalFallback, panes: 1, color: null };
       return {
         title: tabTitle(tab, items, display.agent),
         panes: collectLeaves(tab.layout).length,
@@ -526,6 +529,8 @@ function SessionGroupHeader({
   /** The section's sortable listeners (ticket #50): pressing the header drags the section. */
   dragHandle?: DraggableSyntheticListeners;
 }) {
+  const t = useT();
+  const tr = t.terminal.rail;
   const [open, setOpen] = useState(false);
   // What "Close all" is really about to take. Since ticket #37 it reaches
   // every Terminal window, so the rail's own list is no longer the answer: a
@@ -544,9 +549,9 @@ function SessionGroupHeader({
   // than no number.
   const panes = group.tabs.reduce((n, tab) => n + collectLeaves(tab.layout).length, 0);
   const summary = [
-    `${tabs} tab${tabs > 1 ? 's' : ''}`,
-    panes > tabs ? `${panes} panes` : null,
-    folded && holdsActive ? 'holds the current session' : null,
+    tr.tabs(tabs),
+    panes > tabs ? t.terminal.panes.count(panes) : null,
+    folded && holdsActive ? tr.holdsCurrent : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -594,8 +599,8 @@ function SessionGroupHeader({
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            aria-label={`${group.name} actions`}
-            title={`${group.name} actions`}
+            aria-label={tr.groupActions(group.name)}
+            title={tr.groupActions(group.name)}
             // The menu opens on press; a press that also armed the section's
             // drag would let a twitch of the hand carry the section away
             // under an open menu.
@@ -609,11 +614,11 @@ function SessionGroupHeader({
           <DropdownMenuLabel className="truncate">{group.name}</DropdownMenuLabel>
           <DropdownMenuItem variant="destructive" onClick={() => void closeWorkspaceTabs(group.workspaceId, group.name)}>
             <XCircle />
-            Close all
+            {tr.closeAll}
             <span className="ml-auto text-xs tabular-nums opacity-70">{closing.length}</span>
           </DropdownMenuItem>
           {reach && (
-            <p className="truncate px-2 pb-1 pl-8 text-xs leading-snug text-faint">including {reach}</p>
+            <p className="truncate px-2 pb-1 pl-8 text-xs leading-snug text-faint">{tr.including(reach)}</p>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -672,6 +677,7 @@ function SessionIcon({
   display: ResolvedTabDisplay;
   onSelect: () => void;
 }) {
+  const t = useT();
   const item = tabItem(tab, items);
   const live = tabLiveState(tab, items);
   const agent = display.agent ? live.agent : undefined;
@@ -716,7 +722,7 @@ function SessionIcon({
       <TooltipContent side="right">
         {title}
         {item?.projectName ? ` · ${item.projectName}` : ''}
-        {paneCount > 1 ? ` · ${paneCount} panes` : ''}
+        {paneCount > 1 ? ` · ${t.terminal.panes.count(paneCount)}` : ''}
       </TooltipContent>
     </Tooltip>
   );
@@ -730,6 +736,8 @@ function SessionIcon({
  * it (ticket #50).
  */
 export function SessionRail() {
+  const t = useT();
+  const tr = t.terminal.rail;
   const items = useItemMap();
   const projects = useAppStore((s) => s.projects);
   const keybindings = useAppStore((s) => s.settings?.terminal.keybindings);
@@ -868,14 +876,14 @@ export function SessionRail() {
       <div className={cn('flex h-10 shrink-0 items-center', collapsed ? 'justify-center' : 'gap-2 pl-3 pr-1.5')}>
         {!collapsed && (
           <>
-            <span className="font-display text-[13px] font-semibold">Sessions</span>
+            <span className="font-display text-[13px] font-semibold">{tr.sessions}</span>
             <span className="min-w-0 flex-1 truncate text-xs tabular-nums text-faint">
               {scopedTabs.length === 0
-                ? 'none'
+                ? tr.none
                 : [
                     String(scopedTabs.length),
-                    counts.agents > 0 ? `${counts.agents} agent${counts.agents > 1 ? 's' : ''}` : null,
-                    counts.running > 0 ? `${counts.running} running` : null,
+                    counts.agents > 0 ? tr.agents(counts.agents) : null,
+                    counts.running > 0 ? t.terminal.otherWindows.running(counts.running) : null,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -883,7 +891,7 @@ export function SessionRail() {
           </>
         )}
         <RailIconButton
-          label={`${collapsed ? 'Expand sessions' : 'Collapse sessions'}${railCombo ? ` (${railCombo})` : ''}`}
+          label={`${collapsed ? tr.expand : tr.collapse}${railCombo ? ` (${railCombo})` : ''}`}
           onClick={toggleRail}
         >
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
@@ -893,7 +901,7 @@ export function SessionRail() {
       {/* Sessions */}
       <nav className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-1', collapsed ? 'px-1.5' : 'px-2')}>
         {groups.length === 0 && !collapsed && (
-          <p className="px-2 py-3 text-xs text-faint">No terminal in this scope.</p>
+          <p className="px-2 py-3 text-xs text-faint">{tr.empty}</p>
         )}
         {collapsed ? (
           // Folding and reordering are expanded-rail affairs: the icon strip
@@ -982,13 +990,13 @@ export function SessionRail() {
       {/* Footer */}
       <div className={cn('flex shrink-0 items-center border-t border-border', collapsed ? 'flex-col justify-center gap-1 py-2' : 'gap-1.5 p-2')}>
         {collapsed ? (
-          <RailIconButton label={newCombo ? `New terminal (${newCombo})` : 'New terminal'} onClick={() => void openNewTerminal()}>
+          <RailIconButton label={newCombo ? t.terminal.tabStrip.newTerminalWithCombo(newCombo) : t.terminal.tabStrip.newTerminal} onClick={() => void openNewTerminal()}>
             <Plus className="size-4" />
           </RailIconButton>
         ) : (
           <Button variant="outline" size="sm" className="min-w-0 flex-1" onClick={() => void openNewTerminal()} title={newCombo ?? undefined}>
             <Plus />
-            New terminal
+            {t.terminal.tabStrip.newTerminal}
           </Button>
         )}
       </div>

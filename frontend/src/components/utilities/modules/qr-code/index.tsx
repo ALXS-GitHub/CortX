@@ -3,15 +3,16 @@ import { Download, RotateCcw, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { useT } from '@/i18n';
 
 import { FileDropZone } from '../../FileFields';
 import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
-import { IMAGE_FILTERS, blobToBytes, canvasToBlob, loadBitmap } from '../../lib/image';
+import { blobToBytes, canvasToBlob, imageFilters, loadBitmap } from '../../lib/image';
 import { usePanelOptions } from '../../options';
 import type { UtilityPanelProps } from '../../types';
 import {
-  ERROR_CORRECTION_LABELS,
-  PAYLOAD_LABELS,
+  ERROR_CORRECTIONS,
+  PAYLOAD_KINDS,
   buildMatrix,
   buildPayload,
   drawMatrix,
@@ -60,17 +61,11 @@ const DEFAULT_OPTIONS: QrOptions = {
   fileName: 'qrcode',
 };
 
-const KIND_OPTIONS = (Object.keys(PAYLOAD_LABELS) as PayloadKind[]).map((value) => ({
-  value,
-  label: PAYLOAD_LABELS[value],
-}));
-
-const LEVEL_OPTIONS = (Object.keys(ERROR_CORRECTION_LABELS) as ErrorCorrection[]).map((value) => ({
-  value,
-  label: ERROR_CORRECTION_LABELS[value],
-}));
-
 export default function QrCodePanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.qrCode;
+  const kindOptions = PAYLOAD_KINDS.map((value: PayloadKind) => ({ value, label: m.kinds[value] }));
+  const levelOptions = ERROR_CORRECTIONS.map((value: ErrorCorrection) => ({ value, label: m.levels[value] }));
   const { options, update, reset } = usePanelOptions<QrOptions>(ctx, DEFAULT_OPTIONS);
   const [logo, setLogo] = useState<{ path: string; bitmap: ImageBitmap } | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -122,7 +117,7 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
     setSaved(null);
 
     try {
-      const folder = await ctx.files.pickDirectory('Where to save the QR code');
+      const folder = await ctx.files.pickDirectory(m.whereToSave);
       if (!folder) return;
 
       const name = `${options.fileName.trim() || 'qrcode'}.${options.exportFormat}`;
@@ -132,7 +127,7 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
         await ctx.files.write(path, new TextEncoder().encode(toSvg(matrix, options)));
       } else {
         const canvas = canvasRef.current;
-        if (!canvas) throw new Error('Nothing rendered yet');
+        if (!canvas) throw new Error(m.nothingRendered);
         await ctx.files.write(path, await blobToBytes(await canvasToBlob(canvas, 'png')));
       }
 
@@ -147,14 +142,14 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
       options={
         <>
           <SelectField
-            label="Content"
+            label={m.content}
             value={options.kind}
             onChange={(kind) => update({ kind })}
-            options={KIND_OPTIONS}
+            options={kindOptions}
           />
 
           {options.kind === 'text' && (
-            <Row label="Text">
+            <Row label={m.text}>
               <Textarea
                 value={options.text}
                 onChange={(e) => update({ text: e.target.value })}
@@ -166,7 +161,7 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
           {options.kind === 'url' && (
             <TextField
               label="URL"
-              hint="https:// is added if you leave the scheme out."
+              hint={m.urlHint}
               placeholder="example.com"
               value={options.url}
               onChange={(url) => update({ url })}
@@ -175,29 +170,29 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
 
           {options.kind === 'wifi' && (
             <>
-              <TextField label="Network name (SSID)" value={options.wifiSsid} onChange={(wifiSsid) => update({ wifiSsid })} />
+              <TextField label={m.ssid} value={options.wifiSsid} onChange={(wifiSsid) => update({ wifiSsid })} />
               <SelectField
-                label="Security"
+                label={m.security}
                 value={options.wifiSecurity}
                 onChange={(wifiSecurity) => update({ wifiSecurity })}
                 options={[
                   { value: 'WPA' as const, label: 'WPA / WPA2 / WPA3' },
                   { value: 'WEP' as const, label: 'WEP' },
-                  { value: 'nopass' as const, label: 'Open (no password)' },
+                  { value: 'nopass' as const, label: m.open },
                 ]}
               />
               {options.wifiSecurity !== 'nopass' && (
-                <TextField label="Password" value={options.wifiPassword} onChange={(wifiPassword) => update({ wifiPassword })} />
+                <TextField label={m.password} value={options.wifiPassword} onChange={(wifiPassword) => update({ wifiPassword })} />
               )}
-              <Toggle label="Hidden network" checked={options.wifiHidden} onChange={(wifiHidden) => update({ wifiHidden })} />
+              <Toggle label={m.hidden} checked={options.wifiHidden} onChange={(wifiHidden) => update({ wifiHidden })} />
             </>
           )}
 
           {options.kind === 'email' && (
             <>
-              <TextField label="To" value={options.emailTo} onChange={(emailTo) => update({ emailTo })} />
-              <TextField label="Subject" value={options.emailSubject} onChange={(emailSubject) => update({ emailSubject })} />
-              <Row label="Body">
+              <TextField label={m.to} value={options.emailTo} onChange={(emailTo) => update({ emailTo })} />
+              <TextField label={m.subject} value={options.emailSubject} onChange={(emailSubject) => update({ emailSubject })} />
+              <Row label={m.body}>
                 <Textarea
                   value={options.emailBody}
                   onChange={(e) => update({ emailBody: e.target.value })}
@@ -208,37 +203,37 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
           )}
 
           {options.kind === 'phone' && (
-            <TextField label="Phone number" value={options.phone} onChange={(phone) => update({ phone })} />
+            <TextField label={m.phone} value={options.phone} onChange={(phone) => update({ phone })} />
           )}
 
           {options.kind === 'sms' && (
             <>
-              <TextField label="Number" value={options.smsNumber} onChange={(smsNumber) => update({ smsNumber })} />
-              <TextField label="Message" value={options.smsMessage} onChange={(smsMessage) => update({ smsMessage })} />
+              <TextField label={m.number} value={options.smsNumber} onChange={(smsNumber) => update({ smsNumber })} />
+              <TextField label={m.message} value={options.smsMessage} onChange={(smsMessage) => update({ smsMessage })} />
             </>
           )}
 
           {options.kind === 'vcard' && (
             <>
-              <TextField label="Full name" value={options.vcardName} onChange={(vcardName) => update({ vcardName })} />
-              <TextField label="Organisation" value={options.vcardOrg} onChange={(vcardOrg) => update({ vcardOrg })} />
-              <TextField label="Job title" value={options.vcardTitle} onChange={(vcardTitle) => update({ vcardTitle })} />
-              <TextField label="Phone" value={options.vcardPhone} onChange={(vcardPhone) => update({ vcardPhone })} />
-              <TextField label="Email" value={options.vcardEmail} onChange={(vcardEmail) => update({ vcardEmail })} />
-              <TextField label="Website" value={options.vcardUrl} onChange={(vcardUrl) => update({ vcardUrl })} />
+              <TextField label={m.fullName} value={options.vcardName} onChange={(vcardName) => update({ vcardName })} />
+              <TextField label={m.organisation} value={options.vcardOrg} onChange={(vcardOrg) => update({ vcardOrg })} />
+              <TextField label={m.jobTitle} value={options.vcardTitle} onChange={(vcardTitle) => update({ vcardTitle })} />
+              <TextField label={m.vcardPhone} value={options.vcardPhone} onChange={(vcardPhone) => update({ vcardPhone })} />
+              <TextField label={m.email} value={options.vcardEmail} onChange={(vcardEmail) => update({ vcardEmail })} />
+              <TextField label={m.website} value={options.vcardUrl} onChange={(vcardUrl) => update({ vcardUrl })} />
             </>
           )}
 
           <SelectField
-            label="Error correction"
+            label={m.errorCorrection}
             value={options.level}
             onChange={(level) => update({ level })}
-            options={LEVEL_OPTIONS}
+            options={levelOptions}
           />
 
           <div className="grid grid-cols-2 gap-3">
             <NumberField
-              label="Module size"
+              label={m.moduleSize}
               min={1}
               max={40}
               suffix="px"
@@ -246,8 +241,8 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
               onChange={(moduleSize) => update({ moduleSize })}
             />
             <NumberField
-              label="Quiet zone"
-              hint="4 is the spec minimum."
+              label={m.quietZone}
+              hint={m.quietZoneHint}
               min={0}
               max={16}
               value={options.margin}
@@ -256,13 +251,13 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <TextField label="Foreground" mono value={options.foreground} onChange={(foreground) => update({ foreground })} />
-            <TextField label="Background" mono value={options.background} onChange={(background) => update({ background })} />
+            <TextField label={m.foreground} mono value={options.foreground} onChange={(foreground) => update({ foreground })} />
+            <TextField label={m.background} mono value={options.background} onChange={(background) => update({ background })} />
           </div>
 
-          <Toggle label="Rounded modules" checked={options.rounded} onChange={(rounded) => update({ rounded })} />
+          <Toggle label={m.rounded} checked={options.rounded} onChange={(rounded) => update({ rounded })} />
 
-          <Row label="Center logo" hint="Raise error correction to H when using one.">
+          <Row label={m.logo} hint={m.logoHint}>
             {logo ? (
               <div className="flex items-center gap-2">
                 <code className="min-w-0 flex-1 truncate font-mono text-xs">{logo.path}</code>
@@ -274,8 +269,8 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
               <FileDropZone
                 files={ctx.files}
                 onFiles={pickLogo}
-                pickOptions={{ title: 'Pick a logo', filters: IMAGE_FILTERS }}
-                label="Drop a logo — optional"
+                pickOptions={{ title: m.pickLogo, filters: imageFilters(t) }}
+                label={m.dropLogo}
                 className="py-4"
               />
             )}
@@ -283,8 +278,8 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
 
           {logo && (
             <NumberField
-              label="Logo size"
-              hint="Above ~25% the code stops scanning reliably."
+              label={m.logoSize}
+              hint={m.logoSizeHint}
               min={5}
               max={30}
               suffix="%"
@@ -295,27 +290,27 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
 
           <div className="grid grid-cols-2 gap-3">
             <SelectField
-              label="Export as"
+              label={m.exportAs}
               value={options.exportFormat}
               onChange={(exportFormat) => update({ exportFormat })}
               options={[
                 { value: 'png' as const, label: 'PNG' },
-                { value: 'svg' as const, label: 'SVG (vector)' },
+                { value: 'svg' as const, label: m.svg },
               ]}
             />
-            <TextField label="File name" value={options.fileName} onChange={(fileName) => update({ fileName })} />
+            <TextField label={m.fileName} value={options.fileName} onChange={(fileName) => update({ fileName })} />
           </div>
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
         <>
           {!payload ? (
-            <p className="text-sm text-muted-foreground">Fill in the content on the left.</p>
+            <p className="text-sm text-muted-foreground">{m.fillIn}</p>
           ) : (
             <>
               <div className="flex justify-center rounded-md border bg-muted/30 p-6">
@@ -325,19 +320,19 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={save} disabled={!matrix}>
                   <Download className="size-4" />
-                  Save {options.exportFormat.toUpperCase()}
+                  {m.save(options.exportFormat.toUpperCase())}
                 </Button>
                 <Button variant="outline" onClick={() => ctx.copy(payload)}>
-                  Copy payload
+                  {m.copyPayload}
                 </Button>
                 {matrix && (
                   <span className="text-xs text-muted-foreground">
-                    {matrix.size} × {matrix.size} modules
+                    {m.modules(matrix.size)}
                   </span>
                 )}
               </div>
 
-              <Row label="Encoded payload">
+              <Row label={m.payload}>
                 <pre className="max-h-32 overflow-auto rounded-md border p-3 font-mono text-xs">
                   {payload}
                 </pre>
@@ -349,7 +344,7 @@ export default function QrCodePanel({ ctx }: UtilityPanelProps) {
             <div className="flex items-center gap-2 text-xs">
               <code className="min-w-0 flex-1 truncate font-mono">{saved}</code>
               <Button size="sm" variant="outline" onClick={() => ctx.files.reveal(saved)}>
-                Show in folder
+                {t.tools.utilities.showInFolder}
               </Button>
             </div>
           )}

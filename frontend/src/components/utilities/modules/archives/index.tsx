@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useT } from '@/i18n';
 
 import { FileDropZone, SelectedFiles } from '../../FileFields';
 import { ToolStatusNotice } from '../../ToolStatusNotice';
@@ -51,25 +52,9 @@ const DEFAULT_OPTIONS: ArchiveOptions = {
   encryptNames: true,
 };
 
-const BACKEND_OPTIONS: { value: Backend; label: string }[] = [
-  { value: 'builtin', label: 'Built-in — ZIP, nothing to install' },
-  { value: '7z', label: '7-Zip — 7z/tar/gz, passwords, more formats' },
-];
+const FORMATS = ['7z', 'zip', 'tar', 'gzip'];
 
-const FORMAT_OPTIONS = [
-  { value: '7z', label: '7z — best compression' },
-  { value: 'zip', label: 'zip — most portable' },
-  { value: 'tar', label: 'tar — no compression, keeps permissions' },
-  { value: 'gzip', label: 'gzip — single file only' },
-];
-
-const LEVEL_OPTIONS = [
-  { value: '0', label: '0 — store, no compression' },
-  { value: '1', label: '1 — fastest' },
-  { value: '5', label: '5 — normal' },
-  { value: '7', label: '7 — maximum' },
-  { value: '9', label: '9 — ultra, slow and memory hungry' },
-];
+const LEVELS = ['0', '1', '5', '7', '9'];
 
 /** Simple wildcard match, enough for the exclusion list. */
 function matches(name: string, pattern: string): boolean {
@@ -109,6 +94,15 @@ async function collect(
 }
 
 export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const u = t.tools.utilities;
+  const m = u.archives;
+  const backendOptions: { value: Backend; label: string }[] = [
+    { value: 'builtin', label: m.backends.builtin },
+    { value: '7z', label: m.backends.sevenZip },
+  ];
+  const formatOptions = FORMATS.map((value) => ({ value, label: m.formats[value] }));
+  const levelOptions = LEVELS.map((value) => ({ value, label: m.levels[value] }));
   const { options, update, reset } = usePanelOptions<ArchiveOptions>(ctx, DEFAULT_OPTIONS);
   // 7-Zip ships as `7z` on Windows, `7zz` for the official Linux/macOS build,
   // and `7za` for the standalone one.
@@ -144,13 +138,13 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
     begin();
 
     try {
-      const folder = await ctx.files.pickDirectory('Where to save the archive');
+      const folder = await ctx.files.pickDirectory(m.whereToSave);
       if (!folder) return;
 
       const patterns = parsePatterns(options.exclude);
 
       if (usingCli) {
-        if (!sevenZip.program) throw new Error('7-Zip was not found');
+        if (!sevenZip.program) throw new Error(u.externalTool.notFound('7-Zip'));
 
         const extension = options.format === 'gzip' ? 'gz' : options.format;
         const requested = options.archiveName.trim() || `archive.${extension}`;
@@ -170,18 +164,18 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
           ...inputs,
         ];
 
-        setStatus('Running 7-Zip…');
+        setStatus(m.running);
         const run = await ctx.run(sevenZip.program, args, {
           onLog: (line) => setStatus(line),
         });
         // 7-Zip returns 1 for non-fatal warnings (a file it could not open).
         if (run.code !== 0 && run.code !== 1) {
-          throw new Error(run.stderr.trim() || run.stdout.trim() || `7-Zip exited with code ${run.code}`);
+          throw new Error(run.stderr.trim() || run.stdout.trim() || u.externalTool.exitCode('7-Zip', run.code));
         }
 
         const size = (await ctx.files.read(path)).byteLength;
         setSaved(path);
-        setStatus(`${formatBytes(size)}${run.code === 1 ? ' · finished with warnings' : ''}`);
+        setStatus(`${formatBytes(size)}${run.code === 1 ? m.withWarnings : ''}`);
         return;
       }
 
@@ -201,18 +195,18 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
         }
 
         if (isDirectory) {
-          setStatus(`Reading ${name}…`);
+          setStatus(m.reading(name));
           await collect(ctx, input, options.keepStructure ? name : '', patterns, entries, (path) =>
-            setStatus(`Reading ${path}`),
+            setStatus(m.readingPath(path)),
           );
         } else {
           entries.push({ name, data: await ctx.files.read(input) });
         }
       }
 
-      if (entries.length === 0) throw new Error('Everything was excluded — nothing to archive');
+      if (entries.length === 0) throw new Error(m.allExcluded);
 
-      setStatus(`Compressing ${entries.length} files…`);
+      setStatus(m.compressing(entries.length));
       const zipped = await createZip(entries, { compress: options.compress }, new Date(), (done, total) =>
         setProgress({ done, total }),
       );
@@ -222,7 +216,7 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
       await ctx.files.write(path, zipped);
 
       setSaved(path);
-      setStatus(`${entries.length} files · ${formatBytes(zipped.byteLength)}`);
+      setStatus(m.summary(entries.length, formatBytes(zipped.byteLength)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -236,7 +230,7 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
     begin();
 
     try {
-      const folder = await ctx.files.pickDirectory('Where to extract');
+      const folder = await ctx.files.pickDirectory(m.whereToExtract);
       if (!folder) return;
 
       let destination = folder;
@@ -247,9 +241,9 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
       }
 
       if (usingCli) {
-        if (!sevenZip.program) throw new Error('7-Zip was not found');
+        if (!sevenZip.program) throw new Error(u.externalTool.notFound('7-Zip'));
 
-        setStatus('Running 7-Zip…');
+        setStatus(m.running);
         const run = await ctx.run(
           sevenZip.program,
           [
@@ -262,11 +256,11 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
           { onLog: (line) => setStatus(line) },
         );
         if (run.code !== 0 && run.code !== 1) {
-          throw new Error(run.stderr.trim() || run.stdout.trim() || `7-Zip exited with code ${run.code}`);
+          throw new Error(run.stderr.trim() || run.stdout.trim() || u.externalTool.exitCode('7-Zip', run.code));
         }
 
         setSaved(destination);
-        setStatus(run.code === 1 ? 'Extracted, with warnings' : 'Extracted');
+        setStatus(run.code === 1 ? m.extractedWithWarnings : m.extracted);
         return;
       }
 
@@ -279,7 +273,7 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
         // Directory entries are recreated implicitly by their children.
         if (entry.name.endsWith('/')) continue;
         if (!isSafeEntryName(entry.name)) {
-          throw new Error(`Refusing to extract "${entry.name}": it points outside the destination`);
+          throw new Error(m.unsafeEntry(entry.name));
         }
 
         const parts = entry.name.split('/');
@@ -292,7 +286,7 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
       }
 
       setSaved(destination);
-      setStatus(`${written} files extracted`);
+      setStatus(m.filesExtracted(written));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -304,16 +298,16 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
   const backendPicker = (
     <>
       <SelectField
-        label="Backend"
+        label={m.backend}
         value={options.backend}
         onChange={(backend) => update({ backend })}
-        options={BACKEND_OPTIONS}
+        options={backendOptions}
       />
       {usingCli && (
         <ToolStatusNotice
           tool={sevenZip}
           name="7-Zip"
-          installHint="Install it (winget install 7zip.7zip, brew install sevenzip, or apt install p7zip-full) and make sure the CLI is on your PATH."
+          installHint={m.installHint}
         />
       )}
     </>
@@ -332,7 +326,7 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
           <code className="min-w-0 flex-1 truncate font-mono">{saved}</code>
           <Button size="sm" variant="outline" onClick={() => ctx.files.reveal(saved)}>
             <FolderOpen className="size-4" />
-            Show
+            {u.show}
           </Button>
         </div>
       )}
@@ -347,8 +341,8 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
   return (
     <Tabs defaultValue="create">
       <TabsList className="mb-4">
-        <TabsTrigger value="create">Create</TabsTrigger>
-        <TabsTrigger value="extract">Extract</TabsTrigger>
+        <TabsTrigger value="create">{m.create}</TabsTrigger>
+        <TabsTrigger value="extract">{m.extract}</TabsTrigger>
       </TabsList>
 
       <TabsContent value="create">
@@ -358,8 +352,8 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
               <FileDropZone
                 files={ctx.files}
                 onFiles={addInputs}
-                pickOptions={{ title: 'Pick files', multiple: true }}
-                label="Drop files or folders here"
+                pickOptions={{ title: m.pickFiles, multiple: true }}
+                label={m.dropFiles}
               />
               <SelectedFiles
                 paths={inputs}
@@ -370,12 +364,12 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
               {backendPicker}
 
               <TextField
-                label="Archive name"
+                label={m.archiveName}
                 value={options.archiveName}
                 onChange={(archiveName) => update({ archiveName })}
               />
 
-              <Row label="Exclude" hint="Names or wildcards, comma separated.">
+              <Row label={m.exclude} hint={m.excludeHint}>
                 <Input
                   value={options.exclude}
                   onChange={(e) => update({ exclude: e.target.value })}
@@ -386,26 +380,26 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
               {usingCli ? (
                 <>
                   <SelectField
-                    label="Format"
+                    label={m.format}
                     value={options.format}
                     onChange={(format) => update({ format })}
-                    options={FORMAT_OPTIONS}
+                    options={formatOptions}
                   />
                   <SelectField
-                    label="Compression level"
+                    label={m.level}
                     value={String(options.level)}
                     onChange={(value) => update({ level: Number(value) })}
-                    options={LEVEL_OPTIONS}
+                    options={levelOptions}
                   />
                   <TextField
-                    label="Password"
-                    hint="Optional. It is passed as a command-line argument, so it is briefly visible to other processes on this machine."
+                    label={m.password}
+                    hint={m.passwordHint}
                     value={options.password}
                     onChange={(password) => update({ password })}
                   />
                   {options.password && options.format === '7z' && (
                     <Toggle
-                      label="Encrypt the file names too"
+                      label={m.encryptNames}
                       checked={options.encryptNames}
                       onChange={(encryptNames) => update({ encryptNames })}
                     />
@@ -414,12 +408,12 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
               ) : (
                 <>
                   <Toggle
-                    label="Compress (off = store, much faster)"
+                    label={m.compress}
                     checked={options.compress}
                     onChange={(compress) => update({ compress })}
                   />
                   <Toggle
-                    label="Keep the folder name inside the archive"
+                    label={m.keepStructure}
                     checked={options.keepStructure}
                     onChange={(keepStructure) => update({ keepStructure })}
                   />
@@ -428,7 +422,7 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
 
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
                 <RotateCcw className="size-3.5" />
-                Reset to defaults
+                {u.resetDefaults}
               </Button>
             </>
           }
@@ -436,14 +430,12 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
             <>
               <Button onClick={build} disabled={busy || inputs.length === 0 || !cliReady}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-                Create archive
+                {m.createArchive}
               </Button>
               {feedback}
               {inputs.length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  Folders are walked recursively. The built-in backend runs entirely locally with the
-                  platform's own deflate — ZIP only, no password, and nothing above 4 GB, which would
-                  need Zip64. Switch to 7-Zip for 7z, tar, encryption and larger archives.
+                  {m.createHint}
                 </p>
               )}
             </>
@@ -459,27 +451,27 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
                 files={ctx.files}
                 onFiles={(paths) => setArchive(paths[0] ?? null)}
                 pickOptions={{
-                  title: 'Pick an archive',
+                  title: m.pickArchive,
                   filters: usingCli
-                    ? [{ name: 'Archives', extensions: ['zip', '7z', 'tar', 'gz', 'bz2', 'xz', 'rar', 'iso', 'cab'] }]
+                    ? [{ name: m.archivesFilter, extensions: ['zip', '7z', 'tar', 'gz', 'bz2', 'xz', 'rar', 'iso', 'cab'] }]
                     : [{ name: 'ZIP', extensions: ['zip'] }],
                 }}
-                label={usingCli ? 'Drop an archive here' : 'Drop a .zip archive here'}
+                label={usingCli ? m.dropArchive : m.dropZip}
               />
               <SelectedFiles paths={archive ? [archive] : []} />
 
               {backendPicker}
 
               <Toggle
-                label="Extract into a subfolder named after the archive"
+                label={m.intoSubfolder}
                 checked={options.intoSubfolder}
                 onChange={(intoSubfolder) => update({ intoSubfolder })}
               />
 
               {usingCli && (
                 <TextField
-                  label="Password"
-                  hint="Only if the archive is encrypted."
+                  label={m.password}
+                  hint={m.extractPasswordHint}
                   value={options.password}
                   onChange={(password) => update({ password })}
                 />
@@ -490,14 +482,14 @@ export default function ArchivesPanel({ ctx }: UtilityPanelProps) {
             <>
               <Button onClick={extract} disabled={busy || !archive || !cliReady}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />}
-                Extract
+                {m.extract}
               </Button>
               {feedback}
               {!archive && (
                 <p className="text-sm text-muted-foreground">
                   {usingCli
-                    ? '7-Zip reads far more than ZIP: 7z, tar, gz, bz2, xz, rar, iso, cab.'
-                    : 'Entries whose path would escape the destination folder are refused rather than written. Switch to 7-Zip to open anything other than a ZIP.'}
+                    ? m.extractHintCli
+                    : m.extractHintBuiltin}
                 </p>
               )}
             </>

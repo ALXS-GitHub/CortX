@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, ImageOff, Maximize, Minus, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import { AgentCwdContext, imageFileUrl, useImageRefresh, useLightbox, type ViewerImage } from './agentImageStore';
 import { imagePathsIn } from './imagePaths';
 
@@ -14,6 +15,7 @@ import { imagePathsIn } from './imagePaths';
 
 /** A row of thumbnails; a click opens the viewer on that image. */
 export function Thumbnails({ images, className, badges }: { images: ViewerImage[]; className?: string; badges?: (string | undefined)[] }) {
+  const t = useT();
   const open = useLightbox((s) => s.open);
   if (images.length === 0) return null;
   return (
@@ -24,7 +26,7 @@ export function Thumbnails({ images, className, badges }: { images: ViewerImage[
           type="button"
           onClick={() => open(images, i)}
           className="group/thumb relative overflow-hidden rounded-md border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
-          title={img.alt || 'Open the image'}
+          title={img.alt || t.agent.images.open}
         >
           <img src={img.src} alt={img.alt ?? ''} className="block max-h-40 max-w-[16rem] object-contain" loading="lazy" draggable={false} />
           {badges?.[i] && (
@@ -47,6 +49,7 @@ export function Thumbnails({ images, className, badges }: { images: ViewerImage[
  * the others with it in the viewer.
  */
 export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerImage[]; max?: number; className?: string }) {
+  const t = useT();
   const open = useLightbox((s) => s.open);
   if (images.length === 0) return null;
   const shown = images.slice(0, max);
@@ -59,7 +62,7 @@ export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerI
           type="button"
           onClick={() => open(images, i)}
           className="overflow-hidden rounded-sm border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
-          title={img.alt || 'Open the image'}
+          title={img.alt || t.agent.images.open}
         >
           <img src={img.src} alt={img.alt ?? ''} className="block h-7 w-10 object-cover" loading="lazy" draggable={false} />
         </button>
@@ -69,7 +72,7 @@ export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerI
           type="button"
           onClick={() => open(images, max)}
           className="grid h-7 min-w-7 place-items-center rounded-sm border border-border px-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-          title={`${more} more`}
+          title={t.agent.images.more(more)}
         >
           +{more}
         </button>
@@ -98,6 +101,7 @@ const localUrl = imageFileUrl;
 
 /** The `img` of the agent's markdown: a thumbnail, local files read from disk. */
 export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
+  const t = useT();
   const cwd = useContext(AgentCwdContext);
   const raw = typeof src === 'string' ? src : '';
   const [url, setUrl] = useState<string | null>(() => (raw && isRemote(raw) ? raw : null));
@@ -117,7 +121,7 @@ export function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string 
     return (
       <span className="inline-flex items-center gap-1 rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
         <ImageOff className="size-3" />
-        {alt || raw || 'image'}
+        {alt || raw || t.agent.images.image}
       </span>
     );
   }
@@ -160,6 +164,7 @@ export function MarkerPreview({ attachment, rect }: { attachment: { path: string
  * the viewer on a click.
  */
 export function ImageMarkerPill({ label, src, onOpen }: { label: string; src: string; onOpen: () => void }) {
+  const t = useT();
   const [rect, setRect] = useState<DOMRect | null>(null);
   return (
     <>
@@ -169,7 +174,7 @@ export function ImageMarkerPill({ label, src, onOpen }: { label: string; src: st
         onMouseEnter={(e) => setRect(e.currentTarget.getBoundingClientRect())}
         onMouseLeave={() => setRect(null)}
         className="rounded-xs bg-accent-text/15 px-1 font-mono text-[0.9em] text-primary shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-text)_45%,transparent)] transition-colors hover:bg-accent-text/25"
-        title="Open the image"
+        title={t.agent.images.open}
       >
         {label}
       </button>
@@ -193,6 +198,7 @@ export function ImageMarkerPill({ label, src, onOpen }: { label: string; src: st
  * click — as the conversation's images.
  */
 export function ImageChip({ path, label, onRemove }: { path: string; label: string; onRemove: () => void }) {
+  const t = useT();
   const [url, setUrl] = useState<string | null>(null);
   const tick = useImageRefresh((s) => s.tick);
   useEffect(() => {
@@ -211,7 +217,7 @@ export function ImageChip({ path, label, onRemove }: { path: string; label: stri
         type="button"
         onClick={() => url && openViewer([{ src: url, alt: label }], 0)}
         className="inline-flex min-w-0 items-center gap-1.5 rounded-[3px] pr-1 hover:text-foreground"
-        title={`${label} — click to open`}
+        title={t.agent.images.clickToOpen(label)}
       >
         {url ? (
           <img src={url} alt="" className="size-5 shrink-0 rounded-[3px] object-cover" />
@@ -222,7 +228,7 @@ export function ImageChip({ path, label, onRemove }: { path: string; label: stri
       </button>
       <button
         type="button"
-        aria-label={`Remove ${label}`}
+        aria-label={t.agent.composer.remove(label)}
         onClick={onRemove}
         className="grid size-4 place-items-center rounded-[3px] hover:bg-accent hover:text-foreground"
       >
@@ -303,6 +309,7 @@ function Stage({
   close: () => void;
   step: (delta: number) => void;
 }) {
+  const v = useT().agent.images.viewer;
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -367,16 +374,16 @@ function Stage({
             </span>
           )}
         </span>
-        <ViewerButton label="Zoom out (-)" onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z / 1.25))}>
+        <ViewerButton label={v.zoomOut} onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z / 1.25))}>
           <Minus className="size-4" />
         </ViewerButton>
-        <button type="button" onClick={reset} className="h-8 min-w-14 rounded-md px-2 font-mono text-xs hover:bg-white/10" title="Fit (0)">
+        <button type="button" onClick={reset} className="h-8 min-w-14 rounded-md px-2 font-mono text-xs hover:bg-white/10" title={v.fit}>
           {Math.round(zoom * 100)}%
         </button>
-        <ViewerButton label="Zoom in (+)" onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z * 1.25))}>
+        <ViewerButton label={v.zoomIn} onClick={() => setZoom((z) => Math.min(MAX_ZOOM, z * 1.25))}>
           <Plus className="size-4" />
         </ViewerButton>
-        <ViewerButton label="Close (Esc)" onClick={close}>
+        <ViewerButton label={v.close} onClick={close}>
           <X className="size-4" />
         </ViewerButton>
       </div>
@@ -439,7 +446,7 @@ function Stage({
                 'absolute top-1/2 left-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 transition-colors hover:bg-black/70',
                 zone === 'prev' && 'bg-black/70 text-white'
               )}
-              aria-label="Previous image"
+              aria-label={v.previous}
             >
               <ChevronLeft className="size-5" />
             </button>
@@ -450,7 +457,7 @@ function Stage({
                 'absolute top-1/2 right-3 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 transition-colors hover:bg-black/70',
                 zone === 'next' && 'bg-black/70 text-white'
               )}
-              aria-label="Next image"
+              aria-label={v.next}
             >
               <ChevronRight className="size-5" />
             </button>

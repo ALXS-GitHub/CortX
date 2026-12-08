@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/pluginsCli.test.ts
  */
-import { parsePluginList } from './pluginList.ts';
+import { parseMarketplaces, parsePluginList } from './pluginList.ts';
 
 const failures: string[] = [];
 let passed = 0;
@@ -49,6 +49,21 @@ test('the catalog leaves out what is installed', () => {
     ],
   });
   assert.equal(c.available.map((p) => [p.id, p.version]), [['frontend-design@dir', '1.2.0']]);
+});
+
+test('marketplaces with where they come from', () => {
+  assert.equal(
+    parseMarketplaces([
+      { name: 'claude-plugins-official', source: 'github', repo: 'anthropics/claude-plugins-official', installLocation: '/x' },
+      { name: 'local', source: 'directory', path: '/home/me/plugins' },
+      { nope: true },
+    ]),
+    [
+      { name: 'claude-plugins-official', source: 'github', location: 'anthropics/claude-plugins-official' },
+      { name: 'local', source: 'directory', location: '/home/me/plugins' },
+    ]
+  );
+  assert.equal(parseMarketplaces({}), []);
 });
 
 if (failures.length > 0) {

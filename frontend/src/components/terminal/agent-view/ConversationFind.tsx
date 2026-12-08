@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 type Registry = { set(name: string, value: unknown): void; delete(name: string): void };
 type HighlightCtor = new (...ranges: Range[]) => unknown;
@@ -50,6 +51,7 @@ export function ConversationFind({
   scrollerRef: React.RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
+  const t = useT();
   const [query, setQuery] = useState('');
   const [ranges, setRanges] = useState<Range[]>([]);
   const [index, setIndex] = useState(0);
@@ -102,6 +104,7 @@ export function ConversationFind({
     []
   );
 
+  const f = t.agent.find;
   const step = (by: number) => {
     if (ranges.length === 0) return;
     setIndex((i) => (i + by + ranges.length) % ranges.length);
@@ -131,20 +134,20 @@ export function ConversationFind({
             step(e.shiftKey ? -1 : 1);
           }
         }}
-        placeholder={supported ? 'Find in the conversation' : 'Find (no highlight on this system)'}
+        placeholder={supported ? f.placeholder : f.placeholderNoHighlight}
         className="h-7 w-56 rounded-sm bg-transparent px-2 text-sm outline-none placeholder:text-faint"
-        aria-label="Find in the conversation"
+        aria-label={f.placeholder}
       />
       <span className={cn('min-w-12 text-center font-mono text-[11px] tabular-nums', query && !ranges.length ? 'text-st-blocked' : 'text-faint')}>
         {query ? (ranges.length ? `${index + 1}/${ranges.length}${ranges.length >= MAX_MATCHES ? '+' : ''}` : '0') : ''}
       </span>
-      <button type="button" onClick={() => step(-1)} className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" title="Previous (Shift+Enter)" aria-label="Previous match">
+      <button type="button" onClick={() => step(-1)} className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" title={f.previousTitle} aria-label={f.previous}>
         <ChevronUp className="size-3.5" />
       </button>
-      <button type="button" onClick={() => step(1)} className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" title="Next (Enter)" aria-label="Next match">
+      <button type="button" onClick={() => step(1)} className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" title={f.nextTitle} aria-label={f.next}>
         <ChevronDown className="size-3.5" />
       </button>
-      <button type="button" onClick={onClose} className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" title="Close (Esc)" aria-label="Close find">
+      <button type="button" onClick={onClose} className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground" title={f.closeTitle} aria-label={f.close}>
         <X className="size-3.5" />
       </button>
     </div>

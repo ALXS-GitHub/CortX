@@ -267,6 +267,24 @@ export const agentPanels = {
       reload: 'Reload plugins and skills',
       /** When `claude plugin …` fails without saying why. */
       cliFailed: (command: string) => `${command} failed`,
+      tabMarketplaces: (n: number) => `Marketplaces ${n}`,
+      shownOf: (shown: number, total: number) => `${shown} of ${total} shown — search to find the others`,
+      marketplaces: {
+        search: (n: number) => `Search ${n} marketplaces`,
+        none: 'No marketplace yet: add one below.',
+        addPlaceholder: 'owner/repo, a URL or a folder',
+        add: 'Add',
+        addHint: 'Add a marketplace: a GitHub repository (owner/repo), a git or JSON URL, or a folder',
+        added: (name: string) => `${name} added`,
+        updateAll: 'Update all',
+        updateAllHint: 'Fetch every marketplace again from its source',
+        update: 'Update',
+        updateHint: 'Fetch it again from its source',
+        updated: 'Marketplaces updated',
+        remove: 'Remove',
+        removeHint: 'Remove this marketplace (its plugins stay installed until you uninstall them)',
+        source: 'Source',
+      },
     },
     mcp: {
       status: {

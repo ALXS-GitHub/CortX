@@ -39,6 +39,7 @@ import {
   agentDirectoryOf,
   buildTurns,
   editStats,
+  INTERRUPTED_NOTICE,
   messageTarget,
   messageText,
   stepLabel,
@@ -57,6 +58,7 @@ import { codeHighlighter } from './codeHighlighter';
 import { AgentCwdContext, dataUrl, useLightbox } from './agentImageStore';
 import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
+import { msg, useT } from '@/i18n';
 import { resolveLinkPath } from './agentLinkHover';
 import { openPageLink } from '@/lib/terminalLinks';
 import { toast } from 'sonner';
@@ -115,7 +117,7 @@ function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
           const reveal = e.altKey;
           void resolveLinkPath(href, cwd || undefined).then((path) => {
             if (path) openPageLink({ kind: 'path', target: path }, reveal);
-            else toast.error('No such file', { description: href });
+            else toast.error(msg().agent.turns.noSuchFile, { description: href });
           });
         }
       }}
@@ -141,6 +143,7 @@ function hasCappedOverflow(root: HTMLElement): boolean {
  * capped box; "Show in full" lifts the cap for this answer.
  */
 function Markdown({ text }: { text: string }) {
+  const tr = useT().agent.turns;
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [capped, setCapped] = useState(false);
@@ -185,10 +188,10 @@ function Markdown({ text }: { text: string }) {
               });
             }}
             className="pointer-events-auto inline-flex h-7 items-center gap-1 rounded-md border border-border bg-popover px-2 text-xs text-muted-foreground shadow-md transition-colors hover:bg-accent hover:text-foreground"
-            title="Back to the scrolling boxes"
+            title={tr.collapseTitle}
           >
             <ChevronsDownUp className="size-3.5" />
-            Collapse
+            {tr.collapse}
           </button>
         </div>
       ) : (
@@ -197,10 +200,10 @@ function Markdown({ text }: { text: string }) {
             type="button"
             onClick={() => setExpanded(true)}
             className="mt-1.5 inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            title="Show the tables and code of this answer without scrolling"
+            title={tr.showInFullTitle}
           >
             <ChevronsUpDown className="size-3.5" />
-            Show in full
+            {tr.showInFull}
           </button>
         )
       )}
@@ -266,21 +269,24 @@ export const ConversationTurns = memo(function ConversationTurns({
 });
 
 function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subagents: Record<string, string> }) {
+  const tr = useT().agent.turns;
   switch (turn.kind) {
     case 'user':
       return <UserTurn turn={turn} />;
     case 'shell':
       return <ShellTurn turn={turn} />;
-    case 'notice':
+    case 'notice': {
+      const text = turn.text === INTERRUPTED_NOTICE ? tr.interrupted : turn.text;
       return (
         <div className="flex items-center gap-3 py-0.5 text-xs text-faint">
           <span className="h-px flex-1 bg-border/70" />
-          <span className="max-w-[80%] truncate whitespace-pre-wrap" title={turn.text}>
-            {turn.text}
+          <span className="max-w-[80%] truncate whitespace-pre-wrap" title={text}>
+            {text}
           </span>
           <span className="h-px flex-1 bg-border/70" />
         </div>
       );
+    }
     case 'assistant':
       return <AssistantTurn turn={turn} live={live} subagents={subagents} />;
     case 'peer':
@@ -295,6 +301,7 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
  * message between agents can be pages long, and is not the conversation.
  */
 function FoldedText({ text, lines = 'max-h-56' }: { text: string; lines?: string }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
@@ -320,7 +327,7 @@ function FoldedText({ text, lines = 'max-h-56' }: { text: string; lines?: string
           className="mt-1 inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           {open ? <ChevronsDownUp className="size-3.5" /> : <ChevronsUpDown className="size-3.5" />}
-          {open ? 'Show less' : 'Show all'}
+          {open ? t.common.showLess : t.common.showAll}
         </button>
       )}
     </div>
@@ -371,6 +378,7 @@ function AgentCard({
 }
 
 function OpenAgentButton({ agentId, title }: { agentId: string | null; title: string }) {
+  const tr = useT().agent.turns;
   const openSubagent = useContext(SubagentOpenerContext);
   if (!openSubagent || !agentId) return null;
   return (
@@ -378,27 +386,28 @@ function OpenAgentButton({ agentId, title }: { agentId: string | null; title: st
       type="button"
       onClick={() => openSubagent({ agentId, toolUseId: null, title })}
       className="inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-      title="Open its conversation"
+      title={tr.openConversation}
     >
       <Bot className="size-3" />
-      Conversation
+      {tr.conversation}
     </button>
   );
 }
 
 /** What another agent sent: a sub-agent's report, or a word on its way — not a prompt of yours. */
 function PeerTurn({ turn }: { turn: Extract<Turn, { kind: 'peer' }> }) {
+  const tr = useT().agent.turns;
   const directory = useContext(AgentDirectoryContext);
   const title = directory?.titleOf(turn.from) ?? null;
   const agentId = directory?.idOf(turn.from) ?? turn.from;
   return (
     <AgentCard
       icon={turn.report ? FileCheck : MessageSquare}
-      title={turn.report ? 'Report from a sub-agent' : 'Message from a sub-agent'}
+      title={turn.report ? tr.peerReport : tr.peerMessage}
       who={title ?? turn.from}
       timestamp={turn.timestamp}
       tone={turn.report ? 'report' : 'peer'}
-      action={<OpenAgentButton agentId={agentId} title={title ?? 'Sub-agent'} />}
+      action={<OpenAgentButton agentId={agentId} title={title ?? tr.subagent} />}
     >
       <FoldedText text={turn.text} />
     </AgentCard>
@@ -407,10 +416,11 @@ function PeerTurn({ turn }: { turn: Extract<Turn, { kind: 'peer' }> }) {
 
 /** In a sub-agent's conversation: its task, or a message the main agent sent it later. */
 function BriefTurn({ turn }: { turn: Extract<Turn, { kind: 'brief' }> }) {
+  const tr = useT().agent.turns;
   return (
     <AgentCard
       icon={turn.role === 'task' ? ClipboardList : Send}
-      title={turn.role === 'task' ? 'Task from the main agent' : 'Message from the main agent'}
+      title={turn.role === 'task' ? tr.briefTask : tr.briefMessage}
       timestamp={turn.timestamp}
       tone="brief"
     >
@@ -430,6 +440,7 @@ function withoutMarkers(text: string): string {
 }
 
 function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
+  const tr = useT().agent.turns;
   const actions = useContext(TurnActionsContext);
   const openViewer = useLightbox((st) => st.open);
   const [editing, setEditing] = useState(false);
@@ -455,7 +466,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
     return <PromptEditor initial={withoutMarkers(turn.text)} onCancel={() => setEditing(false)} onSend={(text) => actions.edit(turn.id, text)} />;
   }
   // Pasted images: a pill where each was pasted, and its number on its thumbnail.
-  const viewer = turn.pictures.map((p, i) => ({ src: dataUrl(p), alt: `Image ${i + 1}` }));
+  const viewer = turn.pictures.map((p, i) => ({ src: dataUrl(p), alt: tr.imageAlt(i + 1) }));
   const placed = turn.placed ?? {};
   const markerOf = new Map(Object.entries(placed).map(([n, i]) => [i, Number(n)]));
   const withPills = (text: string) =>
@@ -478,7 +489,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
           {turn.images > 0 && (
             <span className="mb-1.5 flex items-center gap-1 text-xs text-muted-foreground">
               <ImageIcon className="size-3.5" />
-              {turn.images === 1 ? 'Image' : `${turn.images} images`}
+              {tr.images(turn.images)}
             </span>
           )}
           <DictatedText text={turn.text} piece={withPills} />
@@ -502,6 +513,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
  * conversation (Claude reads it with your next message), not a prompt.
  */
 function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
+  const tr = useT().agent.turns;
   const actions = useContext(TurnActionsContext);
   const [open, setOpen] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -514,7 +526,7 @@ function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
         <button
           type="button"
           className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-mono text-xs"
-          title="A shell command you ran — its output is in the conversation, Claude reads it with your next message"
+          title={tr.shell.title}
           onClick={() => setOpen((o) => !o)}
         >
           <span className="font-semibold text-primary">!</span>
@@ -524,7 +536,7 @@ function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
           ) : hasOutput ? (
             <ChevronRight className={cn('size-3.5 shrink-0 text-faint transition-transform', open && 'rotate-90')} />
           ) : (
-            <span className="shrink-0 font-sans text-[11px] text-faint">{out ? 'No output' : ''}</span>
+            <span className="shrink-0 font-sans text-[11px] text-faint">{out ? tr.shell.noOutput : ''}</span>
           )}
         </button>
         {open && hasOutput && (
@@ -543,8 +555,8 @@ function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
           <button
             type="button"
             className={button}
-            title="Copy the command"
-            aria-label="Copy the command"
+            title={tr.shell.copy}
+            aria-label={tr.shell.copy}
             onClick={() => {
               actions.copy(`!${turn.command}`);
               setCopied(true);
@@ -560,6 +572,7 @@ function ShellTurn({ turn }: { turn: Extract<Turn, { kind: 'shell' }> }) {
 }
 
 function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'user' }>; text: string; onEdit: (() => void) | null }) {
+  const tr = useT().agent.turns;
   const actions = useContext(TurnActionsContext)!;
   const [copied, setCopied] = useState(false);
   // Copied as shown: the dictation tags only when they show.
@@ -575,8 +588,8 @@ function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'us
         <button
           type="button"
           className={button}
-          title="Copy"
-          aria-label="Copy the prompt"
+          title={tr.prompt.copy}
+          aria-label={tr.prompt.copyLabel}
           onClick={() => {
             actions.copy(raw ? text : untagDictated(text).text);
             setCopied(true);
@@ -587,35 +600,35 @@ function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'us
         </button>
       )}
       {onEdit && (
-        <button type="button" className={button} title="Edit" aria-label="Edit the prompt" onClick={onEdit}>
+        <button type="button" className={button} title={tr.prompt.edit} aria-label={tr.prompt.editLabel} onClick={onEdit}>
           <Pencil className="size-3.5" />
         </button>
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" className={button} title="Rewind to before this prompt" aria-label="Rewind">
+          <button type="button" className={button} title={tr.prompt.rewindTitle} aria-label={tr.prompt.rewind}>
             <History className="size-3.5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-72">
           <DropdownMenuItem onSelect={() => actions.rewind(turn.id, 'conversation')}>
             <div className="flex flex-col">
-              <span>Rewind the conversation</span>
-              <span className="text-xs text-muted-foreground">Back to before this prompt. It returns to the composer.</span>
+              <span>{tr.prompt.rewindConversation}</span>
+              <span className="text-xs text-muted-foreground">{tr.prompt.rewindConversationHint}</span>
             </div>
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!turn.uuid} onSelect={() => actions.rewind(turn.id, 'code')}>
             <div className="flex flex-col">
-              <span>Restore the code</span>
+              <span>{tr.prompt.restoreCode}</span>
               <span className="text-xs text-muted-foreground">
-                {turn.uuid ? "Files back to before this prompt. The conversation stays." : 'No checkpoint known for this prompt.'}
+                {turn.uuid ? tr.prompt.restoreCodeHint : tr.prompt.noCheckpoint}
               </span>
             </div>
           </DropdownMenuItem>
           <DropdownMenuItem disabled={!turn.uuid} onSelect={() => actions.rewind(turn.id, 'both')}>
             <div className="flex flex-col">
-              <span>Rewind both</span>
-              <span className="text-xs text-muted-foreground">The conversation and the code.</span>
+              <span>{tr.prompt.rewindBoth}</span>
+              <span className="text-xs text-muted-foreground">{tr.prompt.rewindBothHint}</span>
             </div>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -626,6 +639,7 @@ function PromptActions({ turn, text, onEdit }: { turn: Extract<Turn, { kind: 'us
 
 /** A prompt being edited, in place of its bubble. Enter sends, Shift+Enter is a new line, Esc cancels. */
 function PromptEditor({ initial, onCancel, onSend }: { initial: string; onCancel: () => void; onSend: (text: string) => Promise<boolean> }) {
+  const t = useT();
   const [text, setText] = useState(initial);
   const [sending, setSending] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -670,9 +684,9 @@ function PromptEditor({ initial, onCancel, onSend }: { initial: string; onCancel
         />
       </div>
       <div className="flex items-center gap-2 text-xs">
-        <span className="text-faint">The conversation goes back to before this prompt.</span>
+        <span className="text-faint">{t.agent.turns.prompt.editHint}</span>
         <button type="button" onClick={onCancel} className="rounded-sm px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground">
-          Cancel
+          {t.common.cancel}
         </button>
         <button
           type="button"
@@ -680,7 +694,7 @@ function PromptEditor({ initial, onCancel, onSend }: { initial: string; onCancel
           onClick={() => void send()}
           className="rounded-sm bg-primary px-2.5 py-1 font-medium text-primary-foreground hover:bg-accent-hover disabled:bg-muted disabled:text-faint"
         >
-          {sending ? 'Sending…' : 'Send'}
+          {sending ? t.agent.turns.prompt.sending : t.agent.turns.prompt.send}
         </button>
       </div>
     </div>
@@ -696,6 +710,7 @@ function AssistantTurn({
   live: boolean;
   subagents: Record<string, string>;
 }) {
+  const tr = useT().agent.turns;
   const lastIndex = turn.blocks.length - 1;
   const text = turn.blocks
     .filter((b): b is Extract<Block, { kind: 'text' }> => b.kind === 'text')
@@ -736,8 +751,8 @@ function AssistantTurn({
             type="button"
             onClick={copy}
             className="grid size-6 place-items-center rounded-md text-faint hover:bg-accent hover:text-foreground"
-            title="Copy the answer"
-            aria-label="Copy the answer"
+            title={tr.answer.copy}
+            aria-label={tr.answer.copy}
           >
             {copied ? <Check className="size-3.5 text-st-done" /> : <Copy className="size-3.5" />}
           </button>
@@ -749,8 +764,8 @@ function AssistantTurn({
                 'grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground',
                 speaking ? 'text-accent-text' : 'text-faint'
               )}
-              title={speaking ? 'Stop reading' : 'Read aloud (experimental)'}
-              aria-label={speaking ? 'Stop reading' : 'Read the answer aloud'}
+              title={speaking ? tr.answer.stopReading : tr.answer.readAloudTitle}
+              aria-label={speaking ? tr.answer.stopReading : tr.answer.readAloud}
             >
               {speaking ? <Square className="size-3 fill-current" /> : <Volume2 className="size-3.5" />}
             </button>
@@ -765,10 +780,11 @@ function AssistantTurn({
 }
 
 function BlockView({ block, live, subagents }: { block: Block; live: boolean; subagents: Record<string, string> }) {
+  const tr = useT().agent.turns;
   switch (block.kind) {
     case 'report':
       return (
-        <AgentCard icon={FileCheck} title="Report" who="to the main agent" tone="report">
+        <AgentCard icon={FileCheck} title={tr.report} who={tr.reportTo} tone="report">
           <div className="agent-prose text-sm text-foreground">
             <Markdown text={block.text} />
           </div>
@@ -801,7 +817,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
         <div className="av-card overflow-hidden rounded-md border border-border bg-card/80">
           <div className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5 text-xs">
             <ListChecks className="size-4 text-primary" />
-            <span className="font-medium text-foreground">Plan</span>
+            <span className="font-medium text-foreground">{tr.plan}</span>
             {block.result && (
               <span
                 className={cn(
@@ -809,7 +825,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
                   block.result.isError ? 'bg-muted text-muted-foreground' : 'bg-st-done/15 text-st-done'
                 )}
               >
-                {block.result.isError ? 'Not approved' : 'Approved'}
+                {block.result.isError ? tr.notApproved : tr.approved}
               </span>
             )}
           </div>
@@ -830,10 +846,10 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
             ))}
             {block.answer ? (
               <p className="text-muted-foreground">
-                <span className="text-faint">You answered</span> {block.answer}
+                <span className="text-faint">{tr.youAnswered}</span> {block.answer}
               </p>
             ) : (
-              block.pending && <p className="text-xs text-faint">Waiting for your answer…</p>
+              block.pending && <p className="text-xs text-faint">{tr.waitingAnswer}</p>
             )}
           </div>
         </div>
@@ -842,6 +858,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
 }
 
 function Thinking({ text, live }: { text: string; live: boolean }) {
+  const tr = useT().agent.turns;
   const [open, setOpen] = useState(false);
   return (
     <div className="text-sm">
@@ -851,7 +868,7 @@ function Thinking({ text, live }: { text: string; live: boolean }) {
         className="group/think inline-flex items-center gap-1.5 rounded-md py-0.5 text-muted-foreground hover:text-foreground"
       >
         <Brain className="size-3.5" />
-        {live ? <Shimmer as="span">Thinking…</Shimmer> : <span>Thought</span>}
+        {live ? <Shimmer as="span">{tr.thinking}</Shimmer> : <span>{tr.thought}</span>}
         <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
@@ -863,6 +880,7 @@ function Thinking({ text, live }: { text: string; live: boolean }) {
 
 /** A run of tool calls: one row each, or folded under a summary when there are several. */
 function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subagents: Record<string, string> }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const running = live ? steps.find((s) => !s.result) ?? null : null;
   if (steps.length === 1) return <StepRow step={steps[0]} live={live} activity={subagents[steps[0].call.toolId]} />;
@@ -871,7 +889,7 @@ function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subag
   const pictures = open
     ? []
     : steps.flatMap((s) => {
-        const label = stepLabel(s.call, true);
+        const label = stepLabel(s.call, true, undefined, t.agent);
         return (s.result?.images ?? []).map((img, i) => ({ src: dataUrl(img), alt: `${label.target || label.verb} · ${i + 1}` }));
       });
   return (
@@ -883,7 +901,7 @@ function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subag
           className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground hover:text-foreground"
         >
           <span className="flex -space-x-1">
-            {[...new Set(steps.map((s) => stepLabel(s.call, true).category))].slice(0, 3).map((c) => {
+            {[...new Set(steps.map((s) => stepLabel(s.call, true, undefined, t.agent).category))].slice(0, 3).map((c) => {
               const Icon = CATEGORY_ICON[c];
               return (
                 <span key={c} className="grid size-4 place-items-center rounded-full bg-background ring-1 ring-border">
@@ -892,8 +910,8 @@ function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subag
               );
             })}
           </span>
-          <span className="truncate">{stepsSummary(steps)}</span>
-          {failed > 0 && <span className="shrink-0 text-xs text-st-blocked">· {failed} failed</span>}
+          <span className="truncate">{stepsSummary(steps, t.agent)}</span>
+          {failed > 0 && <span className="shrink-0 text-xs text-st-blocked">· {t.agent.turns.failed(failed)}</span>}
           <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
         </button>
         <ThumbnailStrip images={pictures} className="ml-auto" />
@@ -916,16 +934,17 @@ function Steps({ steps, live, subagents }: { steps: Step[]; live: boolean; subag
 }
 
 function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step; live: boolean; activity?: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   // A sub-agent (or command) sent to the background: its call returned, it works on.
   const background = useContext(RunningTasksContext).get(step.call.toolId);
   const live = turnLive || !!background;
   const activity = background
-    ? (background.summary ?? (background.lastTool ? `Using ${background.lastTool}` : 'Working in the background'))
+    ? (background.summary ?? (background.lastTool ? t.agent.turns.usingTool(background.lastTool) : t.agent.turns.workingInBackground))
     : turnActivity;
   const done = !!step.result && !background;
   const directory = useContext(AgentDirectoryContext);
-  const label = stepLabel(step.call, done || !live, directory?.titleOf);
+  const label = stepLabel(step.call, done || !live, directory?.titleOf, t.agent);
   const Icon = CATEGORY_ICON[label.category];
   const stats = editStats(step.call);
   const error = step.result?.isError ?? false;
@@ -982,6 +1001,7 @@ function StepRow({ step, live: turnLive, activity: turnActivity }: { step: Step;
  * resumed transcript the app waits for a click, which starts the session.
  */
 function McpAppStep({ paneKey, app, step }: { paneKey: string; app: McpApp; step: Step }) {
+  const tr = useT().agent.turns;
   const running = useAgentGuiStore((s) => s.panes[paneKey]?.status === 'running');
   const [wanted, setWanted] = useState(false);
   if (!running && !wanted) {
@@ -990,9 +1010,9 @@ function McpAppStep({ paneKey, app, step }: { paneKey: string; app: McpApp; step
         type="button"
         onClick={() => setWanted(true)}
         className="mt-1 ml-5 inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-        title="Its interface (MCP App) — this starts the session"
+        title={tr.mcpAppTitle}
       >
-        Show {app.tool}'s app
+        {tr.showMcpApp(app.tool)}
       </button>
     );
   }
@@ -1000,6 +1020,8 @@ function McpAppStep({ paneKey, app, step }: { paneKey: string; app: McpApp; step
 }
 
 function StepDetail({ step }: { step: Step }) {
+  const t = useT();
+  const tr = t.agent.turns;
   const [all, setAll] = useState(false);
   const openSubagent = useContext(SubagentOpenerContext);
   const preview = toolPreview(step.call);
@@ -1010,17 +1032,17 @@ function StepDetail({ step }: { step: Step }) {
   if (step.call.name === 'SendMessage') {
     const to = messageTarget(step.call);
     const agentId = to ? (directory?.idOf(to) ?? (/^a[0-9a-f]{6,}$/.test(to) ? to : null)) : null;
-    const title = to ? (directory?.titleOf(to) ?? to) : 'an agent';
+    const title = to ? (directory?.titleOf(to) ?? to) : t.agent.steps.anAgent;
     return (
       <div className="mt-1.5 mb-2 ml-5">
         <AgentCard
           icon={Send}
-          title="To"
+          title={tr.to}
           who={title}
           tone="peer"
           action={<OpenAgentButton agentId={agentId} title={title} />}
         >
-          <FoldedText text={messageText(step.call) || '(empty message)'} lines="max-h-40" />
+          <FoldedText text={messageText(step.call) || tr.emptyMessage} lines="max-h-40" />
           {step.result?.isError && <p className="mt-1.5 font-mono text-xs text-destructive">{output}</p>}
         </AgentCard>
       </div>
@@ -1035,13 +1057,13 @@ function StepDetail({ step }: { step: Step }) {
             openSubagent({
               agentId: agentIdOf(step.result?.output),
               toolUseId: step.call.toolId,
-              title: stepLabel(step.call, true).target || 'Sub-agent',
+              title: stepLabel(step.call, true, undefined, t.agent).target || tr.subagent,
             })
           }
           className="inline-flex h-6 items-center gap-1.5 rounded-sm border border-border px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <Bot className="size-3.5" />
-          Open its conversation
+          {tr.openConversation}
         </button>
       )}
       {preview.kind === 'command' && (
@@ -1091,17 +1113,17 @@ function StepDetail({ step }: { step: Step }) {
               step.result.isError ? 'bg-destructive/10 text-destructive' : 'bg-muted/40 text-foreground/90'
             )}
           >
-            {shown || '(no output)'}
+            {shown || tr.noOutput}
           </pre>
           {shown.length < output.length ? (
             <button type="button" onClick={() => setAll(true)} className="mt-1 text-xs text-primary hover:underline">
-              Show all ({output.length.toLocaleString()} characters)
+              {tr.showAllChars(output.length.toLocaleString())}
             </button>
           ) : (
             all &&
             output.length > OUTPUT_LIMIT && (
               <button type="button" onClick={() => setAll(false)} className="mt-1 text-xs text-primary hover:underline">
-                Show less
+                {t.common.showLess}
               </button>
             )
           )}
@@ -1115,12 +1137,13 @@ function StepDetail({ step }: { step: Step }) {
 }
 
 function Todos({ todos }: { todos: Todo[] }) {
+  const tr = useT().agent.turns;
   const done = todos.filter((t) => t.status === 'completed').length;
   return (
     <div className="av-card rounded-md border border-border bg-card/70 px-4 py-3">
       <div className="mb-2 flex items-center gap-2 text-xs">
         <ListChecks className="size-4 text-primary" />
-        <span className="font-medium text-foreground">To-do</span>
+        <span className="font-medium text-foreground">{tr.todo}</span>
         <span className="text-faint">
           {done}/{todos.length}
         </span>

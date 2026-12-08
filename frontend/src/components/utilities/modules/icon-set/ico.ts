@@ -5,12 +5,14 @@
  * Windows Vista, supported by every current browser, and it avoids hand-rolling
  * the BMP + AND-mask encoding that the legacy format requires.
  */
+import { msg } from '@/i18n';
+
 export function buildIco(images: { size: number; png: Uint8Array }[]): Uint8Array {
   const entries = images
     .filter((image) => image.size > 0 && image.size <= 256)
     .sort((a, b) => a.size - b.size);
 
-  if (entries.length === 0) throw new Error('An .ico needs at least one image of 256px or less');
+  if (entries.length === 0) throw new Error(msg().tools.utilities.iconSet.icoNeedsImage);
 
   const HEADER = 6;
   const DIRECTORY_ENTRY = 16;

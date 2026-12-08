@@ -13,7 +13,7 @@
  * - Sub-agents: the agents Claude can start.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { CornerDownLeft, Download, Loader2, RefreshCw, RotateCw, Trash2 } from 'lucide-react';
+import { CornerDownLeft, Download, Loader2, RefreshCw, RotateCw, Trash2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { msg, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
@@ -39,7 +39,16 @@ import {
   type SkillRow,
   type SkillState,
 } from './agentGuiStore';
-import { loadPlugins, pluginAction, PLUGIN_SCOPES, type InstalledPlugin, type PluginCatalog } from './pluginsCli';
+import {
+  loadMarketplaces,
+  loadPlugins,
+  marketplaceAction,
+  pluginAction,
+  PLUGIN_SCOPES,
+  type InstalledPlugin,
+  type Marketplace,
+  type PluginCatalog,
+} from './pluginsCli';
 import type { GuiAgentState, McpServerInfo } from './streamJson';
 
 function Loading({ what }: { what?: string }) {
@@ -237,24 +246,34 @@ export function SkillsPanel({
 // /plugins
 // ---------------------------------------------------------------------------
 
+/** Rows of the catalog drawn at once (it holds thousands). */
+const DISCOVER_MAX = 100;
+
 export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
   const t = useT();
   const tp = t.agentPanels.catalog.plugins;
   const [catalog, setCatalog] = useState<PluginCatalog | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<'installed' | 'discover'>('installed');
+  const [tab, setTab] = useState<'installed' | 'discover' | 'marketplaces'>('installed');
+  const [markets, setMarkets] = useState<Marketplace[]>([]);
+  const [newMarket, setNewMarket] = useState('');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState<string | null>(null);
   const [installScope, setInstallScope] = useState<string>('user');
   const [reloading, setReloading] = useState(false);
   const load = () =>
-    loadPlugins(cwd)
-      .then((c) => {
-        setCatalog(c);
-        setError(null);
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+    Promise.all([
+      loadPlugins(cwd)
+        .then((c) => {
+          setCatalog(c);
+          setError(null);
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : String(e))),
+      loadMarketplaces(cwd)
+        .then(setMarkets)
+        .catch(() => setMarkets([])),
+    ]);
   useEffect(() => {
     void load();
     // `load` reads `cwd` only.
@@ -265,6 +284,24 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
   const available = catalog?.available ?? [];
   const searchedInstalled = useSearch(installed, (p) => `${p.name} ${p.marketplace} ${p.scope}`, query);
   const searchedAvailable = useSearch(available, (p) => `${p.name} ${p.marketplace} ${p.description}`, query);
+  const searchedMarkets = useSearch(markets, (m) => `${m.name} ${m.source} ${m.location}`, query);
+  // The catalog holds thousands: the first ones, the search finds the rest.
+  const shownAvailable = searchedAvailable.slice(0, DISCOVER_MAX);
+
+  const actMarket = async (key: string, verb: 'add' | 'remove' | 'update', target?: string) => {
+    setBusy(key);
+    const failed = await marketplaceAction(cwd, verb, target);
+    if (failed) toast.error(target ?? tp.marketplaces.updateAll, { description: failed });
+    else {
+      if (verb === 'add') {
+        toast.success(tp.marketplaces.added(target ?? ''));
+        setNewMarket('');
+      } else if (verb === 'update') toast.success(tp.marketplaces.updated);
+      await reloadPanePlugins(paneKey, true);
+    }
+    await load();
+    setBusy(null);
+  };
 
   const act = async (p: { id: string; name: string }, verb: 'enable' | 'disable' | 'install' | 'uninstall' | 'update', scope?: string | null) => {
     setBusy(p.id);
@@ -292,7 +329,13 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
       <SearchBar
         query={query}
         onQuery={setQuery}
-        placeholder={tab === 'installed' ? tp.searchInstalled(installed.length) : tp.searchAvailable(available.length)}
+        placeholder={
+          tab === 'installed'
+            ? tp.searchInstalled(installed.length)
+            : tab === 'discover'
+              ? tp.searchAvailable(available.length)
+              : tp.marketplaces.search(markets.length)
+        }
         filter={tab === 'installed' ? filter : undefined}
         onFilter={setFilter}
         filters={
@@ -305,14 +348,18 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
         }
         right={
           <div className="flex shrink-0 items-center rounded-md border border-border p-0.5 text-[11px]">
-            {(['installed', 'discover'] as const).map((x) => (
+            {(['installed', 'discover', 'marketplaces'] as const).map((x) => (
               <button
                 key={x}
                 type="button"
                 onClick={() => setTab(x)}
                 className={cn('h-6 rounded-sm px-2', tab === x ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground')}
               >
-                {x === 'installed' ? tp.tabInstalled(installed.length) : tp.tabDiscover(available.length)}
+                {x === 'installed'
+                  ? tp.tabInstalled(installed.length)
+                  : x === 'discover'
+                    ? tp.tabDiscover(available.length)
+                    : tp.tabMarketplaces(markets.length)}
               </button>
             ))}
           </div>
@@ -330,6 +377,62 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
             </div>
           ))}
         </>
+      ) : tab === 'marketplaces' ? (
+        <>
+          <form
+            className="flex items-center gap-1.5 px-2 pb-1.5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const source = newMarket.trim();
+              if (source) void actMarket('add', 'add', source);
+            }}
+          >
+            <input
+              value={newMarket}
+              onChange={(e) => setNewMarket(e.target.value)}
+              placeholder={tp.marketplaces.addPlaceholder}
+              title={tp.marketplaces.addHint}
+              className="h-7 min-w-0 flex-1 rounded-md border border-border bg-background/60 px-2 font-mono text-xs text-foreground outline-none placeholder:font-sans placeholder:text-faint focus:border-accent-text/50"
+            />
+            <SmallButton onClick={() => newMarket.trim() && void actMarket('add', 'add', newMarket.trim())} disabled={!newMarket.trim() || busy === 'add'} title={tp.marketplaces.addHint}>
+              {busy === 'add' ? <Loader2 className="size-3 animate-spin" /> : <Plus className="size-3" />} {tp.marketplaces.add}
+            </SmallButton>
+            {markets.length > 0 && (
+              <SmallButton onClick={() => void actMarket('all', 'update')} disabled={busy === 'all'} title={tp.marketplaces.updateAllHint}>
+                {busy === 'all' ? <Loader2 className="size-3 animate-spin" /> : <RotateCw className="size-3" />} {tp.marketplaces.updateAll}
+              </SmallButton>
+            )}
+          </form>
+          {markets.length === 0 && <p className="px-3 py-4 text-center text-xs text-muted-foreground">{tp.marketplaces.none}</p>}
+          {markets.length > 0 && searchedMarkets.length === 0 && <NoMatch query={query} />}
+          {searchedMarkets.map((m) => (
+            <ItemRow
+              key={m.name}
+              name={m.name}
+              badges={m.source ? <span className="shrink-0 rounded-xs bg-muted px-1.5 text-[10px] text-muted-foreground">{m.source}</span> : undefined}
+              description={m.location}
+              trail={
+                busy === m.name ? (
+                  <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1">
+                    <SmallButton onClick={() => void actMarket(m.name, 'update', m.name)} title={tp.marketplaces.updateHint}>
+                      <RotateCw className="size-3" /> {tp.marketplaces.update}
+                    </SmallButton>
+                    <SmallButton onClick={() => void actMarket(m.name, 'remove', m.name)} danger title={tp.marketplaces.removeHint}>
+                      <Trash2 className="size-3" /> {tp.marketplaces.remove}
+                    </SmallButton>
+                  </span>
+                )
+              }
+              details={
+                <>
+                  <Detail label={tp.marketplaces.source}>{[m.source, m.location].filter(Boolean).join(' · ')}</Detail>
+                </>
+              }
+            />
+          ))}
+        </>
       ) : (
         <>
           <div className="flex items-center justify-end gap-1.5 px-2 pb-1 text-[11px] text-muted-foreground">
@@ -345,7 +448,10 @@ export function PluginsPanel({ paneKey, cwd }: { paneKey: string; cwd: string })
             </select>
           </div>
           {searchedAvailable.length === 0 && <NoMatch query={query} />}
-          {groupBy(searchedAvailable, (p) => p.marketplace).map(([marketplace, list]) => (
+          {searchedAvailable.length > shownAvailable.length && (
+            <p className="px-2 pb-1 text-[11px] text-faint">{tp.shownOf(shownAvailable.length, searchedAvailable.length)}</p>
+          )}
+          {groupBy(shownAvailable, (p) => p.marketplace).map(([marketplace, list]) => (
             <div key={marketplace}>
               <GroupHeading count={list.length}>{marketplace}</GroupHeading>
               {list.map((p) => (

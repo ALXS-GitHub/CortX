@@ -10,6 +10,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import { useAppStore } from '@/stores/appStore';
+import { useT } from '@/i18n';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { showMainWindow } from '@/lib/tauri';
 import { collectLeaves, projectIdOfWorkspace } from '@/lib/terminalLayout';
@@ -40,6 +41,8 @@ function Hint({ children }: { children: ReactNode }) {
  * settings.
  */
 export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
+  const t = useT();
+  const tp = t.terminal.palette;
   const [query, setQuery] = useState('');
   const [saveOpen, setSaveOpen] = useState(false);
   const projects = useAppStore((s) => s.projects);
@@ -84,105 +87,105 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
   return (
     <>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
-        <CommandInput placeholder="Terminal command…" value={query} onValueChange={setQuery} />
+        <CommandInput placeholder={tp.placeholder} value={query} onValueChange={setQuery} />
         <CommandList>
-          <CommandEmpty>No results.</CommandEmpty>
-          <CommandGroup heading="Terminal">
-            <CommandItem value="new terminal" onSelect={() => run(() => void runAction('tab.new'))}>
+          <CommandEmpty>{tp.noResults}</CommandEmpty>
+          <CommandGroup heading={tp.groups.terminal}>
+            <CommandItem value={`new terminal ${tp.newTerminal}`} onSelect={() => run(() => void runAction('tab.new'))}>
               <Plus />
-              New terminal
+              {tp.newTerminal}
               <Hint>{combo('tab.new')}</Hint>
             </CommandItem>
             {activeLeaf && (
               <>
-                <CommandItem value="split right" onSelect={() => run(() => void runAction('pane.splitRight'))}>
+                <CommandItem value={`split right ${tp.splitRight}`} onSelect={() => run(() => void runAction('pane.splitRight'))}>
                   <Columns2 />
-                  Split right
+                  {tp.splitRight}
                   <Hint>{combo('pane.splitRight')}</Hint>
                 </CommandItem>
-                <CommandItem value="split down" onSelect={() => run(() => void runAction('pane.splitDown'))}>
+                <CommandItem value={`split down ${tp.splitDown}`} onSelect={() => run(() => void runAction('pane.splitDown'))}>
                   <Rows2 />
-                  Split down
+                  {tp.splitDown}
                   <Hint>{combo('pane.splitDown')}</Hint>
                 </CommandItem>
                 {(multi || maximized) && (
-                  <CommandItem value="maximize restore pane layout" onSelect={() => run(() => void runAction('pane.maximize'))}>
+                  <CommandItem value={`maximize restore pane layout ${tp.maximize} ${tp.restoreLayout}`} onSelect={() => run(() => void runAction('pane.maximize'))}>
                     {maximized ? <Minimize2 /> : <Maximize2 />}
-                    {maximized ? 'Restore layout' : 'Maximize pane'}
+                    {maximized ? tp.restoreLayout : tp.maximize}
                     <Hint>{combo('pane.maximize')}</Hint>
                   </CommandItem>
                 )}
-                <CommandItem value="find in terminal search" onSelect={() => runAfterClose('terminal.find')}>
+                <CommandItem value={`find in terminal search ${tp.find}`} onSelect={() => runAfterClose('terminal.find')}>
                   <Search />
-                  Find in terminal
+                  {tp.find}
                   <Hint>{combo('terminal.find')}</Hint>
                 </CommandItem>
-                <CommandItem value="clear terminal scrollback" onSelect={() => run(() => void runAction('terminal.clear'))}>
+                <CommandItem value={`clear terminal scrollback ${tp.clear}`} onSelect={() => run(() => void runAction('terminal.clear'))}>
                   <Eraser />
-                  Clear terminal
+                  {tp.clear}
                   <Hint>{combo('terminal.clear')}</Hint>
                 </CommandItem>
-                <CommandItem value="rename tab" onSelect={() => runAfterClose('tab.rename')}>
+                <CommandItem value={`rename tab ${tp.rename}`} onSelect={() => runAfterClose('tab.rename')}>
                   <Pencil />
-                  Rename tab
+                  {tp.rename}
                   <Hint>{combo('tab.rename')}</Hint>
                 </CommandItem>
-                <CommandItem value="duplicate tab" onSelect={() => run(() => void runAction('tab.duplicate'))}>
+                <CommandItem value={`duplicate tab ${tp.duplicate}`} onSelect={() => run(() => void runAction('tab.duplicate'))}>
                   <CopyPlus />
-                  Duplicate tab
+                  {tp.duplicate}
                   <Hint>{combo('tab.duplicate')}</Hint>
                 </CommandItem>
                 {cwd && (
                   <>
-                    <CommandItem value="copy path working directory cwd" onSelect={() => run(() => void runAction('terminal.copyCwd'))}>
+                    <CommandItem value={`copy path working directory cwd ${tp.copyPath}`} onSelect={() => run(() => void runAction('terminal.copyCwd'))}>
                       <Copy />
                       <div className="flex min-w-0 flex-1 flex-col">
-                        <span>Copy path</span>
+                        <span>{tp.copyPath}</span>
                         <span className="truncate font-mono text-xs text-faint">{cwd}</span>
                       </div>
                       <Hint>{combo('terminal.copyCwd')}</Hint>
                     </CommandItem>
-                    <CommandItem value="open in explorer finder working directory" onSelect={() => run(() => void runAction('terminal.openCwd'))}>
+                    <CommandItem value={`open in explorer finder working directory ${tp.openCwd}`} onSelect={() => run(() => void runAction('terminal.openCwd'))}>
                       <FolderOpen />
-                      Open in Explorer
+                      {tp.openCwd}
                       <Hint>{combo('terminal.openCwd')}</Hint>
                     </CommandItem>
                   </>
                 )}
-                <CommandItem value="close pane" onSelect={() => run(() => void runAction('tab.close'))}>
+                <CommandItem value={`close pane ${tp.closePane}`} onSelect={() => run(() => void runAction('tab.close'))}>
                   <X />
-                  Close this pane
+                  {tp.closePane}
                   <Hint>{combo('tab.close')}</Hint>
                 </CommandItem>
               </>
             )}
             {closedTabs.length > 0 && (
-              <CommandItem value="reopen closed tab" onSelect={() => run(() => void runAction('tab.reopen'))}>
+              <CommandItem value={`reopen closed tab ${tp.reopen}`} onSelect={() => run(() => void runAction('tab.reopen'))}>
                 <History />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span>Reopen closed tab</span>
-                  <span className="truncate text-xs text-faint">{closedTabs[0].title ?? 'Untitled'}</span>
+                  <span>{tp.reopen}</span>
+                  <span className="truncate text-xs text-faint">{closedTabs[0].title ?? tp.untitled}</span>
                 </div>
                 <Hint>{combo('tab.reopen')}</Hint>
               </CommandItem>
             )}
-            <CommandItem value="zoom in bigger font" onSelect={() => run(() => void runAction('terminal.zoomIn'))}>
+            <CommandItem value={`zoom in bigger font ${tp.zoomIn}`} onSelect={() => run(() => void runAction('terminal.zoomIn'))}>
               <ZoomIn />
-              Zoom in
+              {tp.zoomIn}
               <Hint>{combo('terminal.zoomIn')}</Hint>
             </CommandItem>
-            <CommandItem value="zoom out smaller font" onSelect={() => run(() => void runAction('terminal.zoomOut'))}>
+            <CommandItem value={`zoom out smaller font ${tp.zoomOut}`} onSelect={() => run(() => void runAction('terminal.zoomOut'))}>
               <ZoomOut />
-              Zoom out
+              {tp.zoomOut}
               <Hint>{combo('terminal.zoomOut')}</Hint>
             </CommandItem>
-            <CommandItem value="zoom reset font size" onSelect={() => run(() => void runAction('terminal.zoomReset'))}>
+            <CommandItem value={`zoom reset font size ${tp.zoomReset}`} onSelect={() => run(() => void runAction('terminal.zoomReset'))}>
               <ZoomOut className="opacity-0" />
-              Reset zoom
+              {tp.zoomReset}
               <Hint>{combo('terminal.zoomReset')}</Hint>
             </CommandItem>
             <CommandItem
-              value="command history search past commands rerun failures"
+              value={`command history search past commands rerun failures ${tp.history} ${tp.historyHint}`}
               onSelect={() =>
                 run(() =>
                   // After the dialog's exit animation, like find and rename:
@@ -195,49 +198,49 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
             >
               <History />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span>Command history…</span>
-                <span className="truncate text-xs text-faint">Search, filter and re-run what has run here before</span>
+                <span>{tp.history}</span>
+                <span className="truncate text-xs text-faint">{tp.historyHint}</span>
               </div>
               <Hint>{combo('window.history')}</Hint>
             </CommandItem>
-            <CommandItem value="toggle sessions rail sidebar" onSelect={() => run(() => void runAction('window.rail'))}>
+            <CommandItem value={`toggle sessions rail sidebar ${tp.toggleRail}`} onSelect={() => run(() => void runAction('window.rail'))}>
               <PanelLeft />
-              Toggle the sessions rail
+              {tp.toggleRail}
               <Hint>{combo('window.rail')}</Hint>
             </CommandItem>
-            <CommandItem value="agent mode grid view every terminal agents tiles overview" onSelect={() => run(() => void runAction('window.grid'))}>
+            <CommandItem value={`agent mode grid view every terminal agents tiles overview ${tp.grid}`} onSelect={() => run(() => void runAction('window.grid'))}>
               <LayoutGrid />
-              Agent mode (grid)
+              {tp.grid}
               <Hint>{combo('window.grid')}</Hint>
             </CommandItem>
-            <CommandItem value="interface size zoom in bigger" onSelect={() => run(() => zoomInterface(1))}>
+            <CommandItem value={`interface size zoom in bigger ${tp.uiZoomIn}`} onSelect={() => run(() => zoomInterface(1))}>
               <ZoomIn />
-              Interface: zoom in
+              {tp.uiZoomIn}
             </CommandItem>
-            <CommandItem value="interface size zoom out smaller" onSelect={() => run(() => zoomInterface(-1))}>
+            <CommandItem value={`interface size zoom out smaller ${tp.uiZoomOut}`} onSelect={() => run(() => zoomInterface(-1))}>
               <ZoomOut />
-              Interface: zoom out
+              {tp.uiZoomOut}
             </CommandItem>
-            <CommandItem value="interface size zoom reset actual" onSelect={() => run(() => zoomInterface(0))}>
+            <CommandItem value={`interface size zoom reset actual ${tp.uiZoomReset}`} onSelect={() => run(() => zoomInterface(0))}>
               <Search />
-              Interface: reset zoom
+              {tp.uiZoomReset}
             </CommandItem>
-            <CommandItem value="new agent claude codex launch" onSelect={() => run(() => void runAction('tab.newAgent'))}>
+            <CommandItem value={`new agent claude codex launch ${tp.newAgent}`} onSelect={() => run(() => void runAction('tab.newAgent'))}>
               <Bot />
-              New agent
+              {tp.newAgent}
               <Hint>{combo('tab.newAgent')}</Hint>
             </CommandItem>
             <CommandItem
-              value="claude gui mode here this pane conversation view agent terminal switch"
+              value={`claude gui mode here this pane conversation view agent terminal switch ${tp.guiMode}`}
               onSelect={() => run(() => void runAction('agent.view'))}
             >
               <MessagesSquare />
-              Claude here, in GUI mode (or back to the terminal)
+              {tp.guiMode}
               <Hint>{combo('agent.view')}</Hint>
             </CommandItem>
-            <CommandItem value="next agent needs you waiting inbox attention" onSelect={() => run(() => void runAction('agents.next'))}>
+            <CommandItem value={`next agent needs you waiting inbox attention ${tp.nextAgent}`} onSelect={() => run(() => void runAction('agents.next'))}>
               <Inbox />
-              Next agent that needs you
+              {tp.nextAgent}
               <Hint>{combo('agents.next')}</Hint>
             </CommandItem>
           </CommandGroup>
@@ -245,7 +248,7 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
           {orderedTabs.length > 1 && (
             <>
               <CommandSeparator />
-              <CommandGroup heading="Tabs">
+              <CommandGroup heading={tp.groups.tabs}>
                 {orderedTabs.map((tab, i) => {
                   const n = i + 1;
                   // Past nine tabs Ctrl+9 means "the last tab", so only the
@@ -255,13 +258,13 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
                   return (
                     <CommandItem
                       key={tab.id}
-                      value={`go to tab ${n} ${tabTitle(tab, items)}`}
+                      value={`go to tab ${n} ${tp.goToTab} ${tabTitle(tab, items)}`}
                       onSelect={() => run(() => useTerminalLayoutStore.getState().setActiveTab(tab.id))}
                     >
                       <Hash />
                       <span className="w-4 text-right font-mono text-xs tabular-nums text-faint">{n}</span>
                       <span className="truncate">{tabTitle(tab, items)}</span>
-                      {tab.id === win.activeTabId && <span className="text-xs text-faint">· current</span>}
+                      {tab.id === win.activeTabId && <span className="text-xs text-faint">{tp.currentTab}</span>}
                       <Hint>{actionId ? combo(actionId) : null}</Hint>
                     </CommandItem>
                   );
@@ -271,20 +274,20 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
           )}
 
           <CommandSeparator />
-          <CommandGroup heading="Launch configurations">
-            <CommandItem value="save tabs as launch configuration" onSelect={() => run(() => setSaveOpen(true))}>
+          <CommandGroup heading={tp.groups.launch}>
+            <CommandItem value={`save tabs as launch configuration ${tp.saveLaunch}`} onSelect={() => run(() => setSaveOpen(true))}>
               <Save />
-              Save these tabs as a launch configuration…
+              {tp.saveLaunch}
             </CommandItem>
             {sortedConfigs.map((config) => (
               <CommandItem
                 key={config.id}
-                value={`run launch ${config.name} ${launchProjectName(config, projects)}`}
+                value={`run launch ${tp.runKeyword} ${config.name} ${launchProjectName(config, projects)}`}
                 onSelect={() => run(() => runLaunchConfigWithToast(config, 'window'))}
               >
                 <Rocket />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">Run {config.name}</span>
+                  <span className="truncate">{tp.runConfig(config.name)}</span>
                   <span className="truncate text-xs text-faint">{launchProjectName(config, projects)}</span>
                 </div>
               </CommandItem>
@@ -292,38 +295,38 @@ export function TerminalPalette({ open, onOpenChange }: TerminalPaletteProps) {
           </CommandGroup>
 
           <CommandSeparator />
-          <CommandGroup heading="Scope">
-            <CommandItem value="scope global all projects" onSelect={() => run(() => setScope('global'))}>
+          <CommandGroup heading={tp.groups.scope}>
+            <CommandItem value={`scope global all projects ${tp.scopeKeywords}`} onSelect={() => run(() => setScope('global'))}>
               <Globe />
-              Global
-              {win.scope === 'global' ? <Hint>current</Hint> : <Hint>{combo('window.scopeGlobal')}</Hint>}
+              {t.terminal.scope.global}
+              {win.scope === 'global' ? <Hint>{tp.current}</Hint> : <Hint>{combo('window.scopeGlobal')}</Hint>}
             </CommandItem>
             {scopeProjects.map((p) => (
-              <CommandItem key={p.id} value={`scope project ${p.name}`} onSelect={() => run(() => setScope({ projectId: p.id }))}>
+              <CommandItem key={p.id} value={`scope project ${tp.scopeKeywords} ${p.name}`} onSelect={() => run(() => setScope({ projectId: p.id }))}>
                 <Globe className="opacity-0" />
                 {p.name}
-                {scopedProjectId === p.id && <Hint>current</Hint>}
+                {scopedProjectId === p.id && <Hint>{tp.current}</Hint>}
               </CommandItem>
             ))}
           </CommandGroup>
 
           <CommandSeparator />
-          <CommandGroup heading="Window">
-            <CommandItem value="open theme picker terminal themes colours" onSelect={() => run(openThemePicker)}>
+          <CommandGroup heading={tp.groups.window}>
+            <CommandItem value={`open theme picker terminal themes colours ${tp.themePicker}`} onSelect={() => run(openThemePicker)}>
               <SwatchBook />
-              Open theme picker
+              {tp.themePicker}
             </CommandItem>
             <CommandItem
-              value="terminal settings shortcuts keybindings notifications preferences"
+              value={`terminal settings shortcuts keybindings notifications preferences ${tp.settings}`}
               onSelect={() => run(openTerminalSettingsPanel)}
             >
               <Settings2 />
-              Terminal settings…
+              {tp.settings}
               <Hint>Ctrl ,</Hint>
             </CommandItem>
-            <CommandItem value="open cortx main window" onSelect={() => run(() => showMainWindow())}>
+            <CommandItem value={`open cortx main window ${tp.openCortx}`} onSelect={() => run(() => showMainWindow())}>
               <AppWindow />
-              Open CortX
+              {tp.openCortx}
             </CommandItem>
           </CommandGroup>
         </CommandList>

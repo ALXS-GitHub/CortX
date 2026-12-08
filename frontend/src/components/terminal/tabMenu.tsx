@@ -58,7 +58,8 @@ import {
   terminalCwd,
 } from './actions';
 import { describeCloseReach } from '@/lib/closeReach';
-import { NO_PROJECT_GROUP_NAME, activeLeafOf, tabAgent, useItemMap } from './model';
+import { noProjectGroupName, activeLeafOf, tabAgent, useItemMap } from './model';
+import { useT } from '@/i18n';
 import { detectSubshell, warpifySubshell, type SubshellShell } from './subshell';
 import { revealAgentSession } from '@/lib/tauri';
 
@@ -76,6 +77,7 @@ import { revealAgentSession } from '@/lib/tauri';
  * keeps it among yours.
  */
 export function ColorRow({ current, onPick }: { current: string | null; onPick: (color: string | null) => void }) {
+  const tm = useT().terminal.tabMenu;
   const cfg = useAppStore((s) => s.settings?.terminal) as unknown as Record<string, unknown> | undefined;
   const themePalette = useCurrentTerminalTheme()?.cortx?.tabs?.palette;
   const { colors, custom } = tabPalette(cfg, themePalette, TAB_COLORS);
@@ -120,8 +122,8 @@ export function ColorRow({ current, onPick }: { current: string | null; onPick: 
       <button
         type="button"
         onClick={() => onPick(null)}
-        title="No colour"
-        aria-label="No colour"
+        title={tm.noColour}
+        aria-label={tm.noColour}
         className={cn(
           'grid size-4 place-items-center rounded-full border border-border-strong text-faint transition-colors hover:border-foreground',
           current === null && 'ring-2 ring-ring/60 ring-offset-1 ring-offset-background'
@@ -134,8 +136,8 @@ export function ColorRow({ current, onPick }: { current: string | null; onPick: 
       <button
         type="button"
         onClick={() => pickerRef.current?.click()}
-        title="Another colour…"
-        aria-label="Pick another colour"
+        title={tm.anotherColour}
+        aria-label={tm.pickAnotherColour}
         className="grid size-4 place-items-center rounded-full border border-dashed border-border-strong text-faint transition-colors hover:border-foreground hover:text-foreground"
       >
         <Plus className="size-2.5" />
@@ -171,6 +173,7 @@ export function TabRenameInput({
   onCancel: () => void;
   className?: string;
 }) {
+  const tm = useT().terminal.tabMenu;
   const done = useRef(false);
   const finish = (commit: boolean) => {
     if (done.current) return;
@@ -194,7 +197,7 @@ export function TabRenameInput({
       onDoubleClick={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.stopPropagation()}
       className={cn('h-7 rounded-sm px-1.5 text-[13px] shadow-none', className)}
-      aria-label="Tab title"
+      aria-label={tm.tabTitle}
     />
   );
 }
@@ -214,7 +217,8 @@ const SUBSHELL_CHOICES: Array<{ id: SubshellShell; label: string }> = [
  * hover highlight — the same treatment the cwd line already gets.
  */
 function ReachNote({ reach }: { reach: string }) {
-  return <p className="truncate px-2 pb-1 pl-8 text-xs leading-snug text-faint">including {reach}</p>;
+  const t = useT();
+  return <p className="truncate px-2 pb-1 pl-8 text-xs leading-snug text-faint">{t.terminal.rail.including(reach)}</p>;
 }
 
 /** The one pane a menu acts on, when it is not the whole tab's menu. */
@@ -255,6 +259,8 @@ interface TabContextMenuProps {
  * bulk closes — is left out.
  */
 export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose, pane }: TabContextMenuProps) {
+  const t = useT();
+  const tm = t.terminal.tabMenu;
   const togglePinTab = useTerminalLayoutStore((s) => s.togglePinTab);
   const setTabColor = useTerminalLayoutStore((s) => s.setTabColor);
   const setTabProject = useTerminalLayoutStore((s) => s.setTabProject);
@@ -294,8 +300,8 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
     void warpifySubshell(terminalId, shell, { remote: subshell?.remote ?? false });
   const groupName =
     tab.workspaceId === FREE_WORKSPACE_ID
-      ? NO_PROJECT_GROUP_NAME
-      : projects.find((p) => `project:${p.id}` === tab.workspaceId)?.name ?? 'this project';
+      ? noProjectGroupName()
+      : projects.find((p) => `project:${p.id}` === tab.workspaceId)?.name ?? tm.thisProject;
   const shortcut = (label: string | null) => (label ? <DropdownMenuShortcut>{label}</DropdownMenuShortcut> : null);
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -330,16 +336,16 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
           <>
             <DropdownMenuItem onClick={onRename}>
               <Pencil />
-              Rename
+              {tm.rename}
               {shortcut(comboLabelFor('tab.rename', keybindings))}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => togglePinTab(tab.id)}>
               {tab.pinned ? <PinOff /> : <Pin />}
-              {tab.pinned ? 'Unpin' : 'Pin'}
+              {tab.pinned ? tm.unpin : tm.pin}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => void duplicateTab(tab.id)}>
               <CopyPlus />
-              Duplicate tab
+              {tm.duplicate}
               {shortcut(comboLabelFor('tab.duplicate', keybindings))}
             </DropdownMenuItem>
           </>
@@ -349,7 +355,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void revealAgentSession(agent.sessionId!)}>
               <Sparkles />
-              Open in Agents
+              {tm.openInAgents}
             </DropdownMenuItem>
           </>
         )}
@@ -361,18 +367,18 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
         <DropdownMenuSub>
           <DropdownMenuSubTrigger>
             <Plug />
-            Shell integration here
+            {tm.shellIntegration}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent className="min-w-52">
             <DropdownMenuLabel className="font-normal text-xs normal-case tracking-normal leading-snug text-faint">
               {subshell
-                ? `${subshell.what} is running here. Wait for its prompt, then pick its shell.`
-                : 'Type the CortX integration into the shell running in this pane. Only do this at a shell prompt.'}
+                ? tm.subshellRunning(t.terminal.subshell.what[subshell.what])
+                : tm.typeIntegration}
             </DropdownMenuLabel>
             {SUBSHELL_CHOICES.map((s) => (
               <DropdownMenuItem key={s.id} onClick={() => enableIn(s.id)}>
                 {s.label}
-                {subshell?.shell === s.id && <span className="ml-auto text-xs text-faint">detected</span>}
+                {subshell?.shell === s.id && <span className="ml-auto text-xs text-faint">{t.terminal.subshell.detected}</span>}
               </DropdownMenuItem>
             ))}
           </DropdownMenuSubContent>
@@ -386,7 +392,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
             <DropdownMenuSub>
               <DropdownMenuSubTrigger>
                 <FolderTree />
-                Project
+                {tm.project}
                 <span className="ml-auto max-w-28 truncate pl-2 text-xs opacity-70">{groupName}</span>
               </DropdownMenuSubTrigger>
               {/* Same reason as the parent: a project named at length would
@@ -394,13 +400,13 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
               <DropdownMenuSubContent className="max-h-80 min-w-52 max-w-64 overflow-y-auto">
                 <DropdownMenuItem onClick={() => setTabProject(tab.id, undefined)}>
                   <Wand2 />
-                  Automatic
+                  {tm.automatic}
                   {!tab.workspacePinned && <Check className="ml-auto size-3.5" />}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => setTabProject(tab.id, null)}>
                   <FolderMinus />
-                  <span className="truncate">{NO_PROJECT_GROUP_NAME}</span>
+                  <span className="truncate">{noProjectGroupName()}</span>
                   {tab.workspacePinned && tab.workspaceId === FREE_WORKSPACE_ID && (
                     <Check className="ml-auto size-3.5" />
                   )}
@@ -426,13 +432,13 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void moveTabToNewWindow(tab.id)}>
               <ExternalLink />
-              Move to new window
+              {tm.moveToNewWindow}
             </DropdownMenuItem>
             {otherWindows.length > 0 && (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger>
                   <AppWindow />
-                  Move to window
+                  {tm.moveToWindow}
                 </DropdownMenuSubTrigger>
                 <DropdownMenuSubContent className="min-w-44 max-w-64">
                   {otherWindows.map((w) => (
@@ -450,12 +456,12 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={!cwd} onClick={() => void copyTerminalCwd(terminalId)}>
           <Copy />
-          Copy path
+          {tm.copyPath}
           {shortcut(comboLabelFor('terminal.copyCwd', keybindings))}
         </DropdownMenuItem>
         <DropdownMenuItem disabled={!cwd} onClick={() => void openTerminalCwd(terminalId)}>
           <FolderOpen />
-          Open in Explorer
+          {tm.openInExplorer}
           {shortcut(comboLabelFor('terminal.openCwd', keybindings))}
         </DropdownMenuItem>
         {cwd && <p className="truncate px-2 pb-1 font-mono text-xs text-faint">{cwd}</p>}
@@ -466,7 +472,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="flex items-center gap-2">
               <Palette className="size-3.5 text-muted-foreground" />
-              Colour
+              {tm.colour}
             </DropdownMenuLabel>
             <ColorRow
               current={tab.color}
@@ -480,7 +486,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onClose}>
           <X />
-          {pane ? 'Close pane' : 'Close'}
+          {pane ? tm.closePane : t.common.close}
         </DropdownMenuItem>
         {!pane && (
           <>
@@ -490,7 +496,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
               onClick={() => void closeOtherTabs(tab.id)}
             >
               <X />
-              Close others
+              {tm.closeOthers}
               {otherCount > 0 && <span className="ml-auto text-xs tabular-nums opacity-70">{otherCount}</span>}
             </DropdownMenuItem>
             {otherCount > 0 && otherReach && <ReachNote reach={otherReach} />}
@@ -500,7 +506,7 @@ export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose
               onClick={() => void closeWorkspaceTabs(tab.workspaceId, groupName)}
             >
               <XCircle />
-              <span className="truncate">Close all in {groupName}</span>
+              <span className="truncate">{tm.closeAllIn(groupName)}</span>
               {groupCount > 1 && <span className="ml-auto text-xs tabular-nums opacity-70">{groupCount}</span>}
             </DropdownMenuItem>
             {groupCount > 1 && groupReach && <ReachNote reach={groupReach} />}

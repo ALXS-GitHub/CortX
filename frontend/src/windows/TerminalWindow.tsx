@@ -44,6 +44,7 @@ import {
 } from '@/lib/terminalLayout';
 import { fitTerminal, focusTerminal, listTerminalSessionIds } from '@/lib/terminalSessions';
 import { cn } from '@/lib/utils';
+import { msg, useT } from '@/i18n';
 import {
   hideTerminalWindow,
   openTerminalWindow,
@@ -98,8 +99,7 @@ const hidden = { self: false };
 async function closeThisWindow(): Promise<void> {
   if (!IS_PRIMARY_WINDOW) {
     const own = useTerminalLayoutStore.getState().doc.window.tabs.filter(tabIsLocal).map((t) => t.id);
-    const subject =
-      own.length === 1 ? `Close ${WINDOW_NAME} and its terminal` : `Close ${WINDOW_NAME} and its ${own.length} terminals`;
+    const subject = msg().terminal.window.closeWindowSubject(WINDOW_NAME, own.length);
     if (own.length > 0 && !(await closeTabs(own, subject))) return;
   }
   // Recorded before the window goes: `openWindows` is what the next start
@@ -116,6 +116,8 @@ async function closeThisWindow(): Promise<void> {
  * is its own Tauri label.
  */
 export function TerminalWindow() {
+  const t = useT();
+  const tw = t.terminal.window;
   useAppBootstrap();
   useTerminalWindowShortcuts();
   // What the tabs are made of (Settings > Tabs > Tab look).
@@ -336,17 +338,17 @@ export function TerminalWindow() {
       const config = await getLaunchConfig(launchId);
       if (cancelled) return;
       if (!config) {
-        toast.error('Launch configuration not found', { description: launchId });
+        toast.error(msg().terminal.window.launchNotFound, { description: launchId });
         return;
       }
       await runLaunchConfig(config, 'window');
     };
     takeTerminalWindowLaunch()
       .then((id) => (id ? run(id) : undefined))
-      .catch((e) => toast.error('Launch failed', { description: String(e) }));
+      .catch((e) => toast.error(msg().terminal.window.launchFailed, { description: String(e) }));
     let unlisten: (() => void) | undefined;
     onTerminalLaunch((id) => {
-      run(id).catch((e) => toast.error('Launch failed', { description: String(e) }));
+      run(id).catch((e) => toast.error(msg().terminal.window.launchFailed, { description: String(e) }));
     }).then((u) => {
       if (cancelled) u();
       else unlisten = u;
@@ -470,8 +472,8 @@ export function TerminalWindow() {
                   onClick={backToGrid}
                   aria-pressed={gridMode === 'grid'}
                   className={cn(gridMode === 'grid' && 'bg-surface-muted text-foreground')}
-                  title={gridMode === 'zoomed' ? `Back to the grid${gridCombo ? ` (${gridCombo})` : ''}` : 'Grid'}
-                  aria-label="Grid"
+                  title={gridMode === 'zoomed' ? (gridCombo ? t.terminal.grid.backWithCombo(gridCombo) : t.terminal.grid.back) : t.terminal.grid.grid}
+                  aria-label={t.terminal.grid.grid}
                 >
                   <LayoutGrid />
                 </Button>
@@ -483,13 +485,13 @@ export function TerminalWindow() {
                   onClick={() => setGridMode(gridMode === 'off' ? 'grid' : 'off')}
                   aria-pressed={gridMode !== 'off'}
                   className={cn(gridMode !== 'off' && 'bg-surface-muted text-foreground')}
-                  title={gridMode === 'off' ? 'Agent mode: the grid, the counter and the inbox' : 'Leave agent mode'}
-                  aria-label="Agent mode"
+                  title={gridMode === 'off' ? tw.agentModeTitle : tw.leaveAgentMode}
+                  aria-label={tw.agentMode}
                 >
                   <Bot />
                 </Button>
               )}
-              <Button variant="ghost" size="xs" onClick={() => setPaletteOpen(true)} title="Command palette (Ctrl+K)">
+              <Button variant="ghost" size="xs" onClick={() => setPaletteOpen(true)} title={tw.palette}>
                 <Search />
                 <span className="kbd">Ctrl K</span>
               </Button>
@@ -497,24 +499,24 @@ export function TerminalWindow() {
                 variant="ghost"
                 size="xs"
                 onClick={openTerminalSettingsPanel}
-                title="Terminal settings (Ctrl+,)"
-                aria-label="Terminal settings"
+                title={tw.settingsTitle}
+                aria-label={tw.settings}
               >
                 <SlidersHorizontal />
               </Button>
-              <Button variant="ghost" size="xs" onClick={() => void showMainWindow()} title="Bring the main window up">
+              <Button variant="ghost" size="xs" onClick={() => void showMainWindow()} title={tw.bringMain}>
                 <AppWindow />
-                Open CortX
+                {t.terminal.palette.openCortx}
               </Button>
             </>
           }
-          closeLabel={IS_PRIMARY_WINDOW ? 'Close window' : 'Close this window and its terminals'}
+          closeLabel={IS_PRIMARY_WINDOW ? tw.closeWindow : tw.closeWindowAndTerminals}
           onClose={() => void closeThisWindow()}
         />
         {!ready ? (
           <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-xs text-faint">
             <Loader2 className="size-3.5 animate-spin" />
-            Loading terminals…
+            {tw.loading}
           </div>
         ) : (
           <div className="flex min-h-0 flex-1">
@@ -549,16 +551,16 @@ export function TerminalWindow() {
                       <EmptyState
                         compact
                         icon={SquareTerminal}
-                        title="No terminal here yet"
+                        title={tw.emptyTitle}
                         description={
                           win.scope === 'global'
-                            ? 'Open a shell (Ctrl+Shift+T), or send a terminal here from the main window.'
-                            : 'Open a shell in this project (Ctrl+Shift+T), or widen the scope to Global.'
+                            ? tw.emptyGlobal
+                            : tw.emptyProject
                         }
                         action={
                           <Button onClick={() => void openNewTerminal()}>
                             <Plus />
-                            New terminal
+                            {t.terminal.tabStrip.newTerminal}
                           </Button>
                         }
                       />

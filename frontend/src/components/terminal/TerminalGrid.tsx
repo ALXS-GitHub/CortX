@@ -22,6 +22,7 @@ import {
 import { comboLabelFor } from '@/lib/keybindings';
 import { collectLeaves, FREE_WORKSPACE_ID, type TerminalTab } from '@/lib/terminalLayout';
 import { cn } from '@/lib/utils';
+import { useT, type Messages } from '@/i18n';
 import type { GridTileInfo, TerminalAgentInfo } from '@/types';
 import { SplitTree } from './SplitTree';
 import { AgentPhaseDot, TerminalStatusGlyph } from './TerminalStatusGlyph';
@@ -34,7 +35,7 @@ import { focusTerminal, onTerminalRender, terminalCursorScreenRect } from '@/lib
 import { agentPhase, type AgentPhase } from './agentPhase';
 import {
   activeLeafOf,
-  NO_PROJECT_GROUP_NAME,
+  noProjectGroupName,
   tabItem,
   tabLiveState,
   tabProject,
@@ -76,6 +77,7 @@ import {
  * for good (Claude Code does), so entering the grid must not narrow anyone.
  */
 export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]; items: ItemMap; showProject: boolean }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(ref);
@@ -99,7 +101,7 @@ export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]
       return {
         tab,
         groupKey: tab.workspaceId,
-        groupName: project?.name ?? (tab.workspaceId === FREE_WORKSPACE_ID ? NO_PROJECT_GROUP_NAME : 'Unknown project'),
+        groupName: project?.name ?? (tab.workspaceId === FREE_WORKSPACE_ID ? noProjectGroupName() : t.terminal.model.unknownProject),
         railIndex,
         phase,
         lastActivity: agent?.lastActivity ?? 0,
@@ -123,7 +125,7 @@ export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]
       <div ref={ref} className="min-h-0 min-w-0 flex-1 overflow-y-auto p-2">
         {total === 0 ? (
           <div className="flex h-full items-center justify-center text-xs text-faint">
-            {tabs.length === 0 ? 'No agent in this scope. Start one (New agent), or widen the scope.' : 'Every agent here is idle (Hide idle agents is on).'}
+            {tabs.length === 0 ? t.terminal.grid.noAgent : t.terminal.grid.allIdle}
           </div>
         ) : (
           groups.map((group) => (
@@ -182,11 +184,7 @@ function loudestAgent(
   return { phase: best?.phase ?? null, agent: best?.agent };
 }
 
-const SORT_LABEL: Record<TerminalGridSort, string> = {
-  rail: 'Rail order',
-  attention: 'Needs you first',
-  recent: 'Latest activity first',
-};
+const SORTS: TerminalGridSort[] = ['rail', 'attention', 'recent'];
 
 /**
  * The grid's View menu, in the title bar beside the grid button: what is
@@ -194,6 +192,8 @@ const SORT_LABEL: Record<TerminalGridSort, string> = {
  * it lights up while a filter hides something.
  */
 export function GridViewMenu() {
+  const t = useT();
+  const tg = t.terminal.grid;
   const view = useTerminalGridStore((s) => s.view);
   const setView = useTerminalGridStore((s) => s.setView);
   const terminal = useAppStore((s) => s.settings?.terminal);
@@ -211,37 +211,37 @@ export function GridViewMenu() {
           variant="ghost"
           size="xs"
           className={cn(filtered && 'text-[color:var(--agent-working)]')}
-          title={filtered ? 'Grid view (a filter is on)' : 'Grid view: sort, filter, group'}
-          aria-label="Grid view options"
+          title={filtered ? tg.viewFiltered : tg.viewTitle}
+          aria-label={tg.viewOptions}
         >
           <ListFilter />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Sort · {SORT_LABEL[view.sort]}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{tg.sort(tg.sorts[view.sort])}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuRadioGroup value={view.sort} onValueChange={(v) => setView({ sort: v as TerminalGridSort })}>
-              {(Object.keys(SORT_LABEL) as TerminalGridSort[]).map((s) => (
+              {SORTS.map((s) => (
                 <DropdownMenuRadioItem key={s} value={s}>
-                  {SORT_LABEL[s]}
+                  {tg.sorts[s]}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Filter{filtered ? ' · on' : ''}</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{filtered ? tg.filterOn : tg.filter}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             <DropdownMenuCheckboxItem checked={view.hideIdle} onCheckedChange={(v) => setView({ hideIdle: !!v })}>
-              Hide idle agents
+              {tg.hideIdle}
             </DropdownMenuCheckboxItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="font-normal text-faint">A project: the scope switcher, at the top.</DropdownMenuLabel>
+            <DropdownMenuLabel className="font-normal text-faint">{tg.projectFilterHint}</DropdownMenuLabel>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Tile header</DropdownMenuSubTrigger>
+          <DropdownMenuSubTrigger>{tg.tileHeader}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             {GRID_TILE_INFO_OPTIONS.map((o) => (
               <DropdownMenuCheckboxItem
@@ -257,7 +257,7 @@ export function GridViewMenu() {
         </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem checked={view.groupByProject} onCheckedChange={(v) => setView({ groupByProject: !!v })}>
-          Group by project
+          {tg.groupByProject}
         </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -376,11 +376,12 @@ function openTile(tabId: string) {
 }
 
 /** "Running Bash", "Asks you something"…: what the header's activity slot says. */
-function activityOf(agent: TerminalAgentInfo | undefined, phase: AgentPhase | null): string | null {
+function activityOf(t: Messages, agent: TerminalAgentInfo | undefined, phase: AgentPhase | null): string | null {
   if (!agent || !phase) return null;
-  if (phase === 'needs-you') return agent.needsInput === 'question' ? 'Asks you something' : 'Needs your permission';
-  if (phase === 'working') return agent.pendingTool ? `Running ${agent.pendingTool}` : 'Working';
-  if (phase === 'done') return 'Done';
+  const tm = t.terminal.model;
+  if (phase === 'needs-you') return agent.needsInput === 'question' ? tm.asksYou : tm.needsPermission;
+  if (phase === 'working') return agent.pendingTool ? tm.runningTool(agent.pendingTool) : tm.working;
+  if (phase === 'done') return t.terminal.grid.done;
   return null;
 }
 
@@ -401,6 +402,7 @@ function GridTile({
   /** Full-page size to lay the panes out at, shown scaled; null = fit the tile. */
   stage: { width: number; height: number } | null;
 }) {
+  const t = useT();
   const projects = useAppStore((s) => s.projects);
   const terminal = useAppStore((s) => s.settings?.terminal);
   const display = useTabDisplay();
@@ -416,11 +418,11 @@ function GridTile({
   const project = showProject && info.includes('project') ? tabProject(tab, projects) : undefined;
   // Activity: the agent's own words when one runs here, else the shell's
   // (the command running, or the directory).
-  const activity = info.includes('activity') ? (agent ? activityOf(agent, phase) : tabSecondary(item, live, display)?.text ?? null) : null;
+  const activity = info.includes('activity') ? (agent ? activityOf(t, agent, phase) : tabSecondary(item, live, display)?.text ?? null) : null;
   const needsYou = phase === 'needs-you';
   const lines = [
-    info.includes('lastPrompt') && agent?.lastPrompt ? { key: 'p', label: 'You', text: agent.lastPrompt } : null,
-    info.includes('lastReply') && agent?.lastReply ? { key: 'r', label: 'Agent', text: agent.lastReply } : null,
+    info.includes('lastPrompt') && agent?.lastPrompt ? { key: 'p', label: t.terminal.grid.you, text: agent.lastPrompt } : null,
+    info.includes('lastReply') && agent?.lastReply ? { key: 'r', label: t.terminal.grid.agent, text: agent.lastReply } : null,
   ].filter((l): l is { key: string; label: string; text: string } => l !== null);
 
   // A conversation view lays itself out to any width and keeps no narrow
@@ -506,8 +508,8 @@ function GridTile({
       <button
         type="button"
         onClick={open}
-        aria-label={`Open ${title}`}
-        title={`Open ${title}`}
+        aria-label={t.terminal.grid.open(title)}
+        title={t.terminal.grid.open(title)}
         className={cn(
           'absolute inset-x-0 top-0 z-30 cursor-zoom-in bg-transparent transition-colors hover:bg-foreground/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-text/60',
           interactive ? 'h-8 rounded-t-md' : 'bottom-0 rounded-md'
@@ -529,6 +531,7 @@ function shortModel(model: string): string {
  * the split buttons and the rail work on it as usual.
  */
 export function ZoomedBar({ tab, items, count }: { tab: TerminalTab | null; items: ItemMap; count: number }) {
+  const t = useT();
   const backToGrid = useTerminalGridStore((s) => s.backToGrid);
   const keybindings = useAppStore((s) => s.settings?.terminal.keybindings);
   const combo = comboLabelFor('window.grid', keybindings);
@@ -539,10 +542,10 @@ export function ZoomedBar({ tab, items, count }: { tab: TerminalTab | null; item
         type="button"
         onClick={backToGrid}
         className="flex h-7 items-center gap-1.5 rounded-sm px-2 text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-        title={combo ? `Back to the grid (${combo})` : 'Back to the grid'}
+        title={combo ? t.terminal.grid.backWithCombo(combo) : t.terminal.grid.back}
       >
         <ArrowLeft className="size-3.5" />
-        Grid
+        {t.terminal.grid.grid}
         {count > 1 && <span className="text-faint">· {count}</span>}
       </button>
       {tab && (

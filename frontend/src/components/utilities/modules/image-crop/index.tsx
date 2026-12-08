@@ -2,14 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { FileDropZone, OutputFields, SelectedFiles } from '../../FileFields';
 import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
 import {
-  IMAGE_FILTERS,
-  IMAGE_FORMAT_LABELS,
   blobToBytes,
   canvasToBlob,
+  imageFilters,
+  imageFormatOptions,
   loadBitmap,
   type ImageFormat,
 } from '../../lib/image';
@@ -28,22 +29,7 @@ const RATIO_VALUES: Record<Ratio, number | null> = {
   '9:16': 9 / 16,
 };
 
-const RATIO_OPTIONS = (Object.keys(RATIO_VALUES) as Ratio[]).map((value) => ({
-  value,
-  label: value === 'free' ? 'Free' : value,
-}));
-
-const ROTATION_OPTIONS = [
-  { value: '0', label: 'None' },
-  { value: '90', label: '90° clockwise' },
-  { value: '180', label: '180°' },
-  { value: '270', label: '90° counter-clockwise' },
-];
-
-const FORMAT_OPTIONS = (Object.keys(IMAGE_FORMAT_LABELS) as ImageFormat[]).map((value) => ({
-  value,
-  label: IMAGE_FORMAT_LABELS[value],
-}));
+const ROTATIONS = ['0', '90', '180', '270'];
 
 interface CropOptions {
   ratio: Ratio;
@@ -75,6 +61,13 @@ interface Rect {
 const PREVIEW_MAX = 520;
 
 export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.imageCrop;
+  const ratioOptions = (Object.keys(RATIO_VALUES) as Ratio[]).map((value) => ({
+    value,
+    label: value === 'free' ? m.free : value,
+  }));
+  const rotationOptions = ROTATIONS.map((value) => ({ value, label: m.rotations[value] }));
   const { options, update, reset } = usePanelOptions<CropOptions>(ctx, DEFAULT_OPTIONS);
 
   const [inputPath, setInputPath] = useState<string | null>(null);
@@ -231,7 +224,7 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
       canvas.height = swapped ? width : height;
 
       const context = canvas.getContext('2d');
-      if (!context) throw new Error('Canvas is unavailable');
+      if (!context) throw new Error(t.tools.utilities.image.canvasUnavailable);
 
       if (options.background) {
         context.fillStyle = options.format === 'jpeg' ? options.background || '#ffffff' : options.background;
@@ -272,19 +265,19 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
           <FileDropZone
             files={ctx.files}
             onFiles={(paths) => setInputPath(paths[0] ?? null)}
-            pickOptions={{ title: 'Pick an image', filters: IMAGE_FILTERS }}
-            label="Drop an image here"
+            pickOptions={{ title: m.pickImage, filters: imageFilters(t) }}
+            label={m.dropImage}
           />
           <SelectedFiles paths={inputPath ? [inputPath] : []} />
 
           {bitmap && selection && (
             <>
               <SelectField
-                label="Aspect ratio"
+                label={m.aspectRatio}
                 value={options.ratio}
                 onChange={(ratio) => update({ ratio })}
-                options={RATIO_OPTIONS}
-                hint="Applies while you drag a new selection."
+                options={ratioOptions}
+                hint={m.aspectRatioHint}
               />
 
               <div className="grid grid-cols-2 gap-3">
@@ -305,7 +298,7 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
                   onChange={(y) => setSelectionField({ y })}
                 />
                 <NumberField
-                  label="Width"
+                  label={m.width}
                   min={1}
                   max={bitmap.width}
                   suffix="px"
@@ -313,7 +306,7 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
                   onChange={(width) => setSelectionField({ width })}
                 />
                 <NumberField
-                  label="Height"
+                  label={m.height}
                   min={1}
                   max={bitmap.height}
                   suffix="px"
@@ -327,31 +320,31 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
                 variant="outline"
                 onClick={() => setSelection({ x: 0, y: 0, width: bitmap.width, height: bitmap.height })}
               >
-                Select the whole image
+                {m.selectAll}
               </Button>
 
               <SelectField
-                label="Rotation"
+                label={m.rotation}
                 value={options.rotation}
                 onChange={(rotation) => update({ rotation })}
-                options={ROTATION_OPTIONS}
+                options={rotationOptions}
               />
 
               <div className="grid grid-cols-2 gap-2">
-                <Toggle label="Flip horizontally" checked={options.flipH} onChange={(flipH) => update({ flipH })} />
-                <Toggle label="Flip vertically" checked={options.flipV} onChange={(flipV) => update({ flipV })} />
+                <Toggle label={m.flipH} checked={options.flipH} onChange={(flipH) => update({ flipH })} />
+                <Toggle label={m.flipV} checked={options.flipV} onChange={(flipV) => update({ flipV })} />
               </div>
 
               <SelectField
-                label="Output format"
+                label={m.outputFormat}
                 value={options.format}
                 onChange={(format) => update({ format })}
-                options={FORMAT_OPTIONS}
+                options={imageFormatOptions(t)}
               />
 
               {options.format !== 'png' && (
                 <NumberField
-                  label="Quality"
+                  label={m.quality}
                   min={1}
                   max={100}
                   suffix="%"
@@ -361,8 +354,8 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
               )}
 
               <TextField
-                label="Background"
-                hint="Shows through where the rotation leaves gaps."
+                label={m.background}
+                hint={m.backgroundHint}
                 mono
                 value={options.background}
                 onChange={(background) => update({ background })}
@@ -374,7 +367,7 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
@@ -382,15 +375,18 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
         <>
           {!bitmap ? (
             <p className="text-sm text-muted-foreground">
-              Drop an image on the left, then drag on the preview to pick the area to keep.
+              {m.emptyHint}
             </p>
           ) : (
             <>
               <Row
-                label="Preview"
-                hint={`Source ${bitmap.width} × ${bitmap.height} px · selection ${Math.round(
-                  selection?.width ?? 0,
-                )} × ${Math.round(selection?.height ?? 0)} px`}
+                label={m.preview}
+                hint={m.previewHint(
+                  bitmap.width,
+                  bitmap.height,
+                  Math.round(selection?.width ?? 0),
+                  Math.round(selection?.height ?? 0),
+                )}
               >
                 <canvas
                   ref={previewRef}
@@ -402,14 +398,14 @@ export default function ImageCropPanel({ ctx }: UtilityPanelProps) {
               </Row>
 
               <Button onClick={exportCrop} disabled={busy || !target.ready}>
-                {busy ? 'Exporting…' : 'Export crop'}
+                {busy ? m.exporting : m.export}
               </Button>
 
               {saved && (
                 <div className="flex items-center gap-2 text-xs">
                   <code className="min-w-0 flex-1 truncate font-mono">{saved}</code>
                   <Button size="sm" variant="outline" onClick={() => ctx.files.reveal(saved)}>
-                    Show in folder
+                    {t.tools.utilities.showInFolder}
                   </Button>
                 </div>
               )}

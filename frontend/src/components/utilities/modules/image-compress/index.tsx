@@ -2,15 +2,16 @@ import { useCallback } from 'react';
 import { RotateCcw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
 import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
 import { useFileJob } from '../../job';
 import {
-  IMAGE_FILTERS,
-  IMAGE_FORMAT_LABELS,
   blobToBytes,
   encodeToTargetSize,
+  imageFilters,
+  imageFormatOptions,
   loadBitmap,
   renderBitmap,
   resolveSize,
@@ -41,17 +42,12 @@ const DEFAULT_OPTIONS: CompressOptions = {
   keepLarger: false,
 };
 
-const MODE_OPTIONS: { value: CompressMode; label: string }[] = [
-  { value: 'quality', label: 'Target quality' },
-  { value: 'target-size', label: 'Target file size' },
-];
-
-const FORMAT_OPTIONS = (Object.keys(IMAGE_FORMAT_LABELS) as ImageFormat[]).map((value) => ({
-  value,
-  label: IMAGE_FORMAT_LABELS[value],
-}));
+const MODES: CompressMode[] = ['quality', 'target-size'];
 
 export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.imageCompress;
+  const modeOptions = MODES.map((value) => ({ value, label: m.modes[value] }));
   const { options, update, reset } = usePanelOptions<CompressOptions>(ctx, DEFAULT_OPTIONS);
   const ext = options.format === 'jpeg' ? 'jpg' : options.format;
   const job = useFileJob(ctx, { suffix: '-min', ext });
@@ -82,14 +78,12 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
       // Re-encoding a well-compressed source can make it bigger; unless asked,
       // keep the original rather than pretending that is an optimisation.
       if (!options.keepLarger && blob.size >= bytes.byteLength) {
-        throw new Error(
-          `Re-encoding would grow the file (${blob.size} ≥ ${bytes.byteLength} bytes) — kept the original`,
-        );
+        throw new Error(m.grew(blob.size, bytes.byteLength));
       }
 
       return { data: await blobToBytes(blob), ext };
     });
-  }, [job, options, ext]);
+  }, [job, options, ext, m]);
 
   return (
     <PanelLayout
@@ -98,20 +92,20 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
           <JobInputs
             files={ctx.files}
             job={job}
-            pickOptions={{ title: 'Pick images', filters: IMAGE_FILTERS }}
-            dropLabel="Drop one or more images here"
+            pickOptions={{ title: m.pickImages, filters: imageFilters(t) }}
+            dropLabel={m.dropImages}
           />
 
           <SelectField
-            label="Mode"
+            label={m.mode}
             value={options.mode}
             onChange={(mode) => update({ mode })}
-            options={MODE_OPTIONS}
+            options={modeOptions}
           />
 
           {options.mode === 'quality' ? (
             <NumberField
-              label="Quality"
+              label={m.quality}
               min={1}
               max={100}
               suffix="%"
@@ -120,8 +114,8 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
             />
           ) : (
             <NumberField
-              label="Target size"
-              hint="Quality is searched to land just under this."
+              label={m.targetSize}
+              hint={m.targetSizeHint}
               min={5}
               max={20000}
               suffix="kB"
@@ -131,15 +125,15 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
           )}
 
           <SelectField
-            label="Output format"
+            label={m.outputFormat}
             value={options.format}
             onChange={(format) => update({ format })}
-            options={FORMAT_OPTIONS}
+            options={imageFormatOptions(t)}
           />
 
           <NumberField
-            label="Max width"
-            hint="0 = never downscale"
+            label={m.maxWidth}
+            hint={m.neverDownscale}
             min={0}
             max={20000}
             suffix="px"
@@ -149,8 +143,8 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
 
           {options.format === 'jpeg' && (
             <TextField
-              label="Background"
-              hint="JPEG has no transparency."
+              label={m.background}
+              hint={m.noTransparency}
               mono
               value={options.background}
               onChange={(background) => update({ background })}
@@ -158,24 +152,23 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
           )}
 
           <Toggle
-            label="Write the result even if it is bigger"
+            label={m.keepLarger}
             checked={options.keepLarger}
             onChange={(keepLarger) => update({ keepLarger })}
           />
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel="Compress">
+        <JobResults job={job} onRun={process} actionLabel={m.compress}>
           {job.inputs.length === 0 && (
             <Row>
               <p className="text-sm text-muted-foreground">
-                Drop images on the left. Metadata is dropped by re-encoding, so results are also
-                stripped of EXIF.
+                {m.emptyHint}
               </p>
             </Row>
           )}

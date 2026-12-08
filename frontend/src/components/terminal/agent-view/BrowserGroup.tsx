@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 import type { AgentImage } from '@/types';
 import { dataUrl, useLightbox } from './agentImageStore';
 import { ThumbnailStrip, Thumbnails } from './AgentImages';
@@ -100,6 +101,8 @@ export function BrowserGroup({
   renderText: (text: string) => ReactNode;
   renderThinking: (text: string) => ReactNode;
 }) {
+  const t = useT();
+  const b = t.agent.browser;
   const [open, setOpen] = useState(false);
   const openViewer = useLightbox((s) => s.open);
   const steps = block.items.filter((i): i is Extract<BrowserItem, { kind: 'step' }> => i.kind === 'step').map((i) => i.step);
@@ -110,9 +113,9 @@ export function BrowserGroup({
   const sites = sitesOf(steps.map((s) => ({ name: s.call.name, input: s.call.input, output: s.result?.output ?? null })));
   const site = sites[sites.length - 1] ?? null;
   // What it saw, latest last: screenshots and zooms come back as images.
-  const shots = steps.flatMap((s) => viewerImages(s.result?.images ?? [], browserLabel(s.call.name, s.call.input, true).verb));
+  const shots = steps.flatMap((s) => viewerImages(s.result?.images ?? [], browserLabel(s.call.name, s.call.input, true, t.agent).verb));
   const latest = shots.length > 0 ? shots.length - 1 : -1;
-  const doing = running ? browserLabel(running.call.name, running.call.input, false) : null;
+  const doing = running ? browserLabel(running.call.name, running.call.input, false, t.agent) : null;
 
   return (
     <div className="text-sm">
@@ -122,12 +125,12 @@ export function BrowserGroup({
         className="inline-flex max-w-full items-center gap-1.5 rounded-md py-0.5 text-left text-muted-foreground hover:text-foreground"
       >
         <Chrome className={cn('size-3.5 shrink-0', running && 'text-primary')} />
-        {running ? <Shimmer as="span">Using Claude in Chrome</Shimmer> : <span className="shrink-0">Used Claude in Chrome</span>}
+        {running ? <Shimmer as="span">{b.using}</Shimmer> : <span className="shrink-0">{b.used}</span>}
         <span className="truncate text-faint">
-          · {actions} action{actions === 1 ? '' : 's'}
+          · {b.actionCount(actions)}
           {!running && span >= 1000 ? ` · ${formatSpan(span)}` : ''}
         </span>
-        {failed > 0 && <span className="shrink-0 text-xs text-st-blocked">· {failed} failed</span>}
+        {failed > 0 && <span className="shrink-0 text-xs text-st-blocked">· {t.agent.turns.failed(failed)}</span>}
         <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} />
       </button>
       {doing && (
@@ -144,7 +147,7 @@ export function BrowserGroup({
               type="button"
               onClick={() => openViewer(shots, latest)}
               className="shrink-0 overflow-hidden rounded-md border border-border bg-surface-muted hover:border-border-strong"
-              title="Open the latest screenshot"
+              title={b.latestShot}
             >
               <img src={shots[latest].src} alt={shots[latest].alt} className="block h-24 w-40 object-cover object-top" draggable={false} />
             </button>
@@ -159,7 +162,7 @@ export function BrowserGroup({
                 {sites.length > 1 && <span className="shrink-0 text-xs text-faint">+{sites.length - 1}</span>}
               </span>
             )}
-            <span className="text-xs text-muted-foreground">Chrome on your computer</span>
+            <span className="text-xs text-muted-foreground">{b.onYourComputer}</span>
             {shots.length > 1 && <ThumbnailStrip images={shots} max={3} />}
           </div>
         </div>
@@ -188,11 +191,12 @@ export function BrowserGroup({
 
 /** One browser call: its words, its screenshot at the end; opened, what it did and saw. */
 function BrowserRow({ step, live }: { step: Step; live: boolean }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const tool = browserTool(step.call.name) ?? step.call.name;
   const input = (step.call.input && typeof step.call.input === 'object' ? step.call.input : {}) as Record<string, unknown>;
   const done = !!step.result;
-  const label = browserLabel(step.call.name, step.call.input, done || !live);
+  const label = browserLabel(step.call.name, step.call.input, done || !live, t.agent);
   const error = step.result?.isError ?? false;
   const images = viewerImages(step.result?.images ?? [], label.verb);
   return (
@@ -231,6 +235,7 @@ function BrowserDetail({
   step: Step;
   images: { src: string; alt: string }[];
 }) {
+  const t = useT();
   const [all, setAll] = useState(false);
   const actions = batchActions(tool, input);
   const output = step.result?.output ?? '';
@@ -265,7 +270,7 @@ function BrowserDetail({
           </pre>
           {shown.length < text.length && (
             <button type="button" onClick={() => setAll(true)} className="mt-1 text-xs text-primary hover:underline">
-              Show all ({text.length.toLocaleString()} characters)
+              {t.agent.turns.showAllChars(text.length.toLocaleString())}
             </button>
           )}
         </div>
@@ -275,7 +280,8 @@ function BrowserDetail({
 }
 
 function BatchAction({ action }: { action: BrowserAction }) {
-  const label = actionLabel(action.name, action.input, true);
+  const t = useT();
+  const label = actionLabel(action.name, action.input, true, t.agent);
   return (
     <li className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
       <ActionIcon tool={action.name} input={action.input} className="size-3 shrink-0" />

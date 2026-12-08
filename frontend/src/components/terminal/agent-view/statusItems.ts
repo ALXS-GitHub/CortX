@@ -1,4 +1,5 @@
 import type { GuiAgentState, ModelOption } from './streamJson';
+import { msg } from '../../../i18n/index.ts';
 
 /**
  * What the line under the agent view's composer can show (ticket CORT-62),
@@ -6,16 +7,19 @@ import type { GuiAgentState, ModelOption } from './streamJson';
  */
 export type StatusItemId = 'context' | 'model' | 'effort' | 'mode' | 'weekly' | 'session' | 'cost' | 'branch';
 
-export const STATUS_ITEMS: readonly { id: StatusItemId; label: string }[] = [
-  { id: 'context', label: 'Context used' },
-  { id: 'model', label: 'Model' },
-  { id: 'effort', label: 'Effort' },
-  { id: 'mode', label: 'Permission mode' },
-  { id: 'weekly', label: 'Plan usage this week' },
-  { id: 'session', label: 'Plan usage, 5 hours' },
-  { id: 'cost', label: 'Cost (API equivalent)' },
-  { id: 'branch', label: 'Git branch' },
-];
+/** An item, its label in the current language (read when shown). */
+function item(id: StatusItemId): { id: StatusItemId; readonly label: string } {
+  return {
+    id,
+    get label() {
+      return msg().agent.statusBar.items[id];
+    },
+  };
+}
+
+export const STATUS_ITEMS: readonly { id: StatusItemId; readonly label: string }[] = (
+  ['context', 'model', 'effort', 'mode', 'weekly', 'session', 'cost', 'branch'] as const
+).map(item);
 
 export const DEFAULT_STATUS_ITEMS: readonly StatusItemId[] = ['context', 'model', 'effort', 'mode'];
 
@@ -33,12 +37,24 @@ export function formatTokens(n: number): string {
 }
 
 
-export const MODES: { value: string; label: string; hint: string }[] = [
-  { value: 'default', label: 'Ask permissions', hint: 'Ask before edits and commands' },
-  { value: 'acceptEdits', label: 'Accept edits', hint: 'Edit files without asking' },
-  { value: 'plan', label: 'Plan mode', hint: 'Explore and propose a plan, no changes' },
-  { value: 'bypassPermissions', label: 'Bypass permissions', hint: 'Never ask (careful)' },
-];
+type ModeId = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions';
+
+/** A permission mode, its words in the current language (read when shown). */
+function mode(value: ModeId): { value: ModeId; readonly label: string; readonly hint: string } {
+  return {
+    value,
+    get label() {
+      return msg().agent.view.modes[value].label;
+    },
+    get hint() {
+      return msg().agent.view.modes[value].hint;
+    },
+  };
+}
+
+export const MODES: readonly { value: ModeId; readonly label: string; readonly hint: string }[] = (
+  ['default', 'acceptEdits', 'plan', 'bypassPermissions'] as const
+).map(mode);
 
 export const DEFAULT_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -91,9 +107,10 @@ export function resetsIn(iso: string | null, now: number = Date.now()): string |
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return null;
   const ms = t - now;
-  if (ms <= 0) return 'now';
+  const w = msg().agent.statusBar.resets;
+  if (ms <= 0) return w.now;
   const h = ms / 3_600_000;
-  if (h < 1) return `in ${Math.max(1, Math.round(ms / 60_000))} min`;
-  if (h < 24) return `in ${Math.round(h)} h`;
+  if (h < 1) return w.inMinutes(Math.max(1, Math.round(ms / 60_000)));
+  if (h < 24) return w.inHours(Math.round(h));
   return new Date(t).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
 }

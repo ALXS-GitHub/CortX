@@ -2,15 +2,16 @@ import { useCallback } from 'react';
 import { RotateCcw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
 import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
 import { useFileJob } from '../../job';
 import {
-  FIT_LABELS,
-  IMAGE_FILTERS,
-  IMAGE_FORMAT_LABELS,
   blobToBytes,
+  fitOptions,
+  imageFilters,
+  imageFormatOptions,
   loadBitmap,
   renderBitmap,
   resolveSize,
@@ -48,23 +49,12 @@ const DEFAULT_OPTIONS: ResizeOptions = {
   smoothing: true,
 };
 
-const SIZE_MODES: { value: SizeMode; label: string }[] = [
-  { value: 'dimensions', label: 'Target dimensions' },
-  { value: 'percent', label: 'Percentage of the original' },
-  { value: 'keep', label: 'Keep the original size (convert only)' },
-];
-
-const FORMAT_OPTIONS = (Object.keys(IMAGE_FORMAT_LABELS) as ImageFormat[]).map((value) => ({
-  value,
-  label: IMAGE_FORMAT_LABELS[value],
-}));
-
-const FIT_OPTIONS = (Object.keys(FIT_LABELS) as FitMode[]).map((value) => ({
-  value,
-  label: FIT_LABELS[value],
-}));
+const SIZE_MODES: SizeMode[] = ['dimensions', 'percent', 'keep'];
 
 export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.imageResize;
+  const sizeModeOptions = SIZE_MODES.map((value) => ({ value, label: m.sizeModes[value] }));
   const { options, update, reset } = usePanelOptions<ResizeOptions>(ctx, DEFAULT_OPTIONS);
   const job = useFileJob(ctx, { suffix: '-resized', ext: options.format === 'jpeg' ? 'jpg' : options.format });
 
@@ -106,23 +96,23 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
           <JobInputs
             files={ctx.files}
             job={job}
-            pickOptions={{ title: 'Pick images', filters: IMAGE_FILTERS }}
-            dropLabel="Drop one or more images here"
+            pickOptions={{ title: m.pickImages, filters: imageFilters(t) }}
+            dropLabel={m.dropImages}
           />
 
           <SelectField
-            label="Size"
+            label={m.size}
             value={options.sizeMode}
             onChange={(sizeMode) => update({ sizeMode })}
-            options={SIZE_MODES}
+            options={sizeModeOptions}
           />
 
           {options.sizeMode === 'dimensions' && (
             <>
               <div className="grid grid-cols-2 gap-3">
                 <NumberField
-                  label="Width"
-                  hint="0 = derive"
+                  label={m.width}
+                  hint={m.derive}
                   min={0}
                   max={20000}
                   suffix="px"
@@ -130,8 +120,8 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
                   onChange={(width) => update({ width })}
                 />
                 <NumberField
-                  label="Height"
-                  hint="0 = derive"
+                  label={m.height}
+                  hint={m.derive}
                   min={0}
                   max={20000}
                   suffix="px"
@@ -140,16 +130,16 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
                 />
               </div>
               <Toggle
-                label="Keep the aspect ratio"
+                label={m.keepRatio}
                 checked={options.keepRatio}
                 onChange={(keepRatio) => update({ keepRatio })}
               />
               {options.keepRatio && options.width > 0 && options.height > 0 && (
                 <SelectField
-                  label="Fit"
+                  label={m.fit}
                   value={options.fit}
                   onChange={(fit) => update({ fit })}
-                  options={FIT_OPTIONS}
+                  options={fitOptions(t)}
                 />
               )}
             </>
@@ -157,7 +147,7 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
 
           {options.sizeMode === 'percent' && (
             <NumberField
-              label="Scale"
+              label={m.scale}
               min={1}
               max={800}
               suffix="%"
@@ -167,15 +157,15 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
           )}
 
           <SelectField
-            label="Output format"
+            label={m.outputFormat}
             value={options.format}
             onChange={(format) => update({ format })}
-            options={FORMAT_OPTIONS}
+            options={imageFormatOptions(t)}
           />
 
           {options.format !== 'png' && (
             <NumberField
-              label="Quality"
+              label={m.quality}
               min={1}
               max={100}
               suffix="%"
@@ -185,32 +175,31 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
           )}
 
           <TextField
-            label="Background"
-            hint="Painted behind transparency. JPEG falls back to white."
+            label={m.background}
+            hint={m.backgroundHint}
             mono
             value={options.background}
             onChange={(background) => update({ background })}
           />
 
           <Toggle
-            label="Smooth scaling (off = pixel art)"
+            label={m.smoothing}
             checked={options.smoothing}
             onChange={(smoothing) => update({ smoothing })}
           />
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel="Resize">
+        <JobResults job={job} onRun={process} actionLabel={m.resize}>
           {job.inputs.length === 0 && (
             <Row>
               <p className="text-sm text-muted-foreground">
-                Drop one or more images on the left. AVIF, GIF and BMP can be read; output is PNG,
-                JPEG or WebP.
+                {m.emptyHint}
               </p>
             </Row>
           )}

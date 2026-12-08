@@ -1,3 +1,5 @@
+import { msg } from '@/i18n';
+
 import {
   buildScale,
   formatHex,
@@ -17,24 +19,21 @@ export type Scheme =
   | 'monochromatic'
   | 'shades';
 
-export const SCHEME_LABELS: Record<Scheme, string> = {
-  complementary: 'Complementary',
-  analogous: 'Analogous',
-  triadic: 'Triadic',
-  tetradic: 'Tetradic',
-  'split-complementary': 'Split complementary',
-  monochromatic: 'Monochromatic',
-  shades: 'Shades (light → dark)',
-};
+/** In menu order; their names are in the messages (`tools.utilities.palette.schemes`). */
+export const SCHEMES: Scheme[] = [
+  'complementary',
+  'analogous',
+  'triadic',
+  'tetradic',
+  'split-complementary',
+  'monochromatic',
+  'shades',
+];
 
 export type ExportFormat = 'css' | 'tailwind' | 'json' | 'list';
 
-export const EXPORT_LABELS: Record<ExportFormat, string> = {
-  css: 'CSS variables',
-  tailwind: 'Tailwind theme',
-  json: 'JSON',
-  list: 'Plain list',
-};
+/** In menu order; their names are in the messages (`tools.utilities.palette.exports`). */
+export const EXPORT_FORMATS: ExportFormat[] = ['css', 'tailwind', 'json', 'list'];
 
 /**
  * Hue offsets that define each classic scheme. `count` colours are taken by
@@ -166,7 +165,7 @@ export async function pixelsFromImage(source: Blob, maxSize = 160): Promise<Rgb[
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d', { willReadFrequently: true });
-  if (!context) throw new Error('Canvas is unavailable');
+  if (!context) throw new Error(msg().tools.utilities.image.canvasUnavailable);
 
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();

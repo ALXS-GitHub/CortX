@@ -38,6 +38,7 @@ import { Check, Pipette } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { hsvToRgb, parseHex, rgbToHsv, toHex, type Hsv, type Rgb } from '@/lib/color';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 /** Chromium's eyedropper, absent on some platforms and in every test. */
 interface EyeDropperApi {
@@ -95,11 +96,12 @@ const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 function SvSquare({ hsv, onChange }: { hsv: Hsv; onChange: (patch: Partial<Hsv>) => void }) {
   const drag = useDrag((x, y) => onChange({ s: clamp01(x), v: 1 - clamp01(y) }));
   const step = (dx: number, dy: number) => onChange({ s: clamp01(hsv.s + dx), v: clamp01(hsv.v + dy) });
+  const t = useT();
   return (
     <div
       {...drag}
       role="application"
-      aria-label="Saturation and brightness"
+      aria-label={t.terminal.ui.saturationBrightness}
       tabIndex={0}
       onKeyDown={(e) => {
         const big = e.shiftKey ? 0.1 : 0.02;
@@ -208,13 +210,14 @@ export function ColorField({
   onChange,
   allowAlpha = false,
   swatches,
-  placeholder = 'Pick a colour',
+  placeholder,
   clearable = false,
   trigger,
   disabled,
   className,
   'aria-label': ariaLabel,
 }: ColorFieldProps) {
+  const t = useT();
   const parsed = parseHex(value);
   const [hsv, setHsv] = useState<Hsv>(() => rgbToHsv(parsed ?? FALLBACK));
   const [draft, setDraft] = useState(value);
@@ -296,7 +299,7 @@ export function ColorField({
         {trigger ?? (
         <button
           type="button"
-          aria-label={ariaLabel ?? 'Pick a colour'}
+          aria-label={ariaLabel ?? t.terminal.ui.pickColour}
           className={cn(
             'inline-flex h-9 min-w-0 items-center gap-2 rounded-[var(--rad-sm)] border border-border bg-[var(--bg-input)] px-2 text-left text-xs transition-colors hover:border-border-strong disabled:pointer-events-none disabled:opacity-50',
             className
@@ -309,7 +312,7 @@ export function ColorField({
             <span className="block size-full rounded-[4px]" style={{ background: parsed ? value : 'transparent' }} />
           </span>
           <span className={cn('truncate font-mono', !parsed && 'text-faint')}>
-            {parsed ? value.toLowerCase() : placeholder}
+            {parsed ? value.toLowerCase() : placeholder ?? t.terminal.ui.pickColour}
           </span>
         </button>
         )}
@@ -326,7 +329,7 @@ export function ColorField({
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-2">
             <Rail
-              label="Hue"
+              label={t.terminal.ui.hue}
               max={360}
               fraction={hsv.h / 360}
               onChange={(f) => patch({ h: f * 360 })}
@@ -335,7 +338,7 @@ export function ColorField({
             />
             {allowAlpha && (
               <Rail
-                label="Opacity"
+                label={t.terminal.ui.opacity}
                 max={100}
                 fraction={hsv.a}
                 onChange={(f) => patch({ a: f })}
@@ -351,7 +354,7 @@ export function ColorField({
             id={id}
             value={draft}
             spellCheck={false}
-            aria-label="Hex value"
+            aria-label={t.terminal.ui.hexValue}
             onChange={(e) => {
               setDraft(e.target.value);
               commitText(e.target.value);
@@ -363,8 +366,8 @@ export function ColorField({
             <button
               type="button"
               onClick={() => void pick()}
-              title="Pick a colour from the screen"
-              aria-label="Pick a colour from the screen"
+              title={t.terminal.ui.pickFromScreen}
+              aria-label={t.terminal.ui.pickFromScreen}
               className="grid size-8 shrink-0 place-items-center rounded-[var(--rad-sm)] border border-border text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground"
             >
               <Pipette className="size-3.5" />

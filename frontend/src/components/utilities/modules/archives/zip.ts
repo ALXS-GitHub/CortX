@@ -10,6 +10,7 @@
  * members above 4 GB) and encrypted entries are rejected explicitly rather than
  * silently mishandled.
  */
+import { msg } from '@/i18n';
 
 const LOCAL_HEADER = 0x04034b50;
 const CENTRAL_HEADER = 0x02014b50;
@@ -108,7 +109,7 @@ export async function createZip(
     }
 
     if (entry.data.length > MAX_UINT32 || payload.length > MAX_UINT32) {
-      throw new Error(`"${entry.name}" is larger than 4 GB, which needs Zip64`);
+      throw new Error(msg().tools.utilities.archives.zip.tooLarge(entry.name));
     }
 
     const local = new Uint8Array(30 + nameBytes.length);
@@ -193,12 +194,12 @@ export async function readZip(bytes: Uint8Array): Promise<ReadZipEntry[]> {
       break;
     }
   }
-  if (endOffset === -1) throw new Error('Not a ZIP archive (no end-of-central-directory record)');
+  if (endOffset === -1) throw new Error(msg().tools.utilities.archives.zip.notZip);
 
   const count = view.getUint16(endOffset + 10, true);
   let cursor = view.getUint32(endOffset + 16, true);
 
-  if (cursor === MAX_UINT32) throw new Error('Zip64 archives are not supported');
+  if (cursor === MAX_UINT32) throw new Error(msg().tools.utilities.archives.zip.zip64);
 
   const decoder = new TextDecoder();
   const entries: ReadZipEntry[] = [];
@@ -217,7 +218,7 @@ export async function readZip(bytes: Uint8Array): Promise<ReadZipEntry[]> {
     const name = decoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
 
     if (flags & FLAG_ENCRYPTED) {
-      throw new Error(`"${name}" is encrypted — password-protected archives are not supported`);
+      throw new Error(msg().tools.utilities.archives.zip.encrypted(name));
     }
 
     entries.push({
@@ -234,7 +235,7 @@ export async function readZip(bytes: Uint8Array): Promise<ReadZipEntry[]> {
 
         if (method === 0) return payload.slice();
         if (method === 8) return inflateRaw(payload);
-        throw new Error(`"${name}" uses compression method ${method}, which is not supported`);
+        throw new Error(msg().tools.utilities.archives.zip.method(name, method));
       },
     });
 

@@ -114,11 +114,11 @@ export function MemoryPanel({ paneKey, cwd, onInsert }: { paneKey: string; cwd: 
       const wanted: Omit<MemoryFile, 'preview'>[] = [
         { label: 'yours', hint: 'everyProject', path: await join(home, '.claude', 'CLAUDE.md') },
         ...(cwd
-          ? [
+          ? ([
               { label: 'project', hint: 'sharedWithRepo', path: await join(cwd, 'CLAUDE.md') },
               { label: 'project', hint: 'inClaudeDir', path: await join(cwd, '.claude', 'CLAUDE.md') },
               { label: 'projectLocal', hint: 'yoursNotCommitted', path: await join(cwd, 'CLAUDE.local.md') },
-            ]
+            ] as const)
           : []),
       ];
       const out: MemoryFile[] = [];

@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { Loader2, MessagesSquare, RotateCcw } from 'lucide-react';
+import { useT } from '@/i18n';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { AgentViewComposer, type AgentViewComposerHandle } from './AgentViewComposer';
 import { PermissionCard } from './AgentViewPrompt';
@@ -31,6 +32,7 @@ export function SideChatSheet({
   /** Asked as it opens (`/btw <question>`). */
   firstQuestion: string | null;
 }) {
+  const t = useT().agentPanels.sideChat;
   const key = sideChatKey(paneKey);
   const pane = useAgentGuiStore((s) => s.panes[key]);
   const state = pane?.state;
@@ -65,25 +67,25 @@ export function SideChatSheet({
         <SheetHeader className="border-b border-border px-5 py-3">
           <SheetTitle className="flex items-center gap-2 text-sm">
             <MessagesSquare className="size-4 text-muted-foreground" />
-            Side chat
+            {t.title}
             {pane?.status === 'starting' && <Loader2 className="size-3.5 animate-spin text-primary" />}
             <button
               type="button"
               onClick={() => void openSideChat(paneKey, true).then((k) => startPaneAgent(k))}
               className="ml-auto inline-flex h-6 items-center gap-1 rounded-sm px-2 text-xs font-normal text-muted-foreground hover:bg-accent hover:text-foreground"
-              title="Start again from the conversation as it is now"
+              title={t.newHint}
             >
               <RotateCcw className="size-3" />
-              New
+              {t.new}
             </button>
           </SheetTitle>
           <SheetDescription className="text-xs">
-            Claude knows the conversation so far; what you ask here stays out of it.
+            {t.description}
           </SheetDescription>
         </SheetHeader>
         <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
           {messages.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ask anything about the work — a question, a check, an idea — without sending Claude off course.</p>
+            <p className="text-sm text-muted-foreground">{t.empty}</p>
           ) : (
             <TurnActionsContext.Provider value={null}>
               <ConversationTurns messages={messages} live={busy} subagents={NO_SUBAGENTS} />

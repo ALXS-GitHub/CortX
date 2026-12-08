@@ -6,6 +6,7 @@ import { Command } from '@tauri-apps/plugin-shell';
 import { basename, dirname, extname, join, tempDir } from '@tauri-apps/api/path';
 import { toast } from 'sonner';
 
+import { msg } from '@/i18n';
 import { openInExplorer } from '@/lib/tauri';
 
 import type {
@@ -119,9 +120,9 @@ export function useUtilityContext(moduleId: string): UtilityContext {
       async copy(text: string) {
         try {
           await writeText(text);
-          toast.success('Copied to clipboard');
+          toast.success(msg().tools.utilities.copied);
         } catch {
-          toast.error('Could not copy to clipboard');
+          toast.error(msg().tools.utilities.copyFailed);
         }
       },
       files,

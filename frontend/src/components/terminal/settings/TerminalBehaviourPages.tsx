@@ -29,7 +29,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Code, SectionNote, SettingRow } from '@/components/settings/SettingsPrimitives';
+import { Code, Interleave, SectionNote, SettingRow } from '@/components/settings/SettingsPrimitives';
+import { useT } from '@/i18n';
 import { Group, NumberField, SelectField, SwitchField, TextField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { getPlatform, TERMINAL_FONT_SUGGESTIONS } from './meta';
@@ -60,14 +61,14 @@ import type {
 } from '@/types';
 import { TabLookSettings } from './TabLookSettings';
 
-const SHELL_INTEGRATION_NEEDED = 'Needs shell integration (Terminal › Shell & sessions).';
-
 // ===========================================================================
 // Shell & sessions
 // ===========================================================================
 
 export function TerminalShellPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const off = !terminal;
   const restoreSessions = terminal?.restoreSessions ?? true;
   const restoreScrollback = terminal?.restoreScrollback ?? true;
@@ -78,31 +79,26 @@ export function TerminalShellPage() {
         <TextField
           k="integratedShell"
           id="integrated-shell"
-          label="Shell"
+          label={b.shell.label}
           wide
           hint={
-            <>
-              The command line a new tab runs, e.g. <Code>pwsh -NoLogo</Code>, <Code>nu</Code> or{' '}
-              <Code>/bin/zsh -l</Code>. Empty = auto-detect. Applies to tabs opened from now on.
-            </>
+            <Interleave
+              parts={b.shell.hint}
+              nodes={[<Code key="a">pwsh -NoLogo</Code>, <Code key="b">nu</Code>, <Code key="c">/bin/zsh -l</Code>]}
+            />
           }
           value={terminal?.integratedShell ?? ''}
           onCommit={(v) => patch({ integratedShell: v.trim() || undefined })}
           placeholder={
-            navigator.userAgent.includes('Windows') ? 'Auto (pwsh -NoLogo, falls back to powershell)' : 'Auto ($SHELL)'
+            navigator.userAgent.includes('Windows') ? b.shell.placeholderWindows : b.shell.placeholderUnix
           }
           disabled={off}
         />
         <SwitchField
           k="shellIntegration"
           id="shell-integration"
-          label="Shell integration"
-          hint={
-            <>
-              <Code>cortx init</Code> makes the shell report its directory, running command and exit codes (OSC 7 / OSC
-              133), inside CortX terminals only. Tab titles, blocks, suggestions and the command history depend on it.
-            </>
-          }
+          label={b.shellIntegration.label}
+          hint={<Interleave parts={b.shellIntegration.hint} nodes={[<Code key="a">cortx init</Code>]} />}
           checked={terminal?.shellIntegration ?? true}
           onChange={(v) => patch({ shellIntegration: v })}
           disabled={off}
@@ -113,8 +109,8 @@ export function TerminalShellPage() {
         <SwitchField
           k="restoreSessions"
           id="restore-sessions"
-          label="Restore sessions on start"
-          hint="Your tabs come back where you left them when the Terminal window opens: shells in their last directory, nothing re-run."
+          label={b.restoreSessions.label}
+          hint={b.restoreSessions.hint}
           checked={restoreSessions}
           onChange={(v) => patch({ restoreSessions: v })}
           disabled={off}
@@ -122,8 +118,8 @@ export function TerminalShellPage() {
         <SwitchField
           k="restoreScrollback"
           id="restore-scrollback"
-          label="Restore scrollback"
-          hint="Seed each restored shell with the end of its previous output."
+          label={b.restoreScrollback.label}
+          hint={b.restoreScrollback.hint}
           checked={restoreScrollback}
           onChange={(v) => patch({ restoreScrollback: v })}
           disabled={off || !restoreSessions}
@@ -132,8 +128,8 @@ export function TerminalShellPage() {
         <NumberField
           k="restoreScrollbackLines"
           id="restore-scrollback-lines"
-          label="Lines replayed on start"
-          hint="A one-off seed, not the size of the live buffer (that is Scrollback, under History)."
+          label={b.restoreScrollbackLines.label}
+          hint={b.restoreScrollbackLines.hint}
           value={terminal?.restoreScrollbackLines ?? 200}
           min={20}
           max={2000}
@@ -144,8 +140,8 @@ export function TerminalShellPage() {
         <SwitchField
           k="confirmCloseRunning"
           id="confirm-close-running"
-          label="Ask before closing a busy terminal"
-          hint="Closing a tab, a pane or CortX while a command runs asks first and names what would be killed. A terminal at its prompt closes straight away."
+          label={b.confirmClose.label}
+          hint={b.confirmClose.hint}
           checked={terminal?.confirmCloseRunning ?? true}
           onChange={(v) => patch({ confirmCloseRunning: v })}
           disabled={off}
@@ -156,12 +152,12 @@ export function TerminalShellPage() {
         <SelectField<TerminalTargetSurface>
           k="openProcessesIn"
           id="open-processes-in"
-          label="Services and scripts open in"
-          hint="Where a service or a script started from the app shows up."
+          label={b.openProcessesIn.label}
+          hint={b.openProcessesIn.hint}
           value={terminal?.openProcessesIn ?? 'dock'}
           options={[
-            { value: 'dock', label: 'Dock (main window)' },
-            { value: 'window', label: 'Terminal window' },
+            { value: 'dock', label: b.targetDock },
+            { value: 'window', label: b.targetWindow },
           ]}
           onChange={(v) => patch({ openProcessesIn: v })}
           disabled={off}
@@ -169,12 +165,12 @@ export function TerminalShellPage() {
         <SelectField<TerminalTargetSurface>
           k="openDevSessionsIn"
           id="open-dev-sessions-in"
-          label="Dev sessions open in"
-          hint="Launch configurations. One can still pick its own target."
+          label={b.openDevSessionsIn.label}
+          hint={b.openDevSessionsIn.hint}
           value={terminal?.openDevSessionsIn ?? 'window'}
           options={[
-            { value: 'window', label: 'Terminal window' },
-            { value: 'dock', label: 'Dock (main window)' },
+            { value: 'window', label: b.targetWindow },
+            { value: 'dock', label: b.targetDock },
           ]}
           onChange={(v) => patch({ openDevSessionsIn: v })}
           disabled={off}
@@ -191,29 +187,36 @@ export function TerminalShellPage() {
 /** Why a font the user typed did not resolve, per platform (issues 34, 49). */
 function FontMissing() {
   const platform = getPlatform();
+  const f = useT().settings.terminal.behaviour.fontMissing;
   return (
     <div className="mt-2 space-y-1 text-xs">
-      <p className="text-destructive">The terminal cannot use this font, so it falls back to the default stack.</p>
+      <p className="text-destructive">{f.title}</p>
       {/* Issue 49: on macOS the usual cause is not a typo. A WKWebView does
           not see `~/Library/Fonts`, which is where Font Book installs by
           default, so a font you can pick in every other app is invisible here. */}
       {platform === 'macos' && (
         <p className="text-muted-foreground">
-          Check the spelling, then where it is installed: the terminal cannot see fonts installed for your user only (
-          <Code>~/Library/Fonts</Code>, Font Book&apos;s default). Reinstall it with <em>Install for: All Users</em>.
-          Apple&apos;s <Code>SF Mono</Code> is not offered under that name: leave the field empty to get it.
+          <Interleave
+            parts={f.macos}
+            nodes={[<Code key="a">~/Library/Fonts</Code>, <em key="b">{f.macosInstallAll}</em>, <Code key="c">SF Mono</Code>]}
+          />
         </p>
       )}
       {platform === 'linux' && (
         <p className="text-muted-foreground">
-          Check the spelling, then where it is installed: a font in <Code>~/.local/share/fonts</Code> may not be
-          visible; put it in <Code>/usr/local/share/fonts</Code> and run <Code>fc-cache -f</Code>.
+          <Interleave
+            parts={f.linux}
+            nodes={[
+              <Code key="a">~/.local/share/fonts</Code>,
+              <Code key="b">/usr/local/share/fonts</Code>,
+              <Code key="c">fc-cache -f</Code>,
+            ]}
+          />
         </p>
       )}
       {platform === 'windows' && (
         <p className="text-muted-foreground">
-          Check the spelling: it is the <em>family</em> name the font&apos;s preview window shows, not the file name. A
-          font installed for the current user only may need reinstalling for all users.
+          <Interleave parts={f.windows} nodes={[<em key="a">{f.windowsFamily}</em>]} />
         </p>
       )}
     </div>
@@ -222,6 +225,8 @@ function FontMissing() {
 
 export function TerminalTextPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const off = !terminal;
   const platform = getPlatform();
   const renderer = terminal?.renderer ?? 'canvas';
@@ -240,18 +245,21 @@ export function TerminalTextPage() {
         <TextField
           k="fontFamily"
           id="terminal-font"
-          label="Font"
+          label={b.font.label}
           wide
           hint={
-            <>
-              Any installed monospace font, e.g. <Code>{TERMINAL_FONT_SUGGESTIONS[platform][0]}</Code> or{' '}
-              <Code>{TERMINAL_FONT_SUGGESTIONS[platform][1]}</Code>. With a Nerd Font, pick its{' '}
-              <Code>… Nerd Font Mono</Code> build: its added glyphs are one cell wide instead of two.
-            </>
+            <Interleave
+              parts={b.font.hint}
+              nodes={[
+                <Code key="a">{TERMINAL_FONT_SUGGESTIONS[platform][0]}</Code>,
+                <Code key="b">{TERMINAL_FONT_SUGGESTIONS[platform][1]}</Code>,
+                <Code key="c">… Nerd Font Mono</Code>,
+              ]}
+            />
           }
           value={fontFamily}
           onCommit={(v) => patch({ fontFamily: v.trim() || undefined })}
-          placeholder="Default monospace stack"
+          placeholder={b.font.placeholder}
           list="terminal-font-suggestions"
           disabled={off}
         >
@@ -265,17 +273,21 @@ export function TerminalTextPage() {
         <NumberField
           k="fontSize"
           id="terminal-font-size"
-          label="Size"
+          label={b.size.label}
           hint={
             // The Terminal window's Ctrl + / − zoom (`windowZoom`, px on top of
             // this size): shown here, since it is not a setting of its own.
             terminal?.windowZoom ? (
               <>
-                The Terminal window is zoomed {terminal.windowZoom > 0 ? '+' : '−'}
-                {Math.abs(terminal.windowZoom)} px: {(terminal.fontSize ?? DEFAULT_FONT_SIZE) + terminal.windowZoom} px on screen (
-                <code>Ctrl + / −</code>).{' '}
+                {b.size.zoomed(
+                  terminal.windowZoom > 0 ? '+' : '−',
+                  Math.abs(terminal.windowZoom),
+                  (terminal.fontSize ?? DEFAULT_FONT_SIZE) + terminal.windowZoom
+                )}
+                <code>Ctrl + / −</code>
+                {b.size.zoomedAfter}{' '}
                 <button type="button" className="text-primary hover:underline" onClick={() => patch({ windowZoom: 0 })}>
-                  Reset the zoom
+                  {b.size.resetZoom}
                 </button>
               </>
             ) : undefined
@@ -290,8 +302,8 @@ export function TerminalTextPage() {
         <NumberField
           k="lineHeight"
           id="terminal-line-height"
-          label="Line height"
-          hint={renderer === 'dom' ? '1.0 keeps powerline separators joined with the browser renderer.' : undefined}
+          label={b.lineHeight.label}
+          hint={renderer === 'dom' ? b.lineHeight.domHint : undefined}
           value={terminal?.lineHeight ?? defaultLineHeight}
           min={1}
           max={2}
@@ -302,8 +314,8 @@ export function TerminalTextPage() {
         <NumberField
           k="fontWeight"
           id="terminal-font-weight"
-          label="Text weight"
-          hint="400 is regular, 300 lighter."
+          label={b.fontWeight.label}
+          hint={b.fontWeight.hint}
           value={terminal?.fontWeight ?? 400}
           min={100}
           max={900}
@@ -314,8 +326,8 @@ export function TerminalTextPage() {
         <NumberField
           k="fontWeightBold"
           id="terminal-font-weight-bold"
-          label="Bold weight"
-          hint="700 by default; 600 is calmer."
+          label={b.fontWeightBold.label}
+          hint={b.fontWeightBold.hint}
           value={terminal?.fontWeightBold ?? 700}
           min={100}
           max={900}
@@ -326,27 +338,27 @@ export function TerminalTextPage() {
         <NumberField
           k="letterSpacing"
           id="terminal-letter-spacing"
-          label="Letter spacing"
-          hint="Empty = automatic: compensates fonts whose advance is not a whole pixel."
+          label={b.letterSpacing.label}
+          hint={b.letterSpacing.hint}
           value={terminal?.letterSpacing}
           min={-2}
           max={6}
           step={0.5}
           unit="px"
           allowEmpty
-          placeholder="Auto"
+          placeholder={b.letterSpacing.placeholder}
           onCommit={(v) => patch({ letterSpacing: v })}
           disabled={off}
         />
         <SwitchField
           k="ligatures"
           id="terminal-ligatures"
-          label="Font ligatures"
+          label={b.ligatures.label}
           hint={
-            <>
-              Draws <Code>!=</Code>, <Code>=&gt;</Code> or <Code>-&gt;</Code> as one glyph, in fonts that have them
-              (JetBrains Mono, Fira Code, Cascadia Code). Off by default: it inspects every rendered row.
-            </>
+            <Interleave
+              parts={b.ligatures.hint}
+              nodes={[<Code key="a">!=</Code>, <Code key="b">=&gt;</Code>, <Code key="c">-&gt;</Code>]}
+            />
           }
           checked={terminal?.ligatures ?? false}
           onChange={(v) => patch({ ligatures: v })}
@@ -355,13 +367,13 @@ export function TerminalTextPage() {
         <SelectField<'dom' | 'webgl' | 'canvas'>
           k="renderer"
           id="terminal-renderer"
-          label="Renderer"
-          hint="Canvas and GPU draw box and powerline characters themselves, so they always line up. The browser renderer can leave hairlines between cells."
+          label={b.renderer.label}
+          hint={b.renderer.hint}
           value={renderer}
           options={[
-            { value: 'canvas', label: 'Canvas (default)' },
-            { value: 'webgl', label: 'GPU' },
-            { value: 'dom', label: 'Browser' },
+            { value: 'canvas', label: b.renderer.canvas },
+            { value: 'webgl', label: b.renderer.webgl },
+            { value: 'dom', label: b.renderer.dom },
           ]}
           onChange={(v) => patch({ renderer: v })}
           disabled={off}
@@ -375,15 +387,15 @@ export function TerminalTextPage() {
         <SelectField<string>
           k="minimumContrastRatio"
           id="terminal-min-contrast"
-          label="Minimum text contrast"
-          hint="Raises text that falls below the ratio, against the background actually behind it. Off keeps the theme's colours exactly."
+          label={b.contrast.label}
+          hint={b.contrast.hint}
           value={String(terminal?.minimumContrastRatio ?? DEFAULT_MINIMUM_CONTRAST)}
           options={[
-            { value: '1', label: 'Off (default)' },
-            { value: '3', label: '3:1, large text' },
-            { value: '4.5', label: '4.5:1, WCAG AA' },
-            { value: '7', label: '7:1, WCAG AAA' },
-            { value: '21', label: 'Maximum' },
+            { value: '1', label: b.contrast.off },
+            { value: '3', label: b.contrast.large },
+            { value: '4.5', label: b.contrast.aa },
+            { value: '7', label: b.contrast.aaa },
+            { value: '21', label: b.contrast.max },
           ]}
           onChange={(v) => patch({ minimumContrastRatio: Number(v) })}
           disabled={off}
@@ -391,8 +403,8 @@ export function TerminalTextPage() {
         <SwitchField
           k="screenReaderMode"
           id="terminal-screen-reader"
-          label="Screen reader support"
-          hint="Mirrors the rows into the page so VoiceOver, NVDA and Narrator can read them. Off by default: the mirror is kept up to date on every render."
+          label={b.screenReader.label}
+          hint={b.screenReader.hint}
           checked={terminal?.screenReaderMode ?? false}
           onChange={(v) => patch({ screenReaderMode: v })}
           disabled={off}
@@ -408,36 +420,30 @@ export function TerminalTextPage() {
 
 type BlockMode = 'off' | 'overlay' | 'layout';
 
-const BLOCK_MODE_HINT: Record<BlockMode, string> = {
-  off: 'Commands and their output stay plain scrollback.',
-  overlay:
-    'Drawn over the terminal grid, so no line moves. Hover a block for its actions; Ctrl+↑ / Ctrl+↓ jump between prompts.',
-  layout:
-    'Like Warp: every finished command becomes a block of text in the page, with real spacing, folds and native selection. A full-screen program still gets the whole pane.',
-};
-
 export function TerminalBlocksPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const shellIntegration = terminal?.shellIntegration ?? true;
   // `blocks` (on / off) and `blockLayout` (how) are one choice on screen:
   // "Block layout" was a select that only meant anything with blocks on.
   const mode: BlockMode = !(terminal?.blocks ?? true) ? 'off' : terminal?.blockLayout === 'classic' ? 'overlay' : 'layout';
   const off = !terminal || !shellIntegration || mode === 'off';
   const overlayOnly = off || mode !== 'overlay';
-  const overlayHint = mode === 'layout' ? ' Overlay mode only.' : '';
+  const overlayHint = mode === 'layout' ? b.overlayOnly : '';
 
   return (
     <Group group="blocks">
       <SelectField<BlockMode>
         k={['blocks', 'blockLayout']}
         id="terminal-block-mode"
-        label="Command blocks"
-        hint={shellIntegration ? BLOCK_MODE_HINT[mode] : SHELL_INTEGRATION_NEEDED}
+        label={b.blockMode.label}
+        hint={shellIntegration ? b.blockMode.hints[mode] : b.shellIntegrationNeeded}
         value={mode}
         options={[
-          { value: 'off', label: 'Off' },
-          { value: 'overlay', label: 'Overlay' },
-          { value: 'layout', label: 'Block layout (default)' },
+          { value: 'off', label: b.blockMode.off },
+          { value: 'overlay', label: b.blockMode.overlay },
+          { value: 'layout', label: b.blockMode.layout },
         ]}
         onChange={(v) =>
           patch(v === 'off' ? { blocks: false } : { blocks: true, blockLayout: v === 'layout' ? 'blocks' : 'classic' })
@@ -447,13 +453,13 @@ export function TerminalBlocksPage() {
       <SelectField<TerminalBlockSpacing>
         k="blockSpacing"
         id="terminal-block-spacing"
-        label="Block spacing"
-        hint="Air between two blocks. Applies to terminals opened from now on: the shell integration adds it."
+        label={b.blockSpacing.label}
+        hint={b.blockSpacing.hint}
         value={terminal?.blockSpacing ?? 'comfortable'}
         options={[
-          { value: 'comfortable', label: 'Comfortable (default)' },
-          { value: 'normal', label: 'Normal' },
-          { value: 'compact', label: 'Compact' },
+          { value: 'comfortable', label: b.blockSpacing.comfortable },
+          { value: 'normal', label: b.blockSpacing.normal },
+          { value: 'compact', label: b.blockSpacing.compact },
         ]}
         onChange={(v) => patch({ blockSpacing: v })}
         disabled={off}
@@ -462,8 +468,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockDividers"
         id="terminal-block-dividers"
-        label="Block dividers"
-        hint="A faint rule across the pane at the top of every block."
+        label={b.blockDividers.label}
+        hint={b.blockDividers.hint}
         checked={terminal?.blockDividers ?? true}
         onChange={(v) => patch({ blockDividers: v })}
         disabled={off}
@@ -472,8 +478,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockActions"
         id="terminal-block-actions"
-        label="Block actions on hover"
-        hint="A small toolbar on the block under the pointer: copy the command or the output, run it again, fold it, and more."
+        label={b.blockActions.label}
+        hint={b.blockActions.hint}
         checked={terminal?.blockActions ?? true}
         onChange={(v) => patch({ blockActions: v })}
         disabled={off}
@@ -482,8 +488,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockFailedWash"
         id="terminal-block-failed-wash"
-        label="Tint failed blocks"
-        hint="A light wash of the theme's own red behind a block whose command failed."
+        label={b.blockFailedWash.label}
+        hint={b.blockFailedWash.hint}
         checked={terminal?.blockFailedWash ?? true}
         onChange={(v) => patch({ blockFailedWash: v })}
         disabled={off}
@@ -492,8 +498,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockStickyHeader"
         id="terminal-block-sticky-header"
-        label="Pin the command while scrolling"
-        hint="Once a command has scrolled off the top, it stays pinned there; click it to go back to it."
+        label={b.blockSticky.label}
+        hint={b.blockSticky.hint}
         checked={terminal?.blockStickyHeader ?? true}
         onChange={(v) => patch({ blockStickyHeader: v })}
         disabled={off}
@@ -502,8 +508,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockGutter"
         id="terminal-block-gutter"
-        label="Block gutter"
-        hint={`A thin bar in the left padding, green or red by exit code: click to select the block, double-click to fold it.${overlayHint}`}
+        label={b.blockGutter.label}
+        hint={`${b.blockGutter.hint}${overlayHint}`}
         checked={terminal?.blockGutter ?? true}
         onChange={(v) => patch({ blockGutter: v })}
         disabled={overlayOnly}
@@ -512,8 +518,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockCards"
         id="terminal-block-cards"
-        label="Block cards"
-        hint={`A plate behind each block. Terminal window only: the dock's canvas is opaque.${overlayHint}`}
+        label={b.blockCards.label}
+        hint={`${b.blockCards.hint}${overlayHint}`}
         checked={terminal?.blockCards ?? true}
         onChange={(v) => patch({ blockCards: v })}
         disabled={overlayOnly}
@@ -522,8 +528,8 @@ export function TerminalBlocksPage() {
       <SwitchField
         k="blockJumpToBottom"
         id="terminal-block-jump-to-bottom"
-        label="Jump to the end of a block"
-        hint={`A button on a block whose output runs past the bottom of the pane.${overlayHint}`}
+        label={b.blockJump.label}
+        hint={`${b.blockJump.hint}${overlayHint}`}
         checked={terminal?.blockJumpToBottom ?? true}
         onChange={(v) => patch({ blockJumpToBottom: v })}
         disabled={overlayOnly}
@@ -539,6 +545,8 @@ export function TerminalBlocksPage() {
 
 export function TerminalInputPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const shellIntegration = terminal?.shellIntegration ?? true;
   const suggestions = terminal?.inlineSuggestions ?? true;
   const noSuggestions = !terminal || !suggestions;
@@ -550,12 +558,8 @@ export function TerminalInputPage() {
         <SwitchField
           k="inlineSuggestions"
           id="inline-suggestions"
-          label="Inline suggestions"
-          hint={
-            shellIntegration
-              ? "Ghost text from your command history while you type; → accepts it. PowerShell's own prediction is turned off inside CortX."
-              : SHELL_INTEGRATION_NEEDED
-          }
+          label={b.inlineSuggestions.label}
+          hint={shellIntegration ? b.inlineSuggestions.hint : b.shellIntegrationNeeded}
           checked={suggestions}
           onChange={(v) => patch({ inlineSuggestions: v })}
           disabled={!terminal || !shellIntegration}
@@ -563,8 +567,8 @@ export function TerminalInputPage() {
         <SwitchField
           k="suggestionsFromOutput"
           id="suggestions-from-output"
-          label="Suggest from the last output"
-          hint="When a program spells out what to run next (a resume command, the git push that sets an upstream), offer it."
+          label={b.suggestionsFromOutput.label}
+          hint={b.suggestionsFromOutput.hint}
           checked={terminal?.suggestionsFromOutput ?? true}
           onChange={(v) => patch({ suggestionsFromOutput: v })}
           disabled={noSuggestions}
@@ -573,13 +577,13 @@ export function TerminalInputPage() {
         <SelectField<SuggestionConfidence>
           k="suggestionConfidence"
           id="suggestion-confidence"
-          label="Suggest only when sure"
-          hint="How certain a guess must be before any ghost text is drawn."
+          label={b.suggestionConfidence.label}
+          hint={b.suggestionConfidence.hint}
           value={terminal?.suggestionConfidence ?? 'balanced'}
           options={[
-            { value: 'strict', label: 'Only when certain' },
-            { value: 'balanced', label: 'Balanced (default)' },
-            { value: 'loose', label: 'Guess more often' },
+            { value: 'strict', label: b.suggestionConfidence.strict },
+            { value: 'balanced', label: b.suggestionConfidence.balanced },
+            { value: 'loose', label: b.suggestionConfidence.loose },
           ]}
           onChange={(v) => patch({ suggestionConfidence: v })}
           disabled={noSuggestions}
@@ -588,13 +592,13 @@ export function TerminalInputPage() {
         <SelectField<CompletionMenuKey>
           k="completionMenu"
           id="completion-menu"
-          label="Completion menu"
-          hint="Subcommands, flags, git branches and npm scripts. Ctrl+Space by default, since Tab already reaches your shell's own completion."
+          label={b.completionMenu.label}
+          hint={b.completionMenu.hint}
           value={terminal?.completionMenu ?? 'ctrlSpace'}
           options={[
-            { value: 'ctrlSpace', label: 'Ctrl+Space (default)' },
-            { value: 'tab', label: 'Tab' },
-            { value: 'off', label: 'Off' },
+            { value: 'ctrlSpace', label: b.completionMenu.ctrlSpace },
+            { value: 'tab', label: b.completionMenu.tab },
+            { value: 'off', label: b.completionMenu.off },
           ]}
           onChange={(v) => patch({ completionMenu: v })}
           disabled={noSuggestions}
@@ -603,8 +607,8 @@ export function TerminalInputPage() {
         <SwitchField
           k="completionSpecs"
           id="completion-specs"
-          label="Learn a command's flags"
-          hint="Runs a program's own --help once, in the background. Only for a program on your PATH, and never one that reads input (ssh, sudo, python…)."
+          label={b.completionSpecs.label}
+          hint={b.completionSpecs.hint}
           checked={terminal?.completionSpecs ?? true}
           onChange={(v) => patch({ completionSpecs: v })}
           disabled={noSuggestions}
@@ -613,8 +617,8 @@ export function TerminalInputPage() {
         <SwitchField
           k="completionContext"
           id="completion-context"
-          label="Complete from the directory"
-          hint="Git branches, package.json scripts and file paths, read from the terminal's working directory."
+          label={b.completionContext.label}
+          hint={b.completionContext.hint}
           checked={terminal?.completionContext ?? true}
           onChange={(v) => patch({ completionContext: v })}
           disabled={noSuggestions}
@@ -626,12 +630,12 @@ export function TerminalInputPage() {
         <SelectField<TerminalInputPosition>
           k="inputPosition"
           id="input-position"
-          label="Input line position"
-          hint="Pinned to the bottom keeps the line you type against the bottom edge, like Warp. The terminal itself is not resized."
+          label={b.inputPosition.label}
+          hint={b.inputPosition.hint}
           value={terminal?.inputPosition ?? DEFAULT_INPUT_POSITION}
           options={[
-            { value: 'bottom', label: 'Pinned to the bottom (default)' },
-            { value: 'flow', label: 'Follow the output' },
+            { value: 'bottom', label: b.inputPosition.bottom },
+            { value: 'flow', label: b.inputPosition.flow },
           ]}
           onChange={(v) => patch({ inputPosition: v })}
           disabled={!terminal}
@@ -641,18 +645,14 @@ export function TerminalInputPage() {
           id="input-editor"
           label={
             <>
-              Universal input editor <BetaBadge />
+              {b.inputEditor.label} <BetaBadge />
             </>
           }
           hint={
             shellIntegration ? (
-              <>
-                Type commands in a CortX editor instead of the shell&apos;s own: accents and dead keys behave, a
-                multi-line paste never runs by accident. Only at a prompt the shell announced, so <Code>ssh</Code> or a
-                REPL keep today&apos;s behaviour.
-              </>
+              <Interleave parts={b.inputEditor.hint} nodes={[<Code key="a">ssh</Code>]} />
             ) : (
-              SHELL_INTEGRATION_NEEDED
+              b.shellIntegrationNeeded
             )
           }
           checked={inputEditor}
@@ -662,8 +662,8 @@ export function TerminalInputPage() {
         <SwitchField
           k="inputEditorHandoff"
           id="input-editor-handoff"
-          label="Hand unknown keys back to the shell"
-          hint="Tab, Ctrl+R, ↑ and ↓ pass what you typed to the shell and let it take the key, so its own completion and search still work."
+          label={b.inputEditorHandoff.label}
+          hint={b.inputEditorHandoff.hint}
           checked={terminal?.inputEditorHandoff ?? true}
           onChange={(v) => patch({ inputEditorHandoff: v })}
           disabled={!terminal || !inputEditor}
@@ -680,6 +680,8 @@ export function TerminalInputPage() {
 
 export function TerminalKeyboardPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const off = !terminal;
   const platform = getPlatform();
 
@@ -689,12 +691,12 @@ export function TerminalKeyboardPage() {
         <SelectField<ShiftEnterKey>
           k="shiftEnter"
           id="terminal-shift-enter"
-          label="Shift+Enter sends"
-          hint="A plain terminal sends the same key for both. ESC + Enter is what Claude Code's /terminal-setup binds, and a new line in zsh and fish."
+          label={b.shiftEnter.label}
+          hint={b.shiftEnter.hint}
           value={terminal?.shiftEnter ?? DEFAULT_SHIFT_ENTER}
           options={[
-            { value: 'escape-enter', label: 'A new line (ESC + Enter)' },
-            { value: 'enter', label: 'The same as Enter' },
+            { value: 'escape-enter', label: b.shiftEnter.newLine },
+            { value: 'enter', label: b.shiftEnter.enter },
           ]}
           onChange={(v) => patch({ shiftEnter: v })}
           disabled={off}
@@ -703,13 +705,13 @@ export function TerminalKeyboardPage() {
           <SelectField<MacOptionAsMeta>
             k="macOptionAsMeta"
             id="mac-option-as-meta"
-            label="⌥ as the Meta key"
-            hint="Meta is Alt+B / Alt+F (word by word) in bash and zsh. The default takes only ⌥B ⌥F ⌥D ⌥V ⌥⌫, so [ ] { } | @ stay typable on French, Swiss and AZERTY keyboards."
+            label={b.macOptionAsMeta.label}
+            hint={b.macOptionAsMeta.hint}
             value={terminal?.macOptionAsMeta ?? DEFAULT_MAC_OPTION_AS_META}
             options={[
-              { value: 'wordKeys', label: 'Word keys only (default)' },
-              { value: 'never', label: 'Never' },
-              { value: 'always', label: 'Always' },
+              { value: 'wordKeys', label: b.macOptionAsMeta.wordKeys },
+              { value: 'never', label: b.macOptionAsMeta.never },
+              { value: 'always', label: b.macOptionAsMeta.always },
             ]}
             onChange={(v) => patch({ macOptionAsMeta: v })}
             disabled={off}
@@ -718,12 +720,12 @@ export function TerminalKeyboardPage() {
         <SelectField<TerminalCtrlTabBehavior>
           k="ctrlTabBehavior"
           id="ctrl-tab-behavior"
-          label="Ctrl+Tab goes to"
-          hint="Recently used works like Alt+Tab: keep Ctrl held and each Tab walks one tab further back."
+          label={b.ctrlTab.label}
+          hint={b.ctrlTab.hint}
           value={terminal?.ctrlTabBehavior ?? 'sequential'}
           options={[
-            { value: 'sequential', label: 'Next tab' },
-            { value: 'recentlyUsed', label: 'Recently used' },
+            { value: 'sequential', label: b.ctrlTab.sequential },
+            { value: 'recentlyUsed', label: b.ctrlTab.recentlyUsed },
           ]}
           onChange={(v) => patch({ ctrlTabBehavior: v })}
           disabled={off}
@@ -734,8 +736,8 @@ export function TerminalKeyboardPage() {
         <SwitchField
           k="copyOnSelect"
           id="terminal-copy-on-select"
-          label="Copy on select"
-          hint="A mouse selection (a drag, a double or triple click) is copied straight away, like Warp — in the terminals and in the agent view's conversation. Ctrl+C then keeps interrupting the program; Ctrl+Shift+C copies."
+          label={b.copyOnSelect.label}
+          hint={b.copyOnSelect.hint}
           checked={terminal?.copyOnSelect ?? true}
           onChange={(v) => patch({ copyOnSelect: v })}
           disabled={off}
@@ -743,8 +745,8 @@ export function TerminalKeyboardPage() {
         <SwitchField
           k="smoothScrollDuration"
           id="smooth-scroll"
-          label="Smooth scrolling"
-          hint="The wheel glides instead of jumping a line at a time. Typing still snaps to the bottom at once."
+          label={b.smoothScroll.label}
+          hint={b.smoothScroll.hint}
           checked={(terminal?.smoothScrollDuration ?? DEFAULT_SMOOTH_SCROLL_DURATION) > 0}
           onChange={(v) => patch({ smoothScrollDuration: v ? DEFAULT_SMOOTH_SCROLL_DURATION : 0 })}
           disabled={off}
@@ -752,8 +754,8 @@ export function TerminalKeyboardPage() {
         <SwitchField
           k="filePathLinks"
           id="file-path-links"
-          label="Clickable file paths"
-          hint="Paths in the output that exist on disk open in your editor at the line the compiler pointed at. Alt- or Shift-click reveals the folder."
+          label={b.filePathLinks.label}
+          hint={b.filePathLinks.hint}
           checked={terminal?.filePathLinks ?? true}
           onChange={(v) => patch({ filePathLinks: v })}
           disabled={off}
@@ -761,8 +763,8 @@ export function TerminalKeyboardPage() {
         <SwitchField
           k="linkTooltip"
           id="link-tooltip"
-          label="Show a link's target on hover"
-          hint="A tooltip with the URL or the file path under the pointer."
+          label={b.linkTooltip.label}
+          hint={b.linkTooltip.hint}
           checked={terminal?.linkTooltip ?? true}
           onChange={(v) => patch({ linkTooltip: v })}
           disabled={off}
@@ -773,13 +775,13 @@ export function TerminalKeyboardPage() {
         <SelectField<TerminalOsc52Access>
           k="osc52"
           id="terminal-osc52"
-          label="Clipboard access (OSC 52)"
-          hint="Anything that writes to the terminal can send this sequence: a program behind ssh, a file you cat. Reading hands it whatever you last copied. Write only is enough for tmux and neovim."
+          label={b.osc52.label}
+          hint={b.osc52.hint}
           value={terminal?.osc52 ?? 'deny'}
           options={[
-            { value: 'deny', label: 'Denied (default)' },
-            { value: 'writeOnly', label: 'Write only' },
-            { value: 'readWrite', label: 'Read and write' },
+            { value: 'deny', label: b.osc52.deny },
+            { value: 'writeOnly', label: b.osc52.writeOnly },
+            { value: 'readWrite', label: b.osc52.readWrite },
           ]}
           onChange={(v) => patch({ osc52: v })}
           disabled={off}
@@ -787,8 +789,8 @@ export function TerminalKeyboardPage() {
         <SwitchField
           k="kittyGraphics"
           id="kitty-graphics"
-          label="Kitty graphics"
-          hint="A third inline-image protocol, on top of Sixel and iTerm2. Turn it off only if a program draws garbage instead of a picture."
+          label={b.kittyGraphics.label}
+          hint={b.kittyGraphics.hint}
           checked={terminal?.kittyGraphics ?? true}
           onChange={(v) => patch({ kittyGraphics: v })}
           disabled={off}
@@ -802,26 +804,13 @@ export function TerminalKeyboardPage() {
 // Tabs
 // ===========================================================================
 
-/** The parts of a tab that can be switched off, in the order they are drawn. */
-const TAB_DISPLAY_TOGGLES = [
-  { key: 'cwd', label: 'Directory', hint: 'Second line: the directory the shell is in.' },
-  { key: 'command', label: 'Running command', hint: 'Replaces the directory while a command runs.' },
-  { key: 'status', label: 'Status', hint: 'The spinner, the finished pill and the runtime dot.' },
-  { key: 'agent', label: 'Agent', hint: 'A detected Claude Code or Codex session: its icon, title and state.' },
-  {
-    key: 'agentActivity',
-    label: 'Agent activity',
-    hint: 'Second line of an agent tab: needs you, the tool it runs, your last prompt.',
-  },
-  {
-    key: 'colorBar',
-    label: 'Colour bar',
-    hint: 'The tab colour as a bar down the left edge. Sessions rail only; the tint already carries the colour.',
-  },
-] as const;
+/** The parts of a tab that can be switched off, in the order they are drawn (their texts: `behaviour.tabDisplay`). */
+const TAB_DISPLAY_TOGGLES = ['cwd', 'command', 'status', 'agent', 'agentActivity', 'colorBar'] as const;
 
 export function TerminalTabsPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const off = !terminal;
   const tabDisplay = resolveTabDisplay(terminal?.tabDisplay);
 
@@ -831,12 +820,12 @@ export function TerminalTabsPage() {
         <SelectField<'sidebar' | 'top'>
           k="tabsPlacement"
           id="tabs-placement"
-          label="Terminal window tabs"
-          hint="Where the list of terminals lives in the Terminal window."
+          label={b.tabsPlacement.label}
+          hint={b.tabsPlacement.hint}
           value={terminal?.tabsPlacement ?? 'sidebar'}
           options={[
-            { value: 'sidebar', label: 'Sessions rail (left)' },
-            { value: 'top', label: 'Tab strip (top)' },
+            { value: 'sidebar', label: b.tabsPlacement.sidebar },
+            { value: 'top', label: b.tabsPlacement.top },
           ]}
           onChange={(v) => patch({ tabsPlacement: v })}
           disabled={off}
@@ -844,8 +833,8 @@ export function TerminalTabsPage() {
         <SwitchField
           k="followProjectOnCd"
           id="follow-project-on-cd"
-          label="Tabs follow the working directory"
-          hint="cd into another project's folder and the tab moves to that project's group. A tab you placed yourself stays put."
+          label={b.followProjectOnCd.label}
+          hint={b.followProjectOnCd.hint}
           checked={terminal?.followProjectOnCd ?? true}
           onChange={(v) => patch({ followProjectOnCd: v })}
           disabled={off}
@@ -858,13 +847,13 @@ export function TerminalTabsPage() {
           screen, so `terminalDefaults.ts` addresses each sub-field as a
           setting of its own, with its own marker and reset. */}
       <Group group="tabContents">
-        {TAB_DISPLAY_TOGGLES.map(({ key, label, hint }) => (
+        {TAB_DISPLAY_TOGGLES.map((key) => (
           <SwitchField
             key={key}
             k={`tabDisplay.${key}`}
             id={`tab-display-${key}`}
-            label={label}
-            hint={hint}
+            label={b.tabDisplay[key].label}
+            hint={b.tabDisplay[key].hint}
             checked={tabDisplay[key]}
             onChange={(v) => patch({ tabDisplay: { ...tabDisplay, [key]: v } })}
             disabled={off}
@@ -873,13 +862,13 @@ export function TerminalTabsPage() {
         <SelectField<TabIndexDisplay>
           k="tabDisplay.index"
           id="tab-display-index"
-          label="Tab number"
-          hint="The number Ctrl+N jumps to."
+          label={b.tabIndex.label}
+          hint={b.tabIndex.hint}
           value={tabDisplay.index}
           options={[
-            { value: 'never', label: 'Never' },
-            { value: 'ctrl', label: 'While Ctrl is held' },
-            { value: 'always', label: 'Always' },
+            { value: 'never', label: b.tabIndex.never },
+            { value: 'ctrl', label: b.tabIndex.ctrl },
+            { value: 'always', label: b.tabIndex.always },
           ]}
           onChange={(v) => patch({ tabDisplay: { ...tabDisplay, index: v } })}
           disabled={off}
@@ -893,11 +882,6 @@ export function TerminalTabsPage() {
 // History
 // ===========================================================================
 
-/** `1 line` / `12 lines`, because the report is read as a sentence. */
-function lines(n: number): string {
-  return `${n.toLocaleString('en-US')} line${n === 1 ? '' : 's'}`;
-}
-
 /**
  * The one-off pass of the secret filter over the history **already on disk**
  * (ticket #41). A button, not a consequence of the toggle above it: switching
@@ -910,20 +894,18 @@ function RedactExistingHistory() {
   const [open, setOpen] = useState(false);
   const [running, setRunning] = useState(false);
   const [report, setReport] = useState<RedactionReport | null>(null);
+  const t = useT();
+  const r = t.settings.terminal.behaviour.redact;
 
   const run = async () => {
     setRunning(true);
     try {
       const result = await redactCommandHistory();
       setReport(result);
-      toast.success(
-        result.redacted > 0
-          ? `${lines(result.redacted)} masked, out of ${lines(result.scanned)} examined`
-          : `${lines(result.scanned)} examined — nothing in them looked like a secret`
-      );
+      toast.success(result.redacted > 0 ? r.masked(result.redacted, result.scanned) : r.nothing(result.scanned));
     } catch (error) {
       setReport(null);
-      toast.error('Could not mask the existing history', { description: String(error) });
+      toast.error(r.failed, { description: String(error) });
     } finally {
       setRunning(false);
     }
@@ -931,45 +913,44 @@ function RedactExistingHistory() {
 
   return (
     <SettingRow
-      label="Mask secrets already in the history"
+      label={r.label}
       hint={
         report ? (
           <span role="status">
-            {lines(report.scanned)} examined, {report.redacted.toLocaleString('en-US')} masked
-            {report.skipped > 0 && <>, {lines(report.skipped)} kept as they were (not readable as records)</>}.
+            {r.report(report.scanned, report.redacted)}
+            {report.skipped > 0 && r.reportSkipped(report.skipped)}
+            {r.reportEnd}
           </span>
         ) : (
-          'The switch above only covers new lines. Run the same filter once over the file as it is.'
+          r.hint
         )
       }
       indent
     >
       <Button variant="outline" size="sm" onClick={() => setOpen(true)} disabled={running}>
         <ShieldCheck />
-        {running ? 'Masking…' : 'Mask now…'}
+        {running ? r.masking : r.maskNow}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Mask the secrets already in the command history?</AlertDialogTitle>
+            <AlertDialogTitle>{r.dialogTitle}</AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 <p>
-                  CortX reads <Code>command-history.jsonl</Code> and its <Code>.jsonl.1</Code> archive, replaces
-                  anything that looks like a token, a password or an API key with bullets, and writes the files back in
-                  place. Lines with nothing to hide are kept byte for byte, and the history stays searchable.
+                  <Interleave
+                    parts={r.dialogWhat}
+                    nodes={[<Code key="a">command-history.jsonl</Code>, <Code key="b">.jsonl.1</Code>]}
+                  />
                 </p>
-                <p className="text-foreground">
-                  This cannot be undone, and no backup is kept — a copy still holding the secrets would defeat the
-                  point. The original command lines are gone for good.
-                </p>
-                <p>Nothing else is touched: your settings, your open terminals and what is on their screens.</p>
+                <p className="text-foreground">{r.dialogWarning}</p>
+                <p>{r.dialogUntouched}</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void run()}>Mask them</AlertDialogAction>
+            <AlertDialogCancel>{t.common.cancel}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void run()}>{r.confirm}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -979,6 +960,8 @@ function RedactExistingHistory() {
 
 export function TerminalHistoryPage() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const b = t.settings.terminal.behaviour;
   const off = !terminal;
   const scrollbackLines = terminal?.scrollbackLines ?? DEFAULT_SCROLLBACK_LINES;
 
@@ -988,8 +971,8 @@ export function TerminalHistoryPage() {
         <NumberField
           k="scrollbackLines"
           id="terminal-scrollback-lines"
-          label="Lines kept per terminal"
-          hint="Paid per terminal: twenty tabs hold twenty buffers. It is also how far back the blocks reach: one trimmed off the top can no longer be navigated or folded. Lowering it trims the open terminals at once."
+          label={b.scrollback.label}
+          hint={b.scrollback.hint}
           value={scrollbackLines}
           min={MIN_SCROLLBACK_LINES}
           max={MAX_SCROLLBACK_LINES}
@@ -998,10 +981,7 @@ export function TerminalHistoryPage() {
           disabled={off}
         />
         {scrollbackLines > SCROLLBACK_WARN_LINES && (
-          <SectionNote tone="warning">
-            Above {SCROLLBACK_WARN_LINES.toLocaleString('en-US')} lines the memory starts to show: every cell of every
-            row is held, in every open terminal at once.
-          </SectionNote>
+          <SectionNote tone="warning">{b.scrollback.warn(SCROLLBACK_WARN_LINES)}</SectionNote>
         )}
       </Group>
 
@@ -1009,21 +989,21 @@ export function TerminalHistoryPage() {
         <NumberField
           k="historyMaxMb"
           id="history-max-mb"
-          label="Size cap"
-          hint="Past it, the file is rewritten keeping its most recent half. At about 250 bytes a command, 10 MB is some 40 000 of them."
+          label={b.historyMaxMb.label}
+          hint={b.historyMaxMb.hint}
           value={terminal?.historyMaxMb ?? DEFAULT_HISTORY_MAX_MB}
           min={1}
           max={200}
           step={5}
-          unit="MB"
+          unit={b.historyMaxMb.unit}
           onCommit={(v) => patch({ historyMaxMb: v ?? DEFAULT_HISTORY_MAX_MB })}
           disabled={off}
         />
         <SwitchField
           k="redactSecrets"
           id="terminal-redact-secrets"
-          label="Mask secrets"
-          hint="Before a command reaches the file, replace what looks like a token, a password or an API key with bullets. The screen is never touched."
+          label={b.redactSecrets.label}
+          hint={b.redactSecrets.hint}
           checked={terminal?.redactSecrets ?? true}
           onChange={(v) => patch({ redactSecrets: v })}
           disabled={off}

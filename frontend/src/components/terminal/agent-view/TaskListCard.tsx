@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, Circle, ListChecks } from 'lucide-react';
 import { Shimmer } from '@/components/ai-elements/shimmer';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { taskLabel, type TaskItem } from './taskList';
 
@@ -21,6 +22,7 @@ function readOpen(): boolean {
 }
 
 export function TaskListCard({ items, working }: { items: TaskItem[]; working: boolean }) {
+  const words = useT().agentPanels.taskList;
   const [open, setOpen] = useState(readOpen);
   const listRef = useRef<HTMLUListElement>(null);
   const done = items.filter((t) => t.status === 'completed').length;
@@ -48,7 +50,7 @@ export function TaskListCard({ items, working }: { items: TaskItem[]; working: b
     <div className="av-card overflow-hidden rounded-lg border border-border bg-card/80 backdrop-blur-sm">
       <button type="button" onClick={toggle} className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-accent/50">
         <ListChecks className="size-3.5 shrink-0 text-primary" />
-        <span className="shrink-0 font-medium text-foreground">Tasks</span>
+        <span className="shrink-0 font-medium text-foreground">{words.title}</span>
         <span className="shrink-0 font-mono text-faint tabular-nums">
           {done}/{items.length}
         </span>
@@ -93,7 +95,7 @@ export function TaskListCard({ items, working }: { items: TaskItem[]; working: b
               >
                 {t.status === 'in_progress' && working ? <Shimmer as="span">{taskLabel(t)}</Shimmer> : taskLabel(t)}
                 {t.blockedBy.length > 0 && t.status === 'pending' && (
-                  <span className="ml-1.5 text-[11px] text-faint">after {t.blockedBy.map((b) => `#${b}`).join(', ')}</span>
+                  <span className="ml-1.5 text-[11px] text-faint">{words.after(t.blockedBy.map((b) => `#${b}`).join(', '))}</span>
                 )}
               </span>
             </li>

@@ -8,9 +8,10 @@ import { comboFromEvent, comboLabelFor, effectiveCombos } from '@/lib/keybinding
 import { focusTerminal, onTerminalInput } from '@/lib/terminalSessions';
 import { growField } from '@/lib/growField';
 import { cn } from '@/lib/utils';
+import { msg, useT } from '@/i18n';
 import type { TerminalAgentInfo } from '@/types';
 import { useTerminalAgent, useTerminalAgentsStore } from './agentsStore';
-import { agentPhase, AGENT_PHASE_LABEL } from './agentPhase';
+import { agentPhase, agentPhaseLabel } from './agentPhase';
 import { AgentPhaseDot } from './TerminalStatusGlyph';
 import {
   AGENT_PROMPT_EVENTS,
@@ -45,7 +46,7 @@ const PROVIDER_NAME: Record<TerminalAgentInfo['provider'], string> = {
 };
 
 function providerName(agent: TerminalAgentInfo): string {
-  return PROVIDER_NAME[agent.provider] ?? 'the agent';
+  return PROVIDER_NAME[agent.provider] ?? msg().terminal.promptBar.theAgent;
 }
 
 /**
@@ -96,6 +97,8 @@ export function AgentPromptBar({ terminalId }: { terminalId: string }) {
 }
 
 function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent: TerminalAgentInfo }) {
+  const t = useT();
+  const tb = t.terminal.promptBar;
   const keybindings = useAppStore((s) => s.settings?.terminal?.keybindings);
   const bubbleColor = useAppStore((s) => s.settings?.terminal?.agentPromptColor);
   const autocorrect = useAppStore((s) => s.settings?.terminal?.agentAutocorrect === true);
@@ -317,13 +320,13 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
     try {
       const ok = await sendAgentPrompt(terminalId, value);
       if (!ok) {
-        toast.error('The prompt could not be sent', { description: 'The terminal is not available.' });
+        toast.error(tb.sendFailed, { description: tb.terminalUnavailable });
         return;
       }
       recall.current = -1;
       setDraft({ text: '', attachments: [] });
     } catch (error) {
-      toast.error('The prompt could not be sent', { description: String(error) });
+      toast.error(tb.sendFailed, { description: String(error) });
     } finally {
       setSending(false);
       fieldRef.current?.focus();
@@ -415,7 +418,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
       }
       placeImages(saved);
     } catch (error) {
-      toast.error('The image could not be attached', { description: String(error) });
+      toast.error(tb.attachImageFailed, { description: String(error) });
     }
   };
 
@@ -425,7 +428,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
       if (!picked) return;
       addPaths(Array.isArray(picked) ? picked : [picked]);
     } catch (error) {
-      toast.error('Could not open the file picker', { description: String(error) });
+      toast.error(tb.filePickerFailed, { description: String(error) });
     }
   };
 
@@ -473,7 +476,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
             disabled={blocked}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => show()}
-            title={blocked ? undefined : `Write to ${name}${shortcut ? ` (${shortcut})` : ''}`}
+            title={blocked ? undefined : `${tb.writeTo(name)}${shortcut ? ` (${shortcut})` : ''}`}
             className="group/agentbar flex h-full min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
           >
             <AgentPhaseDot phase={phase} needsInput={agent.needsInput} provider={agent.provider} size={7} />
@@ -481,14 +484,14 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
             <span className="max-w-[12rem] shrink-0 truncate text-muted-foreground" title={agent.name || name}>
               {agent.name || name}
             </span>
-            <span className="shrink-0 text-xs text-faint">{AGENT_PHASE_LABEL[phase]}</span>
+            <span className="shrink-0 text-xs text-faint">{agentPhaseLabel(t.terminal.agentPhase, phase)}</span>
             {blocked ? (
               <span className="min-w-0 flex-1 truncate text-xs text-st-blocked">
-                · Answer {name}&rsquo;s question in the terminal
+                {tb.answerInTerminal(name)}
               </span>
             ) : pending ? (
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title="Draft waiting to be sent">
-                · {draft.text.split(NEWLINE)[0] || `${draft.attachments.length} attachment(s)`}
+              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={tb.draftWaiting}>
+                · {draft.text.split(NEWLINE)[0] || tb.attachments(draft.attachments.length)}
               </span>
             ) : (
               <span className="min-w-0 flex-1" />
@@ -496,15 +499,15 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
             {!blocked && (
               <span className="inline-flex h-5 shrink-0 items-center gap-1.5 rounded-sm px-1.5 text-xs text-faint transition-colors group-hover/agentbar:bg-surface-muted group-hover/agentbar:text-foreground">
                 <MessageSquare className="size-3.5" />
-                Prompt
+                {tb.prompt}
                 {shortcut && <kbd className="kbd">{shortcut}</kbd>}
               </span>
             )}
           </button>
           <button
             type="button"
-            aria-label="Attach files"
-            title="Attach files or images"
+            aria-label={tb.attachFiles}
+            title={tb.attachFilesOrImages}
             tabIndex={expanded ? -1 : undefined}
             disabled={blocked}
             onMouseDown={(e) => e.preventDefault()}
@@ -541,7 +544,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                     <span className="truncate">{a.image && a.n !== undefined ? imageMarker(a.n).slice(1, -1) : a.name}</span>
                     <button
                       type="button"
-                      aria-label={`Remove ${a.name}`}
+                      aria-label={tb.remove(a.name)}
                       onClick={() => removeAttachment(a)}
                       className="grid size-5 place-items-center rounded-xs hover:bg-border hover:text-foreground"
                     >
@@ -571,7 +574,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 spellCheck={false}
                 // Off unless asked: macOS's autocorrect replaced words on a space.
                 autoCorrect={autocorrect ? 'on' : 'off'}
-                placeholder={`Message ${name}…`}
+                placeholder={tb.message(name)}
                 onChange={(e) => {
                   recall.current = -1;
                   setDraft((d) => ({ ...d, text: e.target.value }));
@@ -598,12 +601,12 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 type="button"
                 onClick={() => void pickFiles()}
                 className="inline-flex h-6 items-center gap-1.5 rounded-sm px-2 transition-colors hover:bg-surface-muted hover:text-foreground"
-                title="Attach files or images (or paste an image, or drop files here)"
+                title={tb.attachTitle}
               >
                 <Paperclip className="size-3.5" />
-                Attach
+                {tb.attach}
               </button>
-              <span className="ml-auto">Shift+Enter new line · Esc back to the terminal</span>
+              <span className="ml-auto">{tb.keysHint}</span>
               <button
                 type="button"
                 disabled={!canSend}
@@ -611,7 +614,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                 // Zinc's primary button, small; disabled is opacity, not a colour.
                 className="inline-flex h-6 items-center gap-1.5 rounded-sm bg-primary px-2.5 font-medium text-primary-foreground transition-colors hover:bg-accent-hover disabled:opacity-50 disabled:hover:bg-primary"
               >
-                Send
+                {tb.send}
                 <CornerDownLeft className="size-3.5" />
               </button>
             </div>

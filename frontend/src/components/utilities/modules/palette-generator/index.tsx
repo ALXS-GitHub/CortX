@@ -4,6 +4,7 @@ import { Copy, Loader2, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { FileDropZone } from '../../FileFields';
@@ -12,8 +13,8 @@ import { formatHex, formatRgb, parseColor, readableTextOn, type Rgb } from '../.
 import { usePanelOptions } from '../../options';
 import type { UtilityPanelProps } from '../../types';
 import {
-  EXPORT_LABELS,
-  SCHEME_LABELS,
+  EXPORT_FORMATS,
+  SCHEMES,
   buildPalette,
   exportPalette,
   exportScale,
@@ -43,21 +44,10 @@ const DEFAULT_OPTIONS: PaletteOptions = {
   extractCount: 6,
 };
 
-const SCHEME_OPTIONS = (Object.keys(SCHEME_LABELS) as Scheme[]).map((value) => ({
-  value,
-  label: SCHEME_LABELS[value],
-}));
-
-const EXPORT_OPTIONS = (Object.keys(EXPORT_LABELS) as ExportFormat[]).map((value) => ({
-  value,
-  label: EXPORT_LABELS[value],
-}));
-
-const IMAGE_FILTER = [
-  { name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'] },
-];
+const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp'];
 
 function Swatches({ colors, onCopy }: { colors: Rgb[]; onCopy: (value: string) => void }) {
+  const t = useT();
   return (
     <div className="flex overflow-hidden rounded-md border">
       {colors.map((color, i) => (
@@ -65,7 +55,7 @@ function Swatches({ colors, onCopy }: { colors: Rgb[]; onCopy: (value: string) =
           key={i}
           type="button"
           onClick={() => onCopy(formatHex(color))}
-          title={`${formatHex(color)} — click to copy`}
+          title={t.tools.utilities.palette.swatchTitle(formatHex(color))}
           className="h-24 flex-1 text-[11px] font-medium transition-transform hover:scale-y-105"
           style={{ backgroundColor: formatRgb(color), color: formatRgb(readableTextOn(color)) }}
         >
@@ -77,6 +67,11 @@ function Swatches({ colors, onCopy }: { colors: Rgb[]; onCopy: (value: string) =
 }
 
 export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.palette;
+  const schemeOptions = SCHEMES.map((value: Scheme) => ({ value, label: m.schemes[value] }));
+  const exportOptions = EXPORT_FORMATS.map((value: ExportFormat) => ({ value, label: m.exports[value] }));
+  const imageFilter = [{ name: t.tools.utilities.image.filterName, extensions: IMAGE_EXTENSIONS }];
   const { options, update, reset } = usePanelOptions<PaletteOptions>(ctx, DEFAULT_OPTIONS);
   const [extracted, setExtracted] = useState<Rgb[]>([]);
   const [extracting, setExtracting] = useState(false);
@@ -104,7 +99,7 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
         // `bytes.buffer` may be a shared or oversized buffer; slice to the view.
         const blob = new Blob([bytes.slice().buffer]);
         const pixels = await pixelsFromImage(blob);
-        if (pixels.length === 0) throw new Error('No opaque pixels found in that image');
+        if (pixels.length === 0) throw new Error(m.noOpaquePixels);
         setExtracted(extractPalette(pixels, options.extractCount));
       } catch (e) {
         setExtracted([]);
@@ -113,7 +108,7 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
         setExtracting(false);
       }
     },
-    [ctx.files, options.extractCount],
+    [ctx.files, options.extractCount, m.noOpaquePixels],
   );
 
   const exported = useMemo(() => {
@@ -129,15 +124,15 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
   return (
     <Tabs defaultValue="generate">
       <TabsList className="mb-4">
-        <TabsTrigger value="generate">From a color</TabsTrigger>
-        <TabsTrigger value="image">From an image</TabsTrigger>
+        <TabsTrigger value="generate">{m.fromColor}</TabsTrigger>
+        <TabsTrigger value="image">{m.fromImage}</TabsTrigger>
       </TabsList>
 
       <TabsContent value="generate">
         <PanelLayout
           options={
             <>
-              <Row label="Base color">
+              <Row label={m.baseColor}>
                 <Input
                   value={options.base}
                   onChange={(e) => update({ base: e.target.value })}
@@ -147,50 +142,50 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
               </Row>
 
               <SelectField
-                label="Scheme"
+                label={m.scheme}
                 value={options.scheme}
                 onChange={(scheme) => update({ scheme })}
-                options={SCHEME_OPTIONS}
+                options={schemeOptions}
               />
 
               <NumberField
-                label="How many colors"
+                label={m.howMany}
                 min={2}
                 max={16}
                 value={options.count}
                 onChange={(count) => update({ count })}
               />
 
-              <Row label="Name" hint="Used as the variable prefix on export.">
+              <Row label={m.name} hint={m.nameHint}>
                 <Input value={options.name} onChange={(e) => update({ name: e.target.value })} />
               </Row>
 
               <SelectField
-                label="Export as"
+                label={m.exportAs}
                 value={options.exportFormat}
                 onChange={(exportFormat) => update({ exportFormat })}
-                options={EXPORT_OPTIONS}
+                options={exportOptions}
               />
 
               <Toggle
-                label="Export the 50 → 950 scale instead"
+                label={m.exportScale}
                 checked={options.exportAsScale}
                 onChange={(exportAsScale) => update({ exportAsScale })}
               />
 
               <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
                 <RotateCcw className="size-3.5" />
-                Reset to defaults
+                {t.tools.utilities.resetDefaults}
               </Button>
             </>
           }
           output={
             !base ? (
-              <p className="text-sm text-muted-foreground">Enter a valid base color.</p>
+              <p className="text-sm text-muted-foreground">{m.invalidBase}</p>
             ) : (
               <>
                 <Swatches colors={generated} onCopy={ctx.copy} />
-                <Row label={EXPORT_LABELS[options.exportFormat]}>
+                <Row label={m.exports[options.exportFormat]}>
                   <div className="relative">
                     <pre className="max-h-72 overflow-auto rounded-md border p-3 pr-12 font-mono text-xs">
                       {exported}
@@ -218,8 +213,8 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
               <FileDropZone
                 files={ctx.files}
                 onFiles={extract}
-                pickOptions={{ title: 'Pick an image', filters: IMAGE_FILTER }}
-                label="Drop an image here"
+                pickOptions={{ title: m.pickImage, filters: imageFilter }}
+                label={m.dropImage}
               />
 
               {source && (
@@ -229,22 +224,22 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
               )}
 
               <NumberField
-                label="How many colors"
+                label={m.howMany}
                 min={2}
                 max={16}
                 value={options.extractCount}
                 onChange={(extractCount) => update({ extractCount })}
-                hint="Re-drop the image to apply a new count."
+                hint={m.redropHint}
               />
 
               <SelectField
-                label="Export as"
+                label={m.exportAs}
                 value={options.exportFormat}
                 onChange={(exportFormat) => update({ exportFormat })}
-                options={EXPORT_OPTIONS}
+                options={exportOptions}
               />
 
-              <Row label="Name">
+              <Row label={m.name}>
                 <Input value={options.name} onChange={(e) => update({ name: e.target.value })} />
               </Row>
             </>
@@ -253,18 +248,18 @@ export default function PaletteGeneratorPanel({ ctx }: UtilityPanelProps) {
             extracting ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" />
-                Extracting…
+                {m.extracting}
               </div>
             ) : extractError ? (
               <p className="text-sm text-destructive">{extractError}</p>
             ) : extracted.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Drop an image to pull its dominant colors, sorted by how much of the image they cover.
+                {m.extractHint}
               </p>
             ) : (
               <>
                 <Swatches colors={extracted} onCopy={ctx.copy} />
-                <Row label={EXPORT_LABELS[options.exportFormat]}>
+                <Row label={m.exports[options.exportFormat]}>
                   <div className="relative">
                     <pre className="max-h-72 overflow-auto rounded-md border p-3 pr-12 font-mono text-xs">
                       {exportedExtracted}

@@ -73,3 +73,23 @@ export function parsePluginList(json: unknown): PluginCatalog {
     .filter((p) => p.name && !have.has(p.id));
   return { installed, available };
 }
+
+export interface Marketplace {
+  name: string;
+  /** `github`, `git`, `url`, `directory`… */
+  source: string;
+  /** Where it comes from: `owner/repo`, a URL, a folder. */
+  location: string;
+}
+
+/** `claude plugin marketplace list --json`'s output. */
+export function parseMarketplaces(json: unknown): Marketplace[] {
+  if (!Array.isArray(json)) return [];
+  return json
+    .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object' && typeof (m as { name?: unknown }).name === 'string')
+    .map((m) => ({
+      name: m.name as string,
+      source: text(m.source) ?? '',
+      location: text(m.repo) ?? text(m.url) ?? text(m.path) ?? text(m.installLocation) ?? '',
+    }));
+}

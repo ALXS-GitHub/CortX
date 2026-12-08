@@ -6,6 +6,7 @@
  * whole point of replacing online converters. External CLIs stay for the jobs
  * a canvas genuinely cannot do (PDF, video, archives).
  */
+import { msg, type Messages } from '@/i18n';
 
 export type ImageFormat = 'png' | 'jpeg' | 'webp';
 
@@ -15,24 +16,27 @@ export const IMAGE_MIME: Record<ImageFormat, string> = {
   webp: 'image/webp',
 };
 
-export const IMAGE_FORMAT_LABELS: Record<ImageFormat, string> = {
-  png: 'PNG (lossless, keeps transparency)',
-  jpeg: 'JPEG (smallest, no transparency)',
-  webp: 'WebP (small, keeps transparency)',
-};
+export const IMAGE_FORMATS: ImageFormat[] = ['png', 'jpeg', 'webp'];
+
+/** The output formats, labelled, for a select. */
+export function imageFormatOptions(t: Messages): { value: ImageFormat; label: string }[] {
+  return IMAGE_FORMATS.map((value) => ({ value, label: t.tools.utilities.image.formats[value] }));
+}
 
 /** Extensions the pickers accept — decoding is wider than encoding. */
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'bmp', 'ico'];
 
-export const IMAGE_FILTERS = [{ name: 'Images', extensions: IMAGE_EXTENSIONS }];
+export function imageFilters(t: Messages) {
+  return [{ name: t.tools.utilities.image.filterName, extensions: IMAGE_EXTENSIONS }];
+}
 
 export type FitMode = 'contain' | 'cover' | 'stretch';
 
-export const FIT_LABELS: Record<FitMode, string> = {
-  contain: 'Contain (fit inside, may letterbox)',
-  cover: 'Cover (fill, crops the overflow)',
-  stretch: 'Stretch (ignores the aspect ratio)',
-};
+export const FIT_MODES: FitMode[] = ['contain', 'cover', 'stretch'];
+
+export function fitOptions(t: Messages): { value: FitMode; label: string }[] {
+  return FIT_MODES.map((value) => ({ value, label: t.tools.utilities.image.fits[value] }));
+}
 
 export function bytesToBlob(bytes: Uint8Array, type?: string): Blob {
   // Copy into a standalone buffer: the source view may be a window onto a
@@ -107,7 +111,7 @@ export async function renderBitmap(bitmap: ImageBitmap, options: RenderOptions):
   canvas.height = Math.max(1, Math.round(options.height));
 
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas is unavailable');
+  if (!context) throw new Error(msg().tools.utilities.image.canvasUnavailable);
 
   if (options.background) {
     context.fillStyle = options.background;
@@ -155,7 +159,7 @@ export function canvasToBlob(
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        else reject(new Error(`This webview cannot encode ${format.toUpperCase()}`));
+        else reject(new Error(msg().tools.utilities.image.cannotEncode(format.toUpperCase())));
       },
       IMAGE_MIME[format],
       format === 'png' ? undefined : quality,
@@ -193,7 +197,8 @@ export async function encodeToTargetSize(
 }
 
 export function formatBytes(size: number): string {
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} kB`;
-  return `${(size / (1024 * 1024)).toFixed(2)} MB`;
+  const unit = msg().tools.utilities.bytes;
+  if (size < 1024) return `${size} ${unit.b}`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} ${unit.kb}`;
+  return `${(size / (1024 * 1024)).toFixed(2)} ${unit.mb}`;
 }

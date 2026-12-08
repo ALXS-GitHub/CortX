@@ -22,7 +22,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppWindow, ChevronDown, Loader2 } from 'lucide-react';
 import { ask } from '@tauri-apps/plugin-dialog';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
-import { msg, useT } from '@/i18n';
+import { msg as messages, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { ToolCallPart, ToolResultPart } from './conversationModel';
 import { askPane } from './agentGuiStore';
@@ -61,7 +61,7 @@ export function McpAppFrame({
       if (!alive) return;
       const html = resourceHtml(response);
       if (!html) {
-        setError(err ?? msg().agentPanels.mcpApp.noHtml);
+        setError(err ?? messages().agentPanels.mcpApp.noHtml);
         return;
       }
       setDoc(withCsp(html, appCsp(resourceCsp(response))));
@@ -130,7 +130,7 @@ export function McpAppFrame({
         case 'tools/call': {
           const name = typeof params.name === 'string' ? params.name : '';
           void (async () => {
-            const words = msg();
+            const words = messages();
             const okToRun = await ask(
               words.agentPanels.mcpApp.runTool(app.server, name, params.arguments ? JSON.stringify(params.arguments).slice(0, 400) : null),
               { title: words.agentPanels.mcpApp.runTitle, kind: 'warning', okLabel: words.agentPanels.mcpApp.runIt, cancelLabel: words.common.cancel }
@@ -150,7 +150,7 @@ export function McpAppFrame({
           const url = typeof params.url === 'string' ? params.url : '';
           void (async () => {
             if (!/^https?:\/\//i.test(url)) return reply(id, { error: { code: -32602, message: 'Only http(s) links.' } });
-            const words = msg();
+            const words = messages();
             const go = await ask(words.agentPanels.mcpApp.openLink(url), {
               title: words.agentPanels.mcpApp.linkFrom(app.server),
               okLabel: words.common.open,

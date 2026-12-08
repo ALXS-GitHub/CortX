@@ -19,6 +19,7 @@ import {
   formatCombo,
   isOverridden,
   keybindingAction,
+  keybindingCategoryLabel,
   type KeybindingActionId,
   type KeybindingOverrides,
 } from '@/lib/keybindings';
@@ -187,7 +188,7 @@ export function ShortcutsSection({ value, onChange }: ShortcutsSectionProps) {
     >
       {KEYBINDING_CATEGORIES.map((category) => (
         <div key={category} className="border-t border-border pb-1 first:border-t-0">
-          <SectionSubheading>{category}</SectionSubheading>
+          <SectionSubheading>{keybindingCategoryLabel(category)}</SectionSubheading>
           {KEYBINDING_ACTIONS.filter((a) => a.category === category).map((a) => (
             <ShortcutRow
               key={a.id}

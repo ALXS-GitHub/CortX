@@ -7,9 +7,9 @@
  */
 import { msg } from '@/i18n';
 import { agentClaudeCli } from '@/lib/tauri';
-import { parsePluginList, type PluginCatalog } from './pluginList';
+import { parseMarketplaces, parsePluginList, type Marketplace, type PluginCatalog } from './pluginList';
 
-export type { AvailablePlugin, InstalledPlugin, PluginCatalog } from './pluginList';
+export type { AvailablePlugin, InstalledPlugin, Marketplace, PluginCatalog } from './pluginList';
 
 /** The scopes `claude plugin enable/disable/install --scope` takes. */
 export const PLUGIN_SCOPES = ['user', 'project', 'local'] as const;
@@ -42,6 +42,29 @@ export async function pluginAction(
     const out = await agentClaudeCli(cwd, args);
     if (out.code === 0) return null;
     return (out.stderr || out.stdout || msg().agentPanels.catalog.plugins.cliFailed(`claude plugin ${verb}`)).trim();
+  } catch (e) {
+    return String(e);
+  }
+}
+
+/** The marketplaces plugins are installed from (`claude plugin marketplace list --json`). */
+export async function loadMarketplaces(cwd: string): Promise<Marketplace[]> {
+  const out = await agentClaudeCli(cwd, ['plugin', 'marketplace', 'list', '--json']);
+  if (out.code !== 0) throw new Error((out.stderr || out.stdout || msg().agentPanels.catalog.plugins.cliFailed('claude plugin marketplace list')).trim());
+  return parseMarketplaces(JSON.parse(out.stdout));
+}
+
+/**
+ * `claude plugin marketplace add <source>` (a GitHub `owner/repo`, a URL,
+ * a folder), `remove <name>`, `update [name]` (every one without a name);
+ * an error to show, or null.
+ */
+export async function marketplaceAction(cwd: string, verb: 'add' | 'remove' | 'update', target?: string): Promise<string | null> {
+  const args = ['plugin', 'marketplace', verb, ...(target ? [target] : [])];
+  try {
+    const out = await agentClaudeCli(cwd, args);
+    if (out.code === 0) return null;
+    return (out.stderr || out.stdout || msg().agentPanels.catalog.plugins.cliFailed(`claude plugin marketplace ${verb}`)).trim();
   } catch (e) {
     return String(e);
   }

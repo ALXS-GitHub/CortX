@@ -1,25 +1,16 @@
 import qrcode from 'qrcode-generator';
 
+import { msg } from '@/i18n';
+
 export type PayloadKind = 'text' | 'url' | 'wifi' | 'email' | 'phone' | 'sms' | 'vcard';
 
-export const PAYLOAD_LABELS: Record<PayloadKind, string> = {
-  text: 'Plain text',
-  url: 'URL',
-  wifi: 'Wi-Fi network',
-  email: 'Email',
-  phone: 'Phone number',
-  sms: 'SMS',
-  vcard: 'Contact card (vCard)',
-};
+/** In menu order; their names are in the messages (`tools.utilities.qrCode.kinds`). */
+export const PAYLOAD_KINDS: PayloadKind[] = ['text', 'url', 'wifi', 'email', 'phone', 'sms', 'vcard'];
 
 export type ErrorCorrection = 'L' | 'M' | 'Q' | 'H';
 
-export const ERROR_CORRECTION_LABELS: Record<ErrorCorrection, string> = {
-  L: 'L — 7% recoverable',
-  M: 'M — 15% recoverable',
-  Q: 'Q — 25% recoverable',
-  H: 'H — 30% recoverable (needed for a logo)',
-};
+/** Their names are in the messages (`tools.utilities.qrCode.levels`). */
+export const ERROR_CORRECTIONS: ErrorCorrection[] = ['L', 'M', 'Q', 'H'];
 
 export interface PayloadFields {
   text: string;
@@ -147,7 +138,7 @@ export function drawMatrix(
   canvas.height = pixels;
 
   const context = canvas.getContext('2d');
-  if (!context) throw new Error('Canvas is unavailable');
+  if (!context) throw new Error(msg().tools.utilities.image.canvasUnavailable);
 
   context.fillStyle = options.background;
   context.fillRect(0, 0, pixels, pixels);

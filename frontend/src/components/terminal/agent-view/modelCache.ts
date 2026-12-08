@@ -5,15 +5,20 @@
  * sets it. Never seen any: Claude Code's own aliases.
  */
 import type { ModelOption } from './streamJson';
+import { msg } from '@/i18n';
 
 const KEY = 'cortx.agentGui.models';
 
-const ALIASES: ModelOption[] = [
-  { value: 'default', displayName: 'Default (recommended)', description: "Claude Code's default for your plan", efforts: [] },
-  { value: 'opus', displayName: 'Opus', description: 'The most capable model', efforts: [] },
-  { value: 'sonnet', displayName: 'Sonnet', description: 'Fast and capable, for everyday work', efforts: [] },
-  { value: 'haiku', displayName: 'Haiku', description: 'The fastest', efforts: [] },
-];
+/** Claude Code's aliases, in the current language (read when asked, not at load). */
+function aliases(): ModelOption[] {
+  const m = msg().agent.statusBar.aliases;
+  return [
+    { value: 'default', displayName: m.defaultName, description: m.defaultDescription, efforts: [] },
+    { value: 'opus', displayName: 'Opus', description: m.opus, efforts: [] },
+    { value: 'sonnet', displayName: 'Sonnet', description: m.sonnet, efforts: [] },
+    { value: 'haiku', displayName: 'Haiku', description: m.haiku, efforts: [] },
+  ];
+}
 
 export function knownModels(): ModelOption[] {
   try {
@@ -25,7 +30,7 @@ export function knownModels(): ModelOption[] {
   } catch {
     // Storage blocked or bad JSON: the aliases.
   }
-  return ALIASES;
+  return aliases();
 }
 
 export function rememberModels(models: ModelOption[]): void {

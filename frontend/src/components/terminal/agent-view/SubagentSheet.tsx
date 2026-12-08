@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Bot, Loader2 } from 'lucide-react';
+import { useT } from '@/i18n';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { getSubagentTranscript } from '@/lib/tauri';
 import type { AgentMessage } from '@/types';
@@ -26,6 +27,7 @@ export function SubagentSheet({
   tasks: Record<string, BackgroundTask>;
   onClose: () => void;
 }) {
+  const t = useT().agentPanels.subagent;
   // The sub-agent's task: by its id, or by the call that started it.
   const task =
     subagent &&
@@ -73,27 +75,27 @@ export function SubagentSheet({
         <SheetHeader className="border-b border-border px-5 py-3">
           <SheetTitle className="flex items-center gap-2 text-sm">
             <Bot className="size-4 text-muted-foreground" />
-            <span className="truncate">{subagent?.title || 'Sub-agent'}</span>
+            <span className="truncate">{subagent?.title || t.title}</span>
             {active && <Loader2 className="size-3.5 animate-spin text-primary" />}
           </SheetTitle>
           <SheetDescription className="text-xs">
             {task?.subagentType ? `${task.subagentType} · ` : ''}
-            {active ? 'Working — its conversation follows it' : 'Its own conversation: its task, what it did, its report'}
+            {active ? t.working : t.done}
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
           {!agentId ? (
-            <p className="text-sm text-muted-foreground">Claude Code did not say which sub-agent this is.</p>
+            <p className="text-sm text-muted-foreground">{t.unknown}</p>
           ) : !sessionId ? (
-            <p className="text-sm text-muted-foreground">This conversation has no session on disk yet.</p>
+            <p className="text-sm text-muted-foreground">{t.noSession}</p>
           ) : error ? (
             <p className="text-sm text-st-blocked">{error}</p>
           ) : messages === null ? (
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="size-4 animate-spin" /> Reading its conversation…
+              <Loader2 className="size-4 animate-spin" /> {t.reading}
             </p>
           ) : messages.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing written yet.</p>
+            <p className="text-sm text-muted-foreground">{t.empty}</p>
           ) : (
             // Its prompts are not yours: no copy-edit-rewind on them.
             <TurnActionsContext.Provider value={null}>

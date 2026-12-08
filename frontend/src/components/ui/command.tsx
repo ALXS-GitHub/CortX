@@ -3,6 +3,7 @@ import { Command as CommandPrimitive } from "cmdk"
 import { Search } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { useT } from "@/i18n"
 import {
   Dialog,
   DialogContent,
@@ -27,8 +28,8 @@ function Command({
 }
 
 function CommandDialog({
-  title = "Command Palette",
-  description = "Search and run actions",
+  title,
+  description,
   open,
   onOpenChange,
   children,
@@ -40,14 +41,15 @@ function CommandDialog({
   onOpenChange?: (open: boolean) => void
   children: React.ReactNode
 } & Omit<React.ComponentProps<typeof CommandPrimitive>, 'children' | 'className'>) {
+  const t = useT()
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="top-[18%] translate-y-0 overflow-hidden p-0 sm:max-w-xl"
         showCloseButton={false}
       >
-        <DialogTitle className="sr-only">{title}</DialogTitle>
-        <DialogDescription className="sr-only">{description}</DialogDescription>
+        <DialogTitle className="sr-only">{title ?? t.terminal.ui.commandPalette}</DialogTitle>
+        <DialogDescription className="sr-only">{description ?? t.terminal.ui.commandPaletteDescription}</DialogDescription>
         <Command
           className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-group]]:px-2 [&_[cmdk-input-wrapper]_svg]:size-4 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5 [&_[cmdk-item]_svg]:size-4"
           {...commandProps}

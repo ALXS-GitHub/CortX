@@ -74,25 +74,20 @@ export const ALPHABETS: Record<Exclude<AlphabetId, 'custom'>, string> = {
   base64url: UPPER + LOWER + DIGITS + '-_',
 };
 
-export const ALPHABET_LABELS: Record<AlphabetId, string> = {
-  base62: 'Base62 (0-9 A-Z a-z)',
-  'alnum-upper': 'Uppercase + digits',
-  'hex-lower': 'Hex (lowercase)',
-  'hex-upper': 'Hex (uppercase)',
-  digits: 'Digits only',
-  'base32-crockford': 'Base32 (Crockford)',
-  base64url: 'Base64 URL-safe',
-  custom: 'Custom…',
-};
+/** In menu order; their names are in the messages (`tools.utilities.idGenerator.alphabets`). */
+export const ALPHABETS: AlphabetId[] = [
+  'base62',
+  'alnum-upper',
+  'hex-lower',
+  'hex-upper',
+  'digits',
+  'base32-crockford',
+  'base64url',
+  'custom',
+];
 
-export const KIND_LABELS: Record<GeneratorKind, string> = {
-  'uuid-v4': 'UUID v4 (random)',
-  'uuid-v7': 'UUID v7 (time-sortable)',
-  ulid: 'ULID',
-  nanoid: 'Nano ID',
-  password: 'Password',
-  custom: 'Custom format',
-};
+/** In menu order; their names are in the messages (`tools.utilities.idGenerator.kinds`). */
+export const KINDS: GeneratorKind[] = ['uuid-v4', 'uuid-v7', 'ulid', 'nanoid', 'password', 'custom'];
 
 /** True when the option only affects `password` / `custom` output. */
 export function usesAlphabet(kind: GeneratorKind): boolean {
@@ -105,18 +100,16 @@ export function usesLength(kind: GeneratorKind): boolean {
 
 export interface Preset {
   id: string;
-  label: string;
   options: Partial<GeneratorOptions>;
 }
 
 export const PRESETS: Preset[] = [
-  { id: 'uuid-v4', label: 'UUID v4', options: { kind: 'uuid-v4' } },
-  { id: 'uuid-v7', label: 'UUID v7', options: { kind: 'uuid-v7' } },
-  { id: 'ulid', label: 'ULID', options: { kind: 'ulid' } },
-  { id: 'nanoid', label: 'Nano ID (21)', options: { kind: 'nanoid', length: 21, alphabet: 'base64url' } },
+  { id: 'uuid-v4', options: { kind: 'uuid-v4' } },
+  { id: 'uuid-v7', options: { kind: 'uuid-v7' } },
+  { id: 'ulid', options: { kind: 'ulid' } },
+  { id: 'nanoid', options: { kind: 'nanoid', length: 21, alphabet: 'base64url' } },
   {
     id: 'strong-password',
-    label: 'Strong password',
     options: {
       kind: 'password',
       length: 24,
@@ -131,27 +124,22 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'pin',
-    label: 'PIN (6 digits)',
     options: { kind: 'custom', length: 6, alphabet: 'digits', prefix: '', groupSize: 0, caseTransform: 'none' },
   },
   {
     id: 'api-key',
-    label: 'API key (sk_…)',
     options: { kind: 'custom', length: 32, alphabet: 'base62', prefix: 'sk_', groupSize: 0, caseTransform: 'none' },
   },
   {
     id: 'hex-32',
-    label: 'Hex 32',
     options: { kind: 'custom', length: 32, alphabet: 'hex-lower', prefix: '', groupSize: 0, caseTransform: 'none' },
   },
   {
     id: 'base64url-43',
-    label: 'Base64url 43 (256 bits)',
     options: { kind: 'custom', length: 43, alphabet: 'base64url', prefix: '', groupSize: 0, caseTransform: 'none' },
   },
   {
     id: 'license-key',
-    label: 'License key (XXXXX-XXXXX-…)',
     options: {
       kind: 'custom',
       length: 25,
@@ -357,10 +345,13 @@ export function entropyBits(options: GeneratorOptions): number {
   }
 }
 
-export function entropyLabel(bits: number): { label: string; className: string } {
-  if (bits >= 128) return { label: 'Excellent', className: 'text-st-done' };
-  if (bits >= 80) return { label: 'Strong', className: 'text-st-done' };
-  if (bits >= 60) return { label: 'Good', className: 'text-st-progress' };
-  if (bits >= 40) return { label: 'Weak', className: 'text-warning' };
-  return { label: 'Very weak', className: 'text-destructive' };
+export type Strength = 'excellent' | 'strong' | 'good' | 'weak' | 'veryWeak';
+
+/** The strength level (its word is in the messages: `tools.utilities.idGenerator.strength`). */
+export function entropyLabel(bits: number): { level: Strength; className: string } {
+  if (bits >= 128) return { level: 'excellent', className: 'text-st-done' };
+  if (bits >= 80) return { level: 'strong', className: 'text-st-done' };
+  if (bits >= 60) return { level: 'good', className: 'text-st-progress' };
+  if (bits >= 40) return { level: 'weak', className: 'text-warning' };
+  return { level: 'veryWeak', className: 'text-destructive' };
 }

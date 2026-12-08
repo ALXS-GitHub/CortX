@@ -34,6 +34,7 @@ import {
   type GitChangedFile,
   type GitChanges,
 } from '@/lib/tauri';
+import { msg, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import { askPane, sendPanePrompt } from './agentGuiStore';
@@ -62,6 +63,8 @@ const STATUS: Record<GitChangedFile['status'], { letter: string; tone: string }>
 };
 
 export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: string; busy: boolean }) {
+  const words = useT();
+  const t = words.agentPanels.panes.changes;
   const side = usePaneSide(paneKey);
   const [changes, setChanges] = useState<GitChanges | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,12 +100,12 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
     setWorking('commit');
     try {
       const summary = await agentGitCommit(changes.root, message);
-      toast.success('Committed', { description: summary });
+      toast.success(msg().agentPanels.panes.changes.committed, { description: summary });
       setMessage('');
       setCommitting(false);
       refresh();
     } catch (e) {
-      toast.error('The commit failed', { description: String(e) });
+      toast.error(msg().agentPanels.panes.changes.commitFailed, { description: String(e) });
     } finally {
       setWorking(null);
     }
@@ -112,20 +115,20 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
     setWorking('push');
     try {
       await agentGitPush(changes.root);
-      toast.success(`Pushed ${changes.branch ?? 'the branch'}`);
+      toast.success(msg().agentPanels.panes.changes.pushed(changes.branch));
       refresh();
     } catch (e) {
-      toast.error('The push failed', { description: String(e) });
+      toast.error(msg().agentPanels.panes.changes.pushFailed, { description: String(e) });
     } finally {
       setWorking(null);
     }
   };
 
-  if (!cwd) return <p className="p-4 text-sm text-muted-foreground">No folder for this session.</p>;
+  if (!cwd) return <p className="p-4 text-sm text-muted-foreground">{t.noFolder}</p>;
   if (error)
     return (
       <p className="p-4 text-sm text-muted-foreground">
-        {error === 'Not a git repository' ? 'This folder is not a git repository.' : error}
+        {error === 'Not a git repository' ? t.notRepo : error}
       </p>
     );
   if (!changes) return <Spinner />;
@@ -134,23 +137,23 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2 text-xs">
         <GitBranch className="size-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate font-mono text-foreground">{changes.branch ?? 'detached'}</span>
-        {changes.ahead ? <span className="shrink-0 text-faint">{changes.ahead} to push</span> : null}
+        <span className="truncate font-mono text-foreground">{changes.branch ?? t.detached}</span>
+        {changes.ahead ? <span className="shrink-0 text-faint">{t.toPush(changes.ahead)}</span> : null}
         <span className="ml-auto shrink-0 text-faint">
-          {changes.files.length} file{changes.files.length === 1 ? '' : 's'}
+          {t.files(changes.files.length)}
         </span>
         <button
           type="button"
           onClick={refresh}
           className="grid size-6 place-items-center rounded-sm text-muted-foreground hover:bg-accent"
-          title="Refresh"
+          title={words.common.refresh}
         >
           <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
         </button>
       </div>
 
       {changes.files.length === 0 ? (
-        <p className="p-4 text-sm text-muted-foreground">Nothing changed since the last commit.</p>
+        <p className="p-4 text-sm text-muted-foreground">{t.nothing}</p>
       ) : (
         <ul className={cn('shrink-0 overflow-y-auto border-b border-border/60 py-1', selected ? 'max-h-40' : 'min-h-0 flex-1')}>
           {changes.files.map((f) => {
@@ -208,10 +211,10 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
               className="inline-flex h-7 items-center gap-1.5 rounded-sm bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-accent-hover"
             >
               <Send className="size-3.5" />
-              Send {comments.length} comment{comments.length === 1 ? '' : 's'} to Claude
+              {t.send(comments.length)}
             </button>
             <button type="button" onClick={() => setComments([])} className="text-xs text-muted-foreground hover:text-foreground">
-              Discard
+              {t.discard}
             </button>
           </div>
         )}
@@ -222,7 +225,7 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
               onChange={(e) => setMessage(e.target.value)}
               rows={3}
               autoFocus
-              placeholder="Commit message"
+              placeholder={t.message}
               className="block w-full resize-none rounded-sm border border-border bg-background/60 px-2 py-1.5 text-xs text-foreground outline-none focus:border-accent-text/60"
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void commit();
@@ -232,7 +235,7 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
             <div className="flex flex-wrap items-center gap-1.5">
               <button type="button" disabled={!message.trim() || !!working} onClick={() => void commit()} className={button}>
                 {working === 'commit' ? <Loader2 className="size-3.5 animate-spin" /> : <GitCommitHorizontal className="size-3.5" />}
-                Commit all
+                {t.commitAll}
               </button>
               <button
                 type="button"
@@ -242,10 +245,10 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
                 }}
                 className={button}
               >
-                Let Claude write it
+                {t.letClaude}
               </button>
               <button type="button" onClick={() => setCommitting(false)} className="text-xs text-muted-foreground hover:text-foreground">
-                Cancel
+                {words.common.cancel}
               </button>
             </div>
           </div>
@@ -253,11 +256,11 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
           <div className="flex flex-wrap items-center gap-1.5">
             <button type="button" disabled={changes.files.length === 0} onClick={() => setCommitting(true)} className={button}>
               <GitCommitHorizontal className="size-3.5" />
-              Commit…
+              {t.commit}
             </button>
             <button type="button" disabled={!!working || !changes.branch} onClick={() => void push()} className={button}>
               {working === 'push' ? <Loader2 className="size-3.5 animate-spin" /> : <ArrowUpFromLine className="size-3.5" />}
-              Push
+              {t.push}
             </button>
             <button
               type="button"
@@ -269,10 +272,10 @@ export function ChangesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: stri
                 )
               }
               className={button}
-              title="Claude pushes the branch and opens the pull request"
+              title={t.prHint}
             >
               <GitPullRequest className="size-3.5" />
-              Create PR
+              {t.createPr}
             </button>
           </div>
         )}
@@ -294,6 +297,8 @@ function DiffView({
   onComment: (c: ReviewComment) => void;
   onRemove: (c: ReviewComment) => void;
 }) {
+  const words = useT();
+  const t = words.agentPanels.panes.diff;
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -311,8 +316,8 @@ function DiffView({
 
   if (error) return <p className="p-3 text-xs text-st-blocked">{error}</p>;
   if (!diff) return <Spinner />;
-  if (diff.binary) return <p className="p-3 text-xs text-muted-foreground">A binary file: no line to show.</p>;
-  if (diff.hunks.length === 0) return <p className="p-3 text-xs text-muted-foreground">No line changed (a mode or a rename only).</p>;
+  if (diff.binary) return <p className="p-3 text-xs text-muted-foreground">{t.binary}</p>;
+  if (diff.hunks.length === 0) return <p className="p-3 text-xs text-muted-foreground">{t.noLine}</p>;
 
   const where = (l: DiffLine) => (l.newNo !== null ? `L${l.newNo}` : `removed L${l.oldNo}`);
   return (
@@ -323,7 +328,7 @@ function DiffView({
           type="button"
           onClick={() => void openInEditor(`${root}/${file.path}`)}
           className="ml-auto shrink-0 hover:text-foreground"
-          title="Open in the editor"
+          title={t.openInEditor}
         >
           <ExternalLink className="size-3.5" />
         </button>
@@ -346,8 +351,8 @@ function DiffView({
                       setDraft('');
                     }}
                     className="grid w-5 shrink-0 place-items-center text-primary opacity-0 group-hover/line:opacity-100"
-                    title="Comment on this line"
-                    aria-label="Comment on this line"
+                    title={t.commentLine}
+                    aria-label={t.commentLine}
                   >
                     <MessageSquarePlus className="size-3" />
                   </button>
@@ -371,7 +376,7 @@ function DiffView({
                       type="button"
                       onClick={() => onRemove(c)}
                       className="shrink-0 text-faint hover:text-st-blocked"
-                      aria-label="Remove the comment"
+                      aria-label={t.removeComment}
                     >
                       <Trash2 className="size-3.5" />
                     </button>
@@ -384,7 +389,7 @@ function DiffView({
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       rows={2}
-                      placeholder="What should change here? (Ctrl+Enter)"
+                      placeholder={t.placeholder}
                       className="block w-full resize-none rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground outline-none focus:border-accent-text/60"
                       onKeyDown={(e) => {
                         if (e.key === 'Escape') setEditing(null);
@@ -404,14 +409,14 @@ function DiffView({
                         }}
                         className="text-xs font-medium text-primary hover:underline disabled:opacity-50"
                       >
-                        Add comment
+                        {t.addComment}
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditing(null)}
                         className="text-xs text-muted-foreground hover:text-foreground"
                       >
-                        Cancel
+                        {words.common.cancel}
                       </button>
                     </div>
                   </div>
@@ -438,8 +443,8 @@ function Spinner() {
 // ---------------------------------------------------------------------------
 
 export function PlanPane({ plan }: { plan: string | null }) {
-  if (!plan)
-    return <p className="p-4 text-sm text-muted-foreground">No plan yet. In plan mode, Claude proposes one before changing anything.</p>;
+  const t = useT().agentPanels.panes.plan;
+  if (!plan) return <p className="p-4 text-sm text-muted-foreground">{t.none}</p>;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 text-sm">
       <MessageResponse>{plan}</MessageResponse>
@@ -481,6 +486,7 @@ const FENCE_LANG: Record<string, string> = {
 };
 
 export function FilePane({ paneKey, path }: { paneKey: string; path: string | null }) {
+  const t = useT().agentPanels.panes.file;
   const [state, setState] = useState<{ path: string; contents: string | null; truncated: boolean; error: string | null } | null>(null);
   const ext = path?.split('.').pop()?.toLowerCase() ?? '';
   const image = IMAGE_TYPES[ext];
@@ -495,7 +501,7 @@ export function FilePane({ paneKey, path }: { paneKey: string; path: string | nu
           path,
           contents,
           truncated: response?.truncated === true,
-          error: contents === null ? (error ?? 'Could not read it') : null,
+          error: contents === null ? (error ?? msg().agentPanels.panes.file.readFailed) : null,
         });
       },
     );
@@ -504,7 +510,7 @@ export function FilePane({ paneKey, path }: { paneKey: string; path: string | nu
     };
   }, [paneKey, path, image]);
 
-  if (!path) return <p className="p-4 text-sm text-muted-foreground">Open a document from the session panel, or a changed file.</p>;
+  if (!path) return <p className="p-4 text-sm text-muted-foreground">{t.none}</p>;
   const current = state?.path === path ? state : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -514,7 +520,7 @@ export function FilePane({ paneKey, path }: { paneKey: string; path: string | nu
         </span>
         <button type="button" onClick={() => void openInEditor(path)} className={button}>
           <ExternalLink className="size-3.5" />
-          Editor
+          {t.editor}
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
@@ -529,7 +535,7 @@ export function FilePane({ paneKey, path }: { paneKey: string; path: string | nu
         ) : (
           <MessageResponse>{`\`\`\`\`${FENCE_LANG[ext] ?? ''}\n${current.contents ?? ''}\n\`\`\`\``}</MessageResponse>
         )}
-        {current?.truncated && <p className="mt-2 text-xs text-faint">Only its beginning: open it in the editor for the rest.</p>}
+        {current?.truncated && <p className="mt-2 text-xs text-faint">{t.truncated}</p>}
       </div>
     </div>
   );
@@ -554,6 +560,7 @@ function AddressField({ initial, onGo }: { initial: string; onGo: (value: string
 }
 
 export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: readonly AgentMessage[] }) {
+  const t = useT().agentPanels.panes.preview;
   const side = usePaneSide(paneKey);
   const found = useMemo(() => localUrls(messages), [messages]);
   const url = side.url ?? found[0] ?? null;
@@ -575,7 +582,7 @@ export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: 
           onClick={() => setReload((n) => n + 1)}
           disabled={!url}
           className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
-          title="Reload"
+          title={t.reload}
         >
           <RefreshCw className="size-3.5" />
         </button>
@@ -584,7 +591,7 @@ export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: 
           onClick={() => url && void openExternal(url)}
           disabled={!url}
           className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
-          title="Open in the browser"
+          title={t.openInBrowser}
         >
           <ExternalLink className="size-3.5" />
         </button>
@@ -607,9 +614,9 @@ export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: 
         </div>
       )}
       {url ? (
-        <iframe key={`${url}#${reload}`} ref={frameRef} src={url} title="Preview" className="min-h-0 w-full flex-1 bg-white" />
+        <iframe key={`${url}#${reload}`} ref={frameRef} src={url} title={t.title} className="min-h-0 w-full flex-1 bg-white" />
       ) : (
-        <p className="p-4 text-sm text-muted-foreground">Type an address, or start a dev server: its address shows up here.</p>
+        <p className="p-4 text-sm text-muted-foreground">{t.none}</p>
       )}
     </div>
   );

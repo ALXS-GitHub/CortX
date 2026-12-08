@@ -24,6 +24,7 @@ import { UTILITIES } from '@/components/utilities/registry';
 import { useUtilitySelection } from '@/components/utilities/selection';
 import { openAppUrl, openInExplorer, openInVscode, openToolUrl, resumeAgentSession } from '@/lib/tauri';
 import type { useAppStore } from '@/stores/appStore';
+import type { Messages } from '@/i18n';
 
 import { SHORTCUTS } from './shortcuts';
 import type { CommandEntity, EntityAction } from './types';
@@ -40,25 +41,31 @@ function favoritesFirst<T extends { favorite: boolean }>(items: T[]): T[] {
   return items.slice().sort((a, b) => (a.favorite === b.favorite ? 0 : a.favorite ? -1 : 1));
 }
 
+/** English keywords, plus the current language's when it has its own. */
+export function kw(base: string, extra: string): string {
+  return extra ? `${base} ${extra}` : base;
+}
+
 /**
  * Build the list of entities surfaced by the command palette from the current
  * store snapshot. Each entity has a default action plus optional ones bound
- * to specific shortcuts.
+ * to specific shortcuts. `t`: the messages of the current language.
  */
-export function buildEntities(store: Store): CommandEntity[] {
+export function buildEntities(store: Store, t: Messages): CommandEntity[] {
   const entities: CommandEntity[] = [];
+  const tp = t.main.palette;
 
   // -- Navigation ----------------------------------------------------------
   const navItems: { view: Parameters<Store['setCurrentView']>[0]; label: string; icon: typeof FolderKanban }[] = [
-    { view: 'dashboard', label: 'Go to Projects', icon: FolderKanban },
-    { view: 'scripts', label: 'Go to Scripts', icon: FileCode },
-    { view: 'tools', label: 'Go to Tools', icon: Wrench },
-    { view: 'utilities', label: 'Go to Utilities', icon: Wand2 },
-    { view: 'agents', label: 'Go to Agents (beta)', icon: Bot },
-    { view: 'aliases', label: 'Go to Shell Config', icon: SquareTerminal },
-    { view: 'apps', label: 'Go to Apps', icon: AppWindow },
-    { view: 'settings', label: 'Go to Settings', icon: SettingsIcon },
-    { view: 'info', label: 'Go to Info (guide, changelog)', icon: Info },
+    { view: 'dashboard', label: tp.nav.projects, icon: FolderKanban },
+    { view: 'scripts', label: tp.nav.scripts, icon: FileCode },
+    { view: 'tools', label: tp.nav.tools, icon: Wrench },
+    { view: 'utilities', label: tp.nav.utilities, icon: Wand2 },
+    { view: 'agents', label: tp.nav.agents, icon: Bot },
+    { view: 'aliases', label: tp.nav.aliases, icon: SquareTerminal },
+    { view: 'apps', label: tp.nav.apps, icon: AppWindow },
+    { view: 'settings', label: tp.nav.settings, icon: SettingsIcon },
+    { view: 'info', label: tp.nav.info, icon: Info },
   ];
   for (const { view, label, icon } of navItems) {
     entities.push({
@@ -66,7 +73,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       category: 'Navigation',
       label,
       icon: createElement(icon, { className: iconSize }),
-      keywords: `view tab navigate ${view}`,
+      keywords: kw(`view tab navigate ${view}`, tp.keywords.nav),
       actions: [
         {
           id: 'go',
@@ -86,14 +93,14 @@ export function buildEntities(store: Store): CommandEntity[] {
     const actions: EntityAction[] = [
       {
         id: 'launch',
-        label: 'Launch',
+        label: tp.actions.launch,
         icon: createElement(Play, { className: iconSize }),
         shortcut: SHORTCUTS.primary,
         run: () => store.launchApp(app.id),
       },
       {
         id: 'open-in-cortx',
-        label: 'Open in CortX',
+        label: tp.actions.openInCortx,
         icon: createElement(ArrowRight, { className: iconSize }),
         shortcut: SHORTCUTS.openInCortx,
         run: () => store.selectApp(app.id),
@@ -103,7 +110,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       const cfg = app.configPaths[0].path;
       actions.push({
         id: 'open-config',
-        label: 'Open Config',
+        label: tp.actions.openConfig,
         icon: createElement(FolderOpen, { className: iconSize }),
         shortcut: SHORTCUTS.openConfig,
         run: () => openInExplorer(cfg),
@@ -113,7 +120,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       const url = app.homepage;
       actions.push({
         id: 'open-homepage',
-        label: 'Open Homepage',
+        label: tp.actions.openHomepage,
         icon: createElement(ExternalLink, { className: iconSize }),
         shortcut: SHORTCUTS.openHomepage,
         run: () => openAppUrl(url),
@@ -123,9 +130,9 @@ export function buildEntities(store: Store): CommandEntity[] {
       id: `app:${app.id}`,
       category: 'Apps',
       label: app.name,
-      subtitle: 'App',
+      subtitle: tp.app,
       icon: createElement(AppWindow, { className: iconSize }),
-      keywords: `app launch ${app.tags.join(' ')} ${actionLabels(actions)}`,
+      keywords: kw(`app launch ${app.tags.join(' ')} ${actionLabels(actions)}`, tp.keywords.app),
       actions,
     });
   }
@@ -139,14 +146,14 @@ export function buildEntities(store: Store): CommandEntity[] {
       const primary: EntityAction = isRunning
         ? {
             id: 'stop',
-            label: 'Stop',
+            label: t.common.stop,
             icon: createElement(Square, { className: iconSize }),
             shortcut: SHORTCUTS.primary,
             run: () => store.stopService(service.id),
           }
         : {
             id: 'start',
-            label: 'Start',
+            label: t.common.start,
             icon: createElement(Play, { className: iconSize }),
             shortcut: SHORTCUTS.primary,
             run: () => store.startService(service.id),
@@ -156,7 +163,7 @@ export function buildEntities(store: Store): CommandEntity[] {
         primary,
         {
           id: 'open-project',
-          label: 'Open Project in CortX',
+          label: tp.actions.openProject,
           icon: createElement(ArrowRight, { className: iconSize }),
           shortcut: SHORTCUTS.openInCortx,
           run: () => store.selectProject(project.id),
@@ -167,9 +174,9 @@ export function buildEntities(store: Store): CommandEntity[] {
         id: `svc:${service.id}`,
         category: 'Services',
         label: service.name,
-        subtitle: `${project.name}${isRunning ? ' · running' : ''}`,
+        subtitle: `${project.name}${isRunning ? tp.runningSuffix : ''}`,
         icon: createElement(Terminal, { className: iconSize }),
-        keywords: `service ${project.name} ${service.command} ${actionLabels(actions)}`,
+        keywords: kw(`service ${project.name} ${service.command} ${actionLabels(actions)}`, tp.keywords.service),
         actions,
       });
     }
@@ -181,14 +188,14 @@ export function buildEntities(store: Store): CommandEntity[] {
     const actions: EntityAction[] = [
       {
         id: 'run',
-        label: hasParams ? 'Run (defaults)' : 'Run',
+        label: hasParams ? tp.actions.runDefaults : t.common.run,
         icon: createElement(Play, { className: iconSize }),
         shortcut: SHORTCUTS.primary,
         run: () => store.runGlobalScript(script.id),
       },
       {
         id: 'open-in-cortx',
-        label: 'Open in CortX',
+        label: tp.actions.openInCortx,
         icon: createElement(ArrowRight, { className: iconSize }),
         shortcut: SHORTCUTS.openInCortx,
         run: () => store.selectGlobalScript(script.id),
@@ -198,9 +205,9 @@ export function buildEntities(store: Store): CommandEntity[] {
       id: `script:${script.id}`,
       category: 'Scripts',
       label: script.name,
-      subtitle: 'Global script',
+      subtitle: tp.globalScript,
       icon: createElement(ScrollText, { className: iconSize }),
-      keywords: `script run ${script.tags.join(' ')} ${script.command} ${actionLabels(actions)}`,
+      keywords: kw(`script run ${script.tags.join(' ')} ${script.command} ${actionLabels(actions)}`, tp.keywords.script),
       actions,
     });
   }
@@ -211,7 +218,7 @@ export function buildEntities(store: Store): CommandEntity[] {
     const actions: EntityAction[] = [
       {
         id: 'start-all',
-        label: services.length > 0 ? `Start All Services (${services.length})` : 'Start All Services',
+        label: services.length > 0 ? tp.actions.startAllCount(services.length) : tp.actions.startAll,
         icon: createElement(Play, { className: iconSize }),
         shortcut: SHORTCUTS.primary,
         run: () => {
@@ -226,21 +233,21 @@ export function buildEntities(store: Store): CommandEntity[] {
       },
       {
         id: 'open-in-cortx',
-        label: 'Open in CortX',
+        label: tp.actions.openInCortx,
         icon: createElement(ArrowRight, { className: iconSize }),
         shortcut: SHORTCUTS.openInCortx,
         run: () => store.selectProject(project.id),
       },
       {
         id: 'open-folder',
-        label: 'Open Folder',
+        label: tp.actions.openFolder,
         icon: createElement(FolderOpen, { className: iconSize }),
         shortcut: SHORTCUTS.openFolder,
         run: () => openInExplorer(project.rootPath),
       },
       {
         id: 'open-vscode',
-        label: 'Open in VS Code',
+        label: tp.actions.openVscode,
         icon: createElement(Code, { className: iconSize }),
         shortcut: SHORTCUTS.openVSCode,
         run: () => openInVscode(project.rootPath),
@@ -252,7 +259,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       label: project.name,
       subtitle: project.rootPath,
       icon: createElement(FolderKanban, { className: iconSize }),
-      keywords: `project ${project.tags.join(' ')} ${actionLabels(actions)}`,
+      keywords: kw(`project ${project.tags.join(' ')} ${actionLabels(actions)}`, tp.keywords.project),
       actions,
     });
   }
@@ -262,7 +269,7 @@ export function buildEntities(store: Store): CommandEntity[] {
     const actions: EntityAction[] = [
       {
         id: 'open-in-cortx',
-        label: 'Open in CortX',
+        label: tp.actions.openInCortx,
         icon: createElement(ArrowRight, { className: iconSize }),
         shortcut: SHORTCUTS.primary,
         run: () => store.selectTool(tool.id),
@@ -272,7 +279,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       const loc = tool.installLocation;
       actions.push({
         id: 'open-install',
-        label: 'Open Install Location',
+        label: tp.actions.openInstall,
         icon: createElement(FolderOpen, { className: iconSize }),
         shortcut: SHORTCUTS.openInstall,
         run: () => openInExplorer(loc),
@@ -282,7 +289,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       const cfg = tool.configPaths[0].path;
       actions.push({
         id: 'open-config',
-        label: 'Open Config',
+        label: tp.actions.openConfig,
         icon: createElement(FolderOpen, { className: iconSize }),
         shortcut: SHORTCUTS.openConfig,
         run: () => openInExplorer(cfg),
@@ -292,7 +299,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       const url = tool.homepage;
       actions.push({
         id: 'open-homepage',
-        label: 'Open Homepage',
+        label: tp.actions.openHomepage,
         icon: createElement(ExternalLink, { className: iconSize }),
         shortcut: SHORTCUTS.openHomepage,
         run: () => openToolUrl(url),
@@ -302,9 +309,9 @@ export function buildEntities(store: Store): CommandEntity[] {
       id: `tool:${tool.id}`,
       category: 'Tools',
       label: tool.name,
-      subtitle: tool.description ?? 'Tool',
+      subtitle: tool.description ?? tp.tool,
       icon: createElement(Wrench, { className: iconSize }),
-      keywords: `tool ${tool.tags.join(' ')} ${actionLabels(actions)}`,
+      keywords: kw(`tool ${tool.tags.join(' ')} ${actionLabels(actions)}`, tp.keywords.tool),
       actions,
     });
   }
@@ -317,11 +324,11 @@ export function buildEntities(store: Store): CommandEntity[] {
       label: alias.name,
       subtitle: alias.description ?? alias.command,
       icon: createElement(SquareTerminal, { className: iconSize }),
-      keywords: `alias shell config ${alias.tags.join(' ')} ${alias.command}`,
+      keywords: kw(`alias shell config ${alias.tags.join(' ')} ${alias.command}`, tp.keywords.alias),
       actions: [
         {
           id: 'open-in-cortx',
-          label: 'Open in CortX',
+          label: tp.actions.openInCortx,
           icon: createElement(ArrowRight, { className: iconSize }),
           shortcut: SHORTCUTS.primary,
           run: () => store.selectAlias(alias.id),
@@ -339,11 +346,11 @@ export function buildEntities(store: Store): CommandEntity[] {
       label: meta.name,
       subtitle: meta.description,
       icon: createElement(meta.icon, { className: iconSize }),
-      keywords: `utility tool ${meta.category} ${(meta.keywords ?? []).join(' ')}`,
+      keywords: kw(`utility tool ${meta.category} ${(meta.keywords ?? []).join(' ')}`, tp.keywords.utility),
       actions: [
         {
           id: 'open',
-          label: 'Open',
+          label: t.common.open,
           icon: createElement(ArrowRight, { className: iconSize }),
           shortcut: SHORTCUTS.primary,
           run: () => {
@@ -363,7 +370,7 @@ export function buildEntities(store: Store): CommandEntity[] {
     const actions: EntityAction[] = [
       {
         id: 'open-in-cortx',
-        label: 'Open in CortX',
+        label: tp.actions.openInCortx,
         icon: createElement(ArrowRight, { className: iconSize }),
         shortcut: SHORTCUTS.primary,
         run: () => {
@@ -373,14 +380,14 @@ export function buildEntities(store: Store): CommandEntity[] {
       },
       {
         id: 'resume',
-        label: 'Resume in terminal',
+        label: tp.actions.resume,
         icon: createElement(Play, { className: iconSize }),
         shortcut: SHORTCUTS.openInCortx,
         run: () => resumeAgentSession(session.id, false),
       },
       {
         id: 'open-folder',
-        label: 'Open Folder',
+        label: tp.actions.openFolder,
         icon: createElement(FolderOpen, { className: iconSize }),
         shortcut: SHORTCUTS.openFolder,
         run: () => openInExplorer(session.cwd),
@@ -392,7 +399,7 @@ export function buildEntities(store: Store): CommandEntity[] {
       label: session.title,
       subtitle: `${project?.name ?? folderName(session.cwd)}${session.gitBranch ? ` · ${session.gitBranch}` : ''} · ${STATE_LABEL[session.state]}`,
       icon: createElement(Bot, { className: iconSize }),
-      keywords: `agent session ${session.provider} ${session.state} ${session.ticketRefs.join(' ')} ${session.annotations.tags.join(' ')} ${session.cwd} ${actionLabels(actions)}`,
+      keywords: kw(`agent session ${session.provider} ${session.state} ${session.ticketRefs.join(' ')} ${session.annotations.tags.join(' ')} ${session.cwd} ${actionLabels(actions)}`, tp.keywords.agent),
       actions,
     });
   }

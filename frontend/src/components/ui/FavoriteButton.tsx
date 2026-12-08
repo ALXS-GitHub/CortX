@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n';
 
 interface FavoriteButtonProps {
   favorite: boolean;
@@ -18,6 +19,7 @@ interface FavoriteButtonProps {
  * row underneath, which would otherwise navigate away.
  */
 export function FavoriteButton({ favorite, onToggle, size = 'md', className }: FavoriteButtonProps) {
+  const t = useT();
   return (
     <Button
       variant="ghost"
@@ -27,8 +29,8 @@ export function FavoriteButton({ favorite, onToggle, size = 'md', className }: F
         !favorite && 'opacity-0 group-hover:opacity-100 transition-opacity',
         className
       )}
-      title={favorite ? 'Remove from favorites' : 'Add to favorites'}
-      aria-label={favorite ? 'Remove from favorites' : 'Add to favorites'}
+      title={favorite ? t.terminal.ui.removeFavorite : t.terminal.ui.addFavorite}
+      aria-label={favorite ? t.terminal.ui.removeFavorite : t.terminal.ui.addFavorite}
       aria-pressed={favorite}
       onClick={(e) => {
         e.stopPropagation();

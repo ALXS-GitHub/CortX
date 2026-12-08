@@ -5,6 +5,7 @@ import { AlertCircle, CheckCircle2, FolderOpen, Loader2, Play, Upload, X } from 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 import { Row, Toggle } from './fields';
@@ -31,7 +32,7 @@ export function FileDropZone({
   files,
   onFiles,
   pickOptions,
-  label = 'Drop files here',
+  label,
   className,
 }: {
   files: UtilityFiles;
@@ -40,6 +41,7 @@ export function FileDropZone({
   label?: string;
   className?: string;
 }) {
+  const t = useT();
   const [hovering, setHovering] = useState(false);
   const zoneRef = useRef<HTMLButtonElement>(null);
 
@@ -115,9 +117,9 @@ export function FileDropZone({
           hovering && 'text-primary',
         )}
       />
-      <span className="text-sm font-medium">{label}</span>
+      <span className="text-sm font-medium">{label ?? t.tools.utilities.files.drop}</span>
       <span className="text-xs text-muted-foreground">
-        or click anywhere in this box to browse
+        {t.tools.utilities.files.orBrowse}
       </span>
       {accepted.length > 0 && (
         <span className="font-mono text-[11px] text-faint">
@@ -138,10 +140,11 @@ export function SelectedFiles({
   onRemove?: (path: string) => void;
   onClear?: () => void;
 }) {
+  const t = useT();
   if (paths.length === 0) return null;
 
   return (
-    <Row label={paths.length > 1 ? `${paths.length} files` : 'Input file'}>
+    <Row label={paths.length > 1 ? t.tools.utilities.files.count(paths.length) : t.tools.utilities.files.inputFile}>
       <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
         {paths.map((path) => (
           <div key={path} className="flex items-center gap-2 px-3 py-1.5">
@@ -149,7 +152,7 @@ export function SelectedFiles({
               {path}
             </code>
             {onRemove && (
-              <Button size="icon-xs" variant="ghost" onClick={() => onRemove(path)} title="Remove">
+              <Button size="icon-xs" variant="ghost" onClick={() => onRemove(path)} title={t.common.remove}>
                 <X />
               </Button>
             )}
@@ -158,7 +161,7 @@ export function SelectedFiles({
       </div>
       {onClear && paths.length > 1 && (
         <Button size="sm" variant="ghost" className="mt-1" onClick={onClear}>
-          Clear all
+          {t.tools.utilities.files.clearAll}
         </Button>
       )}
     </Row>
@@ -179,28 +182,30 @@ export function OutputFields({
   target: OutputTarget;
   hint?: string;
 }) {
+  const t = useT();
+  const m = t.tools.utilities.files;
   const browseFolder = async () => {
-    const folder = await files.pickDirectory('Output folder');
+    const folder = await files.pickDirectory(m.outputFolder);
     if (folder) target.setDir(folder);
   };
 
   return (
     <>
-      <Row label="Output folder" hint={hint}>
+      <Row label={m.outputFolder} hint={hint}>
         <div className="flex gap-2">
           <Input
             value={target.dir}
             onChange={(e) => target.setDir(e.target.value)}
-            placeholder="Same folder as the input"
+            placeholder={m.sameFolder}
             className="font-mono text-xs"
           />
-          <Button variant="outline" size="icon" onClick={browseFolder} title="Browse">
+          <Button variant="outline" size="icon" onClick={browseFolder} title={t.common.browse}>
             <FolderOpen />
           </Button>
         </div>
       </Row>
 
-      <Row label="Output name">
+      <Row label={m.outputName}>
         <Input
           value={target.name}
           onChange={(e) => target.setName(e.target.value)}
@@ -210,7 +215,7 @@ export function OutputFields({
       </Row>
 
       <Toggle
-        label="Overwrite if the file already exists"
+        label={m.overwrite}
         checked={target.overwrite}
         onChange={target.setOverwrite}
       />
@@ -234,6 +239,8 @@ export function JobInputs({
   pickOptions?: PickOptions;
   dropLabel?: string;
 }) {
+  const t = useT();
+  const m = t.tools.utilities.files;
   return (
     <>
       <FileDropZone
@@ -250,7 +257,7 @@ export function JobInputs({
           <OutputFields files={files} target={job.target} />
         ) : (
           <>
-            <Row label="Output folder" hint="Each file keeps its own name.">
+            <Row label={m.outputFolder} hint={m.eachKeepsName}>
               <div className="flex gap-2">
                 <Input
                   value={job.target.dir}
@@ -260,9 +267,9 @@ export function JobInputs({
                 <Button
                   variant="outline"
                   size="icon"
-                  title="Browse"
+                  title={t.common.browse}
                   onClick={async () => {
-                    const folder = await files.pickDirectory('Output folder');
+                    const folder = await files.pickDirectory(m.outputFolder);
                     if (folder) job.target.setDir(folder);
                   }}
                 >
@@ -271,7 +278,7 @@ export function JobInputs({
               </div>
             </Row>
             <Toggle
-              label="Overwrite if the file already exists"
+              label={m.overwrite}
               checked={job.target.overwrite}
               onChange={job.target.setOverwrite}
             />
@@ -285,7 +292,7 @@ export function JobInputs({
 export function JobResults({
   job,
   onRun,
-  actionLabel = 'Run',
+  actionLabel,
   disabled,
   children,
 }: {
@@ -295,6 +302,7 @@ export function JobResults({
   disabled?: boolean;
   children?: React.ReactNode;
 }) {
+  const t = useT();
   const succeeded = job.results.filter((r) => r.output);
   const failed = job.results.filter((r) => r.error);
 
@@ -303,12 +311,12 @@ export function JobResults({
       <div className="flex flex-wrap items-center gap-2">
         <Button onClick={onRun} disabled={disabled || job.running || job.inputs.length === 0}>
           {job.running ? <Loader2 className="animate-spin" /> : <Play />}
-          {actionLabel}
+          {actionLabel ?? t.common.run}
         </Button>
         {succeeded.length > 0 && !job.running && (
           <Button variant="outline" onClick={job.revealOutput}>
             <FolderOpen />
-            Show in folder
+            {t.tools.utilities.showInFolder}
           </Button>
         )}
       </div>
@@ -360,7 +368,7 @@ export function JobResults({
 
       {failed.length > 0 && !job.running && (
         <p className="text-xs text-destructive">
-          {failed.length} file{failed.length > 1 ? 's' : ''} failed.
+          {t.tools.utilities.files.failed(failed.length)}
         </p>
       )}
     </>

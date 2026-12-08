@@ -4,43 +4,33 @@ import { Copy, RefreshCw, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { useT } from '@/i18n';
 
 import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
 import { usePanelOptions } from '../../options';
 import type { UtilityPanelProps } from '../../types';
 import {
-  ALPHABET_LABELS,
+  ALPHABETS,
   DEFAULT_OPTIONS,
-  KIND_LABELS,
+  KINDS,
   PRESETS,
   entropyBits,
   entropyLabel,
   generate,
   usesAlphabet,
   usesLength,
-  type AlphabetId,
   type CaseTransform,
-  type GeneratorKind,
   type GeneratorOptions,
 } from './generate';
 
-const KIND_OPTIONS = (Object.keys(KIND_LABELS) as GeneratorKind[]).map((value) => ({
-  value,
-  label: KIND_LABELS[value],
-}));
-
-const ALPHABET_OPTIONS = (Object.keys(ALPHABET_LABELS) as AlphabetId[]).map((value) => ({
-  value,
-  label: ALPHABET_LABELS[value],
-}));
-
-const CASE_OPTIONS: { value: CaseTransform; label: string }[] = [
-  { value: 'none', label: 'As generated' },
-  { value: 'upper', label: 'UPPERCASE' },
-  { value: 'lower', label: 'lowercase' },
-];
+const CASES: CaseTransform[] = ['none', 'upper', 'lower'];
 
 export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
+  const t = useT();
+  const m = t.tools.utilities.idGenerator;
+  const kindOptions = KINDS.map((value) => ({ value, label: m.kinds[value] }));
+  const alphabetOptions = ALPHABETS.map((value) => ({ value, label: m.alphabets[value] }));
+  const caseOptions = CASES.map((value) => ({ value, label: m.cases[value] }));
   const { options, update, reset } = usePanelOptions<GeneratorOptions>(ctx, DEFAULT_OPTIONS);
   const [results, setResults] = useState<string[]>(() => generate(options));
 
@@ -68,7 +58,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <Row label="Presets">
+          <Row label={m.presetsLabel}>
             <div className="flex flex-wrap gap-1.5">
               {PRESETS.map((preset) => (
                 <Badge
@@ -77,7 +67,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
                   className="cursor-pointer hover:bg-accent"
                   onClick={() => apply(preset.options)}
                 >
-                  {preset.label}
+                  {m.presets[preset.id] ?? preset.id}
                 </Badge>
               ))}
             </div>
@@ -86,15 +76,15 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
           <Separator />
 
           <SelectField
-            label="Type"
+            label={m.type}
             value={options.kind}
             onChange={(kind) => apply({ kind })}
-            options={KIND_OPTIONS}
+            options={kindOptions}
           />
 
           <div className="grid grid-cols-2 gap-3">
             <NumberField
-              label="How many"
+              label={m.howMany}
               min={1}
               max={500}
               value={options.count}
@@ -102,7 +92,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
             />
             {showLength && (
               <NumberField
-                label="Length"
+                label={m.length}
                 min={1}
                 max={512}
                 value={options.length}
@@ -113,17 +103,17 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
 
           {showAlphabet && (
             <SelectField
-              label="Alphabet"
+              label={m.alphabet}
               value={options.alphabet}
               onChange={(alphabet) => apply({ alphabet })}
-              options={ALPHABET_OPTIONS}
+              options={alphabetOptions}
             />
           )}
 
           {showAlphabet && options.alphabet === 'custom' && (
             <TextField
-              label="Custom characters"
-              hint="Duplicates are ignored."
+              label={m.customChars}
+              hint={m.duplicatesIgnored}
               placeholder="abcdef0123456789"
               mono
               value={options.customAlphabet}
@@ -132,7 +122,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
           )}
 
           {isPassword && (
-            <Row label="Character classes">
+            <Row label={m.characterClasses}>
               <div className="grid grid-cols-2 gap-2">
                 <Toggle
                   label="a-z"
@@ -150,7 +140,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
                   onChange={(useDigits) => apply({ useDigits })}
                 />
                 <Toggle
-                  label="Symbols"
+                  label={m.symbols}
                   checked={options.useSymbols}
                   onChange={(useSymbols) => apply({ useSymbols })}
                 />
@@ -160,7 +150,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
 
           {(isPassword || showAlphabet) && (
             <Toggle
-              label="Exclude look-alikes (0 O 1 l I)"
+              label={m.excludeAmbiguous}
               checked={options.excludeAmbiguous}
               onChange={(excludeAmbiguous) => apply({ excludeAmbiguous })}
             />
@@ -168,7 +158,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
 
           {(isPassword || showAlphabet) && (
             <TextField
-              label="Prefix"
+              label={m.prefix}
               placeholder="sk_"
               value={options.prefix}
               onChange={(prefix) => apply({ prefix })}
@@ -178,15 +168,15 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
           {showFormatting && (
             <div className="grid grid-cols-2 gap-3">
               <NumberField
-                label="Group every"
-                hint="0 = no grouping"
+                label={m.groupEvery}
+                hint={m.noGrouping}
                 min={0}
                 max={32}
                 value={options.groupSize}
                 onChange={(groupSize) => apply({ groupSize })}
               />
               <TextField
-                label="Separator"
+                label={m.separator}
                 maxLength={3}
                 value={options.groupSeparator}
                 onChange={(groupSeparator) => apply({ groupSeparator })}
@@ -196,16 +186,16 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
 
           {!isPassword && options.kind !== 'ulid' && (
             <SelectField
-              label="Case"
+              label={m.case}
               value={options.caseTransform}
               onChange={(caseTransform) => apply({ caseTransform })}
-              options={CASE_OPTIONS}
+              options={caseOptions}
             />
           )}
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={resetAll}>
             <RotateCcw className="size-3.5" />
-            Reset to defaults
+            {t.tools.utilities.resetDefaults}
           </Button>
         </>
       }
@@ -214,7 +204,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => setResults(generate(options))}>
               <RefreshCw className="size-4" />
-              Regenerate
+              {m.regenerate}
             </Button>
             <Button
               size="sm"
@@ -223,10 +213,10 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
               disabled={results.length === 0}
             >
               <Copy className="size-4" />
-              Copy all
+              {m.copyAll}
             </Button>
             <span className="ml-auto text-xs text-muted-foreground">
-              ~{Math.round(bits)} bits · <span className={strength.className}>{strength.label}</span>
+              {m.bits(Math.round(bits))}<span className={strength.className}>{m.strength[strength.level]}</span>
             </span>
           </div>
 
@@ -236,7 +226,7 @@ export default function IdGeneratorPanel({ ctx }: UtilityPanelProps) {
                 key={`${i}-${value}`}
                 type="button"
                 onClick={() => ctx.copy(value)}
-                title="Click to copy"
+                title={t.tools.utilities.clickToCopy}
                 className="group flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-accent/50"
               >
                 <span className="w-6 shrink-0 text-xs text-muted-foreground">{i + 1}</span>

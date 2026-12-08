@@ -7,7 +7,9 @@
  *
  * Items are expected to have a `value` of the form
  *   `${category} | ${label} | ${keywords}`
- * so the filter can read the category without lookup.
+ * so the filter can read the category without lookup. The category is the
+ * English name, followed by `/` and its name in the app's language when that
+ * one differs, so a scope may be typed in either (`@tools`, `@outils`).
  */
 
 export interface ParsedQuery {
@@ -68,8 +70,9 @@ export function commandFilter(value: string, search: string): number {
   const { scope, text } = parseQuery(search);
 
   if (scope) {
-    // Prefix match on category name, case-insensitive.
-    if (!category.toLowerCase().startsWith(scope)) return 0;
+    // Prefix match on a category name, case-insensitive.
+    const names = category.toLowerCase().split('/');
+    if (!names.some((name) => name.trim().startsWith(scope))) return 0;
   }
 
   return strictScore(rest, text);
@@ -77,12 +80,15 @@ export function commandFilter(value: string, search: string): number {
 
 /**
  * Build the `value` attribute encoding category + label + keywords so the
- * filter has everything it needs without a separate lookup.
+ * filter has everything it needs without a separate lookup. `categoryLabel`:
+ * the category's name in the app's language, kept when it differs.
  */
 export function buildItemValue(
   category: string,
   label: string,
   keywords: string | undefined,
+  categoryLabel?: string,
 ): string {
-  return `${category} | ${label} | ${keywords ?? ''}`;
+  const cat = categoryLabel && categoryLabel !== category ? `${category}/${categoryLabel}` : category;
+  return `${cat} | ${label} | ${keywords ?? ''}`;
 }
