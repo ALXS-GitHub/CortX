@@ -66,7 +66,7 @@ export const settings = {
     },
   },
 
-  /** The app's language (General page, and the Terminal window's panel). */
+  /** The app's language (General page). */
   language: {
     title: 'Language',
     label: 'Interface language',
