@@ -50,7 +50,6 @@ import {
   type TurnActions,
 } from './turnActions';
 import { SubagentSheet } from './SubagentSheet';
-import { SideChatSheet } from './SideChatSheet';
 import { allCommands, type NativePanel } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
@@ -73,7 +72,7 @@ import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
 import { McpAppsContext } from './turnActions';
 import { AgentSideArea } from './AgentSideArea';
-import { toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
+import { openSideChatTab, toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
 import { useInterfaceScale } from '@/lib/interfaceScale';
 import { copyOnSelectEnabled } from '@/lib/terminalKeys';
@@ -200,9 +199,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const taskItems = useMemo(() => taskListOf(messages), [messages]);
   const [subagent, setSubagent] = useState<SubagentRef | null>(null);
   // A side chat (`/btw`): open, and the question it opened with.
-  const [sideChat, setSideChat] = useState<{ question: string | null } | null>(null);
   const openPanel = (panel: NativePanel, arg = '') => {
-    if (panel === 'btw') return setSideChat({ question: null });
+    if (panel === 'btw') return openSideChatTab(terminalId);
     setPanelArg(arg);
     setNativePanel(panel);
   };
@@ -627,7 +625,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
             </button>
             <button
               type="button"
-              onClick={() => setSideChat({ question: null })}
+              onClick={() => openSideChatTab(terminalId)}
               className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
               title={t.agent.view.sideChatTitle}
               aria-label={t.agent.view.sideChat}
@@ -813,7 +811,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   onPanel={openPanel}
                   queued={state?.queue.length ?? 0}
                   agents={state?.agents ?? NO_AGENTS}
-                  onSideChat={(question) => setSideChat({ question })}
+                  onSideChat={(question) => openSideChatTab(terminalId, question)}
                   suggestion={state?.suggestion ?? null}
                   onTakeBackQueue={async () => {
                     const texts: string[] = [];
@@ -844,12 +842,6 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           </div>
           <ImageLightbox />
         </div>
-        <SideChatSheet
-        paneKey={terminalId}
-        open={!!sideChat}
-        firstQuestion={sideChat?.question ?? null}
-        onClose={() => setSideChat(null)}
-      />
       <SubagentSheet sessionId={state?.sessionId ?? sessionId ?? null} subagent={subagent} tasks={tasks} onClose={() => setSubagent(null)} />
       </SubagentOpenerContext.Provider>
     </AgentCwdContext.Provider>

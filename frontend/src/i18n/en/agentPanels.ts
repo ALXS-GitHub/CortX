@@ -88,6 +88,7 @@ export const agentPanels = {
       plan: 'Plan',
       file: 'File',
       preview: 'Preview',
+      chat: 'Side chat',
     },
     close: 'Close the side area',
   },

@@ -7,7 +7,7 @@
  */
 import { create } from 'zustand';
 
-export type SideTab = 'session' | 'changes' | 'plan' | 'file' | 'preview';
+export type SideTab = 'session' | 'changes' | 'plan' | 'file' | 'preview' | 'chat';
 
 export interface PaneSide {
   tab: SideTab;
@@ -19,6 +19,10 @@ export interface PaneSide {
   url: string | null;
   /** In a narrow pane: shown over the conversation. */
   overlay: boolean;
+  /** A question for the side chat (`/btw <question>`), asked when it shows; taken once. */
+  chatQuestion: string | null;
+  /** The side chat was opened in this pane: its tab stays. */
+  chat: boolean;
 }
 
 const OPEN_KEY = 'cortx.agentPanel.open';
@@ -39,7 +43,7 @@ function writeOpen(open: boolean) {
   }
 }
 
-const EMPTY: PaneSide = { tab: 'session', file: null, changed: null, url: null, overlay: false };
+const EMPTY: PaneSide = { tab: 'session', file: null, changed: null, url: null, overlay: false, chatQuestion: null, chat: false };
 
 interface SideAreaStore {
   /** Open beside the conversation (wide panes), for every pane. */
@@ -67,6 +71,18 @@ function patch(key: string, fn: (p: PaneSide) => PaneSide, open?: boolean) {
 /** Show the side area on a tab (opening it), with what it should show. */
 export function openSide(key: string, tab: SideTab, what: Partial<Pick<PaneSide, 'file' | 'changed' | 'url'>> = {}) {
   patch(key, (p) => ({ ...p, ...what, tab, overlay: true }), true);
+}
+
+/** Show the side chat beside the conversation, a question to ask in it if any (`/btw …`). */
+export function openSideChatTab(key: string, question: string | null = null) {
+  patch(key, (p) => ({ ...p, tab: 'chat', overlay: true, chat: true, chatQuestion: question ?? p.chatQuestion }), true);
+}
+
+/** The side chat's pending question, taken (asked once). */
+export function takeSideChatQuestion(key: string): string | null {
+  const question = paneSide(key).chatQuestion;
+  if (question) patch(key, (p) => ({ ...p, chatQuestion: null }));
+  return question;
 }
 
 export function setSideTab(key: string, tab: SideTab) {

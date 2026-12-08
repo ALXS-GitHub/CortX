@@ -6,6 +6,7 @@
 
 - **CortX in French.** Settings › General › **Language**: System (French when your system is, else English), English or Français. Every fixed text of the app follows at once, in every window — settings, the main window, the Terminal window, the agent view, the tools and utilities, notifications — and the Guide and the Changelog are in French too. What is dynamic (names, outputs, conversations), what is sent to Claude and what is written to files stay as they are; the CLI and the TUI stay in English. The settings search and the command palette find in both languages.
 - **Plugins: a Marketplaces tab**, as in the terminal's /plugin: the marketplaces you install from, with their source; **add** one (a GitHub `owner/repo`, a URL or a folder), **update** one or all, **remove**. **Discover** draws the first 100 of the catalog's thousands of plugins; the search finds the others.
+- **The side chat is now a tab of the side area**, beside the conversation, with the agent view's conversation and composer: no more sheet over the view (whose background let the conversation show through, its **New** button under the close cross). It keeps its tab once opened; `/btw <question>` opens it with the question.
 
 ### Fixed
 

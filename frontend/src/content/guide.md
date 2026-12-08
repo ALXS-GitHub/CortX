@@ -709,7 +709,7 @@ When Claude uses your browser (Claude in Chrome), its calls of an answer are gat
 
 - Click a **sub-agent** step or row to open its own conversation in a sheet: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works and is read-only. The sheet does not block the conversation behind it: that one still scrolls; the sheet's ✕ or `Esc` closes it.
 - In the main conversation, a **message to a sub-agent** (the step "Messaged …") opens on what was said, and a **sub-agent's report** comes as a card of its own — "Report from a sub-agent", folded when long — never as a message of yours. Both lead to the sub-agent's conversation.
-- A **side chat** (`/btw`, or the header's button) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
+- A **side chat** (`/btw`, or the header's button) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. It opens as a tab of the side area, beside the conversation, with the same conversation and composer as the agent view (the side area's close button, or another tab, hides it; its tab stays). There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
 
 ### Images and zoom
 

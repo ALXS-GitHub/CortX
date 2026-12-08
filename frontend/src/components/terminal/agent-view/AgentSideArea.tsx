@@ -6,13 +6,14 @@
  * lies over the conversation.
  */
 import { useMemo, type ComponentType } from 'react';
-import { FileText, GitCompareArrows, Globe, Info, ListTodo, X } from 'lucide-react';
+import { FileText, GitCompareArrows, Globe, Info, ListTodo, X, MessagesSquare } from 'lucide-react';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import { AgentSidePanel } from './AgentSidePanel';
 import { ChangesPane, FilePane, PlanPane, PreviewPane } from './SidePanes';
 import { closeSide, setSideTab, usePaneSide, type SideTab } from './sideArea';
+import { SideChatPane } from './SideChatPane';
 import { latestPlan } from './sidePaneModel';
 import type { GuiAgentState } from './streamJson';
 
@@ -23,6 +24,7 @@ const TABS: { id: SideTab; icon: ComponentType<{ className?: string }> }[] = [
   { id: 'plan', icon: ListTodo },
   { id: 'file', icon: FileText },
   { id: 'preview', icon: Globe },
+  { id: 'chat', icon: MessagesSquare },
 ];
 
 export function AgentSideArea({
@@ -44,7 +46,10 @@ export function AgentSideArea({
   const side = usePaneSide(paneKey);
   const plan = useMemo(() => latestPlan(messages), [messages]);
   // The Plan and File tabs only once there is something to show in them.
-  const tabs = TABS.filter((x) => (x.id === 'plan' ? !!plan || side.tab === 'plan' : x.id === 'file' ? !!side.file : true));
+  // The Plan, File and Side chat tabs only once there is something in them.
+  const tabs = TABS.filter((x) =>
+    x.id === 'plan' ? !!plan || side.tab === 'plan' : x.id === 'file' ? !!side.file : x.id === 'chat' ? side.chat : true
+  );
   const tab = tabs.some((x) => x.id === side.tab) ? side.tab : 'session';
   const dir = state.info.cwd ?? cwd;
   const wide = tab !== 'session';
@@ -94,6 +99,7 @@ export function AgentSideArea({
       {tab === 'plan' && <PlanPane plan={plan} />}
       {tab === 'file' && <FilePane paneKey={paneKey} path={side.file} />}
       {tab === 'preview' && <PreviewPane paneKey={paneKey} messages={messages} />}
+      {tab === 'chat' && <SideChatPane paneKey={paneKey} />}
     </aside>
   );
 }

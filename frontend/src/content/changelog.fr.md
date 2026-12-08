@@ -6,6 +6,7 @@
 
 - **CortX en français.** Réglages › Général › **Langue** : Système (le français quand votre système est en français, l’anglais sinon), English ou Français. Tout le texte fixe de l’application suit aussitôt, dans chaque fenêtre — réglages, fenêtre principale, fenêtre Terminal, vue agent, outils et utilitaires, notifications —, et le Guide comme les Nouveautés sont aussi en français. Ce qui est dynamique (noms, sorties, conversations), ce qui est envoyé à Claude et ce qui est écrit dans des fichiers restent tels quels ; la CLI et la TUI restent en anglais. La recherche des réglages et la palette de commandes trouvent dans les deux langues.
 - **Plugins : un onglet Marketplaces**, comme le /plugin du terminal : les marketplaces d’où vous installez, avec leur source ; **ajouter** une marketplace (un dépôt GitHub `owner/repo`, une URL ou un dossier), **mettre à jour** une ou toutes, **retirer**. **Découvrir** affiche les 100 premiers des milliers de plugins du catalogue ; la recherche trouve les autres.
+- **La discussion annexe est désormais un onglet de la zone latérale**, à côté de la conversation, avec la conversation et la zone de saisie de la vue agent : fini le volet par-dessus la vue (dont le fond laissait voir la conversation au travers, et son bouton **Nouvelle** sous la croix de fermeture). Son onglet reste une fois ouvert ; `/btw <question>` l’ouvre avec la question.
 
 ### Corrections
 
