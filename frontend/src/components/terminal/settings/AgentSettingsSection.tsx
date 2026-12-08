@@ -244,6 +244,15 @@ export function AgentSettingsSection() {
           disabled={off}
         />
         <SwitchField
+          k="agentViewWrapCode"
+          id="agent-view-wrap-code"
+          label={g.wrapCode}
+          hint={g.wrapCodeHint}
+          checked={terminal?.agentViewWrapCode ?? true}
+          onChange={(v) => patch({ agentViewWrapCode: v })}
+          disabled={off}
+        />
+        <SwitchField
           k="agentViewStatusBar"
           id="agent-view-status-bar"
           label={g.statusBar}

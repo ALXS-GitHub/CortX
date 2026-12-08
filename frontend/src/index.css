@@ -402,6 +402,22 @@
 .agent-view .agent-prose [data-streamdown="code-block"] pre :where(code, span) {
   font-size: inherit;
 }
+/* Long lines wrap (Settings > Agents > Agent view > Wrap long lines in code blocks). */
+.agent-view[data-av-wrap-code] .agent-prose [data-streamdown="code-block"] pre,
+.agent-view[data-av-wrap-code] .agent-prose [data-streamdown="code-block"] pre :where(code, span) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* A wrapped line goes on under its code, not under its number: the number's
+   gutter (w-6 + mr-4 = 2.5rem) hangs to the left of the first row. */
+.agent-view[data-av-wrap-code] .agent-prose [data-streamdown="code-block"] pre code > span.block {
+  padding-left: 2.5rem;
+  text-indent: -2.5rem;
+}
+.agent-view[data-av-wrap-code] .agent-prose [data-streamdown="code-block"] pre code > span.block::before,
+.agent-view[data-av-wrap-code] .agent-prose [data-streamdown="code-block"] pre code > span.block > span {
+  text-indent: 0;
+}
 .agent-view .agent-prose li:has(> input[type="checkbox"]) {
   list-style: none;
   margin-left: -1.1em;

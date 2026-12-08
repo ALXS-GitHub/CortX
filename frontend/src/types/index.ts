@@ -250,6 +250,8 @@ export interface TerminalConfig {
   agentViewPanelBlur?: number;
   /** Agent view: the line of controls under the composer. Default true. */
   agentViewStatusBar?: boolean;
+  /** Agent view: long lines of code blocks wrap (default) instead of scrolling sideways. */
+  agentViewWrapCode?: boolean;
   /** The system's autocorrect in the agent composer and prompt (default off). */
   agentAutocorrect?: boolean;
   /** Agent view: what that line shows. Default context, model, effort, mode. */

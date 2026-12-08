@@ -650,6 +650,10 @@ pub struct TerminalConfig {
     /// effort, mode…). None = shown. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_status_bar: Option<bool>,
+    /// Agent view: long lines of code blocks wrap instead of scrolling
+    /// sideways. None = wrapped. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_wrap_code: Option<bool>,
     /// Agent view and agent prompt: the system's autocorrect (macOS replaces
     /// a word as you type a space). None = off. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1739,6 +1743,7 @@ impl Default for TerminalConfig {
             agent_view_panel_material: None,
             agent_view_panel_blur: None,
             agent_view_status_bar: None,
+            agent_view_wrap_code: None,
             agent_autocorrect: None,
             agent_view_status_items: None,
             agent_gui_permission_mode: None,

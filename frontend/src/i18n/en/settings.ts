@@ -510,6 +510,7 @@ export const settings = {
       agentViewPanelMaterial: 'Agent view side panel material',
       agentViewPanelBlur: 'Agent view side panel blur',
       agentViewStatusBar: 'Agent view status bar',
+      agentViewWrapCode: 'Wrap long lines in code blocks',
       agentAutocorrect: 'Autocorrect when writing to an agent',
       agentViewStatusItems: 'Agent view status items',
       agentPromptBar: 'Agent prompt (Ctrl+G)',
@@ -1124,6 +1125,8 @@ export const settings = {
         "The system's autocorrect (on macOS, a word replaced as you type a space), in the composer and the Ctrl+G prompt. Typing suggestions stay, accepted with Tab.",
       statusBar: 'Status bar under the composer',
       statusBarHint: "Context used, model, effort, permission mode… each one a control. Also from the gauge button in the view's header.",
+      wrapCode: 'Wrap long lines in code blocks',
+      wrapCodeHint: 'Long lines of code continue on the next line instead of scrolling sideways.',
       itShows: 'It shows',
       viewNote:
         'Switch a pane between the TUI and the GUI with its button or Ctrl+Shift+M. Zoom one conversation with Ctrl + = / − / 0 or Ctrl + wheel.',
@@ -1603,7 +1606,7 @@ export const settings = {
       agentView: {
         title: 'Agent view',
         description: 'The GUI mode: a conversation view of Claude Code instead of its terminal interface.',
-        keywords: 'gui conversation background font text size width line spacing',
+        keywords: 'gui conversation background font text size width line spacing wrap code block long lines status bar',
       },
       agentViewColors: {
         title: 'Agent view surfaces',

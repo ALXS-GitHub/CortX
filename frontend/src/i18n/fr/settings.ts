@@ -517,6 +517,7 @@ export const settings: typeof en = {
       agentViewPanelMaterial: 'Matière du panneau latéral de la vue agent',
       agentViewPanelBlur: 'Flou du panneau latéral de la vue agent',
       agentViewStatusBar: 'Barre d’état de la vue agent',
+      agentViewWrapCode: 'Renvoyer à la ligne dans les blocs de code',
       agentAutocorrect: 'Correction automatique en écrivant à un agent',
       agentViewStatusItems: 'Éléments de la barre d’état de la vue agent',
       agentPromptBar: 'Prompt d’agent (Ctrl+G)',
@@ -677,7 +678,7 @@ export const settings: typeof en = {
       agentView: {
         title: 'Vue agent',
         description: 'Le mode GUI\u00a0: une vue en conversation de Claude Code, à la place de son interface en terminal.',
-        keywords: 'gui conversation background font text size width line spacing fond police texte taille largeur interligne',
+        keywords: 'gui conversation background font text size width line spacing wrap code block long lines status bar fond police texte taille largeur interligne retour à la ligne bloc de code longues lignes barre d’état',
       },
       agentViewColors: {
         title: 'Surfaces de la vue agent',
@@ -1402,6 +1403,8 @@ export const settings: typeof en = {
       statusBar: 'Barre d’état sous la zone de saisie',
       statusBarHint:
         'Contexte utilisé, modèle, effort, mode de permission… chacun est un contrôle. Aussi depuis le bouton jauge dans l’en-tête de la vue.',
+      wrapCode: 'Renvoyer à la ligne dans les blocs de code',
+      wrapCodeHint: 'Les longues lignes de code continuent à la ligne suivante au lieu de défiler sur le côté.',
       itShows: 'Elle montre',
       viewNote:
         'Basculez un panneau entre la TUI et la GUI avec son bouton ou Ctrl+Maj+M. Zoomez une conversation avec Ctrl + = / − / 0 ou Ctrl + molette.',

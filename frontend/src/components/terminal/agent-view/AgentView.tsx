@@ -244,6 +244,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   );
   // The line under the composer (Settings > Agents > Agent view, or the header's button).
   const statusBarOn = useAppStore((s) => s.settings?.terminal?.agentViewStatusBar ?? true);
+  // Long lines of code blocks wrap (Settings > Agents > Agent view), else scroll sideways.
+  const wrapCode = useAppStore((s) => s.settings?.terminal?.agentViewWrapCode ?? true);
   const statusItemsSetting = useAppStore((s) => s.settings?.terminal?.agentViewStatusItems);
   const statusItems = useMemo(() => statusItemsOf(statusItemsSetting), [statusItemsSetting]);
 
@@ -555,6 +557,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           // Drops attach to the composer (`pasteDroppedPaths`).
           data-agent-bar={terminalId}
           data-av-surfaces={surfaces.on || undefined}
+          data-av-wrap-code={wrapCode || undefined}
           data-av-frosted={surfaces.frosted || undefined}
           className={cn(
             'agent-view absolute inset-0 z-10 flex flex-col outline-none',
