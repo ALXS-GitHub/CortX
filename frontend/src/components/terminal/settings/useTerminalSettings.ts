@@ -17,6 +17,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/stores/appStore';
 import type { TerminalConfig } from '@/types';
+import { msg } from '@/i18n';
 
 const FLUSH_DELAY_MS = 250;
 
@@ -33,7 +34,7 @@ function flush() {
   const { settings, updateSettings } = useAppStore.getState();
   if (!settings) return;
   void updateSettings({ ...settings, terminal: { ...settings.terminal, ...patch } }).catch((err) =>
-    toast.error('Could not save the terminal settings', { description: String(err) })
+    toast.error(msg().settings.terminal.saveFailed, { description: String(err) })
   );
 }
 

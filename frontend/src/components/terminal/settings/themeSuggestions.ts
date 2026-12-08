@@ -8,13 +8,14 @@ import { toast } from 'sonner';
 import { getTerminalTheme } from '@/lib/tauri';
 import { useTerminalThemeStore } from '@/stores/terminalThemeStore';
 import type { TerminalTheme } from '@/types';
+import { msg } from '@/i18n';
 
 export async function saveThemeSuggestions(key: string, change: (theme: TerminalTheme) => TerminalTheme): Promise<void> {
   const theme = await getTerminalTheme(key).catch(() => null);
   if (!theme) {
-    toast.error('The theme could not be read', { description: key });
+    toast.error(msg().settings.terminal.themeSuggestions.readFailed, { description: key });
     return;
   }
   const saved = await useTerminalThemeStore.getState().save(change(theme));
-  if (saved) toast.success(`Saved as ${saved.name}'s suggestions`);
+  if (saved) toast.success(msg().settings.terminal.themeSuggestions.saved(saved.name));
 }

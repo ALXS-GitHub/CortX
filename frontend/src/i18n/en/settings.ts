@@ -1337,6 +1337,12 @@ export const settings = {
       written: 'written',
       addWord: 'Add a word',
     },
+    saveFailed: 'Could not save the terminal settings',
+    /** Saving the look into a theme's file (themeSuggestions.ts). */
+    themeSuggestions: {
+      readFailed: 'The theme could not be read',
+      saved: (theme: string) => `Saved as ${theme}'s suggestions`,
+    },
     /** Notifications page. */
     notifications: {
       when: {
