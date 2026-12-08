@@ -1260,7 +1260,7 @@ export const settings = {
       deleteFailed: 'Could not delete it',
       loadFailed: 'The model could not load',
       gpuParakeet: (gpu: string | null) => (gpu ? `Parakeet: ${gpu}` : 'Parakeet: CPU only here'),
-      gpuNemotron: (directMl: boolean) => (directMl ? 'Nemotron: DirectML' : 'Nemotron: CPU'),
+      gpuNemotron: (directMl: boolean): string => (directMl ? 'Nemotron: DirectML' : 'Nemotron: CPU'),
       gpuWhisper: (gpu: string | null) =>
         gpu ? `Whisper, Voxtral, Nemotron Unified: ${gpu}` : 'Whisper, Voxtral, Nemotron Unified: CPU only here',
       useThis: 'Use this model',

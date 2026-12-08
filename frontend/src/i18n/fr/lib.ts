@@ -182,7 +182,7 @@ export const lib: typeof en = {
     errors: {
       notAllowed: 'Le micro ou la reconnaissance vocale a été refusé (réglages du système).',
       serviceNotAllowed: 'La reconnaissance vocale n’est pas autorisée ici.',
-      network: 'Le service vocal est injoignable (sous Windows, le mode web échoue souvent\u00a0: essayez le mode intégré).',
+      network: 'Le service vocal est injoignable (sous Windows, le mode web échoue souvent\u00a0: essayez la dictée Intégrée).',
       audioCapture: 'Aucun micro trouvé.',
       languageNotSupported: 'Cette langue n’est pas prise en charge par la dictée web.',
       failed: (code: string) => `La dictée a échoué (${code}).`,
@@ -224,7 +224,7 @@ export const lib: typeof en = {
     blocked: 'Accès au presse-papiers bloqué',
     description: (command: string | null, read: boolean) =>
       `${command ? `«\u00a0${command}\u00a0»` : 'Un programme'} a tenté de ${read ? 'lire' : 'modifier'} le presse-papiers via une séquence d’échappement OSC 52. ` +
-      'Réglages du terminal → Terminal intégré → Accès des programmes au presse-papiers (OSC 52). ' +
+      'Réglages › Terminal › Clavier et souris › Accès au presse-papiers (OSC 52). ' +
       '«\u00a0Écriture seule\u00a0» est le niveau qui convient à tmux et neovim.',
   },
   time: {
