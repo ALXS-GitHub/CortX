@@ -69,7 +69,7 @@ import {
   TurnActionsContext,
 } from './turnActions';
 import { McpAppFrame } from './McpAppFrame';
-import { BrowserGroup } from './BrowserSteps';
+import { BrowserGroup } from './BrowserGroup';
 import type { McpApp } from './mcpApps';
 import { useAgentGuiStore } from './agentGuiStore';
 import {
