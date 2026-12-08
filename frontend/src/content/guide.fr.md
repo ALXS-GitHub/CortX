@@ -1,460 +1,460 @@
-# CortX guide
+# Guide de CortX
 
-CortX is a desktop home for your local development work. It keeps your **projects** (with their services, scripts and env files), your **scripts**, **tools**, **apps** and **shell aliases** in one place, launches them in real terminals, and gives you a full **Terminal app** with tabs, splits, themes and first-class support for coding agents: CortX sees every Claude Code and Codex session on your machine, and can run Claude Code either in its own terminal interface or as a conversation view.
+CortX est le point d’attache de votre travail de développement en local. Il réunit vos **projets** (avec leurs services, leurs scripts et leurs fichiers d’environnement), vos **scripts**, vos **outils**, vos **apps** et vos **alias shell**, les lance dans de vrais terminaux, et vous offre une véritable **app Terminal** avec onglets, divisions, thèmes et une prise en charge complète des agents de code : CortX voit chaque session Claude Code et Codex de votre machine, et peut faire tourner Claude Code soit dans sa propre interface terminal, soit sous forme de conversation.
 
-This guide walks through every screen and setting. Use the search field on the left to find a word anywhere in it. Shortcuts are written for Windows and Linux: on macOS, read ⌘ wherever it says `Ctrl`.
+Ce guide passe en revue chaque écran et chaque réglage. Utilisez le champ de recherche à gauche pour trouver un mot n’importe où dans le guide. Les raccourcis sont indiqués pour Windows et Linux : sur macOS, lisez ⌘ partout où il est écrit `Ctrl`.
 
-## Getting started
+## Prise en main
 
-### The main window
+### La fenêtre principale
 
-The main window has three parts:
+La fenêtre principale se compose de trois parties :
 
-- **The sidebar** on the left, in two groups:
-  - **Workspace**: **Projects**, **Scripts**, **Agents** (beta), and **Terminal**, which opens the separate Terminal app window.
-  - **Library**: **Tools**, **Apps**, **Shell Config** and **Utilities**.
-  - At the bottom: **Settings** (its pages list ends with **Guide & changelog**, which opens this guide), a button that cycles the colour mode (light, dark, system), and the button that collapses the sidebar to an icon rail (`Ctrl+B`).
-  - When something runs, an activity list appears in the sidebar: the services and scripts of each project, and your global scripts, each with start, stop and close buttons, and per-group **Start all**, **Stop all** and **Close all** buttons.
-- **The screen** in the middle: the view you picked in the sidebar.
-- **The terminal dock** at the bottom: the terminals of the services and scripts you start from the app, and any shell you open there (see *The terminal dock*).
+- **La barre latérale**, à gauche, en deux groupes :
+  - **Espace de travail** : **Projets**, **Scripts**, **Agents** (bêta) et **Terminal**, qui ouvre la fenêtre séparée de l’app Terminal.
+  - **Bibliothèque** : **Outils**, **Apps**, **Config shell** et **Utilitaires**.
+  - En bas : **Réglages** (sa liste de pages se termine par **Guide et nouveautés**, qui ouvre ce guide), un bouton qui fait défiler les modes de couleur (clair, sombre, système), et le bouton qui replie la barre latérale en une colonne d’icônes (`Ctrl+B`).
+  - Quand quelque chose tourne, une liste d’activité apparaît dans la barre latérale : les services et les scripts de chaque projet, et vos scripts globaux, chacun avec ses boutons de démarrage, d’arrêt et de fermeture, plus des boutons **Tout démarrer**, **Tout arrêter** et **Tout fermer** par groupe.
+- **L’écran**, au milieu : la vue choisie dans la barre latérale.
+- **Le dock des terminaux**, en bas : les terminaux des services et des scripts lancés depuis l’app, et les shells que vous y ouvrez (voir *Le dock des terminaux*).
 
-The top bar holds the **command palette** button (`Ctrl+K`) and the **app menu** (Command palette, Hide to tray, Quit CortX).
+La barre du haut contient le bouton de la **palette de commandes** (`Ctrl+K`) et le **menu de l’application** (Palette de commandes, Masquer dans la barre d’état, Quitter CortX).
 
-### The command palette
+### La palette de commandes
 
-Press `Ctrl+K` anywhere in the main window, or the **global hotkey** from anywhere on your computer (`Ctrl+Shift+Space` by default, `⌘+Shift+Space` on macOS; change it in **Settings > General**). The palette searches everything CortX knows:
+Appuyez sur `Ctrl+K` n’importe où dans la fenêtre principale, ou sur le **raccourci global** depuis n’importe où sur votre ordinateur (`Ctrl+Shift+Space` par défaut, `⌘+Shift+Space` sur macOS ; modifiable dans **Réglages > Général**). La palette cherche dans tout ce que CortX connaît :
 
-- **Navigation**: Go to Projects, Scripts, Tools, Utilities, Agents, Shell Config, Apps, Settings, Info.
-- **Projects**, **Services**, **Scripts**, **Tools**, **Apps**, **Shell Config** entries, **Utilities** and **Agents** sessions.
+- **Navigation** : Aller aux projets, aux scripts, aux outils, aux utilitaires, aux agents, à la config shell, aux apps, aux réglages, aux infos.
+- **Projets**, **Services**, **Scripts**, **Outils**, **Apps**, entrées de **Config shell**, **Utilitaires** et sessions d’**Agents**.
 
-Type `@` and a category name to search one category only, for example `@tools yazi`, `@apps` or `@services api`. The search is strict: a word matches the start of a name first, then the start of any word, then any part of it.
+Tapez `@` suivi du nom d’une catégorie pour ne chercher que dans celle-ci, par exemple `@outils yazi`, `@apps` ou `@services api` (le nom anglais de la catégorie fonctionne aussi : `@tools`). La recherche est stricte : un mot correspond d’abord au début d’un nom, puis au début de n’importe lequel de ses mots, puis à n’importe quelle partie du nom.
 
-`Enter` runs the main action of the selected item (start a service, run a script, launch an app, open a project…). Many items have more actions: press `Ctrl+K` again to show them, or use their shortcuts directly:
+`Enter` exécute l’action principale de l’élément sélectionné (démarrer un service, lancer un script, ouvrir une app, ouvrir un projet…). Beaucoup d’éléments ont d’autres actions : appuyez de nouveau sur `Ctrl+K` pour les afficher, ou utilisez directement leurs raccourcis :
 
-| Shortcut | Action |
+| Raccourci | Action |
 | --- | --- |
-| `Enter` | Main action |
-| `Ctrl+Enter` | Open in CortX |
-| `Ctrl+O` | Open the folder (or a tool's install location) |
-| `Ctrl+Shift+C` | Open in VS Code |
-| `Ctrl+,` | Open the config path |
-| `Ctrl+H` | Open the homepage |
-| `Ctrl+K` | Show or hide the actions of the selected item |
-| `Esc` | Close |
+| `Enter` | Action principale |
+| `Ctrl+Enter` | Ouvrir dans CortX |
+| `Ctrl+O` | Ouvrir le dossier (ou l’emplacement d’installation d’un outil) |
+| `Ctrl+Shift+C` | Ouvrir dans VS Code |
+| `Ctrl+,` | Ouvrir le chemin de config |
+| `Ctrl+H` | Ouvrir le site web |
+| `Ctrl+K` | Afficher ou masquer les actions de l’élément sélectionné |
+| `Esc` | Fermer |
 
-### The tray and quitting
+### La zone de notification et la fermeture de l’app
 
-Closing the main window does not quit CortX: it hides to the **system tray** (the close button is labelled **Hide to tray**). The tray icon toggles the window on a click, and its menu has **Show CortX**, **Open Command Palette** and **Quit CortX**.
+Fermer la fenêtre principale ne quitte pas CortX : l’app se range dans la **zone de notification du système** (le bouton de fermeture s’intitule **Masquer dans la barre d’état**). Un clic sur l’icône affiche ou masque la fenêtre, et son menu propose **Afficher CortX**, **Ouvrir la palette de commandes** et **Quitter CortX**.
 
-To quit, use **Quit CortX** from the app menu or the tray. If a command is still running in a terminal and **Ask before closing a busy terminal** is on, CortX lists what would be killed and asks first (**Keep running** or **Quit anyway**). CortX then stops the processes it started and shows **Closing CortX** while it does.
+Pour quitter, utilisez **Quitter CortX** dans le menu de l’application ou dans celui de l’icône. Si une commande tourne encore dans un terminal et que **Demander avant de fermer un terminal occupé** est activé, CortX liste ce qui serait arrêté et vous demande d’abord confirmation (**Laisser tourner** ou **Quitter quand même**). CortX arrête ensuite les processus qu’il a lancés et affiche **Fermeture de CortX** pendant ce temps.
 
-### Updates
+### Mises à jour
 
-CortX checks for a new version at startup and offers it in a dialog with its release notes (**Later** or install). You can also check on demand in **Settings > General > Updates**: **Check for updates**, then **Download and install**. CortX restarts on its own once the update is installed.
+CortX vérifie au démarrage s’il existe une nouvelle version et la propose dans une boîte de dialogue avec ses notes de version (**Plus tard** ou installer). Vous pouvez aussi vérifier à la demande dans **Réglages > Général > Mises à jour** : **Rechercher des mises à jour**, puis **Télécharger et installer**. CortX redémarre tout seul une fois la mise à jour installée.
 
-### Shell integration in one minute
+### L’intégration du shell en une minute
 
-Every shell CortX opens (PowerShell, bash, zsh, fish and nushell) gets the CortX **shell integration** automatically. It makes the shell report its current directory, the command that runs and its exit code. Tab titles, command blocks, suggestions, notifications, the command history and the universal input editor all depend on it. It is on by default (**Settings > Terminal > Shell & sessions > Shell integration**).
+Chaque shell ouvert par CortX (PowerShell, bash, zsh, fish et nushell) reçoit automatiquement l’**intégration du shell** de CortX. Grâce à elle, le shell signale son dossier courant, la commande qui s’exécute et son code de sortie. Les titres d’onglets, les blocs de commande, les suggestions, les notifications, l’historique des commandes et l’éditeur de saisie universel en dépendent tous. Elle est activée par défaut (**Réglages > Terminal > Shell et sessions > Intégration du shell**).
 
-To load your **CortX aliases** in your own shells too (outside CortX), add one line to your shell profile: see *Shell Config (aliases)*.
+Pour charger aussi vos **alias CortX** dans vos propres shells (en dehors de CortX), ajoutez une ligne au profil de votre shell : voir *Config shell (alias)*.
 
-### Sizes and zooms
+### Tailles et zooms
 
-Each part of CortX has a **size** (a setting, kept) and a **zoom** (a quick adjustment on top, back to 100 % of the size with `Ctrl+0`); the two never move each other, and no part's size changes another's:
+Chaque partie de CortX a une **taille** (un réglage, conservé) et un **zoom** (un ajustement rapide par-dessus, ramené à 100 % de la taille avec `Ctrl+0`) ; l’un ne modifie jamais l’autre, et la taille d’une partie ne change pas celle des autres :
 
-- **The main window's interface** (menus, lists, settings, the dock's bars): **Settings > Appearance > Interface size** (80–150 %), zoomed with `Ctrl+=` / `Ctrl+-` / `Ctrl+0`.
-- **The Terminal windows' interface** (rail, tabs, bars, panels), apart from the main window's: **Settings > Terminal > Appearance > Interface size**, zoomed with the command palette's **Interface: zoom in / zoom out / reset zoom**.
-- **The terminals**: their font size (**Settings > Terminal > Appearance**), and the Terminal window's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0`, `Ctrl+mouse wheel`).
-- **The agent view (GUI mode)**: **Settings > Agents > Agent view > Size**, and each pane's zoom (`Ctrl+=` / `Ctrl+-` / `Ctrl+0` in the conversation).
+- **L’interface de la fenêtre principale** (menus, listes, réglages, barres du dock) : **Réglages > Apparence > Taille de l’interface** (80–150 %), zoom avec `Ctrl+=` / `Ctrl+-` / `Ctrl+0`.
+- **L’interface des fenêtres Terminal** (rail, onglets, barres, panneaux), indépendamment de celle de la fenêtre principale : **Réglages > Terminal > Apparence > Taille de l’interface**, zoom avec les commandes **Interface : zoom avant / Interface : zoom arrière / Interface : réinitialiser le zoom** de la palette.
+- **Les terminaux** : leur taille de police (**Réglages > Terminal > Apparence**), et le zoom de la fenêtre Terminal (`Ctrl+=` / `Ctrl+-` / `Ctrl+0`, `Ctrl+molette`).
+- **La vue agent (mode GUI)** : **Réglages > Agents > Vue agent > Taille**, et le zoom de chaque panneau (`Ctrl+=` / `Ctrl+-` / `Ctrl+0` dans la conversation).
 
-## Projects
+## Projets
 
-A **project** is a folder on disk with what you run in it: **services** (long-running commands), **scripts** (one-shot commands), **environment files**, and the **agent sessions** that ran there.
+Un **projet** est un dossier sur le disque, avec ce que vous y lancez : des **services** (commandes qui tournent en continu), des **scripts** (commandes ponctuelles), des **fichiers d’environnement**, et les **sessions d’agents** qui y ont tourné.
 
-### The project list
+### La liste des projets
 
-**Projects** in the sidebar shows every project as a card, a list row or a compact row (the view toggle at the top right). The toolbar has:
+**Projets**, dans la barre latérale, affiche chaque projet sous forme de carte, de ligne de liste ou de ligne compacte (le sélecteur de vue en haut à droite). La barre d’outils propose :
 
-- a search field,
-- a status filter and a sort (**Recently used**, **Name**, **Date created**, **Status**),
-- **Favorites** to show starred projects only,
-- tag chips to filter by tag (click several; **Clear** resets).
+- un champ de recherche,
+- un filtre de statut et un tri (**Utilisés récemment**, **Nom**, **Date de création**, **Statut**),
+- **Favoris**, pour n’afficher que les projets étoilés,
+- des pastilles de tags pour filtrer par tag (cliquez-en plusieurs ; **Effacer** réinitialise).
 
-A green dot on a project means some of its services run. Each card's menu has **Open in VSCode**, **Open folder**, **Edit project** and **Delete project**.
+Un point vert sur un projet indique que certains de ses services tournent. Le menu de chaque carte propose **Ouvrir dans VSCode**, **Ouvrir le dossier**, **Modifier le projet** et **Supprimer le projet**.
 
-### Creating a project
+### Créer un projet
 
-Click **Add project** and fill in:
+Cliquez sur **Ajouter un projet** et remplissez :
 
-- **Project name** and **Project path** (the root folder; **Browse** picks it),
-- **Description**, **Status** (free text, coloured by your status definitions), **Toolbox URL** (a documentation link; a path starting with `/` is joined to the base URL of **Settings > General > Toolbox documentation**),
-- **Tags** (type and press `Enter` or `,`).
+- **Nom du projet** et **Chemin du projet** (le dossier racine ; **Parcourir** permet de le choisir),
+- **Description**, **Statut** (texte libre, coloré selon vos définitions de statuts), **URL de la toolbox** (un lien de documentation ; un chemin commençant par `/` est ajouté à l’URL de base de **Réglages > Général > Documentation de la boîte à outils**),
+- **Tags** (tapez, puis appuyez sur `Enter` ou `,`).
 
-### The project page
+### La page d’un projet
 
-The header shows the name, its status and its path, with:
+L’en-tête affiche le nom, le statut et le chemin du projet, avec :
 
-- the star (favourite),
-- **VSCode** (open the folder in VS Code) and the folder button (open it in your file manager),
-- **Open a dev session**: runs the project's launch configuration (see *Launch configurations*). With several, it is a menu (with **Manage…**); with none, it opens one terminal at the project root,
-- **Start all** / **Stop all**. When services have modes or argument presets, the arrow next to **Start all** lets you pick a **Mode** and a **Preset** for all of them at once,
-- the menu: **Edit project**, **Open toolbox page**, **Delete project**.
+- l’étoile (favori),
+- **VSCode** (ouvre le dossier dans VS Code) et le bouton de dossier (l’ouvre dans votre gestionnaire de fichiers),
+- **Ouvrir une session de dev** : lance la configuration de lancement du projet (voir *Configurations de lancement*). S’il y en a plusieurs, c’est un menu (avec **Gérer…**) ; s’il n’y en a aucune, il ouvre un terminal à la racine du projet,
+- **Tout démarrer** / **Tout arrêter**. Quand des services ont des modes ou des presets d’arguments, la flèche à côté de **Tout démarrer** vous permet de choisir un **Mode** et un **Preset** pour tous à la fois,
+- le menu : **Modifier le projet**, **Ouvrir la page de la toolbox**, **Supprimer le projet**.
 
-Below are four tabs: **Services**, **Environment**, **Scripts** and **Agents**.
+En dessous se trouvent quatre onglets : **Services**, **Environnement**, **Scripts** et **Agents**.
 
 ### Services
 
-A **service** is a long-running command: a dev server, an API, a watcher. **Add service** asks for:
+Un **service** est une commande qui tourne en continu : un serveur de dev, une API, un watcher. **Ajouter un service** demande :
 
-- **Service name** and a **Color**,
-- **Working directory**, relative to the project root (`.` for the root),
-- **Default command** (for example `npm run dev`),
-- **Port** (optional),
-- **Modes** (optional): named alternative commands, such as `dev` and `prod`. Star one to make it the default mode; the default command then comes from it,
-- **Extra arguments** (optional), always appended,
-- **Argument presets** (optional): named sets of arguments (`--config demo.toml`), one of them starred as default.
+- **Nom du service** et une **Couleur**,
+- **Dossier de travail**, relatif à la racine du projet (`.` pour la racine),
+- **Commande par défaut** (par exemple `npm run dev`),
+- **Port** (facultatif),
+- **Modes** (facultatif) : des commandes alternatives nommées, comme `dev` et `prod`. Étoilez-en un pour en faire le mode par défaut ; la commande par défaut vient alors de lui,
+- **Arguments supplémentaires** (facultatif), toujours ajoutés à la fin,
+- **Presets d’arguments** (facultatif) : des jeux d’arguments nommés (`--config demo.toml`), dont un étoilé comme preset par défaut.
 
-Each service row shows its state (stopped, starting, running, error), the active mode and preset, and the ports CortX detected it listening on. Its buttons:
+Chaque ligne de service affiche son état (arrêté, en démarrage, en cours, en erreur), le mode et le preset actifs, et les ports sur lesquels CortX l’a détecté en écoute. Ses boutons :
 
-- **Start** (with defaults), or the arrow next to it to pick a mode and a preset,
-- **Stop**: CortX sends `Ctrl+C` first so dev servers shut down cleanly, then ends what is left,
-- **Show terminal**, **Copy launch command**, **Open in external terminal** (the program set in **Settings > Terminal > External terminal**),
-- the menu: **Edit service**, **Delete service**.
+- **Démarrer** (avec les valeurs par défaut), ou la flèche à côté pour choisir un mode et un preset,
+- **Arrêter** : CortX envoie d’abord `Ctrl+C` pour que les serveurs de dev s’arrêtent proprement, puis termine ce qui reste,
+- **Afficher le terminal**, **Copier la commande de lancement**, **Ouvrir dans un terminal externe** (le programme défini dans **Réglages > Terminal > Terminal externe**),
+- le menu : **Modifier le service**, **Supprimer le service**.
 
-Services and scripts open in the dock by default; **Settings > Terminal > Shell & sessions > Services and scripts open in** can send them to the Terminal window instead.
+Les services et les scripts s’ouvrent par défaut dans le dock ; **Réglages > Terminal > Shell et sessions > Les services et scripts s’ouvrent dans** permet de les envoyer plutôt dans la fenêtre Terminal.
 
-### Environment
+### Environnement
 
-CortX finds the `.env` files in the project tree on its own (**Rescan** searches again) and you can **Add file** by hand. Each file is a card with its variant (Base, Local, Dev, Prod, Test, Staging, Example, Other), its variable count and, when it has one, the service it is linked to. On a card you can:
+CortX trouve tout seul les fichiers `.env` de l’arborescence du projet (**Réanalyser** relance la recherche) et vous pouvez en ajouter à la main avec **Ajouter un fichier**. Chaque fichier est une carte qui indique sa variante (Base, Local, Dev, Prod, Test, Staging, Exemple, Autre), son nombre de variables et, le cas échéant, le service auquel il est lié. Sur une carte, vous pouvez :
 
-- switch between the parsed variables and the raw content,
-- copy the whole content, export the file, refresh it, or remove it from tracking,
-- copy a key or a value; values are masked until you click the eye.
+- basculer entre les variables analysées et le contenu brut,
+- copier tout le contenu, exporter le fichier, l’actualiser ou le retirer du suivi,
+- copier une clé ou une valeur ; les valeurs sont masquées jusqu’à ce que vous cliquiez sur l’œil.
 
-When the project has a `.env.example`, CortX compares it with the base file and lists the keys **missing** from it and the **extra** ones.
+Quand le projet a un `.env.example`, CortX le compare au fichier de base et liste les clés **manquantes** dans celui-ci et celles **en trop**.
 
-### Project scripts
+### Scripts du projet
 
-The **Scripts** tab holds one-shot commands of the project (build, test, deploy). Each has a name, a description, a **Command**, an optional **Script path** and **Working directory**, a colour, and **Linked services** (for reference). Run it, stop it, or view its output; the row shows whether it is running, completed or failed.
+L’onglet **Scripts** contient les commandes ponctuelles du projet (build, tests, déploiement). Chacune a un nom, une description, une **Commande**, un **Chemin du script** et un **Dossier de travail** facultatifs, une couleur, et des **Services liés** (pour mémoire). Lancez-la, arrêtez-la ou consultez sa sortie ; la ligne indique si elle est en cours, terminée ou en échec.
 
-### Agents of a project
+### Agents d’un projet
 
-The **Agents** tab lists the Claude Code and Codex sessions that ran in this project's folder, as in the *Agents* view.
+L’onglet **Agents** liste les sessions Claude Code et Codex qui ont tourné dans le dossier de ce projet, comme dans la vue *Agents*.
 
 ## Scripts
 
-**Scripts** holds your **global scripts**: commands you run often, not tied to a project (a cleanup, a deploy, a CLI tool with options).
+**Scripts** contient vos **scripts globaux** : des commandes que vous lancez souvent, sans lien avec un projet (un nettoyage, un déploiement, un outil CLI avec ses options).
 
-### The script list
+### La liste des scripts
 
-The list has the same search, status filter, sort, favourites, tag chips and card / list / compact views as the projects. Each script shows whether it is running, done or failed, with **Run** and **Stop** buttons.
+La liste offre la même recherche, le même filtre de statut, le même tri, les mêmes favoris, pastilles de tags et vues carte / liste / compacte que les projets. Chaque script indique s’il est en cours, terminé ou en échec, avec des boutons **Lancer** et **Arrêter**.
 
-- **Add script** asks for a **Name**, a **Description**, a **Command**, an optional **Script file**, **Runs in** (its own folder, used by default: empty, it is the script file's folder), **Environment variables** (`KEY=value`, one a line — a bot token, a log level — on top of your shell's environment), **Tags**, a **Status** and a **Color**. In the command, `{{SCRIPT_FILE}}` stands for the script file (`python {{SCRIPT_FILE}} --verbose`). Emptying a field when editing clears it.
-- **Scan folder** looks for script files in a folder you pick and lists the new ones; tick those to import. The command of an imported script comes from **Settings > Library > Script command templates**, by file extension.
+- **Ajouter un script** demande un **Nom**, une **Description**, une **Commande**, un **Fichier du script** facultatif, **S’exécute dans** (son propre dossier, utilisé par défaut : vide, c’est le dossier du fichier du script), des **Variables d’environnement** (`KEY=value`, une par ligne — un jeton de bot, un niveau de log — en plus de l’environnement de votre shell), des **Tags**, un **Statut** et une **Couleur**. Dans la commande, `{{SCRIPT_FILE}}` désigne le fichier du script (`python {{SCRIPT_FILE}} --verbose`). Vider un champ lors d’une modification l’efface.
+- **Analyser un dossier** cherche des fichiers de script dans un dossier de votre choix et liste les nouveaux ; cochez ceux à importer. La commande d’un script importé vient de **Réglages > Bibliothèque > Modèles de commande des scripts**, selon l’extension du fichier.
 
-### A script's page
+### La page d’un script
 
-The page has four tabs:
+La page a quatre onglets :
 
-- **Overview**: how the script is launched.
-- **Parameters**: the options the command takes. **Add parameter** by hand (name, type **String**, **Boolean**, **Number**, **Enum** or **Path**, short and long flags, description, default value, required, expected values, enum values), or **Import from --help**: CortX runs the command's `--help` and proposes what it finds. Changes save on their own.
-- **Presets**: named sets of parameter values (**Production**, **Debug**…). One can be the default.
-- **History**: every run with its duration and exit code (**Clear** empties it).
+- **Aperçu** : la façon dont le script est lancé.
+- **Paramètres** : les options que prend la commande. **Ajouter un paramètre** à la main (nom, type **Texte**, **Booléen**, **Nombre**, **Liste de choix** ou **Chemin**, options courte et longue, description, valeur par défaut, obligatoire, valeurs attendues, valeurs possibles), ou **Importer depuis --help** : CortX lance le `--help` de la commande et propose ce qu’il y trouve. Les modifications s’enregistrent toutes seules.
+- **Presets** : des jeux nommés de valeurs de paramètres (**Production**, **Debug**…). L’un d’eux peut être le preset par défaut.
+- **Historique** : chaque exécution, avec sa durée et son code de sortie (**Effacer** le vide).
 
-### Running a script
+### Lancer un script
 
-**Run** opens a dialog that shows the exact command it will run and the folder it runs in, updated as you go:
+**Lancer** ouvre une boîte de dialogue qui affiche la commande exacte qui sera exécutée et le dossier où elle s’exécutera, mis à jour au fil de vos choix :
 
-- **Runs in**: **the script's folder** (its own, else its file's, else your home folder), **the active terminal's folder**, a **project's** folder, or **another folder** (typed or browsed),
-- a **preset** to fill the parameters (the reset arrow goes back to the defaults and the default preset), then each parameter (tick it to include it): a switch, a choice, a number, a path (with a browse button), text,
-- **Extra arguments** appended to the command, split as a shell would.
+- **S’exécute dans** : **le dossier du script** (le sien, sinon celui de son fichier, sinon votre dossier personnel), **le dossier du terminal actif**, le dossier d’un **projet**, ou **un autre dossier** (saisi ou choisi),
+- un **preset** pour remplir les paramètres (la flèche de réinitialisation revient aux valeurs par défaut et au preset par défaut), puis chaque paramètre (cochez-le pour l’inclure) : un interrupteur, un choix, un nombre, un chemin (avec un bouton pour parcourir), du texte,
+- des **Arguments supplémentaires** ajoutés à la commande, découpés comme le ferait un shell.
 
-What would stop it shows in red, and **Run** waits for it: a required parameter left empty, a number that is not one, a value not in its list, a folder that does not exist. The dialog opens on the script's last run — from the app, the TUI or `cortx run`: they share it — else on its defaults and its default preset. The command palette's **Run** (without the dialog) and restarting a finished script's terminal repeat that last run.
+Ce qui empêcherait l’exécution s’affiche en rouge, et **Lancer** attend que ce soit corrigé : un paramètre obligatoire laissé vide, un nombre qui n’en est pas un, une valeur absente de sa liste, un dossier qui n’existe pas. La boîte de dialogue s’ouvre sur la dernière exécution du script — depuis l’app, la TUI ou `cortx run` : elles la partagent —, sinon sur ses valeurs par défaut et son preset par défaut. **Lancer** dans la palette de commandes (sans la boîte de dialogue) et le redémarrage du terminal d’un script terminé répètent cette dernière exécution.
 
-The run opens in a terminal like a service does. A script gets your shell's environment (the `PATH` your `~/.zshrc` or `~/.bashrc` sets, with pyenv, nvm and the like; the variables you export there), even when CortX was started from the Dock or the Start menu, then its own environment variables.
+L’exécution s’ouvre dans un terminal, comme pour un service. Un script reçoit l’environnement de votre shell (le `PATH` défini par votre `~/.zshrc` ou votre `~/.bashrc`, avec pyenv, nvm et consorts ; les variables que vous y exportez), même quand CortX a été lancé depuis le Dock ou le menu Démarrer, puis ses propres variables d’environnement.
 
 ## Agents
 
-**Agents** (beta) lists the coding-agent sessions found on your machine: **Claude Code** sessions from its config folder (`~/.claude`) and **Codex** threads from its home (`~/.codex`). CortX only reads these folders; it never writes to them.
+**Agents** (bêta) liste les sessions d’agents de code trouvées sur votre machine : les sessions **Claude Code** de son dossier de configuration (`~/.claude`) et les fils **Codex** de son dossier (`~/.codex`). CortX se contente de lire ces dossiers ; il n’y écrit jamais.
 
-### The session list
+### La liste des sessions
 
-- **Running** sessions come first. The others are grouped by project (or by folder when no project matches), each group foldable.
-- The dot shows the state: working, waiting for your next prompt, stopped.
-- The search looks in titles, folders and your last prompt.
-- **Recent** shows the sessions of the last days (7 by default, see **Settings > Agents > Finished sessions shown**); **All** shows every one. The refresh button rescans.
+- Les sessions **En cours** viennent en premier. Les autres sont regroupées par projet (ou par dossier quand aucun projet ne correspond), chaque groupe pouvant être replié.
+- Le point indique l’état : au travail, en attente de votre prochain prompt, arrêtée.
+- La recherche porte sur les titres, les dossiers et votre dernier prompt.
+- **Récentes** affiche les sessions des derniers jours (7 par défaut, voir **Réglages > Agents > Sessions terminées affichées**) ; **Toutes** les affiche toutes. Le bouton d’actualisation relance l’analyse.
 
-Click a session to open it in the Terminal window: if it already runs in a CortX terminal, that terminal comes to the front; otherwise CortX resumes it in a new tab, in the mode set in **Settings > Agents > New agent > Opens in**.
+Cliquez sur une session pour l’ouvrir dans la fenêtre Terminal : si elle tourne déjà dans un terminal CortX, ce terminal passe au premier plan ; sinon, CortX la reprend dans un nouvel onglet, dans le mode défini par **Réglages > Agents > Nouvel agent > S’ouvre en**.
 
-The menu of a session has:
+Le menu d’une session propose :
 
-- **Open in GUI mode** (Claude Code only) and **Open in the terminal**,
-- **Rename**, **Pin** / **Unpin**,
-- **Copy the resume command**, **Open the folder**,
-- **Hide**: the session leaves the list (the CLI's `cortx agents list --all` still lists it).
+- **Ouvrir en mode GUI** (Claude Code uniquement) et **Ouvrir dans le terminal**,
+- **Renommer**, **Épingler** / **Désépingler**,
+- **Copier la commande de reprise**, **Ouvrir le dossier**,
+- **Masquer** : la session quitte la liste (la commande `cortx agents list --all` de la CLI la liste toujours).
 
-From a terminal tab where an agent runs, the tab menu's **Open in Agents** jumps to its session here.
+Depuis un onglet de terminal où tourne un agent, **Ouvrir dans Agents** dans le menu de l’onglet mène à sa session ici.
 
-## Tools
+## Outils
 
-**Tools** is a registry of the command-line tools you installed (git, ripgrep, starship…), with where they live and where their configuration is.
+**Outils** est un registre des outils en ligne de commande que vous avez installés (git, ripgrep, starship…), avec leur emplacement et celui de leur configuration.
 
-- **Add tool**: **Name**, **Description**, **Status**, **Color**, **Replaced by** (another tool, for a deprecated one), **Tags**; **Installation**: **Install method** (scoop, cargo, winget…), **Version**, **Install location**, **Homepage URL**; **Configuration paths** (a label and a file or folder each); **Documentation**: **Toolbox URL** and **Notes**.
-- **Scan** finds tools installed by Scoop, Chocolatey (Windows) or Homebrew (macOS) and lets you import the new ones.
-- The tool's page shows its information with buttons to open the install location (in VS Code or the file manager), the homepage and the toolbox page; its configuration paths, each openable; **Shell init**: the aliases linked to this tool (you can create one from here); and its notes.
+- **Ajouter un outil** : **Nom**, **Description**, **Statut**, **Couleur**, **Remplacé par** (un autre outil, pour un outil obsolète), **Tags** ; **Installation** : **Méthode d’installation** (scoop, cargo, winget…), **Version**, **Emplacement d’installation**, **URL du site** ; **Chemins de configuration** (un libellé et un fichier ou un dossier chacun) ; **Documentation** : **URL Toolbox** et **Notes**.
+- **Détecter les outils installés** trouve les outils installés par Scoop, Chocolatey (Windows) ou Homebrew (macOS) et vous permet d’importer les nouveaux.
+- La page d’un outil affiche ses informations, avec des boutons pour ouvrir l’emplacement d’installation (dans VS Code ou le gestionnaire de fichiers), le site web et la page de la toolbox ; ses chemins de configuration, chacun ouvrable ; **Init du shell** : les alias liés à cet outil (vous pouvez en créer un d’ici) ; et ses notes.
 
-The list has the same search, filters, favourites, tags and views as the other lists.
+La liste offre la même recherche, les mêmes filtres, favoris, tags et vues que les autres listes.
 
 ## Apps
 
-**Apps** is the same kind of registry for desktop applications (a browser, Figma, Obsidian…).
+**Apps** est le même genre de registre, pour les applications de bureau (un navigateur, Figma, Obsidian…).
 
-- **Add app**: **Name**, **Description**, **Status**, **Color**, **Tags**; **Launch**: **Executable path**, **Launch arguments**, **Version**, **Homepage URL**; **Configuration paths**; **Toolbox URL** and **Notes**.
-- The app's page has a **Launch** button, its information, its configuration paths and its notes.
-- From the command palette, `Enter` on an app launches it.
+- **Ajouter une app** : **Nom**, **Description**, **Statut**, **Couleur**, **Tags** ; **Lancement** : **Chemin de l’exécutable**, **Arguments de lancement**, **Version**, **URL du site** ; **Chemins de configuration** ; **URL Toolbox** et **Notes**.
+- La page d’une app propose un bouton **Lancer**, ses informations, ses chemins de configuration et ses notes.
+- Dans la palette de commandes, `Enter` sur une app la lance.
 
-## Shell Config (aliases)
+## Config shell (alias)
 
-**Shell Config** holds your shell shortcuts, generated into every shell that loads `cortx init`. There are three types:
+**Config shell** contient vos raccourcis de shell, générés dans chaque shell qui charge `cortx init`. Il en existe trois types :
 
-- **Function**: wraps a command as a shell function; arguments are passed through. `gs` for `git status`.
-- **Script**: raw code per shell (PowerShell, Bash, Zsh, Fish), injected as is, for full control.
-- **Init**: a command whose output is evaluated, such as `zoxide init` or `starship init`.
+- **Fonction** : enveloppe une commande dans une fonction shell ; les arguments sont transmis. `gs` pour `git status`.
+- **Script** : du code brut par shell (PowerShell, Bash, Zsh, Fish), injecté tel quel, pour un contrôle total.
+- **Init** : une commande dont la sortie est évaluée, comme `zoxide init` ou `starship init`.
 
-Each entry also has an optional **Setup code** per shell (run before the definition, for example to remove a built-in alias), a **Description**, a **Linked tool** (it then shows on the tool's page), an **Execution order** (lower runs first in the generated script; empty runs after the ordered ones), a **Status** and **Tags**. The detail page shows the command (with a copy button), the per-shell code and the information.
+Chaque entrée a aussi un **Code de préparation** facultatif par shell (exécuté avant la définition, par exemple pour supprimer un alias intégré), une **Description**, un **Outil lié** (elle apparaît alors sur la page de l’outil), un **Ordre d’exécution** (les plus petits passent en premier dans le script généré ; les vides passent après les entrées ordonnées), un **Statut** et des **Tags**. La page de détail affiche la commande (avec un bouton de copie), le code de chaque shell et les informations.
 
-### Loading your aliases in a shell
+### Charger vos alias dans un shell
 
-**Settings > Shell & aliases > Shell profile** gives the line to add to your profile, for each shell:
+**Réglages > Shell et alias > Profil du shell** donne la ligne à ajouter à votre profil, pour chaque shell :
 
-| Shell | Add to | Line |
+| Shell | À ajouter à | Ligne |
 | --- | --- | --- |
 | PowerShell | `$PROFILE` | `cortx init powershell \| Out-String \| Invoke-Expression` |
 | Bash | `~/.bashrc` | `eval "$(cortx init bash)"` |
 | Zsh | `~/.zshrc` | `eval "$(cortx init zsh)"` |
 | Fish | `~/.config/fish/config.fish` | `cortx init fish \| source` |
 
-**Generated script > Show** previews what the line runs. New aliases are available in shells opened after the change.
+**Script généré > Afficher** montre ce qu’exécute cette ligne. Les nouveaux alias sont disponibles dans les shells ouverts après le changement.
 
-### Callable from anywhere (shims)
+### Appelables de partout (shims)
 
-A plain alias only exists in a shell that ran `cortx init`, so an agent, a scheduled task or a non-interactive shell cannot call it. Turn on **Callable from anywhere (shim)** on a **Function** alias and CortX writes a real launcher file for it in the **shim directory**. Once that directory is on your PATH, the alias works from any process.
+Un alias ordinaire n’existe que dans un shell qui a exécuté `cortx init` : un agent, une tâche planifiée ou un shell non interactif ne peut donc pas l’appeler. Activez **Appelable de partout (shim)** sur un alias de type **Fonction**, et CortX écrit pour lui un vrai fichier lanceur dans le **dossier des shims**. Une fois ce dossier dans votre PATH, l’alias fonctionne depuis n’importe quel processus.
 
-In **Settings > Shell & aliases > Alias shims**:
+Dans **Réglages > Shell et alias > Shims d’alias** :
 
-- **Shim directory**: empty uses the default (`%LOCALAPPDATA%\CortX\bin` on Windows, `~/.local/share/CortX/bin` elsewhere),
-- **On your PATH**: shows whether it is; **Add to PATH** adds it once. Restart your terminals and agents after that; turning a shim on or off is then instant.
+- **Dossier des shims** : vide, c’est le dossier par défaut (`%LOCALAPPDATA%\CortX\bin` sous Windows, `~/.local/share/CortX/bin` ailleurs),
+- **Dans votre PATH** : indique s’il y est ; **Ajouter au PATH** l’y ajoute une fois pour toutes. Redémarrez ensuite vos terminaux et vos agents ; activer ou désactiver un shim devient alors immédiat.
 
-This is how an alias such as `cc` (for `claude` with your favourite flags) becomes usable by the agents CortX starts.
+C’est ainsi qu’un alias comme `cc` (pour `claude` avec vos options préférées) devient utilisable par les agents que lance CortX.
 
-## Utilities
+## Utilitaires
 
-**Utilities** are small offline tools: nothing is uploaded, nothing goes to an online converter. Search them by name or keyword. They are grouped as:
+Les **Utilitaires** sont de petits outils hors ligne : rien n’est envoyé en ligne, rien ne passe par un convertisseur sur le web. Cherchez-les par nom ou par mot-clé. Ils sont regroupés ainsi :
 
-- **Text & data**: **Case Converter & Slugify** (camelCase, snake_case, kebab-case, Title Case, URL slug), **Regex Tester** (live matches, capture groups, replace preview), **Text Diff** (side by side or inline, by line, word or character).
-- **Color**: **Color Converter** (hex, rgb, hsl, hsv, oklch, WCAG contrast, tint scale), **Palette Generator** (from a base colour or extracted from an image, exportable).
-- **Image**: **Icon Set Generator** (a favicon.ico and every PNG size a web or Tauri app needs), **Image Compression** (to a quality or a target size, with before/after sizes), **Crop & Rotate**, **Image Resize & Convert** (PNG, JPEG, WebP, one file or a batch), **Strip Metadata** (EXIF, GPS and the rest, without recompressing).
-- **Media**: **Video to GIF, Trim & Audio** (through ffmpeg).
-- **Files**: **Archives** (zip files and folders, or extract an archive, built in or through 7-Zip), **PDF Compression** (lossless, or by downsampling images; through Ghostscript or qpdf).
-- **Dev**: **ID & Secret Generator** (UUID, ULID, nano IDs, passwords, API keys), **QR Code Generator** (URL, Wi-Fi network, contact card; PNG or SVG).
+- **Texte et données** : **Casse et slug** (camelCase, snake_case, kebab-case, Title Case, slug d’URL), **Testeur de regex** (correspondances en direct, groupes de capture, aperçu du remplacement), **Comparaison de textes** (côte à côte ou en ligne, par ligne, par mot ou par caractère).
+- **Couleur** : **Convertisseur de couleurs** (hex, rgb, hsl, hsv, oklch, contraste WCAG, gamme de teintes), **Générateur de palettes** (à partir d’une couleur de base ou extraite d’une image, exportable).
+- **Image** : **Générateur d’icônes** (un favicon.ico et toutes les tailles de PNG dont a besoin une app web ou Tauri), **Compression d’images** (selon une qualité ou une taille cible, avec les tailles avant/après), **Recadrer et pivoter**, **Redimensionner et convertir** (PNG, JPEG, WebP, un fichier ou un lot), **Supprimer les métadonnées** (EXIF, GPS et le reste, sans recompresser).
+- **Média** : **Vidéo en GIF, découpe et audio** (via ffmpeg).
+- **Fichiers** : **Archives** (compresser des fichiers et des dossiers en zip, ou extraire une archive, en interne ou via 7-Zip), **Compression de PDF** (sans perte, ou en sous-échantillonnant les images ; via Ghostscript ou qpdf).
+- **Dev** : **Générateur d’ID et de secrets** (UUID, ULID, nano IDs, mots de passe, clés d’API), **Générateur de QR codes** (URL, réseau Wi-Fi, carte de contact ; PNG ou SVG).
 
-A utility that needs an external program (ffmpeg, Ghostscript…) says up front whether it found it on your PATH and how to get it, before you pick any file.
+Un utilitaire qui a besoin d’un programme externe (ffmpeg, Ghostscript…) indique d’emblée s’il l’a trouvé dans votre PATH et comment l’obtenir, avant même que vous choisissiez un fichier.
 
-## The terminal dock
+## Le dock des terminaux
 
-The dock is the terminal panel at the bottom of the main window. It holds the terminals of what you start from the app (services and scripts, unless you send them to the Terminal window) and the shells you open there.
+Le dock est le panneau de terminaux en bas de la fenêtre principale. Il contient les terminaux de ce que vous lancez depuis l’app (services et scripts, sauf si vous les envoyez dans la fenêtre Terminal) et les shells que vous y ouvrez.
 
-- **Resize** it by dragging its top edge; **Minimize** collapses it to a thin bar (click the bar to bring it back).
-- **New terminal** (the `+`) opens a shell in the project of the active tab, else the project selected in the sidebar, else your home folder.
-- **Tabs**: each shows its type, its name, a spinner while a command runs, the detected ports of a service, and a result pill (ok or exit code) for a command that finished while you were looking elsewhere. Drag tabs to reorder them; drag a tab to the left or right edge of a pane to open a new pane side by side; drag the divider between panes to resize them.
-- **Hide tab** (the eye on a tab) removes it from view without stopping the process; the **Hidden terminals** button brings it back.
-- **Clear output**, **Stop service** / **Stop script** / **Kill shell** for the active tab, **Close all terminals** (asks first when commands still run).
+- **Redimensionnez-le** en faisant glisser son bord supérieur ; **Réduire** le replie en une fine barre (cliquez sur la barre pour le rouvrir).
+- **Nouveau terminal** (le `+`) ouvre un shell dans le projet de l’onglet actif, sinon dans le projet sélectionné dans la barre latérale, sinon dans votre dossier personnel.
+- **Onglets** : chacun affiche son type, son nom, une roue de chargement pendant qu’une commande tourne, les ports détectés d’un service, et une pastille de résultat (ok ou code de sortie) pour une commande qui s’est terminée pendant que vous regardiez ailleurs. Faites glisser les onglets pour les réordonner ; faites glisser un onglet vers le bord gauche ou droit d’un panneau pour ouvrir un nouveau panneau à côté ; faites glisser le séparateur entre deux panneaux pour les redimensionner.
+- **Masquer l’onglet** (l’œil sur un onglet) le retire de la vue sans arrêter le processus ; le bouton **Terminaux masqués** le fait revenir.
+- **Effacer la sortie**, **Arrêter le service** / **Arrêter le script** / **Tuer le shell** pour l’onglet actif, **Fermer tous les terminaux** (demande d’abord confirmation quand des commandes tournent encore).
 
-The dock and the Terminal window are separate: each has its own terminals. Typing, copying and pasting work the same in both (see *Typing, copying and pasting*), and so does the agent prompt (`Ctrl+G`). The keyboard shortcuts of the shortcuts table, the agent view and the find bar belong to the Terminal window.
+Le dock et la fenêtre Terminal sont séparés : chacun a ses propres terminaux. La saisie, le copier et le coller fonctionnent de la même façon dans les deux (voir *Saisir, copier et coller*), tout comme le prompt d’agent (`Ctrl+G`). Les raccourcis clavier du tableau des raccourcis, la vue agent et la barre de recherche appartiennent à la fenêtre Terminal.
 
-**Settings > Terminal > Theme & window > In the dock, the theme colours** decides how much of the terminal theme the dock wears: **Nothing** (the app's colours), **The terminals only**, or **The whole dock**.
+**Réglages > Terminal > Thème et fenêtre > Dans le dock, les couleurs du thème** détermine dans quelle mesure le dock reprend le thème du terminal : **Nulle part** (les couleurs de l’app), **Les terminaux seulement**, ou **Tout le dock**.
 
-## The Terminal app
+## L’app Terminal
 
-The Terminal app is a separate window for real terminal work. Open it with **Terminal** in the main window's sidebar, or run `cortx terminal` from any shell (it starts CortX if needed). Its title bar holds:
+L’app Terminal est une fenêtre séparée, pour le vrai travail en terminal. Ouvrez-la avec **Terminal** dans la barre latérale de la fenêtre principale, ou lancez `cortx terminal` depuis n’importe quel shell (cela démarre CortX si besoin). Sa barre de titre contient :
 
-- the **scope switcher** in the middle,
-- **Other windows** (when more Terminal windows hold sessions),
-- the **Agent mode** button, and in agent mode the agent counter and the grid controls,
-- the **command palette** (`Ctrl+K`), **Terminal settings** (`Ctrl+,`) and **Open CortX** (brings the main window up).
+- le **sélecteur de portée**, au milieu,
+- **Autres fenêtres** (quand d’autres fenêtres Terminal contiennent des sessions),
+- le bouton **Mode agents**, et en mode agents le compteur d’agents et les commandes de la grille,
+- la **palette de commandes** (`Ctrl+K`), **Réglages du terminal** (`Ctrl+,`) et **Ouvrir CortX** (affiche la fenêtre principale).
 
-### Windows and session restore
+### Fenêtres et restauration des sessions
 
-- Closing the Terminal window **only hides it**: its shells keep running, and it comes back as you left it.
-- When CortX starts again, the Terminal window reopens with the same tabs and splits, each shell in the directory it was in, with the end of its previous output above a "restored session" rule. Nothing is re-run. Services and scripts show as ended with a **Restart** button. (**Settings > Terminal > Shell & sessions**: **Restore sessions on start**, **Restore scrollback**, **Lines replayed on start**.)
-- When the last tab of the scope closes, a new shell opens right away.
+- Fermer la fenêtre Terminal **ne fait que la masquer** : ses shells continuent de tourner, et elle revient telle que vous l’avez laissée.
+- Quand CortX redémarre, la fenêtre Terminal se rouvre avec les mêmes onglets et les mêmes divisions, chaque shell dans le dossier où il se trouvait, avec la fin de sa sortie précédente au-dessus d’un trait « session restaurée ». Rien n’est relancé. Les services et les scripts apparaissent comme terminés, avec un bouton **Redémarrer**. (**Réglages > Terminal > Shell et sessions** : **Restaurer les sessions au démarrage**, **Restaurer l’historique de défilement**, **Lignes rejouées au démarrage**.)
+- Quand le dernier onglet de la portée se ferme, un nouveau shell s’ouvre aussitôt.
 
-### Detached windows
+### Fenêtres détachées
 
-You can have several Terminal windows ("Terminal 2", "Terminal 3"…):
+Vous pouvez avoir plusieurs fenêtres Terminal (« Terminal 2 », « Terminal 3 »…) :
 
-- drag a tab out of the window and drop it on the desktop, or use **Move to new window** in its menu,
-- **Move to window** sends a tab to another existing Terminal window; dragging a tab onto another window works too.
+- faites glisser un onglet hors de la fenêtre et déposez-le sur le bureau, ou utilisez **Déplacer vers une nouvelle fenêtre** dans son menu,
+- **Déplacer vers la fenêtre** envoie un onglet dans une autre fenêtre Terminal existante ; faire glisser un onglet sur une autre fenêtre fonctionne aussi.
 
-Moving a tab never touches the shell: it is only drawn elsewhere. A detached window closes when its last tab leaves; closing it with its X closes its tabs too (asking first if a command runs). Opening the Terminal brings every window that still holds tabs back up, and **Other windows** in the first window's title bar lists them.
+Déplacer un onglet ne touche jamais au shell : il est seulement affiché ailleurs. Une fenêtre détachée se ferme quand son dernier onglet la quitte ; la fermer avec sa croix ferme aussi ses onglets (avec une confirmation si une commande tourne). Ouvrir le Terminal fait réapparaître toutes les fenêtres qui contiennent encore des onglets, et **Autres fenêtres**, dans la barre de titre de la première fenêtre, les liste.
 
-### Tabs and splits
+### Onglets et divisions
 
-- `Ctrl+Shift+T` opens a **new terminal** in the current scope, in the directory of the active pane.
-- `Ctrl+Shift+D` **splits right**, `Ctrl+Shift+E` **splits down**. Drag a divider to resize; `Ctrl+Alt+arrows` move the focus between panes, `Ctrl+Alt+Shift+arrows` resize the active one, `Ctrl+Shift+Enter` maximizes it (and restores the layout).
-- Each pane has floating buttons at its top right on hover: **Claude here, in GUI mode** (or **Continue in the GUI mode** when Claude runs there), **Split right**, **Split down**, **Maximize pane**, **Close**.
-- `Ctrl+Shift+W` closes the active pane; the last pane closes the tab. `Ctrl+Shift+O` **reopens the last closed tab** (same project, title, colour and splits, with fresh shells in their last directories).
-- `Ctrl+Tab` / `Ctrl+Shift+Tab` go to the next / previous tab; `Ctrl+1` to `Ctrl+8` go to that tab and `Ctrl+9` to the last one. While `Ctrl` is held, the tabs show their numbers.
-- A split shows in the tab list as a group of its panes.
-- When a service or script has ended, its pane says **Process ended** with its exit code, a **Restart** button and **Close**.
+- `Ctrl+Shift+T` ouvre un **nouveau terminal** dans la portée actuelle, dans le dossier du panneau actif.
+- `Ctrl+Shift+D` **divise à droite**, `Ctrl+Shift+E` **divise vers le bas**. Faites glisser un séparateur pour redimensionner ; `Ctrl+Alt+flèches` déplacent le focus d’un panneau à l’autre, `Ctrl+Alt+Shift+flèches` redimensionnent le panneau actif, `Ctrl+Shift+Enter` l’agrandit (et restaure la disposition).
+- Au survol, chaque panneau affiche des boutons flottants en haut à droite : **Claude ici, en mode GUI** (ou **Continuer en mode GUI** quand Claude y tourne), **Diviser à droite**, **Diviser en bas**, **Agrandir le panneau**, **Fermer**.
+- `Ctrl+Shift+W` ferme le panneau actif ; fermer le dernier panneau ferme l’onglet. `Ctrl+Shift+O` **rouvre le dernier onglet fermé** (même projet, même titre, même couleur et mêmes divisions, avec de nouveaux shells dans leurs derniers dossiers).
+- `Ctrl+Tab` / `Ctrl+Shift+Tab` passent à l’onglet suivant / précédent ; `Ctrl+1` à `Ctrl+8` mènent à l’onglet correspondant et `Ctrl+9` au dernier. Tant que `Ctrl` est enfoncé, les onglets affichent leur numéro.
+- Une division apparaît dans la liste des onglets comme un groupe de ses panneaux.
+- Quand un service ou un script est terminé, son panneau indique **Processus terminé** avec son code de sortie, un bouton **Redémarrer** et **Fermer**.
 
-Right-click a tab (or click its menu) for:
+Faites un clic droit sur un onglet (ou cliquez sur son menu) pour :
 
-- **Rename** (`Ctrl+Shift+R`, or double-click the tab), **Pin** / **Unpin**, **Duplicate tab**,
-- **Open in Agents** when an agent session runs in it,
-- **Shell integration here**: types the CortX integration into a shell started inside this one (ssh, docker, a plain `bash`); pick its shell (bash, zsh, fish, PowerShell). Only do it at a shell prompt. When CortX notices such a sub-shell, a banner offers the same.
-- **Project**: which group of the rail the tab sits in. **Automatic** follows the shell's directory; picking a project (or **No project**) pins it there.
-- **Move to new window**, **Move to window**,
-- **Copy path** and **Open in Explorer** (the working directory),
-- **Colour**: a tint for the tab,
-- **Close**, **Close others** (pinned tabs stay), **Close all in** the tab's project.
+- **Renommer** (`Ctrl+Shift+R`, ou double-cliquez sur l’onglet), **Épingler** / **Désépingler**, **Dupliquer l’onglet**,
+- **Ouvrir dans Agents**, quand une session d’agent y tourne,
+- **Intégration shell ici** : tape l’intégration CortX dans un shell lancé à l’intérieur de celui-ci (ssh, docker, un simple `bash`) ; choisissez son shell (bash, zsh, fish, PowerShell). Ne le faites qu’à un prompt de shell. Quand CortX repère un tel sous-shell, un bandeau propose la même chose.
+- **Projet** : le groupe du rail où se trouve l’onglet. **Automatique** suit le dossier du shell ; choisir un projet (ou **Sans projet**) l’y épingle.
+- **Déplacer vers une nouvelle fenêtre**, **Déplacer vers la fenêtre**,
+- **Copier le chemin** et **Ouvrir dans l’Explorateur** (le dossier de travail),
+- **Couleur** : une teinte pour l’onglet,
+- **Fermer**, **Fermer les autres** (les onglets épinglés restent), **Tout fermer dans** le projet de l’onglet.
 
-Bulk closes (**Close others**, **Close all in…**) reach the tabs of the current scope in every Terminal window, and say so before they do.
+Les fermetures groupées (**Fermer les autres**, **Tout fermer dans…**) touchent les onglets de la portée actuelle dans toutes les fenêtres Terminal, et le signalent avant d’agir.
 
-### The sessions rail and scopes
+### Le rail des sessions et les portées
 
-By default the tabs live in the **sessions rail** on the left (or in a **tab strip** at the top: **Settings > Terminal > Tabs > Terminal window tabs**). `Ctrl+B` collapses or expands the rail.
+Par défaut, les onglets se trouvent dans le **rail des sessions**, à gauche (ou dans une **barre d’onglets** en haut : **Réglages > Terminal > Onglets > Onglets de la fenêtre Terminal**). `Ctrl+B` replie ou déplie le rail.
 
-- Tabs are grouped by **project**, with the tabs of no project under **No project**. Fold a group by its header (a folded header still shows when a tab inside needs you); drag a group header to reorder the groups; drag tabs to reorder them within a group. Pinned tabs come first.
-- Right-click a tab › **Colour**: none, the palette (the theme's or CortX's), the colours you added, and **+** for any colour (kept among yours).
-- Each tab shows its title and, depending on **Settings > Terminal > Tabs > What a tab shows**: the directory, the running command, the status (spinner, finished pill, runtime dot), the detected agent and what it is at, a colour bar, and its number.
-- With **Tabs follow the working directory** on, `cd` into another project's folder moves the tab to that project's group (a tab you placed yourself stays).
-- In the top strip, a middle-click closes a tab.
+- Les onglets sont regroupés par **projet**, ceux qui n’ont pas de projet sous **Sans projet**. Repliez un groupe par son en-tête (un en-tête replié reste visible quand un onglet qu’il contient a besoin de vous) ; faites glisser l’en-tête d’un groupe pour réordonner les groupes ; faites glisser les onglets pour les réordonner au sein d’un groupe. Les onglets épinglés viennent en premier.
+- Clic droit sur un onglet › **Couleur** : aucune, la palette (celle du thème ou celle de CortX), les couleurs que vous avez ajoutées, et **+** pour n’importe quelle couleur (conservée parmi les vôtres).
+- Chaque onglet affiche son titre et, selon **Réglages > Terminal > Onglets > Ce que montre un onglet** : le dossier, la commande en cours, l’état (roue de chargement, pastille de fin, point d’exécution), l’agent détecté et ce qu’il est en train de faire, une barre de couleur, et son numéro.
+- Avec **Les onglets suivent le dossier de travail** activé, un `cd` dans le dossier d’un autre projet déplace l’onglet dans le groupe de ce projet (un onglet que vous avez placé vous-même reste où il est).
+- Dans la barre du haut, un clic du milieu ferme un onglet.
 
-The **scope switcher** in the title bar decides which tabs the window shows:
+Le **sélecteur de portée**, dans la barre de titre, détermine les onglets que la fenêtre affiche :
 
-- **Global**: every terminal,
-- **Agents** (when an agent runs): only the sessions an agent runs in,
-- one **project**: only its tabs. Projects with open tabs show as pills; the `…` menu has a search field (type, then `Enter` for the first match) and lists the **Active** projects (those with tabs, with their count), then the **Other projects**.
+- **Global** : tous les terminaux,
+- **Agents** (quand un agent tourne) : seulement les sessions où tourne un agent,
+- un **projet** : seulement ses onglets. Les projets qui ont des onglets ouverts apparaissent sous forme de pastilles ; le menu `…` propose un champ de recherche (tapez, puis `Enter` pour le premier résultat) et liste les projets **Actifs** (ceux qui ont des onglets, avec leur nombre), puis les **Autres projets**.
 
-New terminals open in the scope's project; picking a project that has no tab yet opens a shell in it. Closing the last tab of a project's scope takes the window back to **Global**. `cortx terminal --project <name>` opens the window scoped to a project.
+Les nouveaux terminaux s’ouvrent dans le projet de la portée ; choisir un projet qui n’a pas encore d’onglet y ouvre un shell. Fermer le dernier onglet de la portée d’un projet ramène la fenêtre sur **Global**. `cortx terminal --project <name>` ouvre la fenêtre limitée à un projet.
 
-### The command palette
+### La palette de commandes
 
-`Ctrl+K` (or `Ctrl+Shift+P`) opens the Terminal window's palette:
+`Ctrl+K` (ou `Ctrl+Shift+P`) ouvre la palette de la fenêtre Terminal :
 
-- **Terminal**: New terminal, Split right, Split down, Maximize pane / Restore layout, Find in terminal, Clear terminal, Rename tab, Duplicate tab, Copy path, Open in Explorer, Close pane, Reopen closed tab, Zoom in / out / reset, **Command history…**, Toggle sessions rail, **Agent mode (grid)**, **New agent**, **Claude here, in GUI mode (or back to the terminal)**, **Next agent that needs you**.
-- **Tabs**: jump to any tab of the window.
-- **Launch configurations**: **Save these tabs as a launch configuration…**, and **Run** each saved one.
-- **Scope**: Global or any project.
-- **Window**: **Open theme picker**, **Terminal settings…** (`Ctrl+,`), **Open CortX**.
+- **Terminal** : Nouveau terminal, Diviser à droite, Diviser en bas, Agrandir le panneau / Restaurer la disposition, Rechercher dans le terminal, Effacer le terminal, Renommer l’onglet, Dupliquer l’onglet, Copier le chemin, Ouvrir dans l’Explorateur, Fermer ce panneau, Rouvrir l’onglet fermé, Zoom avant / arrière / Réinitialiser le zoom, **Historique des commandes…**, Afficher ou masquer le rail des sessions, **Mode agents (grille)**, **Nouvel agent**, **Claude ici, en mode GUI (ou retour au terminal)**, **Prochain agent qui vous attend**.
+- **Onglets** : aller à n’importe quel onglet de la fenêtre.
+- **Configurations de lancement** : **Enregistrer ces onglets comme configuration de lancement…**, et **Lancer** chacune de celles enregistrées.
+- **Portée** : Global ou n’importe quel projet.
+- **Fenêtre** : **Ouvrir le sélecteur de thème**, **Réglages du terminal…** (`Ctrl+,`), **Ouvrir CortX**.
 
-Each entry shows its current shortcut.
+Chaque entrée affiche son raccourci actuel.
 
-### Typing, copying and pasting
+### Saisir, copier et coller
 
-The terminal is a real terminal (colours, progress bars, prompts and full-screen programs all work):
+Le terminal est un vrai terminal (couleurs, barres de progression, prompts et programmes plein écran fonctionnent tous) :
 
-- **Copy on select** is on by default: a mouse selection (a drag, a double or triple click) goes to the clipboard as soon as you release the button — in the terminals and in the agent view's conversation (not in its composer). A click that only brings the window back copies nothing. `Ctrl+C` then stays the interrupt your programs (and Claude Code) need; `Ctrl+Shift+C` copies. With copy on select off, `Ctrl+C` over a selection copies.
-- `Ctrl+V` or `Ctrl+Shift+V` pastes. **Right-click** copies the selection if there is one, otherwise pastes.
-- Pasting an image with no text hands it to Claude Code (it reads the clipboard itself).
-- **Drop files** on a pane: their paths are typed into that terminal, quoted when needed.
-- `Shift+Enter` sends a new line (`ESC` + `Enter`, what Claude Code's `/terminal-setup` binds and a new line in zsh and fish). **Settings > Terminal > Keyboard & mouse** can make it send a plain `Enter`.
-- On macOS, **⌥ as the Meta key** takes only the word keys (⌥B, ⌥F, ⌥D, ⌥V, ⌥⌫) by default, so `[ ] { } | @` stay typable on French, Swiss and other layouts.
+- **Copier à la sélection** est activé par défaut : une sélection à la souris (un glisser, un double ou un triple clic) part dans le presse-papiers dès que vous relâchez le bouton — dans les terminaux et dans la conversation de la vue agent (pas dans sa zone de saisie). Un clic qui ne fait que ramener la fenêtre au premier plan ne copie rien. `Ctrl+C` reste alors l’interruption dont vos programmes (et Claude Code) ont besoin ; `Ctrl+Shift+C` copie. Avec la copie à la sélection désactivée, `Ctrl+C` sur une sélection la copie.
+- `Ctrl+V` ou `Ctrl+Shift+V` colle. Le **clic droit** copie la sélection s’il y en a une, sinon il colle.
+- Coller une image sans texte la transmet à Claude Code (il lit lui-même le presse-papiers).
+- **Déposez des fichiers** sur un panneau : leurs chemins sont tapés dans ce terminal, entre guillemets si nécessaire.
+- `Shift+Enter` envoie une nouvelle ligne (`ESC` + `Enter`, ce que lie le `/terminal-setup` de Claude Code, et une nouvelle ligne dans zsh et fish). **Réglages > Terminal > Clavier et souris** permet de lui faire envoyer un simple `Enter`.
+- Sur macOS, **⌥ comme touche Meta** ne prend par défaut que les touches de mot (⌥B, ⌥F, ⌥D, ⌥V, ⌥⌫), pour que `[ ] { } | @` restent saisissables sur les claviers français, suisses et autres.
 
-### Links and file paths
+### Liens et chemins de fichiers
 
-- URLs and file paths that exist on disk (`src/main.rs:42:7`, `C:\dev\build.log`, `./scripts/build.ts`) are underlined on hover. **`Ctrl+click`** opens them: a URL in your browser, a text file in your editor at the line the output pointed at, any other file with its default program, a folder in the file manager. **`Ctrl+Alt+click`** reveals the file in its folder instead.
-- A plain click never opens anything: it places the caret and selects text.
-- Hovering a link shows its target with **Open** and **Open folder** buttons (**Show a link's target on hover**).
+- Les URL et les chemins de fichiers qui existent sur le disque (`src/main.rs:42:7`, `C:\dev\build.log`, `./scripts/build.ts`) sont soulignés au survol. **`Ctrl+clic`** les ouvre : une URL dans votre navigateur, un fichier texte dans votre éditeur à la ligne indiquée par la sortie, tout autre fichier avec son programme par défaut, un dossier dans le gestionnaire de fichiers. **`Ctrl+Alt+clic`** affiche plutôt le fichier dans son dossier.
+- Un simple clic n’ouvre jamais rien : il place le curseur et sélectionne du texte.
+- Survoler un lien affiche sa cible avec les boutons **Ouvrir** et **Ouvrir le dossier** (**Afficher la cible d’un lien au survol**).
 
-### Command blocks
+### Blocs de commande
 
-With shell integration, each command and its output form a **block** (**Settings > Terminal > Blocks**):
+Avec l’intégration du shell, chaque commande et sa sortie forment un **bloc** (**Réglages > Terminal > Blocs**) :
 
-- **Block layout** (default) turns each finished command into a block of the page, with real spacing, folds and native selection, like Warp. A full-screen program still gets the whole pane.
-- **Overlay** draws blocks over the terminal, so no line moves: a divider at the top of each block, a coloured **gutter** bar per block (green or red by exit code), a light red tint on failed blocks, a plate behind each block (Terminal window only), the command **pinned at the top** while you scroll through its output (click it to go back), and a **jump to the end** button on long output.
-- **Off** keeps plain scrollback.
+- **Disposition en blocs** (par défaut) transforme chaque commande terminée en un bloc de la page, avec de vrais espacements, des replis et la sélection native, comme dans Warp. Un programme plein écran garde tout le panneau.
+- **Superposés** dessine les blocs par-dessus le terminal, si bien qu’aucune ligne ne bouge : un séparateur en haut de chaque bloc, une barre de **gouttière** colorée par bloc (verte ou rouge selon le code de sortie), une légère teinte rouge sur les blocs en échec, un fond derrière chaque bloc (fenêtre Terminal uniquement), la commande **épinglée en haut** pendant que vous faites défiler sa sortie (cliquez dessus pour y revenir), et un bouton **aller à la fin** sur les longues sorties.
+- **Désactivés** garde un simple historique de défilement.
 
-What you can do with blocks:
+Ce que vous pouvez faire avec les blocs :
 
-- `Ctrl+↑` / `Ctrl+↓` jump from prompt to prompt and select that block; `Shift` with the same keys extends the selection.
-- Scrolled up in a terminal (an agent's conversation in Claude Code's own interface, a long output), a round **↓** arrow at the bottom of the pane brings you back to the latest output.
-- Click a gutter bar to select a block, double-click it to fold, `Shift+click` to extend, right-click for the menu.
-- Hovering a block shows a small toolbar; its `⋯` opens the full menu: **Copy command**, **Copy output**, **Copy command and output** (`Ctrl+Shift+C` on a selected block), **Copy as Markdown**, **Run again**, **Put back at the prompt**, **Fold output** / **Unfold output**, **Select block**, **Scroll to top of block**, **Scroll to bottom of block**.
+- `Ctrl+↑` / `Ctrl+↓` sautent d’un prompt à l’autre et sélectionnent le bloc correspondant ; `Shift` avec les mêmes touches étend la sélection.
+- Quand vous avez remonté un terminal (la conversation d’un agent dans l’interface propre de Claude Code, une longue sortie), une flèche ronde **↓** en bas du panneau vous ramène à la dernière sortie.
+- Cliquez sur une barre de gouttière pour sélectionner un bloc, double-cliquez pour le replier, `Shift+clic` pour étendre la sélection, clic droit pour le menu.
+- Survoler un bloc affiche une petite barre d’outils ; son `⋯` ouvre le menu complet : **Copier la commande**, **Copier la sortie**, **Copier la commande et la sortie** (`Ctrl+Shift+C` sur un bloc sélectionné), **Copier en Markdown**, **Relancer**, **Remettre dans le prompt**, **Replier la sortie** / **Déplier la sortie**, **Sélectionner le bloc**, **Aller en haut du bloc**, **Aller en bas du bloc**.
 
-### Suggestions and completion
+### Suggestions et complétion
 
-- **Ghost text**: while you type, CortX suggests the rest of the line from your command history, dimmed after the cursor. `→` accepts it, `Ctrl+→` accepts one word, `Esc` hides it until the next key. It also suggests what the last command's output told you to run (a `git push --set-upstream…`, a `claude --resume <id>`). It only shows when it is confident enough (**Suggest only when sure**: only when certain, balanced, or guess more often).
-- **Completion menu**: `Ctrl+Space` (or `Tab`, set in **Settings > Terminal > Input & completion**) lists every candidate: history, subcommands and flags learned from a program's own `--help`, git branches, `package.json` scripts, file paths. `↑`/`↓` move, `Enter`/`Tab` accept, `Esc` closes.
-- PowerShell's own prediction is turned off inside CortX so the two do not compete.
+- **Texte fantôme** : pendant que vous tapez, CortX suggère la fin de la ligne d’après votre historique de commandes, en grisé après le curseur. `→` l’accepte, `Ctrl+→` en accepte un mot, `Esc` le masque jusqu’à la touche suivante. Il suggère aussi ce que la sortie de la dernière commande vous invitait à lancer (un `git push --set-upstream…`, un `claude --resume <id>`). Il n’apparaît que lorsqu’il est suffisamment sûr de lui (**Ne suggérer qu’en cas de certitude** : seulement si c’est certain, équilibré, ou proposer plus souvent).
+- **Menu de complétion** : `Ctrl+Space` (ou `Tab`, au choix dans **Réglages > Terminal > Saisie et complétion**) liste tous les candidats : l’historique, les sous-commandes et les options apprises depuis le `--help` d’un programme, les branches git, les scripts de `package.json`, les chemins de fichiers. `↑`/`↓` pour se déplacer, `Enter`/`Tab` pour accepter, `Esc` pour fermer.
+- La prédiction propre à PowerShell est désactivée dans CortX, pour que les deux ne se concurrencent pas.
 
-### The universal input editor
+### L’éditeur de saisie universel
 
-**Universal input editor** (beta, off by default; **Settings > Terminal > Input & completion > Input line**) lets you type commands in a CortX editor instead of the shell's own line editor:
+L’**Éditeur de saisie universel** (bêta, désactivé par défaut ; **Réglages > Terminal > Saisie et complétion > Ligne de saisie**) vous permet de taper vos commandes dans un éditeur CortX plutôt que dans l’éditeur de ligne du shell :
 
-- accents and dead keys behave, and a multi-line paste never runs by accident; the whole line goes to the shell at once on `Enter`,
-- ghost text (`→`) and the completion menu (`Ctrl+Space`) work inside it,
-- `Ctrl+R` opens the *command history* to pick a command, which replaces your line,
-- with **Hand unknown keys back to the shell** on, `Tab`, `Ctrl+R`, `↑` and `↓` hand your line to the shell so its own completion and search still work.
+- les accents et les touches mortes se comportent bien, et un collage sur plusieurs lignes ne s’exécute jamais par accident ; toute la ligne part au shell d’un coup sur `Enter`,
+- le texte fantôme (`→`) et le menu de complétion (`Ctrl+Space`) y fonctionnent,
+- `Ctrl+R` ouvre l’*historique des commandes* pour choisir une commande, qui remplace votre ligne,
+- avec **Rendre au shell les touches inconnues** activé, `Tab`, `Ctrl+R`, `↑` et `↓` passent votre ligne au shell, pour que sa propre complétion et sa propre recherche fonctionnent toujours.
 
-It only appears at a prompt the shell announced: over `ssh`, inside a REPL or in a full-screen program the terminal behaves as usual. **Input line position** keeps the line you type pinned to the bottom of the pane (default) or following the output.
+Il n’apparaît qu’à un prompt annoncé par le shell : via `ssh`, dans un REPL ou dans un programme plein écran, le terminal se comporte comme d’habitude. **Position de la ligne de saisie** garde la ligne que vous tapez épinglée en bas du panneau (par défaut) ou la fait suivre la sortie.
 
-### Command history
+### Historique des commandes
 
-Every command run in a CortX terminal is recorded with when, where, in which project, on which git branch, its exit code and how long it took. `Ctrl+Shift+H` (or **Command history…** in the palette) opens the history view:
+Chaque commande lancée dans un terminal CortX est enregistrée avec la date et l’heure, le dossier, le projet, la branche git, son code de sortie et sa durée. `Ctrl+Shift+H` (ou **Historique des commandes…** dans la palette) ouvre la vue de l’historique :
 
-- search (every word has to appear), filter by **project** and **directory**, **Failures only**, **Longer than** a number of seconds, **Clear** the filters,
-- columns: Command, Directory, Project, Branch, Took, Exit, When,
-- `↑`/`↓` move, `Enter` puts the command at the prompt, `Ctrl+Enter` runs it,
-- each row has the block actions (copy, run again, put back at the prompt) plus **Copy directory** and **Open directory**.
+- recherche (chaque mot doit figurer), filtre par **projet** et par **dossier**, **Échecs seulement**, **Plus de** tant de secondes, **Effacer** les filtres,
+- colonnes : Commande, Dossier, Projet, Branche, Durée, Sortie, Quand,
+- `↑`/`↓` pour se déplacer, `Enter` remet la commande au prompt, `Ctrl+Enter` l’exécute,
+- chaque ligne propose les actions des blocs (copier, relancer, remettre dans le prompt), plus **Copier le dossier** et **Ouvrir le dossier**.
 
-From the universal input editor, `Ctrl+R` opens the same view in "pick" mode.
+Depuis l’éditeur de saisie universel, `Ctrl+R` ouvre la même vue en mode « choix ».
 
-**Settings > Terminal > History** sets the file's **Size cap** (10 MB by default; past it the file keeps its most recent half) and **Mask secrets**: what looks like a token, a password or an API key is replaced with bullets before it is written (on by default). **Mask now…** runs the same filter once over the history already on disk; it cannot be undone.
+**Réglages > Terminal > Historique** définit la **Taille maximale** du fichier (10 Mo par défaut ; au-delà, le fichier garde sa moitié la plus récente) et **Masquer les secrets** : ce qui ressemble à un jeton, un mot de passe ou une clé d’API est remplacé par des points avant d’être écrit (activé par défaut). **Masquer maintenant…** applique une fois le même filtre à l’historique déjà sur le disque ; c’est irréversible.
 
-### Find, clear and zoom
+### Rechercher, effacer et zoomer
 
-- `Ctrl+Shift+F` opens the **find bar** over the active pane: **Match case**, **Whole word**, **Regular expression**, `Enter` / `Shift+Enter` for the next / previous match, `Esc` to close.
-- `Ctrl+Shift+L` clears the terminal.
-- `Ctrl+=` / `Ctrl+-` / `Ctrl+0` zoom every terminal of the window in, out, or back. `Ctrl+mouse wheel` does the same. (In a pane in GUI mode, they zoom that conversation only.)
+- `Ctrl+Shift+F` ouvre la **barre de recherche** sur le panneau actif : **Respecter la casse**, **Mot entier**, **Expression régulière**, `Enter` / `Shift+Enter` pour le résultat suivant / précédent, `Esc` pour fermer.
+- `Ctrl+Shift+L` efface le terminal.
+- `Ctrl+=` / `Ctrl+-` / `Ctrl+0` font un zoom avant, un zoom arrière ou réinitialisent le zoom de tous les terminaux de la fenêtre. `Ctrl+molette` fait de même. (Dans un panneau en mode GUI, ils ne zooment que cette conversation.)
 
-### Images in the terminal
+### Images dans le terminal
 
-Programs can draw images inline with the **Sixel**, **iTerm2** (`imgcat`) and **Kitty** graphics protocols. Kitty graphics can be turned off in **Settings > Terminal > Keyboard & mouse > What programs may do**, along with **Clipboard access (OSC 52)**: denied by default, **Write only** is enough for tmux and neovim.
+Les programmes peuvent afficher des images dans le terminal avec les protocoles graphiques **Sixel**, **iTerm2** (`imgcat`) et **Kitty**. Les graphismes Kitty peuvent être désactivés dans **Réglages > Terminal > Clavier et souris > Ce que les programmes peuvent faire**, avec l’**Accès au presse-papiers (OSC 52)** : refusé par défaut, **Écriture seule** suffit pour tmux et neovim.
 
 ### Notifications
 
-CortX tells you when a command or an agent is worth your attention (**Settings > Notifications**):
+CortX vous prévient quand une commande ou un agent mérite votre attention (**Réglages > Notifications**) :
 
-- **Commands**: **Notify me when** never, **a command fails** (default), a command fails or takes long (**"Long" starts at** 10 seconds by default), or any command ends. **Never notify for these commands** lists programs to ignore (agents, editors and remote shells, whose exit code only says you closed them).
-- **Agents**: when an agent **needs you** (a question, a plan to approve, a permission) and when it is **done** (its turn ended).
-- **Delivery**: **Show it as** a toast inside CortX, a system notification, or both (default: a toast, plus a desktop notification when the window is in the background); **Only when out of sight** (nothing for the terminal or agent you are looking at); where agent toasts appear (top right by default); what **Toasts** are made of (Tinted, Blurred by default, Frosted or Solid, with their opacity and blur).
-- **Bell**: when a program rings the bell, ignore it, **flash the pane** (default) or flash and beep.
+- **Commandes** : **M’avertir quand** jamais, **une commande échoue** (par défaut), une commande échoue ou dure longtemps (**« Longue » à partir de** 10 secondes par défaut), ou une commande se termine. **Ne jamais avertir pour ces commandes** liste les programmes à ignorer (agents, éditeurs et shells distants, dont le code de sortie indique seulement que vous les avez fermés).
+- **Agents** : quand un agent **a besoin de vous** (une question, un plan à approuver, une permission) et quand il **a terminé** (son tour est fini).
+- **Affichage** : **Afficher sous forme de** toast dans CortX, de notification système, ou les deux (par défaut : un toast, plus une notification de bureau quand la fenêtre est en arrière-plan) ; **Seulement hors de vue** (rien pour le terminal ou l’agent que vous regardez) ; l’endroit où apparaissent les toasts d’agent (en haut à droite par défaut) ; la matière des **Toasts** (Teinté, Flouté par défaut, Givré ou Uni, avec leur opacité et leur flou).
+- **Cloche** : quand un programme fait sonner la cloche, l’ignorer, **faire clignoter le panneau** (par défaut) ou clignoter et biper.
 
-An agent toast has an **Open** button that brings its terminal to the front. Tabs also show what happened: a spinner while a command runs, a result pill for a command that finished out of sight.
+Un toast d’agent a un bouton **Ouvrir** qui fait passer son terminal au premier plan. Les onglets montrent aussi ce qui s’est passé : une roue de chargement pendant qu’une commande tourne, une pastille de résultat pour une commande terminée hors de vue.
 
-### Themes and appearance
+### Thèmes et apparence
 
-The Terminal window wears its theme everywhere: title bar, rail, panes, with an optional wallpaper behind everything. Themes use **Warp's YAML format**, so Warp themes import as they are. Eight themes ship with CortX: Dark Modern (the dark default), Light Modern (the light default), Dracula, Gruvbox Dark, Halcyon Dark, Halcyon Light, Nord and Solarized Dark.
+La fenêtre Terminal porte son thème partout : barre de titre, rail, panneaux, avec un fond d’écran facultatif derrière le tout. Les thèmes utilisent le **format YAML de Warp**, si bien que les thèmes Warp s’importent tels quels. Huit thèmes sont livrés avec CortX : Dark Modern (le thème sombre par défaut), Light Modern (le thème clair par défaut), Dracula, Gruvbox Dark, Halcyon Dark, Halcyon Light, Nord et Solarized Dark.
 
-- **Open theme picker** (palette) or **Settings > Terminal > Theme & window > Choose theme…**: search, preview live, pick one for dark mode and one for light mode. **Import file…**, **Import folder…** (a whole Warp themes library), **Themes folder** (edit, rename or delete themes there; a `.yaml` dropped there shows up), **New theme…**.
-- **Follow the app's light / dark mode**: off, the dark-mode theme is used all the time.
-- **The theme studio** (**New theme…**, or edit a theme) builds a theme without touching YAML: start from **an image** or **the background colour** (five readings are offered: Dark, Light, Vivid, Muted, High contrast, each checked for contrast), then adjust the **core colours** (background, text, accent, cursor, selection), **light or dark**, the **wallpaper** (opacity, blur, fit) and the 16 **terminal colours**. Every colour is checked against what it sits on, and a legibility report names the problems.
-  - **More colours**: the text under the cursor, the selected text, the selection when the pane is not focused, the scrollbar, panels and menus, the title bar and rail, borders, secondary text and the active tab. Left empty, each is worked out from the core colours.
-  - **Window (suggested)**: the window opacity, backdrop effect, and title bar and rail material, opacity and blur the theme suggests. Each is optional, and none is imposed (see *Window look* below).
-  - **Agent view (suggested)**: a material for any of the agent view's surfaces. Optional surface by surface, never imposed (see *Agent view look* in Settings > Agents).
-- **Cursor and selection**: cursor shape (bar by default, block, underline), blink, the cursor in an unfocused pane (outline by default), padding, selection colour.
-- **Terminal window**: what the **Window** is made of over the desktop — **Tinted** (the theme colour at an opacity, the desktop sharp behind), **Blurred** (the system's blur: Acrylic or Mica on Windows, Vibrancy on macOS) or **Solid** — and what the **Title bar and rail** are made of: Transparent, Tinted, Blurred (the default), Frosted or Solid, with the opacity and blur that material uses (see *Materials* below).
-  - **Window look**: a theme may *suggest* values for these. **Theme's suggestions** (the default) applies the ones it suggests, and your settings for the rest; **My settings** always uses yours. Switching asks first, listing each value that changes, from → to.
-  - While the theme's suggestions apply, what it suggests is **locked** (its hint says so); what it does not suggest stays yours and editable. To change a suggested value for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the theme's suggestions into your settings, after listing what changes, with an undo.
-  - **Edit the suggestions** (in Theme's suggestions) changes what the **theme** suggests: the controls unlock on a draft, **Save to the theme** writes it into the theme's file after listing what changes, **Cancel** drops it. Your own settings are never touched; the theme's file only ever changes from there.
-- **Wallpaper**: opacity, blur, dimming and **Fit**: Cover, Contain, Stretch, Fit width, Fit height, Tile or Centre. For Tile and Centre, **Image size** sets the picture's size (100 % is its own size on this screen). **Area**: the whole window (default), or the panes only (the title bar and the rail keep the theme colour). **Wallpaper look** works like Window look: **Theme's suggestions** uses the theme's own wallpaper values (locked, with **Edit the suggestions** to change them in the theme's file), **My settings** yours (what you have not set takes the theme's). The dimming is always yours.
-- **Text** (**Settings > Terminal > Text**): font (pick the "Nerd Font Mono" build of a Nerd Font), size, line height, text and bold weight, letter spacing, ligatures, renderer (**Canvas** by default, **GPU**, **Browser**), minimum text contrast, screen reader support.
+- **Ouvrir le sélecteur de thème** (palette) ou **Réglages > Terminal > Thème et fenêtre > Choisir un thème…** : recherchez, prévisualisez en direct, choisissez un thème pour le mode sombre et un pour le mode clair. **Importer un fichier…**, **Importer un dossier…** (toute une bibliothèque de thèmes Warp), **Dossier des thèmes** (modifiez, renommez ou supprimez-y des thèmes ; un `.yaml` déposé là apparaît aussitôt), **Nouveau thème…**.
+- **Suivre le mode clair / sombre de l’application** : désactivé, le thème du mode sombre est utilisé en permanence.
+- **Le studio de thèmes** (**Nouveau thème…**, ou modifier un thème) crée un thème sans toucher au YAML : partez d’**une image** ou de **la couleur de fond** (cinq déclinaisons sont proposées : Sombre, Clair, Vif, Atténué, Contraste élevé, chacune vérifiée pour le contraste), puis ajustez les **couleurs principales** (fond, texte, accent, curseur, sélection), **clair ou sombre**, le **fond d’écran** (opacité, flou, ajustement) et les 16 **couleurs du terminal**. Chaque couleur est vérifiée par rapport à ce sur quoi elle se trouve, et un rapport de lisibilité nomme les problèmes.
+  - **Autres couleurs** : le texte sous le curseur, le texte sélectionné, la sélection quand le panneau n’a pas le focus, la barre de défilement, les panneaux et les menus, la barre de titre et le rail, les bordures, le texte secondaire et l’onglet actif. Laissée vide, chacune est déduite des couleurs principales.
+  - **Fenêtre (suggestion)** : l’opacité de la fenêtre, l’effet d’arrière-plan, ainsi que la matière, l’opacité et le flou de la barre de titre et du rail que suggère le thème. Chacun est facultatif, et aucun n’est imposé (voir *Aspect de la fenêtre* ci-dessous).
+  - **Vue agent (suggestion)** : une matière pour n’importe laquelle des surfaces de la vue agent. Facultatif, surface par surface, jamais imposé (voir *Aspect de la vue agent* dans Réglages > Agents).
+- **Curseur et sélection** : forme du curseur (barre par défaut, bloc, souligné), clignotement, curseur dans un panneau sans le focus (contour par défaut), marge intérieure, couleur de sélection.
+- **Fenêtre Terminal** : la matière de la **Fenêtre** sur le bureau — **Teinté** (la couleur du thème avec une opacité, le bureau net derrière), **Flouté** (le flou du système : Acrylic ou Mica sous Windows, Vibrancy sur macOS) ou **Uni** — et celle de la **Barre de titre et rail** : Transparent, Teinté, Flouté (par défaut), Givré ou Uni, avec l’opacité et le flou qu’utilise cette matière (voir *Matières* ci-dessous).
+  - **Aspect de la fenêtre** : un thème peut *suggérer* des valeurs pour ces réglages. **Suggestions du thème** (par défaut) applique celles qu’il suggère, et vos réglages pour le reste ; **Mes réglages** utilise toujours les vôtres. Changer d’option demande d’abord confirmation, en listant chaque valeur qui change, de l’ancienne à la nouvelle.
+  - Tant que les suggestions du thème s’appliquent, ce qu’il suggère est **verrouillé** (son indication le précise) ; ce qu’il ne suggère pas reste à vous et modifiable. Pour changer vous-même une valeur suggérée, choisissez **Mes réglages** : vos propres valeurs y sont, intactes. **Utiliser les valeurs du thème** (dans Mes réglages) copie les suggestions du thème dans vos réglages, après avoir listé ce qui change, avec possibilité d’annuler.
+  - **Modifier les suggestions** (dans Suggestions du thème) change ce que suggère le **thème** : les commandes se déverrouillent sur un brouillon, **Enregistrer dans le thème** l’écrit dans le fichier du thème après avoir listé ce qui change, **Annuler** l’abandonne. Vos propres réglages ne sont jamais touchés ; le fichier du thème ne change jamais que par ce biais.
+- **Fond d’écran** : opacité, flou, atténuation et **Ajustement** : Couvrir, Contenir, Étirer, Ajuster en largeur, Ajuster en hauteur, Mosaïque ou Centrer. Pour Mosaïque et Centrer, **Taille de l’image** règle la taille de l’image (100 % correspond à sa taille propre sur cet écran). **Zone** : toute la fenêtre (par défaut), ou les panneaux seulement (la barre de titre et le rail gardent la couleur du thème). **Aspect du fond d’écran** fonctionne comme l’aspect de la fenêtre : **Suggestions du thème** utilise les valeurs de fond d’écran du thème (verrouillées, avec **Modifier les suggestions** pour les changer dans le fichier du thème), **Mes réglages** les vôtres (ce que vous n’avez pas défini prend la valeur du thème). L’atténuation reste toujours à vous.
+- **Texte** (**Réglages > Terminal > Texte**) : police (choisissez la version « Nerd Font Mono » d’une Nerd Font), taille, hauteur de ligne, graisse du texte et du gras, espacement des lettres, ligatures, moteur de rendu (**Canvas** par défaut, **GPU**, **Navigateur**), contraste minimal du texte, prise en charge des lecteurs d’écran.
 
-#### Theme files
+#### Fichiers de thème
 
-A theme is one YAML file in the **themes folder** (`terminal/themes/` in CortX's data folder: `~/Library/Application Support/com.cortx.Cortx/terminal/themes` on macOS, `%APPDATA%\cortx\Cortx\data\terminal\themes` on Windows, `~/.local/share/cortx/terminal/themes` on Linux; **Themes folder** opens it). Its **key** is the file name without `.yaml`; a file saved there shows up at once, and its wallpaper sits next to it. The format is Warp's, plus an optional `cortx:` block Warp ignores:
+Un thème est un fichier YAML dans le **dossier des thèmes** (`terminal/themes/` dans le dossier de données de CortX : `~/Library/Application Support/com.cortx.Cortx/terminal/themes` sur macOS, `%APPDATA%\cortx\Cortx\data\terminal\themes` sous Windows, `~/.local/share/cortx/terminal/themes` sous Linux ; **Dossier des thèmes** l’ouvre). Sa **clé** est le nom du fichier sans `.yaml` ; un fichier enregistré là apparaît aussitôt, et son fond d’écran se place à côté de lui. Le format est celui de Warp, plus un bloc `cortx:` facultatif que Warp ignore :
 
 ```yaml
 name: Aespa WDA              # shown in the picker; the file name when missing
@@ -499,482 +499,249 @@ cortx:                       # all optional: what is left out is worked out from
     # material: theme | clear | tint | blur | frosted | solid
 ```
 
-- Colours are hex: `#rgb`, `#rrggbb`, or `#rrggbbaa` with an alpha (handy for `selection`, `border`, `tabActive`). Opacities are 0–100, blurs in px (at most 60 for a surface).
-- `details` says which side the theme is on. Set it to match the background (`darker` for a dark one): it decides how far panels and cards are lifted towards white, so the wrong side paints pale cards under light text.
-- `window`, `agentView` and the wallpaper values (`background_image.opacity`, `blur`, `imageFit`) are **suggestions**: each user applies them or not (**Window look**, **Agent view look**, **Wallpaper look**), and can change them from Settings with **Edit the suggestions**, and each part is optional. A theme that sets none leaves everyone's own settings.
-- A file with a bad value is refused with a message naming it (`cortx.agentView.card.material must be …`); the theme studio and the picker's legibility report check the contrast.
+- Les couleurs sont en hexadécimal : `#rgb`, `#rrggbb`, ou `#rrggbbaa` avec une composante alpha (pratique pour `selection`, `border`, `tabActive`). Les opacités vont de 0 à 100, les flous sont en px (60 au plus pour une surface).
+- `details` indique de quel côté se situe le thème. Accordez-le au fond (`darker` pour un thème sombre) : il détermine à quel point les panneaux et les cartes sont éclaircis vers le blanc, si bien qu’une erreur de côté peint des cartes pâles sous un texte clair.
+- `window`, `agentView` et les valeurs du fond d’écran (`background_image.opacity`, `blur`, `imageFit`) sont des **suggestions** : chaque utilisateur les applique ou non (**Aspect de la fenêtre**, **Aspect de la vue agent**, **Aspect du fond d’écran**), et peut les changer depuis les réglages avec **Modifier les suggestions** ; chaque partie est facultative. Un thème qui n’en définit aucune laisse à chacun ses propres réglages.
+- Un fichier contenant une valeur incorrecte est refusé avec un message qui la nomme (`cortx.agentView.card.material must be …`) ; le studio de thèmes et le rapport de lisibilité du sélecteur vérifient le contraste.
 
-### Launch configurations
+### Configurations de lancement
 
-A **launch configuration** opens a set of terminals in one go: tabs, splits, a directory and an optional command for each (typed into its shell, so your profile and aliases apply).
+Une **configuration de lancement** ouvre un ensemble de terminaux d’un seul coup : des onglets, des divisions, un dossier et une commande facultative pour chacun (tapée dans son shell, pour que votre profil et vos alias s’appliquent).
 
-- **Save these tabs as a launch configuration…** (Terminal palette) captures the current scope's tabs.
-- **Settings > Terminal > Launch configurations** lists them with **Run**, **Edit**, **Duplicate** and **Delete**, and **New configuration**. The editor has a **Form** (name, project or Global, **Opens in** the Terminal window or the dock, tabs with a title, a split direction, and terminals with a directory and a command) and a **YAML** tab for nested splits.
-- Run one from the project page (**Open a dev session**), the Terminal palette, the main palette, or `cortx terminal --layout <name>`.
-- **Settings > Terminal > Shell & sessions > Dev sessions open in** sets where they open by default (the Terminal window); one configuration can pick its own target.
+- **Enregistrer ces onglets comme configuration de lancement…** (palette du Terminal) capture les onglets de la portée actuelle.
+- **Réglages > Terminal > Configurations de lancement** les liste, avec **Lancer**, **Modifier**, **Dupliquer** et **Supprimer**, ainsi que **Nouvelle configuration**. L’éditeur a un onglet **Formulaire** (nom, projet ou Global, **S’ouvre dans** la fenêtre Terminal ou le dock, des onglets avec un titre, un sens de division, et des terminaux avec un dossier et une commande) et un onglet **YAML** pour les divisions imbriquées.
+- Lancez-en une depuis la page du projet (**Ouvrir une session de dev**), la palette du Terminal, la palette principale, ou avec `cortx terminal --layout <name>`.
+- **Réglages > Terminal > Shell et sessions > Les sessions de dev s’ouvrent dans** définit où elles s’ouvrent par défaut (la fenêtre Terminal) ; une configuration peut choisir sa propre destination.
 
-Launch configurations are stored as YAML in CortX's data folder and included in the git backup.
+Les configurations de lancement sont stockées en YAML dans le dossier de données de CortX et incluses dans la sauvegarde git.
 
-### Agent mode (the grid)
+### Le mode agents (la grille)
 
-**Agent mode** shows the agents of the scope as live tiles — every tab Claude Code (or Codex) runs in, in the terminal or in GUI mode; the other shells stay in the rail — to keep an eye on several agents at once. Toggle it with the robot button in the title bar or `Ctrl+Shift+G`.
+Le **mode agents** affiche les agents de la portée sous forme de tuiles en direct — chaque onglet où tourne Claude Code (ou Codex), dans le terminal ou en mode GUI ; les autres shells restent dans le rail — pour garder un œil sur plusieurs agents à la fois. Activez-le ou désactivez-le avec le bouton robot de la barre de titre ou `Ctrl+Shift+G`.
 
-- Tiles are the real terminals, with no background of their own (the wallpaper shows through): output keeps streaming. With **Type into grid tiles** on (default), you can type into a tile; click its header to open it full size. A bar above an opened tile (or `Ctrl+Shift+G`) goes back to the grid.
-- The **counter** in the title bar ("2 need you · 1 done") opens the **inbox**: the agents **waiting for you** first, then those that finished and you have not looked at, then those working. Click one to open it. `Ctrl+Shift+J` jumps to the next agent that needs you, from anywhere in the window.
-- The **grid view** menu: **Sort** (rail order, needs you first, latest activity first), **Filter** (hide idle agents), **Tile header** (project, what it is doing, git branch, model, your last prompt, its last reply) and **Group by project**. Pick a project in the scope switcher for that project's grid.
-- **Settings > Agents > Grid**: **Hide the rail in agent mode**, **Tiles keep the session's size** (a terminal tile shows its session scaled down, so the grid never resizes it; a GUI tile is shown at its own size, as a conversation reflows to any width), **Tile text size** (Whole page, Small, Readable, Large).
+- Les tuiles sont les vrais terminaux, sans fond propre (le fond d’écran transparaît) : la sortie continue de défiler. Avec **Écrire dans les tuiles de la grille** activé (par défaut), vous pouvez taper dans une tuile ; cliquez sur son en-tête pour l’ouvrir en grand. Une barre au-dessus d’une tuile ouverte (ou `Ctrl+Shift+G`) ramène à la grille.
+- Le **compteur** de la barre de titre (« 2 vous attendent · 1 terminé ») ouvre la **boîte de réception** : d’abord les agents **qui vous attendent**, puis ceux qui ont terminé et que vous n’avez pas encore regardés, puis ceux qui travaillent. Cliquez sur l’un d’eux pour l’ouvrir. `Ctrl+Shift+J` mène au prochain agent qui vous attend, depuis n’importe où dans la fenêtre.
+- Le menu de la **vue grille** : **Tri** (ordre du rail, ceux qui vous attendent d’abord, activité récente d’abord), **Filtre** (masquer les agents inactifs), **En-tête des tuiles** (projet, ce qu’il fait, branche git, modèle, votre dernier prompt, sa dernière réponse) et **Grouper par projet**. Choisissez un projet dans le sélecteur de portée pour afficher la grille de ce projet.
+- **Réglages > Agents > Grille** : **Masquer le rail en mode agent**, **Les tuiles gardent la taille de la session** (une tuile de terminal affiche sa session en réduction, pour que la grille ne la redimensionne jamais ; une tuile GUI est affichée à sa propre taille, puisqu’une conversation s’adapte à n’importe quelle largeur), **Taille du texte des tuiles** (Page entière, Petit, Lisible, Grand).
 
-## Claude Code in the terminal
+## Claude Code dans le terminal
 
-CortX detects **Claude Code** and **Codex** running in any of its terminals. The tab then shows the agent's icon, its session title and its state dot:
+CortX détecte **Claude Code** et **Codex** quand ils tournent dans l’un de ses terminaux. L’onglet affiche alors l’icône de l’agent, le titre de sa session et son point d’état :
 
-- **working**: pulsing while the agent is busy,
-- **needs you**: a calling ring (a question, a plan to approve, a permission prompt),
-- **done, not seen**: solid once its turn ended, until you look at it,
-- **idle**: a ring, finished and seen, waiting for your next prompt.
+- **au travail** : pulse tant que l’agent est occupé,
+- **besoin de vous** : un anneau qui appelle (une question, un plan à approuver, une demande de permission),
+- **terminé, pas encore vu** : plein une fois son tour fini, jusqu’à ce que vous le regardiez,
+- **inactif** : un anneau, terminé et vu, en attente de votre prochain prompt.
 
-When the turn is over but the agent left work running in the background (a sub-agent, a background command), a thin ring turns around its dot, whatever its state; the dot's tooltip says how many tasks and which. The agent is still waiting for you: the ring only says it is not entirely idle.
+Quand le tour est fini mais que l’agent a laissé du travail en arrière-plan (un sous-agent, une commande en arrière-plan), un fin anneau tourne autour de son point, quel que soit son état ; l’infobulle du point indique combien de tâches et lesquelles. L’agent vous attend toujours : l’anneau indique seulement qu’il n’est pas entièrement inactif.
 
-These colours are only used by agents; change them in **Settings > Agents > Dot colours**.
+Ces couleurs ne servent qu’aux agents ; modifiez-les dans **Réglages > Agents > Couleurs des points**.
 
-### New agent
+### Nouvel agent
 
-`Ctrl+Shift+A` (**New agent** in the palette) opens a new terminal in the current scope and starts an agent there:
+`Ctrl+Shift+A` (**Nouvel agent** dans la palette) ouvre un nouveau terminal dans la portée actuelle et y démarre un agent :
 
-- in **TUI mode** (default), CortX types the command of **Settings > Agents > New agent > TUI mode runs** (`claude` by default, or an alias such as `cc`, or `codex`) once the shell shows its prompt;
-- in **GUI mode** (**Opens in: GUI**), the pane opens directly as a conversation view.
+- en **mode TUI** (par défaut), CortX tape la commande de **Réglages > Agents > Nouvel agent > Le mode TUI lance** (`claude` par défaut, ou un alias comme `cc`, ou `codex`) dès que le shell affiche son prompt ;
+- en **mode GUI** (**S’ouvre en : GUI**), le panneau s’ouvre directement en vue conversation.
 
-### TUI and GUI modes
+### Modes TUI et GUI
 
-A pane running Claude Code can be in one of two modes:
+Un panneau où tourne Claude Code peut être dans l’un de ces deux modes :
 
-- **TUI mode**: Claude Code's own terminal interface, exactly as in any terminal.
-- **GUI mode**: a conversation view in the style of the Claude desktop app. CortX runs Claude Code itself, in the session's folder, and speaks to it over its stream-json protocol (the way the Agent SDK does). The pane's shell stays underneath, unused.
+- **Mode TUI** : l’interface terminal propre à Claude Code, exactement comme dans n’importe quel terminal.
+- **Mode GUI** : une vue conversation dans le style de l’app de bureau Claude. CortX lance lui-même Claude Code, dans le dossier de la session, et dialogue avec lui via son protocole stream-json (comme le fait l’Agent SDK). Le shell du panneau reste en dessous, inutilisé.
 
-**Switch** with `Ctrl+Shift+M`, the pane's **Continue in the GUI mode** button, or the **Terminal** button of the GUI header. The session is the same: CortX quits Claude Code in one mode (in the TUI, the way you would, with `Ctrl+C` twice) and resumes the session in the other with `--resume`. If Claude is in the middle of a turn, CortX asks before interrupting it.
+**Basculez** avec `Ctrl+Shift+M`, le bouton **Continuer en mode GUI** du panneau, ou le bouton **Terminal** de l’en-tête GUI. La session reste la même : CortX quitte Claude Code dans un mode (dans la TUI, comme vous le feriez, avec deux `Ctrl+C`) et reprend la session dans l’autre avec `--resume`. Si Claude est en plein tour, CortX vous demande confirmation avant de l’interrompre.
 
-In a pane where no agent runs, `Ctrl+Shift+M` (or **Claude here, in GUI mode**) starts a new Claude session in GUI mode, in the shell's directory. Only Claude Code has a GUI mode; Codex runs in its TUI.
+Dans un panneau où ne tourne aucun agent, `Ctrl+Shift+M` (ou **Claude ici, en mode GUI**) démarre une nouvelle session Claude en mode GUI, dans le dossier du shell. Seul Claude Code a un mode GUI ; Codex tourne dans sa TUI.
 
-### The agent prompt (Ctrl+G)
+### Le prompt d’agent (Ctrl+G)
 
-While an agent runs in its TUI (Claude Code or Codex), `Ctrl+G` opens the **agent prompt**: a real text field over the agent's last rows, in the dock as in the Terminal window. What you write is handed to the agent as if you had typed it in its own input and pressed `Enter`, so the agent's own input stays usable as before.
+Pendant qu’un agent tourne dans sa TUI (Claude Code ou Codex), `Ctrl+G` ouvre le **prompt d’agent** : un vrai champ de texte par-dessus les dernières lignes de l’agent, dans le dock comme dans la fenêtre Terminal. Ce que vous écrivez est transmis à l’agent comme si vous l’aviez tapé dans sa propre zone de saisie et appuyé sur `Enter` ; la saisie propre de l’agent reste donc utilisable comme avant.
 
-- `Enter` sends, `Shift+Enter` adds a line, `Esc` goes back to the terminal.
-- `↑` / `↓` on an empty field walk the prompts you already sent to this agent.
-- **Images**: paste or drop them; they sit in the text as `[Image #N]` markers, the way Claude Code shows them, and are sent in place. **Other files** go in as paths. The paperclip attaches files or images.
-- Right after a send, `Esc` goes to the agent (it stops it) and a prompt still queued comes back into the field.
-- The **status bar under the terminal** names the agent, says what it is doing and shows a draft waiting to be sent; click it to open the prompt.
+- `Enter` envoie, `Shift+Enter` ajoute une ligne, `Esc` revient au terminal.
+- `↑` / `↓` dans un champ vide parcourent les prompts déjà envoyés à cet agent.
+- **Images** : collez-les ou déposez-les ; elles se placent dans le texte sous forme de marqueurs `[Image #N]`, comme les affiche Claude Code, et sont envoyées à leur place. Les **autres fichiers** sont insérés sous forme de chemins. Le trombone joint des fichiers ou des images.
+- Juste après un envoi, `Esc` va à l’agent (il l’arrête) et un prompt encore en attente revient dans le champ.
+- La **barre d’état sous le terminal** nomme l’agent, indique ce qu’il fait et affiche un brouillon en attente d’envoi ; cliquez dessus pour ouvrir le prompt.
 
-In a pane in GUI mode, `Ctrl+G` focuses the composer instead. **Settings > Agents > Agent prompt** turns the prompt and its status bar on or off and sets what its **Bubble** is made of (Tinted, Blurred by default, Frosted or Solid, its colour, opacity and blur).
+Dans un panneau en mode GUI, `Ctrl+G` place plutôt le focus dans la zone de saisie. **Réglages > Agents > Prompt d’agent** active ou désactive le prompt et sa barre d’état, et définit la matière de sa **Bulle** (Teinté, Flouté par défaut, Givré ou Uni, sa couleur, son opacité et son flou).
 
-## The GUI mode
+## Le mode GUI
 
-The GUI mode is a conversation view of a Claude Code session: your messages in bubbles on the right, Claude's answers as text across the column, its tool calls folded into quiet step rows ("Read 3 files, ran a command") that open on a click, with commands, outputs and diffs. An empty conversation shows "What are we building?" and the folder Claude works in.
+Le mode GUI est une vue conversation d’une session Claude Code : vos messages dans des bulles à droite, les réponses de Claude en texte sur toute la colonne, ses appels d’outils repliés en discrètes lignes d’étapes (« Lu 3 fichiers, exécuté une commande ») qui s’ouvrent d’un clic, avec les commandes, les sorties et les diffs. Une conversation vide affiche « Que construisons-nous ? » et le dossier où travaille Claude.
 
-It uses the same `claude` program as the terminal, signed in with your account: see the *FAQ*.
+Il utilise le même programme `claude` que le terminal, connecté avec votre compte : voir la *FAQ*.
 
-**MCP Apps**: an MCP tool that brings its own interface (a chart, a form, a map…) shows it under its step, in a sandboxed frame (no access to CortX; no network but what the app declares). When the app wants to run one of its tools or open a link, CortX asks you first; a message it wants to send goes into the composer for you to send or not. In a resumed conversation, **Show … app** loads it (this starts the session).
+**MCP Apps** : un outil MCP qui apporte sa propre interface (un graphique, un formulaire, une carte…) l’affiche sous son étape, dans un cadre isolé (aucun accès à CortX ; aucun accès réseau en dehors de ce que l’app déclare). Quand l’app veut exécuter l’un de ses outils ou ouvrir un lien, CortX vous demande d’abord ; un message qu’elle veut envoyer va dans la zone de saisie, pour que vous l’envoyiez ou non. Dans une conversation reprise, **Afficher l’app de …** la charge (ce qui démarre la session).
 
-**Export**: the view options (the sliders button of the header) **Copy as Markdown** or **Save as Markdown…** the conversation — your prompts and the answers in full, each step in one line.
+**Export** : les options d’affichage (le bouton à curseurs de l’en-tête) proposent **Copier en Markdown** ou **Enregistrer en Markdown…** la conversation — vos prompts et les réponses en entier, chaque étape sur une ligne.
 
-**Find** (`Ctrl+F`, as in a terminal): a bar over the conversation highlights every match and the current one; `Enter` / `Shift+Enter` go through them, `Esc` closes.
+**Rechercher** (`Ctrl+F`, comme dans un terminal) : une barre par-dessus la conversation surligne chaque résultat et le résultat courant ; `Enter` / `Shift+Enter` les parcourent, `Esc` ferme.
 
-**Paths and links** work as in the terminal: they show in the theme's link colour (a path once it is found on disk); hover a file path that exists (in an answer, inline code, a code block, a step), a URL or a markdown link, and a panel shows its target with **Open** and **Open folder** (a path), or **Open** and **Copy** (a URL). **`Ctrl+click`** opens it, **`Ctrl+Alt+click`** reveals a file in its folder; a plain click on a markdown link to a file opens it too. Relative paths are read from the agent's folder, and `file.ts:42` opens the editor at that line.
+**Les chemins et les liens** fonctionnent comme dans le terminal : ils s’affichent dans la couleur de lien du thème (un chemin, une fois trouvé sur le disque) ; survolez un chemin de fichier qui existe (dans une réponse, du code en ligne, un bloc de code, une étape), une URL ou un lien Markdown, et un panneau affiche sa cible avec **Ouvrir** et **Ouvrir le dossier** (un chemin), ou **Ouvrir** et **Copier** (une URL). **`Ctrl+clic`** l’ouvre, **`Ctrl+Alt+clic`** affiche un fichier dans son dossier ; un simple clic sur un lien Markdown vers un fichier l’ouvre aussi. Les chemins relatifs sont lus depuis le dossier de l’agent, et `file.ts:42` ouvre l’éditeur à cette ligne.
 
-### The header
+### L’en-tête
 
-From left to right:
+De gauche à droite :
 
-- **Claude**, the model, and a dot for the agent's state (starting, working, ready), plus a badge when the session is in **Plan mode** or **Accept edits**,
-- **View options**: **Zoom** for this pane, **Width** (narrow, wide, full), **Line spacing** (compact, normal, relaxed) and **Permissions** (the session's permission mode),
-- the gauge: show or hide the **status bar** under the composer,
-- **Side chat** (`/btw`),
-- **Panel**: show or hide the side area,
-- **Terminal**: continue this session in the terminal (TUI mode),
-- then the pane's own buttons: **Split right**, **Split down**, **Maximize pane**, **Close**.
+- **Claude**, le modèle, et un point pour l’état de l’agent (démarrage, au travail, prêt), plus un badge quand la session est en **Mode plan** ou en **Accepter les modifications**,
+- **Options d’affichage** : **Zoom** pour ce panneau, **Largeur** (étroite, large, pleine), **Interligne** (serré, normal, aéré) et **Permissions** (le mode de permission de la session),
+- la jauge : affiche ou masque la **barre d’état** sous la zone de saisie,
+- **Discussion annexe** (`/btw`),
+- **Panneau** : affiche ou masque la zone latérale,
+- **Terminal** : continue cette session dans le terminal (mode TUI),
+- puis les boutons propres au panneau : **Diviser à droite**, **Diviser en bas**, **Agrandir le panneau**, **Fermer**.
 
-### The composer
+### La zone de saisie
 
-Write at the bottom and press `Enter` to send; `Shift+Enter` adds a line.
+Écrivez en bas et appuyez sur `Enter` pour envoyer ; `Shift+Enter` ajoute une ligne.
 
-- **Images and files**: paste an image, drop files on the view, or use the paperclip. Images are sent as images, other files as paths. Attachments show as chips you can remove.
-- `↑` / `↓` on an empty composer walk the prompts you already sent.
-- **Autocorrect** (the system's) is off by default; turn it on in **Settings > Agents > Agent view**.
+- **Images et fichiers** : collez une image, déposez des fichiers sur la vue, ou utilisez le trombone. Les images sont envoyées comme images, les autres fichiers sous forme de chemins. Les pièces jointes apparaissent sous forme de pastilles que vous pouvez retirer.
+- `↑` / `↓` dans une zone de saisie vide parcourent les prompts déjà envoyés.
+- La **correction automatique** (celle du système) est désactivée par défaut ; activez-la dans **Réglages > Agents > Vue agent**.
 
-### Slash commands
+### Commandes slash
 
-Type `/` at the start of the composer for the list of commands, with what each does: first the view's own panels, then every command Claude Code announces (built-ins, skills, plugins, your own commands). `↑`/`↓` move, `Tab` or `Enter` picks. A command sent runs as in the terminal (`/compact`, `/init`, `/review`…).
+Tapez `/` au début de la zone de saisie pour obtenir la liste des commandes, avec ce que fait chacune : d’abord les panneaux propres à la vue, puis toutes les commandes qu’annonce Claude Code (intégrées, skills, plugins, vos propres commandes). `↑`/`↓` pour se déplacer, `Tab` ou `Enter` pour choisir. Une commande envoyée s’exécute comme dans le terminal (`/compact`, `/init`, `/review`…).
 
-The commands that are an interactive screen in the TUI open a **panel** of the view over the composer instead (`Esc` closes it). The lists (skills, plugins, connectors, sub-agents, permissions, hooks) read like the terminal's menus: a **search** field first (type right away; `Esc` clears it), filters by state and by **scope** — **user** (yours, everywhere), **project** (shared with git), **local** (yours, this project), **plugin**, **claude.ai** (synced from your account), **managed** (your organization), **built-in** —, one line per item with its switch, its details a click away:
+Les commandes qui ouvrent un écran interactif dans la TUI ouvrent plutôt un **panneau** de la vue par-dessus la zone de saisie (`Esc` le ferme). Les listes (skills, plugins, connecteurs, sous-agents, permissions, hooks) se lisent comme les menus du terminal : d’abord un champ de **recherche** (tapez directement ; `Esc` l’efface), des filtres par état et par **portée** — **user** (les vôtres, partout), **project** (partagés via git), **local** (les vôtres, pour ce projet), **plugin**, **claude.ai** (synchronisés depuis votre compte), **managed** (votre organisation), **built-in** —, une ligne par élément avec son interrupteur, ses détails à un clic :
 
-- `/mcp`: the connectors (MCP servers) by scope, with their state (connected, failed, needs you to sign in, off) and the error when there is one; a switch turns one on or off, **Reconnect** at the end of its line; **Need attention** lists the ones that failed.
-- `/model`: choose the model of this session.
-- `/effort`: how hard Claude thinks, from low to max.
-- `/context`: what fills the context window, by category, with the total.
-- `/skills`: Claude Code's own skills menu: every skill by where it comes from, what its listing costs in tokens, and its state. The switch turns it on or off; in its details, **Name only** (Claude sees only its name) and **Only when you type it** (Claude does not use it by itself). Saved for you in this project (`.claude/settings.local.json`), as the terminal's `/skills` does; a plugin's skills are turned on or off with the plugin (a padlock says why). Double click, `Enter` or the arrow inserts it.
-- `/plugins`: **Installed** — every plugin by scope (user, project, local, claude.ai, built-in), on or off with its switch, its version and folder; **Update** and **Uninstall** in its details. **Discover** — what your marketplaces offer, to **Install** for you everywhere (user), for the project (shared) or for you in this project (local). Changes go through `claude plugin`, as in the terminal, and the session reloads its plugins at once.
-- `/agents`: the sub-agents Claude can start, yours, the plugins' and the built-in ones; double click or the arrow inserts "Use the … agent to".
-- `/usage` and `/cost`: what this session cost and your plan's usage. On a Claude plan the cost is what the same usage would cost on the API: it is not billed.
-- `/memory`: the `CLAUDE.md` files Claude reads (yours, the project's, the project's local one), with a preview; **Open** or **Create** each in your editor, and **Ask Claude to remember something…**.
-- `/permissions`: the permission rules (allowed, asks first, denied, with a search and filters) and where each comes from, plus the other folders Claude may work in. Rules are edited in the settings files, which the panel opens.
-- `/hooks`: the hooks that run, by event, with a search.
-- `/config`: the settings this session runs with, and the files to change the rest.
-- `/fast`: turn fast mode on or off (faster answers from the same model).
-- `/btw`: a side chat (see below). `/btw <question>` opens it with that question.
-- `/rc` or `/remote-control`: **Remote Control**, as in Claude Code — this session can be continued from claude.ai/code or the Claude app on your phone. The command turns it on and the panel shows the session's link and a QR code to scan, with **Open**, **Copy link** and **Turn off**; `/rc <name>` names the session there. A **Remote** chip in the status bar says it is on (click it for the panel). It lasts as long as the pane's agent runs, and needs Claude Code signed in with a Claude account.
-- `/resume`: the earlier conversations of this folder, the latest first; type to search them (`/resume <words>` opens the list already searched), `↑`/`↓` and `Enter` or a click to resume one in this pane. The conversation you leave stays in the history. `Tab` or **All projects** lists every folder's: one of another folder opens in a new tab, in its folder, and one already open in CortX is brought into view rather than run twice.
+- `/mcp` : les connecteurs (serveurs MCP) par portée, avec leur état (connecté, échec, connexion à votre compte requise, désactivé) et l’erreur s’il y en a une ; un interrupteur active ou désactive chacun, **Reconnecter** se trouve au bout de sa ligne ; **À vérifier** liste ceux en échec.
+- `/model` : choisir le modèle de cette session.
+- `/effort` : l’intensité de réflexion de Claude, de low à max.
+- `/context` : ce qui remplit la fenêtre de contexte, par catégorie, avec le total.
+- `/skills` : le menu des skills propre à Claude Code : chaque skill selon sa provenance, ce que coûte sa mention en tokens, et son état. L’interrupteur l’active ou le désactive ; dans ses détails, **Nom seulement** (Claude ne voit que son nom) et **Seulement si vous le tapez** (Claude ne l’utilise pas de lui-même). Enregistré pour vous dans ce projet (`.claude/settings.local.json`), comme le fait le `/skills` du terminal ; les skills d’un plugin s’activent et se désactivent avec le plugin (un cadenas indique pourquoi). Un double clic, `Enter` ou la flèche l’insère.
+- `/plugins` : **Installés** — chaque plugin par portée (user, project, local, claude.ai, built-in), activé ou désactivé par son interrupteur, avec sa version et son dossier ; **Mettre à jour** et **Désinstaller** dans ses détails. **Découvrir** — ce que proposent vos marketplaces, à **Installer** pour vous partout (user), pour le projet (partagé) ou pour vous dans ce projet (local). Les changements passent par `claude plugin`, comme dans le terminal, et la session recharge aussitôt ses plugins.
+- `/agents` : les sous-agents que Claude peut lancer, les vôtres, ceux des plugins et ceux intégrés ; un double clic ou la flèche insère « Use the … agent to ».
+- `/usage` et `/cost` : le coût de cette session et l’utilisation de votre forfait. Avec un forfait Claude, le coût correspond à ce que coûterait la même utilisation via l’API : il n’est pas facturé.
+- `/memory` : les fichiers `CLAUDE.md` que lit Claude (le vôtre, celui du projet, celui local au projet), avec un aperçu ; **Ouvrir** ou **Créer** chacun dans votre éditeur, et **Demander à Claude de retenir quelque chose…**.
+- `/permissions` : les règles de permission (autorisé, demande d’abord, refusé, avec une recherche et des filtres) et la provenance de chacune, plus les autres dossiers où Claude peut travailler. Les règles se modifient dans les fichiers de réglages, que le panneau ouvre.
+- `/hooks` : les hooks exécutés, par événement, avec une recherche.
+- `/config` : les réglages avec lesquels tourne cette session, et les fichiers où changer le reste.
+- `/fast` : active ou désactive le mode rapide (des réponses plus rapides du même modèle).
+- `/btw` : une discussion annexe (voir plus bas). `/btw <question>` l’ouvre avec cette question.
+- `/rc` ou `/remote-control` : **Remote Control**, comme dans Claude Code — cette session peut être poursuivie depuis claude.ai/code ou l’app Claude sur votre téléphone. La commande l’active et le panneau affiche le lien de la session et un QR code à scanner, avec **Ouvrir**, **Copier le lien** et **Désactiver** ; `/rc <name>` y nomme la session. Une pastille **À distance** dans la barre d’état indique qu’il est activé (cliquez dessus pour le panneau). Il dure tant que l’agent du panneau tourne, et nécessite que Claude Code soit connecté avec un compte Claude.
+- `/resume` : les conversations précédentes de ce dossier, les plus récentes d’abord ; tapez pour y chercher (`/resume <words>` ouvre la liste déjà filtrée), `↑`/`↓` et `Enter` ou un clic pour en reprendre une dans ce panneau. La conversation que vous quittez reste dans l’historique. `Tab` ou **Tous les projets** liste celles de tous les dossiers : une conversation d’un autre dossier s’ouvre dans un nouvel onglet, dans son dossier, et une conversation déjà ouverte dans CortX est affichée plutôt que lancée une seconde fois.
 
-### Mentions and shell commands
+### Mentions et commandes shell
 
-- `@` lists **files** and **folders** (Claude Code's own fuzzy search) and **sub-agents** (`@agent-<name>`). `↑`/`↓` move, `Tab` or `Enter` inserts. A folder keeps completing.
-- `!` at the start runs a **shell command** in the session's folder (`!ls`, `!git status`): the command and its output go into the conversation without starting a turn, and Claude reads them with your next message.
+- `@` liste les **fichiers** et les **dossiers** (la recherche approximative propre à Claude Code) et les **sous-agents** (`@agent-<name>`). `↑`/`↓` pour se déplacer, `Tab` ou `Enter` pour insérer. Un dossier continue la complétion.
+- `!` en début de ligne exécute une **commande shell** dans le dossier de la session (`!ls`, `!git status`) : la commande et sa sortie s’ajoutent à la conversation sans lancer de tour, et Claude les lit avec votre prochain message.
 
-### Queued messages, send now, stop
+### Messages en attente, envoi immédiat, arrêt
 
-- While Claude works, `Enter` **queues** your message: Claude takes it after its current step. A queued message shows as **Queued** with two buttons: **Send now** (`Ctrl+Enter`) and **take it back** to edit (`↑` on an empty composer takes the queue back too).
-- `Ctrl+Enter` in the composer sends at once, making room for the prompt instead of queueing it.
-- **Stop** (the square button, or `Esc`) interrupts the turn. A prompt stopped before Claude answered anything comes back to the composer and leaves the conversation; once Claude answered, the answer stays, marked as interrupted.
+- Pendant que Claude travaille, `Enter` **met votre message en attente** : Claude le prend après son étape en cours. Un message en attente s’affiche comme **En attente** avec deux boutons : **Envoyer maintenant** (`Ctrl+Enter`) et **le reprendre** pour le modifier (`↑` dans une zone de saisie vide reprend aussi la file d’attente).
+- `Ctrl+Enter` dans la zone de saisie envoie aussitôt, en faisant place au prompt au lieu de le mettre en attente.
+- **Arrêter** (le bouton carré, ou `Esc`) interrompt le tour. Un prompt arrêté avant que Claude ait répondu quoi que ce soit revient dans la zone de saisie et quitte la conversation ; une fois que Claude a répondu, la réponse reste, marquée comme interrompue.
 
-### Copy, edit and rewind
+### Copier, modifier et revenir en arrière
 
-Hover one of your prompts for its time and buttons:
+Survolez l’un de vos prompts pour voir son heure et ses boutons :
 
-- **Copy** the prompt.
-- **Edit**: the prompt becomes editable in place (`Enter` sends, `Shift+Enter` new line, `Esc` cancels). The conversation goes back to before it and the new text is sent.
-- **Rewind** to before this prompt:
-  - **Rewind the conversation**: back to before the prompt, which returns to the composer. The session branches off there; the original stays as it was.
-  - **Restore the code**: the files go back to their state before the prompt, from Claude Code's checkpoint.
-  - **Rewind both**.
+- **Copier** le prompt.
+- **Modifier** : le prompt devient modifiable sur place (`Enter` envoie, `Shift+Enter` pour une nouvelle ligne, `Esc` annule). La conversation revient à avant ce prompt et le nouveau texte est envoyé.
+- **Revenir en arrière** jusqu’à avant ce prompt :
+  - **Revenir en arrière dans la conversation** : retour à avant le prompt, qui revient dans la zone de saisie. La session bifurque à cet endroit ; l’originale reste telle quelle.
+  - **Restaurer le code** : les fichiers reviennent à leur état d’avant le prompt, depuis le point de restauration de Claude Code.
+  - **Revenir en arrière pour les deux**.
 
-Rewinding during a turn asks first, since it stops it. Each answer of Claude also has a **Copy** button.
+Revenir en arrière pendant un tour demande d’abord confirmation, puisque cela l’arrête. Chaque réponse de Claude a aussi un bouton **Copier**.
 
-### Suggested next prompt
+### Prompt suivant suggéré
 
-After a turn, Claude Code may guess what you will ask next: it shows greyed in the empty composer, and **Tab** takes it into the field (edit it or send it). There is none on the first turn, in plan mode, or near your plan's usage limit. Turn it off in **Settings > Agents > Suggest the next prompt** (for agents started afterwards).
+Après un tour, Claude Code peut deviner ce que vous allez demander ensuite : la suggestion s’affiche en grisé dans la zone de saisie vide, et **Tab** la reprend dans le champ (modifiez-la ou envoyez-la). Il n’y en a pas au premier tour, en mode plan, ni à l’approche de la limite d’utilisation de votre forfait. Désactivez-la dans **Réglages > Agents > Suggérer le prompt suivant** (pour les agents lancés ensuite).
 
-### Pasted images
+### Images collées
 
-Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). It shows in the text as a pill, **Image #1**, which goes as one piece (`Backspace` erases it whole, the arrows step over it); erasing it drops the image. Hover the pill to see the picture larger, click it to open it in the viewer. Images you drop or pick with the paperclip go after your text. Once sent, your message shows the pill where the image was, the same way (hover, click), and the thumbnails above it carry their numbers; images dropped or picked are thumbnails only.
+Collez une image dans la zone de saisie et elle s’insère sous la forme **`[Image #1]`** à l’emplacement du curseur, comme dans le terminal de Claude Code : Claude reçoit l’image à cet endroit de votre message, si bien que vous pouvez écrire autour (« compare [Image #1] avec [Image #2] »). Elle apparaît dans le texte sous forme de pastille, **Image #1**, qui se manipule d’un seul bloc (`Backspace` l’efface entièrement, les flèches passent par-dessus) ; l’effacer retire l’image. Survolez la pastille pour voir l’image en plus grand, cliquez dessus pour l’ouvrir dans la visionneuse. Les images déposées ou choisies avec le trombone se placent après votre texte. Une fois envoyé, votre message affiche la pastille là où se trouvait l’image, de la même façon (survol, clic), et les miniatures au-dessus portent leur numéro ; les images déposées ou choisies ne sont que des miniatures.
 
-### Long tables and code
+### Tableaux et code longs
 
-A table taller than about 300 px, or a code block taller than 400 px, scrolls inside its box. When an answer has one, a **Show in full** button under it shows them whole; **Collapse** puts the boxes back. The full-screen button of a table (or a diagram) still opens it over the whole window.
+Un tableau de plus de 300 px de haut environ, ou un bloc de code de plus de 400 px, défile à l’intérieur de son cadre. Quand une réponse en contient, un bouton **Tout afficher** en dessous les affiche en entier ; **Réduire** remet les cadres. Le bouton plein écran d’un tableau (ou d’un diagramme) l’ouvre toujours par-dessus toute la fenêtre.
 
-### Ctrl+C twice: back to the terminal
+### Deux fois Ctrl+C : retour au terminal
 
-As in Claude Code's terminal, **`Ctrl+C`** stops the turn under way (or clears the composer when Claude is idle), and a second **`Ctrl+C`** within a second quits: the GUI agent stops and the pane shows its shell again (the session stays in the history, to resume later). With text selected, `Ctrl+C` copies it instead. It works from anywhere in the view — the composer, or after a click in the conversation.
+Comme dans le terminal de Claude Code, **`Ctrl+C`** arrête le tour en cours (ou vide la zone de saisie quand Claude est inactif), et un second **`Ctrl+C`** dans la seconde qui suit quitte : l’agent GUI s’arrête et le panneau affiche de nouveau son shell (la session reste dans l’historique, pour être reprise plus tard). Quand du texte est sélectionné, `Ctrl+C` le copie plutôt. Cela fonctionne depuis n’importe où dans la vue — la zone de saisie, ou après un clic dans la conversation.
 
-### The status bar
+### La barre d’état
 
-The line under the composer (on by default) shows, each as a control:
+La ligne sous la zone de saisie (activée par défaut) affiche, chacun sous forme de commande :
 
-- **Context used**: a ring; click for the `/context` panel,
-- **Model** and **Effort**: menus to change them,
-- **Permission mode**: **Ask permissions**, **Accept edits**, **Plan mode**, **Bypass permissions**,
-- **Plan usage this week** and **Plan usage, 5 hours**: how much of your Claude plan's weekly and 5-hour limits you used (off by default; hover for when the window resets, click for the usage panel). Shown only with a Claude plan, not with an API key,
-- **Cost (API equivalent)**: click for the usage panel,
-- **Git branch**.
+- **Contexte utilisé** : un anneau ; cliquez pour le panneau `/context`,
+- **Modèle** et **Effort** : des menus pour les changer,
+- **Mode de permission** : **Demander les permissions**, **Accepter les modifications**, **Mode plan**, **Ignorer les permissions**,
+- **Utilisation du forfait cette semaine** et **Utilisation du forfait, 5 heures** : la part des limites hebdomadaire et sur 5 heures de votre forfait Claude que vous avez utilisée (désactivé par défaut ; survolez pour savoir quand la période se réinitialise, cliquez pour le panneau d’utilisation). Affiché seulement avec un forfait Claude, pas avec une clé d’API,
+- **Coût (équivalent API)** : cliquez pour le panneau d’utilisation,
+- **Branche Git**.
 
-The last button chooses what shows. By default: context, model, effort and permission mode. The same choice is in **Settings > Agents > Agent view**.
+Le dernier bouton choisit ce qui s’affiche. Par défaut : contexte, modèle, effort et mode de permission. Le même choix se trouve dans **Réglages > Agents > Vue agent**.
 
-### Permissions, questions, plans and workflows
+### Permissions, questions, plans et workflows
 
-When Claude needs you, a card appears above the composer (and the composer waits: "Answer Claude above first…"):
+Quand Claude a besoin de vous, une carte apparaît au-dessus de la zone de saisie (et la zone de saisie attend : « Répondez d’abord à Claude ci-dessus… ») :
 
-- **Permission**: what Claude wants to run or change, with a preview (the command, the diff). **Deny**, **Always allow** (when Claude Code offers a rule), **Allow once**.
-- **Question**: Claude's question with its options; pick one (or several), or type **Something else…**; **Skip** or **Submit**.
-- **Plan** (plan mode): the plan to read, then **Keep planning** (with what to change), **Approve, ask before edits**, or **Approve, auto-accept edits**.
-- **Workflow**: "Run the workflow …?" with a warning that a workflow runs several agents at once and can use a large share of your usage; **Deny**, **Always**, **Once**.
+- **Permission** : ce que Claude veut exécuter ou modifier, avec un aperçu (la commande, le diff). **Refuser**, **Toujours autoriser** (quand Claude Code propose une règle), **Autoriser une fois**.
+- **Question** : la question de Claude avec ses options ; choisissez-en une (ou plusieurs), ou tapez **Autre chose…** ; **Passer** ou **Valider**.
+- **Plan** (mode plan) : le plan à lire, puis **Continuer à planifier** (en précisant quoi changer), **Approuver, demander avant les modifications**, ou **Approuver, accepter les modifications automatiquement**.
+- **Workflow** : « Lancer le workflow … ? » avec l’avertissement qu’un workflow lance plusieurs agents à la fois et peut consommer une grande part de votre quota ; **Refuser**, **Toujours**, **Une fois**.
 
-### The side area
+### La zone latérale
 
-**Panel** opens an area beside the conversation with five tabs. In a narrow pane it opens over the conversation and is closed by default.
+**Panneau** ouvre une zone à côté de la conversation, avec cinq onglets. Dans un panneau étroit, elle s’ouvre par-dessus la conversation et est fermée par défaut.
 
-- **Session**: the session's facts, in foldable sections: **Environment** (model, mode, folder, branch, Claude Code version, account, session id), **Context**, **Plan usage** (this week, the last 5 hours and a model's own weekly limit, each with when it resets), **Tasks**, **Background tasks**, **Sub-agents**, **Background** commands, **Documents** Claude wrote (a click reads it in the **File** tab; PDF and Office files open in their app), or show it in its folder, **Changes**, **Images**, **Sources** (web pages) and **Connectors**.
-- **Changes**: what the folder changed since the last commit, file by file, as a diff. Click the `+` on a line to **comment** on it; **Send N comments to Claude** sends them as one review (**Discard** drops them). Then **Commit…** (write a message and **Commit all** with `Ctrl+Enter`, or **Let Claude write it**), **Push**, and **Create PR** (Claude commits what is left, pushes the branch and opens the pull request with `gh`).
-- **Plan**: the plan Claude proposed last, to read beside the work.
-- **File**: a file read in place: Markdown rendered, code highlighted, images shown. Open one from the session's documents or a changed file.
-- **Preview**: a web page in the pane, typically the dev server Claude started (its address shows up on its own). Type an address, **Reload**, or **Open in the browser**.
+- **Session** : les informations de la session, en sections repliables : **Environnement** (modèle, mode, dossier, branche, version de Claude Code, compte, identifiant de session), **Contexte**, **Utilisation du forfait** (cette semaine, les 5 dernières heures et la limite hebdomadaire propre à un modèle, chacune avec sa date de réinitialisation), **Tâches**, **Tâches en arrière-plan**, **Sous-agents**, commandes en **Arrière-plan**, **Documents** écrits par Claude (un clic le lit dans l’onglet **Fichier** ; les fichiers PDF et Office s’ouvrent dans leur app), ou l’affiche dans son dossier, **Modifications**, **Images**, **Sources** (pages web) et **Connecteurs**.
+- **Modifications** : ce qui a changé dans le dossier depuis le dernier commit, fichier par fichier, sous forme de diff. Cliquez sur le `+` d’une ligne pour la **commenter** ; **Envoyer N commentaires à Claude** les envoie sous forme d’une seule revue (**Abandonner** les supprime). Ensuite **Commiter…** (écrivez un message et **Tout commiter** avec `Ctrl+Enter`, ou **Laisser Claude l’écrire**), **Push**, et **Créer la PR** (Claude commite ce qui reste, pousse la branche et ouvre la pull request avec `gh`).
+- **Plan** : le dernier plan proposé par Claude, à lire à côté du travail.
+- **Fichier** : un fichier lu sur place : Markdown rendu, code coloré, images affichées. Ouvrez-en un depuis les documents de la session ou un fichier modifié.
+- **Aperçu** : une page web dans le panneau, en général le serveur de dev lancé par Claude (son adresse s’affiche d’elle-même). Saisissez une adresse, **Recharger**, ou **Ouvrir dans le navigateur**.
 
-### Background tasks and the task list
+### Tâches en arrière-plan et liste de tâches
 
-- **Background tasks** (sub-agents, background commands, workflows) show as chips over the composer while they run, with their time, their tokens and a **Stop**. Click one to see what it is doing: a sub-agent's prompt and progress, a command's latest output. A task the turn is waiting on can be **moved to the background** (the turn goes on; `Ctrl+B` in the terminal does the same). The side panel lists them all, finished ones included.
-- **Task list**: when Claude keeps a to-do list, it is pinned over the composer while Claude works through it: how far along it is, what it is doing now, five rows at a time; it folds to one line. **Settings > Agents > New agent > Task list in GUI mode** gives Claude these tools (on by default; recent Claude Code versions no longer offer them on their own).
+- Les **tâches en arrière-plan** (sous-agents, commandes en arrière-plan, workflows) s’affichent sous forme de pastilles au-dessus de la zone de saisie pendant qu’elles tournent, avec leur durée, leurs tokens et un bouton **Arrêter**. Cliquez sur l’une d’elles pour voir ce qu’elle fait : le prompt et l’avancement d’un sous-agent, la dernière sortie d’une commande. Une tâche que le tour attend peut être **passée en arrière-plan** (le tour continue ; `Ctrl+B` dans le terminal fait la même chose). Le panneau latéral les liste toutes, y compris celles terminées.
+- **Liste de tâches** : quand Claude tient une liste de choses à faire, elle est épinglée au-dessus de la zone de saisie pendant que Claude la parcourt : son avancement, ce qu’il fait en ce moment, cinq lignes à la fois ; elle se replie en une ligne. **Réglages > Agents > Nouvel agent > Liste de tâches en mode GUI** donne ces outils à Claude (activé par défaut ; les versions récentes de Claude Code ne les proposent plus d’elles-mêmes).
 
 ### Claude in Chrome
 
-When Claude uses your browser (Claude in Chrome), its calls of an answer are gathered under one line: **Used Claude in Chrome**, how many actions and how long. Under it, a card shows the site, "Chrome on your computer", the latest screenshot (click to open it) and the others beside it. Click the line to see every call as a row in words, a **batch** ("Batch · 3 actions") with what it did, each row's screenshot at its end, and what Claude wrote between them; click a row for its details (the address, the text typed, what came back). While Claude works in the browser, the line says what it is doing.
+Quand Claude utilise votre navigateur (Claude in Chrome), ses appels au cours d’une réponse sont regroupés sous une seule ligne : **Claude in Chrome utilisé**, le nombre d’actions et leur durée. En dessous, une carte affiche le site, « Chrome sur votre ordinateur », la dernière capture d’écran (cliquez pour l’ouvrir) et les autres à côté. Cliquez sur la ligne pour voir chaque appel sous forme de ligne en toutes lettres, un **lot** (« Lot · 3 actions ») avec ce qu’il a fait, la capture d’écran de chaque ligne à son extrémité, et ce que Claude a écrit entre deux ; cliquez sur une ligne pour ses détails (l’adresse, le texte tapé, ce qui est revenu). Pendant que Claude travaille dans le navigateur, la ligne indique ce qu’il fait.
 
-### Sub-agents and side chats
+### Sous-agents et discussions annexes
 
-- Click a **sub-agent** step or row to open its own conversation in a sheet: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works and is read-only. The sheet does not block the conversation behind it: that one still scrolls; the sheet's ✕ or `Esc` closes it.
-- In the main conversation, a **message to a sub-agent** (the step "Messaged …") opens on what was said, and a **sub-agent's report** comes as a card of its own — "Report from a sub-agent", folded when long — never as a message of yours. Both lead to the sub-agent's conversation.
-- A **side chat** (`/btw`, or the header's button) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
+- Cliquez sur une étape ou une ligne de **sous-agent** pour ouvrir sa propre conversation dans un volet : sa **tâche** et chaque **message de l’agent principal** sous forme de cartes, ce qu’il a lu et exécuté, et son **rapport** (ses derniers mots) dans une carte à part. Le volet se met à jour pendant que le sous-agent travaille et est en lecture seule. Il ne bloque pas la conversation derrière lui : celle-ci défile toujours ; le ✕ du volet ou `Esc` le ferme.
+- Dans la conversation principale, un **message à un sous-agent** (l’étape « Message envoyé à … ») s’ouvre sur ce qui a été dit, et le **rapport d’un sous-agent** arrive dans une carte à part — « Rapport d’un sous-agent », repliée quand elle est longue —, jamais comme un message de votre part. Les deux mènent à la conversation du sous-agent.
+- Une **discussion annexe** (`/btw`, ou le bouton de l’en-tête) permet de poser une question à côté du travail : elle reçoit la réponse d’une copie de la conversation jusque-là, et ce que vous y demandez reste en dehors de la conversation principale et de son contexte. Il y en a une par panneau, conservée tant que le panneau existe ; **Nouvelle** la recommence à partir de la conversation telle qu’elle est maintenant.
 
-### Images and zoom
+### Images et zoom
 
-- Images in the conversation (yours, and those in Claude's answers) show small; click one to open it full size: zoom with the wheel or the buttons, drag to move, `←`/`→` between the images of the same message, **Fit** (`0`). Click beside the image to close it, or near the left or right edge to go to the previous or next image when there is one; `Esc` closes too.
-- Links in Claude's answers open in your browser.
-- `Ctrl+=` / `Ctrl+-` / `Ctrl+0` and `Ctrl+mouse wheel` zoom this conversation only (also in **View options**). The zoom is remembered per pane.
-- Its base size is **Settings > Agents > Agent view > Size**, for every pane; the zoom is a quick adjustment on top, and `Ctrl+0` brings it back to that size.
+- Les images de la conversation (les vôtres, et celles des réponses de Claude) s’affichent en petit ; cliquez sur l’une d’elles pour l’ouvrir en taille réelle : zoomez avec la molette ou les boutons, faites glisser pour la déplacer, `←`/`→` pour passer d’une image à l’autre dans le même message, **Ajuster** (`0`). Cliquez à côté de l’image pour la fermer, ou près du bord gauche ou droit pour passer à l’image précédente ou suivante s’il y en a une ; `Esc` ferme aussi.
+- Les liens des réponses de Claude s’ouvrent dans votre navigateur.
+- `Ctrl+=` / `Ctrl+-` / `Ctrl+0` et `Ctrl+molette` ne zooment que cette conversation (aussi dans **Options d’affichage**). Le zoom est mémorisé par panneau.
+- Sa taille de base est **Réglages > Agents > Vue agent > Taille**, pour tous les panneaux ; le zoom est un ajustement rapide par-dessus, et `Ctrl+0` le ramène à cette taille.
 
-### Errors
+### Erreurs
 
-If Claude Code stops, the view says **Claude Code stopped** with its error output and a **Start again** button. If a turn ends with an error, the message shows under the conversation.
+Si Claude Code s’arrête, la vue affiche **Claude Code s’est arrêté** avec sa sortie d’erreur et un bouton **Relancer**. Si un tour se termine par une erreur, le message s’affiche sous la conversation.
 
-### Settings of the GUI mode
+### Réglages du mode GUI
 
-**Settings > Agents** holds everything about agents in the terminal:
+**Réglages > Agents** regroupe tout ce qui concerne les agents dans le terminal :
 
-- **New agent**: **Opens in** (Terminal (TUI) or GUI), **TUI mode runs** (the command typed in a new terminal), **GUI mode runs** (the command CortX starts with the stream-json flags, `claude` by default), **GUI agents start in** (the permission mode: **As the command says**, **Ask**, **Accept edits**, **Plan**, **Bypass permissions**; one session can change it from its view options), **Task list in GUI mode**.
-- **Agent view**: **Background** (the terminal's theme, wallpaper and opacity, or the app's), **Font** (interface or terminal), **Size** (the whole view, 80–150 %, whatever the interface's size; the pane's zoom comes on top), **Width**, **Line spacing**, **Autocorrect when writing to an agent**, **Status bar under the composer** and what it shows.
-- **Agent view surfaces**: what each surface is made of (your messages, code, tables, cards, the composer, the side panel), each in its own card with a preview: **Default** (CortX's own look for it, in the theme's colours), **Transparent**, **Tinted**, **Blurred**, **Frosted** or **Solid**, plus its colour, opacity and blur where the material uses them (see *Materials* below).
-  - **Agent view look**: a theme may suggest a material for some surfaces. **Theme's suggestions** (the default) applies them to those surfaces, your settings to the others; **My settings** always uses yours. Separate from the window look; switching asks first, listing what changes. A surface the theme styles says **from the theme · locked** while they apply; the others stay yours and editable. To change a styled one for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the suggestions into your settings and **All to default** puts every surface back to **Default**, both with an undo. **Edit the suggestions** (in Theme's suggestions) edits what the theme suggests, on a draft saved into its file with **Save to the theme**.
+- **Nouvel agent** : **S’ouvre en** (Terminal (TUI) ou GUI), **Le mode TUI lance** (la commande tapée dans un nouveau terminal), **Le mode GUI lance** (la commande que CortX lance avec les options stream-json, `claude` par défaut), **Les agents GUI démarrent en** (le mode de permission : **Selon la commande**, **Demander**, **Accepter les modifications**, **Plan**, **Contourner les permissions** ; une session peut le changer depuis ses options d’affichage), **Liste de tâches en mode GUI**.
+- **Vue agent** : **Fond** (le thème, le fond d’écran et l’opacité du terminal, ou ceux de l’app), **Police** (celle de l’interface ou celle du terminal), **Taille** (toute la vue, 80–150 %, quelle que soit la taille de l’interface ; le zoom du panneau s’y ajoute), **Largeur**, **Interligne**, **Correction automatique en écrivant à un agent**, **Barre d’état sous la zone de saisie** et ce qu’elle montre.
+- **Surfaces de la vue agent** : la matière de chaque surface (vos messages, le code, les tableaux, les cartes, la zone de saisie, le panneau latéral), chacune dans sa propre carte avec un aperçu : **Par défaut** (l’apparence propre de CortX, aux couleurs du thème), **Transparent**, **Teinté**, **Flouté**, **Givré** ou **Uni**, plus sa couleur, son opacité et son flou quand la matière les utilise (voir *Matières* ci-dessous).
+  - **Aspect de la vue agent** : un thème peut suggérer une matière pour certaines surfaces. **Suggestions du thème** (par défaut) les applique à ces surfaces, et vos réglages aux autres ; **Mes réglages** utilise toujours les vôtres. Indépendant de l’aspect de la fenêtre ; changer d’option demande d’abord confirmation, en listant ce qui change. Une surface stylée par le thème indique **du thème · verrouillé** tant qu’elles s’appliquent ; les autres restent à vous et modifiables. Pour changer vous-même une surface stylée, choisissez **Mes réglages** : vos propres valeurs y sont, intactes. **Utiliser les valeurs du thème** (dans Mes réglages) copie les suggestions dans vos réglages et **Tout par défaut** remet chaque surface sur **Par défaut**, avec possibilité d’annuler dans les deux cas. **Modifier les suggestions** (dans Suggestions du thème) modifie ce que suggère le thème, sur un brouillon enregistré dans son fichier avec **Enregistrer dans le thème**.
 
-### Materials
+### Matières
 
-One model for every see-through surface (the agent view's, the Terminal window's title bar and rail):
+Un même modèle pour toutes les surfaces transparentes (celles de la vue agent, la barre de titre et le rail de la fenêtre Terminal) :
 
-| Material | Background | What is behind |
+| Matière | Fond | Ce qui est derrière |
 | --- | --- | --- |
-| **Default** | CortX's own, in the theme's colours | as CortX draws it |
-| **Transparent** | none | shows as it is |
-| **Tinted** | the colour at the opacity | shows, sharp |
-| **Blurred** | the colour at the opacity | shows, blurred |
-| **Frosted** | the colour at the opacity, lifted towards white | blurred more, colours brightened, a light edge on top |
-| **Solid** | the colour, opaque | hidden |
-
-The opacity only counts for Tinted, Blurred and Frosted, the blur only for Blurred and Frosted: the settings show only those. A blur only shows where something is behind the surface (a wallpaper, a see-through window, the conversation scrolling under the composer); over a plain background Blurred and Frosted look like Tinted.
-- **Voice (experimental)**, off by default:
-  - **Dictation**: **Off**, **Web** (the window's speech recognition: Apple's on macOS, which asks for the microphone and speech recognition the first time; Microsoft's online service on Windows, which often fails inside an app) or **Built-in** (the system's own dictation, typing into the composer with its own panel: macOS dictation — turn it on in System Settings › Keyboard › Dictation — or Windows voice typing, Win+H, which needs Settings › Privacy & security › Speech › Online speech recognition), **Local realtime** or **Local offline** (below). A microphone button then sits beside the paperclip in the agent view's composer: what you say is written in the text, at the caret (after the text when the field had no caret, in place of a selection); the phrase being heard shows there and updates until it is finished. The microphone again stops. **Enter while it listens** stops the microphone and sends the prompt once the text is final: written out (local modes), tidied up by Claude when that is on, its dictated passages marked as ever; the status line says so meanwhile. At its full height, the field scrolls with the words as they are written. **Language**: Français (default) or English — the web dictation listens for one language at a time; the built-in one follows the system's.
-  - **Local realtime** and **Local offline** dictation: a model on this machine, free, offline and without a limit. A **realtime** model is built for streaming and writes out what you say as it comes, about half a second behind: with **Local realtime**, its text is the text (when the microphone stops, it writes out the last words). An **offline** model writes out a recording once it is whole, and writes it best: with **Local offline**, it writes out what you said when you stop — the whole of it at once when the model can take it (Parakeet in pieces of 20 seconds at most, cut at pauses) — and its text takes the place of a **preview** that shows what you say meanwhile, dimmed and dotted-underlined at the caret. **Preview while you speak**: **Web** (default: the window's speech recognition, only for show — on Windows Microsoft's online service, which may fail inside an app, and the dictation goes on without it), **Realtime model** (a realtime model of yours, chosen under **Preview model**: everything stays on this machine) or **Off**. **Write phrases out at long pauses** (on by default): each time you pause for a second, the offline model writes out the phrase before it in place of its preview, so only the last one is left when you stop ("Writing out what you said…" meanwhile); off, all of it is written out when you stop. Move the caret while dictating and what was said so far stays where it was, as it showed; the rest goes to the new place. **Model** lists the mode's models: each shows its download size, the memory it takes once loaded (the measured figure once it is), its languages, and an indicative error rate and speed. **Download** it (a progress bar, **Cancel**; an interrupted download resumes), choose it with its round button, delete it with the bin. Recommended: realtime, **Voxtral Mini 4B Realtime** (3.3 GB, the most accurate, with a GPU) and **Nemotron Unified** (740 MB, light, set to your dictation language); offline, **Voxtral Mini 3B** (5 GB, the most accurate in French, with a GPU) and **Parakeet V3** (about 640 MB, light, even on a CPU). **Parakeet V3** is fast and punctuates; it needs **ONNX Runtime** (20 to 35 MB, with DirectML on Windows and Core ML on macOS), downloaded with it and not part of the app, as the **Nemotron 3.5 Streaming** models (about 680 MB compact, 2.6 GB full; 35 languages) do. **Whisper Large v3 Turbo** (1.5 GB) punctuates well and takes your vocabulary as a hint; it is much faster with a GPU. **Voxtral Mini 3B** (Mistral, 5 GB, or 3 GB compact) wants a GPU (Vulkan on Windows, Metal on Apple Silicon), as the Voxtrals do. **Runs on**: **Automatic** (the graphics card when there is a way to it — DirectML or Vulkan on Windows, Core ML or Metal on macOS — else the processor, and the processor again if the card fails), **GPU** or **CPU**; the line under it says which models are in memory, where, and what they take, with **Load now** / **Unload**. **Free the memory after**: the models leave memory after that long without a dictation (10 minutes by default; **Never**). **Words to correct**: put right after each dictation (`cortex` → `CortX`), whole words in any case; Whisper also gets the corrected words as vocabulary. More models: add them to your catalog file (`cortx voice models path`) or with `cortx voice models add` — `cortx docs` gives the format.
-  - **Tidy up with Claude** (all modes but Built-in, off by default): when a dictation is over, Claude puts it right — punctuation, misheard words, hesitations, what you took back, numbers and file names as written — without rewriting it. A second or two, the dictated text dimmed and "Claude is tidying it up…" meanwhile; if you edit that text before it is back, your edit stays (Claude's version is in its versions). With Local offline, **Give Claude the preview** (on by default) sends along the words the preview heard that the model wrote differently, marked as a rougher recognizer's — not the text: Claude uses one only where the model seems to have misheard a name or a term; off, Claude gets the model's text alone. It goes through your Claude Code (`claude -p`, with no tools, no MCP servers, no settings files, not saved as a session); **Model**: Haiku (default) or Sonnet. **Instructions**: what it is asked, yours to change (the reset arrow brings CortX's back). **Context given**: what it is told to spell names right — the project's name, the git branch, the names of the files you changed and of the last commits', and **Your words** (one per line: Zorg, CortX…), with the corrected words of Words to correct. That context goes to Claude only, never to the speech model.
-  - **Versions of a dictation** (on by default): hover text you dictated and a small button shows after it (nothing shows otherwise, and the field stays yours to edit; the button stays while the pointer crosses empty parts of the composer, and goes when you type, or leave the composer). It lists the versions there are — the live preview, what the model wrote, what Claude tidied up — and one click puts that one in place of the passage; Ctrl+Z takes it back. The passage keeps its versions as you edit around it. Turn it off when you trust the dictation: no tint and no button any more.
-  - **Tag dictated text** (on by default): each passage you dictated in the composer is sent to the agent between `<dictated>` and `</dictated>` tags — nothing else is added to your message, no instructions. **What the tags mean, for an agent reading this:** the words between them came from speech-to-text (and may have been tidied up by Claude); they can hold recognition errors — a word heard as another that sounds the same, a name, file name, command or identifier written out in words ("voice local point RS" for `voice_local.rs`) or misspelt, a number in letters. Read them for what was meant; where a doubtful word would change what to do, ask. Text outside the tags was typed. The passages keep their tags in the queue, when a prompt is rewound or recalled with ↑, and when you edit it. **Dictated text shows**: how your messages show them in the conversation — **Tinted** (default, as in the composer), after a **Microphone**, **Plain**, or with the **Tags** as sent; the agent gets the tags whatever you choose. Copying a message copies it as it shows; the history and exports leave the tags out.
-  - **Read answers aloud**: **System voices** (free, offline) puts a **Read** button under each answer (Stop while it reads), with the **Voice**, its **Speed**, and **Read each answer as it ends**. Only the prose is read: code blocks and tables are named. Better voices download in the system's settings.
-- **Agent prompt**, **Grid** and **Dot colours**: see above.
-
-## Settings
-
-Open **Settings** from the sidebar. Pages are listed on the left, with a search field that finds any setting by name. Changes apply instantly and are saved on their own. Terminal pages show how many settings you changed, with a reset (which lists what it would change before doing it); changed settings are marked.
-
-The Terminal window has its own settings panel (`Ctrl+,`, or the sliders button) with the same Terminal, Notifications and Agents pages. A change made in one window shows in the other.
-
-### General
-
-- **Command palette**: the **Global hotkey** (record a combination; `Backspace` while recording disables it; on macOS the system may ask for Accessibility access).
-- **Updates**: the installed version, **Check for updates**, **Download and install**.
-- **Toolbox documentation**: the **Base URL** that toolbox links starting with `/` are joined to.
-
-### Appearance
-
-- **Mode**: Light, Dark or System.
-- **Interface size**: 80 to 150 % for the main window (the Terminal windows have their own, in their Appearance settings); the terminals and the agent view keep their own sizes (see *Sizes and zooms*).
-- **Accent**: Yellow, Teal, Blue, Violet, Green, Pink, Graphite, or any custom colour.
-- **Neutral**: the temperature of the greys (Pure, Slate, Warm, Tinted).
-
-### Library
-
-- **Tags**: **Manage** them (name, colour, order). Tags colour-code projects, scripts, tools, apps and aliases.
-- **Statuses**: **Manage** them (name, colour, order).
-- **Script command templates**: the command used when a script is imported, by file extension; `{{SCRIPT_FILE}}` stands for the script path. **Add extension**, **Reset defaults**.
-
-### Shell & aliases
-
-- **Shell profile**: the line to add to your profile for each shell, with a copy button, and the generated script.
-- **Alias shims**: the shim directory and whether it is on your PATH (**Add to PATH**).
-
-### Agents
-
-- **Sources**: **Claude Code** (on/off and its **Config directory**, `~/.claude` by default), **Codex** (on/off, **Codex home**, `~/.codex` by default, and its **Running threshold**: Codex has no live registry, so a thread updated within this many minutes shows as running), **Finished sessions shown** (from the last N days).
-- Then the agent settings described in *Settings of the GUI mode*.
-
-### Notifications
-
-Commands, Agents, Delivery and Bell: see *Notifications*.
-
-### Terminal
-
-- **Shell & sessions**: **Shell** (the command line a new tab runs, such as `pwsh -NoLogo`, `nu` or `/bin/zsh -l`; empty detects it), **Shell integration**, **Restore sessions on start**, **Restore scrollback**, **Lines replayed on start**, **Ask before closing a busy terminal**, **Services and scripts open in** (dock or Terminal window), **Dev sessions open in**.
-- **Text**: font, size, line height, weights, letter spacing, ligatures, renderer, minimum text contrast, screen reader support.
-- **Theme & window**: theme per mode, the dock's theme, cursor and selection, the Terminal window's opacity and effects, wallpaper.
-- **Blocks**: the block mode and its parts (spacing, dividers, actions on hover, failed tint, pinned command, gutter, cards, jump to the end).
-- **Input & completion**: inline suggestions, suggestions from the last output, confidence, completion menu key, learning a command's flags (runs its `--help` once, only for programs on your PATH that do not read input), completing from the directory, input line position, universal input editor.
-- **Keyboard & mouse**: **Shift+Enter sends**, **⌥ as the Meta key** (macOS), **Ctrl+Tab goes to** (next tab, or recently used like Alt+Tab), copy on select, smooth scrolling, clickable file paths, link tooltips, clipboard access (OSC 52), Kitty graphics.
-- **Tabs**: rail or top strip, tabs follow the working directory, what a tab shows (directory, running command, status, agent, agent activity, colour bar, tab number: never, while Ctrl is held, always).
-- **Tab look**: what the **Current tab** and the **Other tabs** are made of (a material each: Default, Transparent, Tinted, Blurred, Frosted, Solid, with colour, opacity and blur), and the **Tab colours** a tab's menu offers. A theme may suggest both (its palette replaces CortX's); **Tabs look** applies its suggestions (locked) or your settings, as for the window. A tab you coloured keeps its colour whatever the materials.
-- **History**: **Lines kept per terminal** (scrollback, 25,000 by default; also how far back blocks reach), the command history size cap and secret masking.
-- **Shortcuts**: every Terminal window shortcut (see below).
-- **External terminal**: the program a service opens in when launched outside the app: **CortX Terminal** (default), Windows Terminal, PowerShell, Command Prompt, Warp, Terminal.app, iTerm2, or **Custom** (a path and arguments, with the placeholders `{dir}`, `{command}` and `{full_command}`).
-- **Launch configurations**: see *Launch configurations*.
-
-### Data
-
-- **Export** everything (projects, scripts, tools, apps, shell config, tags, statuses and settings) to one JSON file, and **Import…** from one: pick the categories to bring in. Items that already exist are kept; imported settings replace the current ones.
-- **Git backup**: a local git repository with a remote; **Back up now** copies your CortX data files (terminal sessions, themes and launch configurations included) into it and commits them.
-
-## Keyboard shortcuts
-
-These are the shortcuts of the Terminal window. Every one can be changed in **Settings > Terminal > Shortcuts** (**Change**, then press the keys; `Esc` cancels, `Backspace` clears). You can give an action several combinations separated by commas, or none. A shortcut used by two actions is flagged: only the first one in the list runs. A dot marks a changed shortcut; each has a reset, and **Reset all** puts the defaults back. On macOS, ⌘ stands in for `Ctrl`.
-
-### Tabs
-
-| Action | Default shortcut |
-| --- | --- |
-| New terminal | `Ctrl+Shift+T` |
-| New agent | `Ctrl+Shift+A` |
-| Close pane (last pane closes the tab) | `Ctrl+Shift+W` |
-| Next tab | `Ctrl+Tab` |
-| Previous tab | `Ctrl+Shift+Tab` |
-| Go to tab 1 to 8 | `Ctrl+1` to `Ctrl+8` |
-| Go to last tab | `Ctrl+9` |
-| Rename tab | `Ctrl+Shift+R` |
-| Duplicate tab | none |
-| Reopen closed tab | `Ctrl+Shift+O` |
-
-### Panes
-
-| Action | Default shortcut |
-| --- | --- |
-| Split right | `Ctrl+Shift+D` |
-| Split down | `Ctrl+Shift+E` |
-| Focus pane left / right / above / below | `Ctrl+Alt+←` / `→` / `↑` / `↓` |
-| Resize pane left / right / up / down | `Ctrl+Alt+Shift+←` / `→` / `↑` / `↓` |
-| Maximize / restore pane | `Ctrl+Shift+Enter` |
-
-### Terminal
-
-| Action | Default shortcut |
-| --- | --- |
-| Previous block | `Ctrl+↑` |
-| Next block | `Ctrl+↓` |
-| Agent prompt (write to the running agent) | `Ctrl+G` |
-| Agent view (Claude in GUI mode in this pane, or back to the terminal) | `Ctrl+Shift+M` |
-| Find in terminal | `Ctrl+Shift+F` |
-| Clear terminal | `Ctrl+Shift+L` |
-| Zoom in | `Ctrl+=` |
-| Zoom out | `Ctrl+-` |
-| Reset zoom | `Ctrl+0` |
-| Copy working directory | none |
-| Open working directory in Explorer | none |
-
-`Ctrl+G` and `Ctrl+Shift+M` are only taken while an agent runs in the pane (or the pane is in GUI mode); anywhere else the key reaches the program.
-
-### Window
-
-| Action | Default shortcut |
-| --- | --- |
-| Command palette | `Ctrl+K`, `Ctrl+Shift+P` |
-| Command history | `Ctrl+Shift+H` |
-| Toggle the sessions rail | `Ctrl+B` |
-| Agent mode (grid of every terminal) | `Ctrl+Shift+G` |
-| Next agent that needs you | `Ctrl+Shift+J` |
-| Scope: global | none |
-
-### Other keys
-
-These are fixed:
-
-| Where | Key | Action |
-| --- | --- | --- |
-| Main window | `Ctrl+K` | Command palette |
-| Main window | `Ctrl+B` | Collapse or expand the sidebar |
-| Anywhere | `Ctrl+Shift+Space` | Global hotkey: the command palette (configurable in **Settings > General**) |
-| Terminal window | `Ctrl+,` | Terminal settings |
-| Terminal window | `Ctrl+mouse wheel` | Zoom |
-| Terminal | `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / paste |
-| Terminal | `→` / `Ctrl+→` | Accept the ghost text / one word of it |
-| Terminal | `Ctrl+Space` | Completion menu (configurable) |
-| Terminal | `Shift+Ctrl+↑` / `Shift+Ctrl+↓` | Extend the block selection |
-| Terminal | `Ctrl+click` / `Ctrl+Alt+click` | Open a link or path / reveal it in its folder |
-| Universal input editor | `Ctrl+R` | Pick a command from the history |
-| Agent prompt | `Enter` / `Shift+Enter` / `Esc` | Send / new line / back to the terminal |
-| GUI composer | `Enter` / `Shift+Enter` | Send (or queue) / new line |
-| GUI composer | `Ctrl+Enter` | Send now |
-| GUI composer | `Esc` | Stop Claude |
-| GUI composer | `↑` | Take the queued messages back, or walk your past prompts |
-| Find bar | `Enter` / `Shift+Enter` / `Esc` | Next / previous match / close |
-
-## The cortx CLI
-
-CortX ships a `cortx` command that reads and writes the same data as the app; changes show in the app at once. Every command accepts `--json` for structured output and `--no-color`; an error comes back with a code (`NOT_FOUND`, `INVALID_ARGUMENT`…). `cortx docs` prints the full reference.
-
-### Everyday commands
-
-| Command | What it does |
-| --- | --- |
-| `cortx` | Opens the interactive TUI (see below) |
-| `cortx run <name> [-P name=value…] [--preset P] [--last] [--here \| --in DIR] [--dry-run] [-d] [-- args]` | Runs a global script as the app and the TUI do: its defaults and default preset (or the preset, the values, or its last run), in its own folder (or here, or a folder); its output on stdout, and cortx ends with its exit code. `--dry-run` shows the command and the folder; `-d` runs it in the background |
-| `cortx <name> [args]` | Shortcut for `cortx run <name>` |
-| `cortx stop <name>`, `cortx logs <name>`, `cortx ps` | Stop a script, follow its log, list everything CortX runs now (whoever started it) |
-| `cortx service start <project> <service> [--mode M] [--arg-preset A]` | Starts a service in the background, as the app does (a mode's command in place of the base one) |
-| `cortx terminal [--project <name>] [--layout <name>]` | Opens the Terminal window (starting CortX if needed), scoped to a project or running a launch configuration |
-| `cortx init <shell>` | Prints the shell init script (aliases and setup) for `powershell`, `bash`, `zsh` or `fish`; meant for your profile |
-| `cortx shim list \| sync \| path \| install` | Lists shims, re-syncs them, shows the shim directory, adds it to your PATH |
-| `cortx agents list [--all]`, `cortx agents show <id>` | Lists Claude Code and Codex sessions, shows the end of a transcript |
-| `cortx export [--file PATH]`, `cortx import <file> [--all]` | Exports or imports all data |
-| `cortx backup` | Commits your data to the backup repository |
-| `cortx mcp serve` | Runs CortX's MCP server on stdio, for agents |
-| `cortx theme list` / `get` / `set` / `import` / `path` | Terminal themes: list them, print one, use one (`--mode dark`, `light` or both), import a file or a folder, find the themes folder |
-| `cortx docs` | Prints the full CLI documentation, written for AI agents (with the theme file format and the look settings) |
-| `cortx docs --guide` | Prints this guide |
-
-### Managing your data
-
-Each kind of item has its commands: `cortx project`, `cortx service`, `cortx project script`, `cortx script` (global scripts), `cortx tool`, `cortx app`, `cortx alias`, `cortx tag`, `cortx status` and `cortx settings`, with `list` (`ls`), `get` (`show`), `create` (`add`), `update` and `delete` (`remove`, `rm`) — each command answers to all its names. Items are addressed by name (case-insensitive) or id. A few useful ones:
-
-- `cortx alias add gp "git push" --description "Quick git push"`, then `--shim` to make it callable from anywhere,
-- `cortx tool list --scan` to discover installed tools,
-- `cortx app launch <name>`,
-- `cortx settings get` and `cortx settings set terminal.fontSize 14` (any setting, as a dotted path).
-
-Pass `--yes` to delete commands when scripting; run `cortx <command> --help` for every flag.
-
-### The TUI
-
-`cortx` with no argument, in a terminal, opens a keyboard (and mouse) interface to run things and follow them. It edits nothing but favorites: items are created and changed in the app or with the commands above.
-
-- **Tabs**: **Scripts** (`1`), **Projects** (`2`, each opens on its services and scripts), **Running** (`3`, everything CortX runs now, whoever started it — the app, the TUI, `cortx run -d`), **Apps** (`4`), **Tools** (`5`), **Aliases** (`6`); `←`/`→` and `Tab` too.
-- Beside the list, the selected item's **details** — the command it runs (with its last run's values), its folder, its state — and its **output**, read from its log: a script you started in the app shows its output here too. The current run, or every run with `a`; `Shift+↑↓` or the wheel scroll it, `End` follows again.
-- **The same keys everywhere**: `Enter` the item's action (scripts: the run form; services: start, with a choice of mode and argument preset; project scripts: run; apps: launch; tools: open their location; projects: open or close), `r` run again as last time or restart, `s` stop it (whoever started it), `o` its folder (apps and tools: a config file), `v` VS Code, `h` homepage, `y` copy its command, `*` favorite, `/` filter as you type (the arrows still move), `t` a tag, `f` favorites only, `Esc` clears them, `?` help, `q` quit — asked first when something started from the TUI still runs, as it stops with it. A double click acts too; `Shift`+drag selects text in most terminals.
-- **The run form** (`Enter` on a script): the preset (`←`/`→`), each parameter by its type — a switch, a choice (`←`/`→`), a number, a path, text (type, or `Enter` to edit; `Space` turns an optional one on or off) — with its flag and description, extra arguments, and where it runs: **the script's folder** (its own, else its file's), **here** (where you started `cortx`), or **another folder**. What it will run shows at the top as you go, with what is missing. `Enter` on **▶ Run**, or `Ctrl+R` anywhere, runs it. It starts from the script's last run — the same one the app's Run dialog and `cortx run --last` use.
-
-## Troubleshooting and FAQ
-
-### Does the GUI mode use my Claude subscription?
-
-Yes. The GUI mode runs the same `claude` program you run in a terminal, with your own login, settings, `CLAUDE.md` files, skills, plugins and MCP servers. CortX only drives it over its stream-json protocol, the way the Claude desktop app and the Agent SDK do. Usage counts against your plan exactly as in the terminal. The "cost" shown is what the same usage would cost on the API; on a Claude plan it is not billed.
-
-### My `cc` alias does not work in GUI mode
-
-The GUI command is not run by an interactive shell, so shell aliases are not loaded there (and outside such a shell, `cc` is the system's C compiler). CortX expands its own one-line **Function** aliases for you; for anything else, turn on the alias's **shim** (**Callable from anywhere**) and make sure the shim directory is on your PATH, or put `claude` (with its flags) in **Settings > Agents > GUI mode runs**. If Claude Code "stopped" right after starting with odd errors, this is usually why.
-
-### Tools are not found (bun, python, node…)
-
-CortX gives the programs it starts (services, scripts, the GUI agent) the environment of your own shell: it asks your login shell for its PATH and variables once, so what your `~/.zshrc` or `~/.bashrc` adds is there, even when CortX was launched from the Dock or the Start menu. On Windows it reads your user environment. If you just changed your PATH, restart CortX. The project's local bins (such as `node_modules/.bin`) come first.
-
-### Tab titles, blocks or suggestions are missing
-
-They need the shell integration. Check that **Settings > Terminal > Shell & sessions > Shell integration** is on, and that your shell is one CortX supports (PowerShell, bash, zsh, fish, nushell); for another shell, a banner says it has no integration. Inside `ssh` or a sub-shell, use **Shell integration here** in the tab menu.
-
-### Ctrl+C copies instead of interrupting (or the opposite)
-
-With **Copy on select** on (default), selecting copies and `Ctrl+C` always interrupts; use `Ctrl+Shift+C` to copy. Turn copy on select off if you prefer `Ctrl+C` to copy a selection.
-
-### What happens to my terminals when I close or quit?
-
-- Closing the main window hides CortX to the tray; everything keeps running.
-- Closing the Terminal window hides it; its shells keep running and it comes back as it was.
-- Quitting stops what CortX started, after asking when a command is still running. On the next start, the Terminal window restores its tabs and directories; nothing is re-run.
-
-### Where is my data?
-
-In CortX's data folder (projects, scripts, tools, apps, aliases, settings, terminal sessions, themes, launch configurations and the command history). Use **Settings > Data** to export it or back it up to git, and `cortx export` / `cortx import` to move it between machines.
-
-### An agent session does not show in Agents
-
-Check **Settings > Agents > Sources** (the Claude Code config directory, the Codex home), switch the list to **All**, and click the refresh button. A session you hid no longer appears in the list; `cortx agents list --all` still shows it.
-
-### Switching to the GUI mode failed
-
-CortX quits Claude Code in the terminal before resuming the session in the GUI. If it does not quit, type `/exit` in it and switch again. A brand-new session with nothing in it yet cannot be resumed, so a new one is started instead.
+| **Par défaut** | celui de CortX, aux couleurs du thème | tel que CortX le dessine |
+| **Transparent** | aucun | apparaît tel quel |
+| **Teinté** | la couleur avec l’opacité | apparaît, net |
+| **Flouté** | la couleur avec l’opacité | apparaît, flouté |
+| **Givré** | la couleur avec l’opacité, éclaircie vers le blanc | plus flouté, couleurs éclaircies, un liseré clair en haut |
+| **Uni** | la couleur, opaque | masqué |
+
+L’opacité ne compte que pour Teinté, Flouté et Givré, le flou que pour Flouté et Givré : les réglages n’affichent que ceux-là. Un flou ne se voit que là où quelque chose se trouve derrière la surface (un fond d’écran, une fenêtre transparente, la conversation qui défile sous la zone de saisie) ; sur un fond uni, Flouté et Givré ressemblent à Teinté.
