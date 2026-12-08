@@ -605,19 +605,19 @@ Write at the bottom and press `Enter` to send; `Shift+Enter` adds a line.
 
 Type `/` at the start of the composer for the list of commands, with what each does: first the view's own panels, then every command Claude Code announces (built-ins, skills, plugins, your own commands). `↑`/`↓` move, `Tab` or `Enter` picks. A command sent runs as in the terminal (`/compact`, `/init`, `/review`…).
 
-The commands that are an interactive screen in the TUI open a **panel** of the view over the composer instead (`Esc` closes it):
+The commands that are an interactive screen in the TUI open a **panel** of the view over the composer instead (`Esc` closes it). The lists (skills, plugins, connectors, sub-agents, permissions, hooks) read like the terminal's menus: a **search** field first (type right away; `Esc` clears it), filters by state and by **scope** — **user** (yours, everywhere), **project** (shared with git), **local** (yours, this project), **plugin**, **claude.ai** (synced from your account), **managed** (your organization), **built-in** —, one line per item with its switch, its details a click away:
 
-- `/mcp`: the connectors (MCP servers) with their state; **Reconnect**, **Turn on** / **Turn off**.
+- `/mcp`: the connectors (MCP servers) by scope, with their state (connected, failed, needs you to sign in, off) and the error when there is one; a switch turns one on or off, **Reconnect** at the end of its line; **Need attention** lists the ones that failed.
 - `/model`: choose the model of this session.
 - `/effort`: how hard Claude thinks, from low to max.
 - `/context`: what fills the context window, by category, with the total.
-- `/skills`: the skills Claude can use; click one to insert it.
-- `/plugins`: what is loaded; reload them.
-- `/agents`: the sub-agents Claude can start; click one to insert "Use the … agent to".
+- `/skills`: Claude Code's own skills menu: every skill by where it comes from, what its listing costs in tokens, and its state. The switch turns it on or off; in its details, **Name only** (Claude sees only its name) and **Only when you type it** (Claude does not use it by itself). Saved for you in this project (`.claude/settings.local.json`), as the terminal's `/skills` does; a plugin's skills are turned on or off with the plugin (a padlock says why). Double click, `Enter` or the arrow inserts it.
+- `/plugins`: **Installed** — every plugin by scope (user, project, local, claude.ai, built-in), on or off with its switch, its version and folder; **Update** and **Uninstall** in its details. **Discover** — what your marketplaces offer, to **Install** for you everywhere (user), for the project (shared) or for you in this project (local). Changes go through `claude plugin`, as in the terminal, and the session reloads its plugins at once.
+- `/agents`: the sub-agents Claude can start, yours, the plugins' and the built-in ones; double click or the arrow inserts "Use the … agent to".
 - `/usage` and `/cost`: what this session cost and your plan's usage. On a Claude plan the cost is what the same usage would cost on the API: it is not billed.
 - `/memory`: the `CLAUDE.md` files Claude reads (yours, the project's, the project's local one), with a preview; **Open** or **Create** each in your editor, and **Ask Claude to remember something…**.
-- `/permissions`: the permission rules (allowed, asks first, denied) and where each comes from, plus the other folders Claude may work in. Rules are edited in the settings files, which the panel opens.
-- `/hooks`: the hooks that run, by event.
+- `/permissions`: the permission rules (allowed, asks first, denied, with a search and filters) and where each comes from, plus the other folders Claude may work in. Rules are edited in the settings files, which the panel opens.
+- `/hooks`: the hooks that run, by event, with a search.
 - `/config`: the settings this session runs with, and the files to change the rest.
 - `/fast`: turn fast mode on or off (faster answers from the same model).
 - `/btw`: a side chat (see below). `/btw <question>` opens it with that question.

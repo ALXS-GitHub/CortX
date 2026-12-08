@@ -8,9 +8,6 @@ import {
   History,
   Loader2,
   Plug,
-  Power,
-  RefreshCw,
-  RotateCw,
   Smartphone,
   Settings2,
   ShieldCheck,
@@ -24,19 +21,16 @@ import { PlanLimitsBars } from './PlanLimits';
 import { ResumePanel } from './ResumePanel';
 import { RemoteControlPanel } from './RemoteControlPanel';
 import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } from './SettingsPanels';
+import { AgentsPanel, McpPanel, PluginsPanel, SkillsPanel } from './CatalogPanels';
 import { cn } from '@/lib/utils';
 import {
-  loadPaneMcp,
   loadPaneUsage,
-  reconnectPaneMcp,
   refreshPaneStatus,
-  reloadPanePlugins,
   setPaneEffort,
   setPaneModel,
-  togglePaneMcp,
 } from './agentGuiStore';
 import type { NativePanel } from './slashCommands';
-import type { GuiAgentState, McpServerInfo } from './streamJson';
+import type { GuiAgentState } from './streamJson';
 import { ContextRing } from './StatusBar';
 import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName } from './statusItems';
 
@@ -116,8 +110,8 @@ export function NativePanelView({
         {panel === 'model' && <ModelPanel paneKey={paneKey} state={state} onDone={onClose} />}
         {panel === 'effort' && <EffortPanel paneKey={paneKey} state={state} onDone={onClose} />}
         {panel === 'context' && <ContextPanel paneKey={paneKey} state={state} />}
-        {panel === 'skills' && <SkillsPanel state={state} onInsert={onInsert} />}
-        {panel === 'plugins' && <PluginsPanel paneKey={paneKey} state={state} />}
+        {panel === 'skills' && <SkillsPanel paneKey={paneKey} state={state} cwd={cwd} onInsert={onInsert} />}
+        {panel === 'plugins' && <PluginsPanel paneKey={paneKey} cwd={cwd} />}
         {panel === 'agents' && <AgentsPanel state={state} onInsert={onInsert} />}
         {panel === 'usage' && <UsagePanel paneKey={paneKey} state={state} />}
         {panel === 'memory' && <MemoryPanel paneKey={paneKey} cwd={cwd} onInsert={onInsert} />}
@@ -158,84 +152,6 @@ function Loading() {
 
 function Empty({ children }: { children: ReactNode }) {
   return <p className="px-3 py-4 text-center text-sm text-muted-foreground">{children}</p>;
-}
-
-const STATUS_DOT: Record<string, string> = {
-  connected: 'bg-st-done',
-  pending: 'bg-st-progress animate-pulse',
-  'needs-auth': 'bg-st-progress',
-  failed: 'bg-st-blocked',
-  disabled: 'bg-faint',
-};
-
-function McpPanel({ paneKey }: { paneKey: string }) {
-  const [servers, setServers] = useState<McpServerInfo[] | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const load = () => void loadPaneMcp(paneKey).then(setServers);
-  useEffect(load, [paneKey]);
-  if (!servers) return <Loading />;
-  const act = async (name: string, fn: () => Promise<void>) => {
-    setBusy(name);
-    await fn();
-    setServers(await loadPaneMcp(paneKey));
-    setBusy(null);
-  };
-  return (
-    <>
-      {servers.length === 0 && <Empty>No MCP server in this session.</Empty>}
-      {servers.map((m) => (
-        <Row key={m.name}>
-          <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', STATUS_DOT[m.status] ?? 'bg-faint')} />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-foreground">{m.name}</span>
-            <span className="block text-xs text-muted-foreground">
-              {m.status}
-              {[m.transport, m.scope, m.source].filter(Boolean).length > 0 &&
-                ` · ${[m.transport, m.scope, m.source].filter(Boolean).join(' · ')}`}
-            </span>
-            {m.error && <span className="mt-0.5 block break-words text-xs text-st-blocked">{m.error}</span>}
-          </span>
-          <span className="flex shrink-0 items-center gap-1">
-            {busy === m.name ? (
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
-            ) : (
-              <>
-                {m.status !== 'disabled' && (
-                  <button
-                    type="button"
-                    onClick={() => void act(m.name, () => reconnectPaneMcp(paneKey, m.name))}
-                    className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                    title="Reconnect"
-                    aria-label={`Reconnect ${m.name}`}
-                  >
-                    <RotateCw className="size-3.5" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void act(m.name, () => togglePaneMcp(paneKey, m.name, m.status === 'disabled'))}
-                  className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-                  title={m.status === 'disabled' ? 'Turn on' : 'Turn off'}
-                  aria-label={`${m.status === 'disabled' ? 'Turn on' : 'Turn off'} ${m.name}`}
-                >
-                  <Power className={cn('size-3.5', m.status !== 'disabled' && 'text-st-done')} />
-                </button>
-              </>
-            )}
-          </span>
-        </Row>
-      ))}
-      <div className="flex justify-end px-1 pt-1">
-        <button
-          type="button"
-          onClick={load}
-          className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <RefreshCw className="size-3" /> Refresh
-        </button>
-      </div>
-    </>
-  );
 }
 
 function ModelPanel({ paneKey, state, onDone }: { paneKey: string; state: GuiAgentState; onDone: () => void }) {
@@ -337,82 +253,6 @@ function ContextPanel({ paneKey, state }: { paneKey: string; state: GuiAgentStat
         ))}
       </ul>
     </div>
-  );
-}
-
-function SkillsPanel({ state, onInsert }: { state: GuiAgentState; onInsert: (text: string) => void }) {
-  const names = new Set(state.info.skills);
-  // A skill is also a command: its description comes from there.
-  const skills = state.info.skills.length > 0 ? state.commands.filter((c) => names.has(c.name)) : state.commands.filter((c) => !c.builtin);
-  const shownNames = new Set(skills.map((c) => c.name));
-  const extra = state.info.skills.filter((n) => !shownNames.has(n));
-  if (skills.length === 0 && extra.length === 0) return <Empty>No skill, or Claude has not started yet.</Empty>;
-  return (
-    <>
-      {skills.map((c) => (
-        <Row key={c.name} onClick={() => onInsert(`/${c.name} `)}>
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-accent-text" />
-          <span className="min-w-0 flex-1">
-            <span className="block font-mono text-xs text-foreground">/{c.name}</span>
-            {c.description && <span className="mt-0.5 block text-xs text-muted-foreground">{c.description}</span>}
-          </span>
-        </Row>
-      ))}
-      {extra.map((n) => (
-        <Row key={n} onClick={() => onInsert(`/${n} `)}>
-          <Sparkles className="mt-0.5 size-4 shrink-0 text-accent-text" />
-          <span className="font-mono text-xs text-foreground">/{n}</span>
-        </Row>
-      ))}
-    </>
-  );
-}
-
-function PluginsPanel({ paneKey, state }: { paneKey: string; state: GuiAgentState }) {
-  const [reloading, setReloading] = useState(false);
-  return (
-    <>
-      {state.info.plugins.length === 0 ? (
-        <Empty>No plugin loaded{state.initialized ? '' : ' yet'}.</Empty>
-      ) : (
-        state.info.plugins.map((p) => (
-          <Row key={p}>
-            <Plug className="mt-0.5 size-4 shrink-0 text-accent-text" />
-            <span className="text-foreground">{p}</span>
-          </Row>
-        ))
-      )}
-      <div className="flex justify-end px-1 pt-1">
-        <button
-          type="button"
-          disabled={reloading}
-          onClick={() => {
-            setReloading(true);
-            void reloadPanePlugins(paneKey).finally(() => setReloading(false));
-          }}
-          className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
-        >
-          {reloading ? <Loader2 className="size-3 animate-spin" /> : <RefreshCw className="size-3" />} Reload plugins and skills
-        </button>
-      </div>
-    </>
-  );
-}
-
-function AgentsPanel({ state, onInsert }: { state: GuiAgentState; onInsert: (text: string) => void }) {
-  if (state.agents.length === 0) return <Empty>No sub-agent known yet.</Empty>;
-  return (
-    <>
-      {state.agents.map((a) => (
-        <Row key={a.name} onClick={() => onInsert(`Use the ${a.name} agent to `)}>
-          <Bot className="mt-0.5 size-4 shrink-0 text-accent-text" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-foreground">{a.name}</span>
-            {a.description && <span className="mt-0.5 block text-xs text-muted-foreground">{a.description}</span>}
-          </span>
-        </Row>
-      ))}
-    </>
   );
 }
 

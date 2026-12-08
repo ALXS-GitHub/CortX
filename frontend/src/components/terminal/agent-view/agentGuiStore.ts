@@ -17,6 +17,7 @@ import {
   agentGuiSend,
   agentGuiShell,
   agentGuiStart,
+  agentClaudeCli,
   agentGuiStop,
   getAgentTranscript,
   onAgentGuiEvent,
@@ -901,15 +902,84 @@ export async function togglePaneMcp(key: string, serverName: string, enabled: bo
   if (error) toast.error(`${serverName} could not be ${enabled ? 'enabled' : 'disabled'}`, { description: error });
 }
 
-/** Reload the plugins and skills; the commands follow (`/reload-plugins`). */
-export async function reloadPanePlugins(key: string) {
+/** Reload the plugins and skills; the commands follow (`/reload-plugins`). `quiet`: no toast when it worked. */
+export async function reloadPanePlugins(key: string, quiet = false) {
   if (!(await ensureRunning(key))) return;
   const answer = await sendControl(key, 'reload_plugins', {});
   const error = answerError(answer);
   if (error) return void toast.error('The plugins could not be reloaded', { description: error });
-  const commands = parseCommands((answer.response as { commands?: unknown } | undefined)?.commands);
-  if (commands.length > 0) patchState(key, (s) => ({ ...s, commands, slashCommands: commands.map((c) => c.name) }));
-  toast.success('Plugins and skills reloaded');
+  const response = answer.response as { commands?: unknown; plugins?: unknown } | undefined;
+  const commands = parseCommands(response?.commands);
+  const plugins = Array.isArray(response?.plugins)
+    ? response.plugins.map((p) => (p && typeof p === 'object' ? (p as { name?: unknown }).name : null)).filter((n): n is string => typeof n === 'string')
+    : null;
+  patchState(key, (s) => ({
+    ...s,
+    ...(commands.length > 0 ? { commands, slashCommands: commands.map((c) => c.name) } : {}),
+    info: plugins ? { ...s.info, plugins } : s.info,
+  }));
+  if (!quiet) toast.success('Plugins and skills reloaded');
+}
+
+/** A row of Claude Code's own /skills menu (`get_skills_dialog`). */
+export interface SkillRow {
+  name: string;
+  displayName: string;
+  description: string;
+  /** 'user', 'project', 'plugin', 'built-in'… */
+  source: string;
+  tokens: number;
+  state: SkillState;
+  lockedBy: string | null;
+  advertised: boolean;
+  handles: Record<string, unknown> | null;
+}
+
+export type SkillState = 'on' | 'name-only' | 'user-invocable-only' | 'off';
+
+/**
+ * The skills as Claude Code's /skills menu lists them, with where each
+ * comes from and its state; null when this Claude Code does not answer
+ * (older versions), the view then lists the skills it knows.
+ */
+export async function loadPaneSkills(key: string): Promise<SkillRow[] | null> {
+  if (!(await ensureRunning(key))) return null;
+  const answer = await sendControl(key, 'get_skills_dialog', {});
+  if (answerError(answer)) return null;
+  const list = (answer.response as { skills?: unknown } | undefined)?.skills;
+  if (!Array.isArray(list)) return null;
+  const states = new Set(['on', 'name-only', 'user-invocable-only', 'off']);
+  return list
+    .filter((r): r is Record<string, unknown> => !!r && typeof r === 'object' && typeof (r as { name?: unknown }).name === 'string')
+    .map((r) => ({
+      name: r.name as string,
+      displayName: typeof r.display_name === 'string' ? r.display_name : (r.name as string),
+      description: typeof r.description === 'string' ? r.description : '',
+      source: typeof r.source === 'string' ? r.source : '',
+      tokens: typeof r.tokens === 'number' ? r.tokens : 0,
+      state: (typeof r.state === 'string' && states.has(r.state) ? r.state : 'on') as SkillState,
+      lockedBy: typeof r.locked_by === 'string' ? r.locked_by : null,
+      advertised: r.advertised !== false,
+      handles: r.handles && typeof r.handles === 'object' ? (r.handles as Record<string, unknown>) : null,
+    }));
+}
+
+/**
+ * Set a skill's state as the terminal's /skills menu does (in this
+ * project's `.claude/settings.local.json`), then have the session read its
+ * skills again. Returns an error to show, or null.
+ */
+export async function setPaneSkillState(key: string, cwd: string, row: SkillRow, state: SkillState): Promise<string | null> {
+  const edit = JSON.stringify({ name: row.name, state, ...(row.handles ? { handles: row.handles } : {}) });
+  try {
+    const out = await agentClaudeCli(cwd, ['edit-skill-overrides', '--json'], edit);
+    if (out.code !== 0) return (out.stderr || out.stdout || 'Claude Code refused the change.').trim();
+  } catch (e) {
+    return String(e);
+  }
+  await sendControl(key, 'reload_skills', {});
+  await reloadPanePlugins(key, true);
+  return null;
 }
 
 /** What the session cost, and the plan's usage (`/usage`, `/cost`). */

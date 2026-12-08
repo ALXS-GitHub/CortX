@@ -1244,6 +1244,14 @@ export interface ShellOutput {
   timedOut: boolean;
 }
 
+/**
+ * Run one of the Claude Code subcommands the agent view's panels use
+ * (`claude plugin list --json`, `plugin enable`, `edit-skill-overrides`…)
+ * in a session's folder; `stdin` is given to it.
+ */
+export const agentClaudeCli = (cwd: string, args: string[], stdin?: string) =>
+  invoke<ShellOutput>('agent_claude_cli', { cwd, args, stdin: stdin ?? null });
+
 /** Run a `!` command (Claude Code's bash mode) in a session's folder. */
 export const agentGuiShell = (cwd: string, command: string) => invoke<ShellOutput>('agent_gui_shell', { cwd, command });
 

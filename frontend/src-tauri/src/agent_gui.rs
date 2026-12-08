@@ -596,6 +596,72 @@ fn run_shell(cwd: &str, command: &str) -> Result<ShellOutput, String> {
     Ok(ShellOutput { stdout, stderr, code: status.and_then(|s| s.code()), timed_out })
 }
 
+/// The Claude Code subcommands the agent view's panels run (`/plugins`,
+/// `/skills`): listing, turning on and off, installing. Nothing else.
+const CLAUDE_CLI_ALLOWED: &[&[&str]] = &[
+    &["plugin", "list"],
+    &["plugin", "enable"],
+    &["plugin", "disable"],
+    &["plugin", "install"],
+    &["plugin", "uninstall"],
+    &["plugin", "update"],
+    &["plugin", "marketplace", "list"],
+    &["plugin", "marketplace", "update"],
+    &["edit-skill-overrides"],
+];
+
+/// An argument as it goes on a shell line: words, plugin ids, flags.
+fn safe_cli_arg(arg: &str) -> bool {
+    !arg.is_empty() && arg.len() <= 200 && arg.chars().all(|c| c.is_ascii_alphanumeric() || "@._:/=+-".contains(c))
+}
+
+fn allowed_claude_cli(args: &[String]) -> bool {
+    args.iter().all(|a| safe_cli_arg(a))
+        && CLAUDE_CLI_ALLOWED
+            .iter()
+            .any(|prefix| args.len() >= prefix.len() && prefix.iter().zip(args).all(|(p, a)| p == a))
+}
+
+/// Run `claude <args>` in the session's folder (the user's environment, as
+/// the agent has it), `stdin` given to it: what the panels of the agent view
+/// read and change — the plugins (`claude plugin list --json`, `enable`…),
+/// a skill's state (`claude edit-skill-overrides --json`).
+#[tauri::command]
+pub async fn agent_claude_cli(cwd: String, args: Vec<String>, stdin: Option<String>) -> Result<ShellOutput, String> {
+    if !allowed_claude_cli(&args) {
+        return Err(format!("Not a command the agent view runs: claude {}", args.join(" ")));
+    }
+    tauri::async_runtime::spawn_blocking(move || run_claude_cli(&cwd, &args, stdin.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+fn run_claude_cli(cwd: &str, args: &[String], input: Option<&str>) -> Result<ShellOutput, String> {
+    let line = format!("claude {}", args.join(" "));
+    let mut cmd = shell_command(&line);
+    if !cwd.trim().is_empty() {
+        cmd.current_dir(cwd);
+    }
+    apply_user_env(&mut cmd, cwd);
+    for var in ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "NODE_OPTIONS"] {
+        cmd.env_remove(var);
+    }
+    cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(|e| format!("Could not run `{}`: {}", line, e))?;
+    if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) {
+        let _ = std::io::Write::write_all(&mut pipe, text.as_bytes());
+    }
+    let output = child.wait_with_output().map_err(|e| e.to_string())?;
+    Ok(ShellOutput {
+        stdout: String::from_utf8_lossy(&output.stdout).trim_end().to_string(),
+        stderr: capped(&output.stderr),
+        code: output.status.code(),
+        timed_out: false,
+    })
+}
+
 fn emit(app: &AppHandle, event: AgentGuiEvent) {
     let _ = app.emit("agent-gui", event);
 }
@@ -959,6 +1025,17 @@ mod tests {
     use super::*;
 
     #[cfg(not(target_os = "windows"))]
+    #[test]
+    fn only_the_panels_claude_commands_run() {
+        let args = |s: &str| s.split(' ').map(String::from).collect::<Vec<_>>();
+        assert!(allowed_claude_cli(&args("plugin list --json --available")));
+        assert!(allowed_claude_cli(&args("plugin enable zinc@synced --scope user --json")));
+        assert!(allowed_claude_cli(&args("edit-skill-overrides --json")));
+        assert!(!allowed_claude_cli(&args("mcp add evil")));
+        assert!(!allowed_claude_cli(&args("plugin install x;rm")));
+        assert!(!allowed_claude_cli(&args("-p hello")));
+    }
+
     #[test]
     fn shell_runs_in_the_folder_and_splits_its_output() {
         let dir = std::env::temp_dir();

@@ -16,6 +16,7 @@ import { openInEditor } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
 import { askPane, setPaneFastMode } from './agentGuiStore';
 import type { GuiAgentState } from './streamJson';
+import { ScopeBadge, SearchBar } from './CatalogList';
 
 function Loading() {
   return (
@@ -191,6 +192,12 @@ interface RuleEntry {
   notInEffect?: boolean;
 }
 
+/** Every word of the query in the text. */
+function matches(text: string, query: string): boolean {
+  const t = text.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => t.includes(w));
+}
+
 const BEHAVIOR: Record<RuleEntry['behavior'], { title: string; icon: typeof Check; tone: string }> = {
   allow: { title: 'Allowed', icon: Check, tone: 'text-st-done' },
   ask: { title: 'Asks first', icon: CircleHelp, tone: 'text-st-progress' },
@@ -199,6 +206,8 @@ const BEHAVIOR: Record<RuleEntry['behavior'], { title: string; icon: typeof Chec
 
 export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
   const answer = useAsk(paneKey, 'list_permission_rules');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
   if (!answer) return <Loading />;
   if (answer.error) return <Note error>{answer.error}</Note>;
   const state = (answer.response?.state ?? {}) as {
@@ -206,12 +215,35 @@ export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: strin
     workspaceDirectories?: { path: string; source: string }[];
     managedOnly?: boolean;
   };
-  const rules = state.rules ?? [];
+  const allRules = state.rules ?? [];
+  const rules = allRules.filter(
+    (r) =>
+      (filter === 'all' || r.behavior === filter || `scope:${r.source}` === filter) &&
+      matches(`${r.rule} ${r.source} ${r.description?.prefix ?? ''}${r.description?.emphasis ?? ''}${r.description?.suffix ?? ''}`, query)
+  );
   const dirs = state.workspaceDirectories ?? [];
+  const sources = [...new Set(allRules.map((r) => r.source))];
   return (
     <div>
+      {allRules.length > 0 && (
+        <SearchBar
+          query={query}
+          onQuery={setQuery}
+          placeholder={`Search ${allRules.length} rules`}
+          filter={filter}
+          onFilter={setFilter}
+          filters={[
+            { id: 'all', label: 'All', count: allRules.length },
+            ...(['allow', 'ask', 'deny'] as const)
+              .map((b) => ({ id: b, label: BEHAVIOR[b].title, count: allRules.filter((r) => r.behavior === b).length }))
+              .filter((f) => f.count > 0),
+            ...sources.map((src) => ({ id: `scope:${src}`, label: SOURCE_LABEL[src] ?? src, count: allRules.filter((r) => r.source === src).length })),
+          ]}
+        />
+      )}
+      {allRules.length > 0 && rules.length === 0 && <Note>Nothing matches.</Note>}
       {state.managedOnly && <p className="px-3 py-1 text-xs text-st-progress">Your organization's policy applies its own rules only.</p>}
-      {rules.length === 0 && <Note>No rules: Claude asks before anything that needs a permission.</Note>}
+      {allRules.length === 0 && <Note>No rules: Claude asks before anything that needs a permission.</Note>}
       {(['allow', 'ask', 'deny'] as const).map((behavior) => {
         const list = rules.filter((r) => r.behavior === behavior);
         if (list.length === 0) return null;
@@ -237,11 +269,8 @@ export function PermissionsPanel({ paneKey, cwd }: { paneKey: string; cwd: strin
                     </p>
                   )}
                 </div>
-                <span
-                  className="shrink-0 text-[11px] text-faint"
-                  title={r.notInEffect ? 'Ignored: the managed policy decides' : r.editability}
-                >
-                  {SOURCE_LABEL[r.source] ?? r.source}
+                <span className="shrink-0" title={r.notInEffect ? 'Ignored: the managed policy decides' : r.editability}>
+                  <ScopeBadge scope={r.source} />
                 </span>
               </div>
             ))}
@@ -283,16 +312,20 @@ interface HookEntry {
 
 export function HooksPanel({ paneKey, cwd }: { paneKey: string; cwd: string }) {
   const answer = useAsk(paneKey, 'get_hooks_listing');
+  const [query, setQuery] = useState('');
   if (!answer) return <Loading />;
   if (answer.error) return <Note error>{answer.error}</Note>;
-  const hooks = (answer.response?.hooks ?? []) as HookEntry[];
+  const allHooks = (answer.response?.hooks ?? []) as HookEntry[];
+  const hooks = allHooks.filter((h) => matches(`${h.event} ${h.matcher} ${h.displayText} ${h.commandText} ${h.sourceLabel}`, query));
   const events = (answer.response?.events ?? []) as { name: string; summary: string }[];
   const policy = (answer.response?.policy ?? {}) as Record<string, unknown>;
   const blocked = Object.entries(policy).some(([, v]) => v === true);
   return (
     <div>
       {blocked && <p className="px-3 py-1 text-xs text-st-progress">A policy keeps some hooks from running.</p>}
-      {hooks.length === 0 && <Note>No hooks: nothing runs on Claude's events.</Note>}
+      {allHooks.length > 0 && <SearchBar query={query} onQuery={setQuery} placeholder={`Search ${allHooks.length} hooks`} />}
+      {allHooks.length === 0 && <Note>No hooks: nothing runs on Claude's events.</Note>}
+      {allHooks.length > 0 && hooks.length === 0 && <Note>Nothing matches.</Note>}
       {events.map((e) => {
         const list = hooks.filter((h) => h.event === e.name);
         if (list.length === 0) return null;

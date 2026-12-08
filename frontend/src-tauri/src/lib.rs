@@ -923,6 +923,7 @@ pub fn run() {
             agent_gui::agent_gui_stop,
             agent_gui::agent_gui_git_branch,
             agent_gui::agent_gui_shell,
+            agent_gui::agent_claude_cli,
             agent_git::agent_git_changes,
             agent_git::agent_git_diff,
             agent_git::agent_git_commit,
