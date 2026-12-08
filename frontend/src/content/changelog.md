@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **After an update, the terminals found no command** until CortX was restarted by hand. Started again by its updater, CortX could lack variables a normal start has: on Windows the terminals' PATH, rebuilt from the registry, kept `%SystemRoot%\system32` and the like unexpanded. CortX now fills in what is missing at start, from the registry (Windows) or the user database (macOS, Linux), and notes what it had to fill in in `runtime/start-environment.txt` in its data folder.
+- **Terminals restored at start could miss your profile** (zsh, bash, fish, nu): they all wrote the same start-up file at once, and a shell could read it while another had just emptied it. The file is now written whole or not at all, and only when it changed.
+
 ## 1.0.21 — 2026-12-08
 
 ### Improved

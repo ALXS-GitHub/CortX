@@ -1602,7 +1602,7 @@ fn inject_shell_integration(
     }
     let write = |name: &str, content: &str| -> Option<PathBuf> {
         let path = dir.join(name);
-        std::fs::write(&path, content).ok().map(|_| path)
+        write_init_file(&path, content).ok().map(|_| path)
     };
     match shell {
         Shell::PowerShell => {
@@ -1657,15 +1657,15 @@ fn inject_shell_integration(
             let chain = |file: &str| -> String {
                 format!("[ -f \"$HOME/{f}\" ] && . \"$HOME/{f}\"\n", f = file)
             };
-            let _ = std::fs::write(&zdot.join(".zshenv"), chain(".zshenv"));
-            let _ = std::fs::write(&zdot.join(".zprofile"), chain(".zprofile"));
-            let _ = std::fs::write(&zdot.join(".zlogin"), chain(".zlogin"));
+            let _ = write_init_file(&zdot.join(".zshenv"), &chain(".zshenv"));
+            let _ = write_init_file(&zdot.join(".zprofile"), &chain(".zprofile"));
+            let _ = write_init_file(&zdot.join(".zlogin"), &chain(".zlogin"));
             let zshrc = format!(
                 "# CortX shell integration bootstrap\nZDOTDIR=\"$HOME\"\n{}{}",
                 chain(".zshrc"),
                 block
             );
-            if std::fs::write(zdot.join(".zshrc"), zshrc).is_err() {
+            if write_init_file(&zdot.join(".zshrc"), &zshrc).is_err() {
                 return Vec::new();
             }
             vec![("ZDOTDIR".to_string(), zdot.to_string_lossy().into_owned())]
@@ -1699,6 +1699,28 @@ fn inject_shell_integration(
             Vec::new()
         }
     }
+}
+
+/// Write a shell's start-up file so that a shell reading it never sees it
+/// half written. At start, every restored terminal spawns at once and wrote
+/// the same files: one shell could read `.zshrc` while another had just
+/// emptied it to write it again — its profile not read, its PATH without
+/// what the profile adds, "command not found" until the next start. Now
+/// unchanged content is not written again, and new content goes to a file of
+/// its own first, then takes the name in one step.
+fn write_init_file(path: &Path, content: &str) -> std::io::Result<()> {
+    if std::fs::read_to_string(path).map_or(false, |old| old == content) {
+        return Ok(());
+    }
+    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{}.{}-{}.tmp", name, std::process::id(), n));
+    std::fs::write(&tmp, content)?;
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e
+    })
 }
 
 /// Environment every PTY child gets: terminal identification so programs
@@ -1999,6 +2021,29 @@ fn kill_process_tree_robust(pid: u32) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn init_files_are_never_seen_half_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(".zshrc");
+        let readers: Vec<_> = (0..8)
+            .map(|i| {
+                let path = path.clone();
+                std::thread::spawn(move || {
+                    for _ in 0..200 {
+                        write_init_file(&path, &format!("# start-up {}\n{}", i % 2, "x".repeat(4096))).unwrap();
+                        let read = std::fs::read_to_string(&path).unwrap_or_default();
+                        assert!(read.is_empty() || read.len() > 4096, "a half-written file was read");
+                    }
+                })
+            })
+            .collect();
+        for r in readers {
+            r.join().unwrap();
+        }
+        // No temporary file left behind.
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
 
     #[test]
     fn resolve_shell_honours_explicit_command_line() {

@@ -349,9 +349,37 @@ pub fn register_hotkey(app: &AppHandle, combo: &str) -> Result<(), String> {
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
+/// What `env_repair` had to fill in at start (logged once the log is up).
+static ENV_REPAIRS: std::sync::OnceLock<Vec<cortx_core::env_repair::Repair>> = std::sync::OnceLock::new();
+
 pub fn run() {
+    // First, before any thread: an app started by its updater (after an
+    // update) can lack variables a normal start has, and its terminals then
+    // found no command (`env_repair`).
+    let _ = ENV_REPAIRS.set(cortx_core::env_repair::repair_process_env());
     // Initialize storage
     let storage = Storage::new().expect("Failed to initialize storage");
+    // What the start had to repair, kept for a look later
+    // (`runtime/start-environment.txt`): empty after a normal start.
+    {
+        let repairs = ENV_REPAIRS.get().map(Vec::as_slice).unwrap_or(&[]);
+        let mut text = format!(
+            "CortX {} started {}\n",
+            env!("CARGO_PKG_VERSION"),
+            chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+        );
+        if repairs.is_empty() {
+            text.push_str("Nothing was missing from the environment.\n");
+        } else {
+            text.push_str("Missing from the environment, filled in:\n");
+            for r in repairs {
+                text.push_str(&format!("  {}={}\n", r.name, r.value));
+            }
+        }
+        let dir = storage.app_dir().join("runtime");
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(dir.join("start-environment.txt"), text);
+    }
     let runtime_store = Arc::new(
         RuntimeStore::new(storage.app_dir()).expect("Failed to initialize runtime store"),
     );
