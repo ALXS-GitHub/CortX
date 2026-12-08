@@ -15,7 +15,8 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ColorField } from '@/components/ui/ColorField';
 import { Segmented } from '@/components/ui/Segmented';
-import { CONTROL_WIDTH, Code, SectionNote } from '@/components/settings/SettingsPrimitives';
+import { CONTROL_WIDTH, Code, Interleave, SectionNote } from '@/components/settings/SettingsPrimitives';
+import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type {
   AgentPermissionMode,
@@ -46,17 +47,12 @@ import { STATUS_ITEMS, statusItemsOf } from '../agent-view/statusItems';
 
 type ColorSetting = 'agentColorWorking' | 'agentColorNeedsYou' | 'agentColorDone' | 'agentColorIdle';
 
-const COLORS: Array<{ key: AgentColorKey; field: ColorSetting; phase: AgentPhase; label: string; hint: string }> = [
-  { key: 'working', field: 'agentColorWorking', phase: 'working', label: 'Working', hint: 'Pulsing while the agent is busy on a turn.' },
-  {
-    key: 'needsYou',
-    field: 'agentColorNeedsYou',
-    phase: 'needs-you',
-    label: 'Needs you',
-    hint: 'A calling ring when it is stopped on you: a question, a plan to approve, a permission prompt.',
-  },
-  { key: 'done', field: 'agentColorDone', phase: 'done', label: 'Done, not seen', hint: 'Solid once its turn ended, until you look at it.' },
-  { key: 'idle', field: 'agentColorIdle', phase: 'idle', label: 'Idle', hint: 'A ring: finished, seen, waiting for your next prompt.' },
+/** The four dots; their labels and hints are in the messages (`terminal.agents.colors`). */
+const COLORS: Array<{ key: AgentColorKey; field: ColorSetting; phase: AgentPhase }> = [
+  { key: 'working', field: 'agentColorWorking', phase: 'working' },
+  { key: 'needsYou', field: 'agentColorNeedsYou', phase: 'needs-you' },
+  { key: 'done', field: 'agentColorDone', phase: 'done' },
+  { key: 'idle', field: 'agentColorIdle', phase: 'idle' },
 ];
 
 /** Disables a `Segmented`, which has no `disabled` of its own. */
@@ -70,6 +66,7 @@ function Dimmed({ off, children }: { off: boolean; children: ReactNode }) {
 
 export function AgentSettingsSection() {
   const { terminal, patch } = useTerminalSettings();
+  const g = useT().settings.terminal.agents;
   const statusItems = statusItemsOf(terminal?.agentViewStatusItems);
   const off = !terminal;
   const tileInfo = resolveGridTileInfo(terminal);
@@ -83,28 +80,28 @@ export function AgentSettingsSection() {
   return (
     <>
       <Group group="agentNew">
-        <SettingField k="agentDefaultMode" label="Opens in" hint="The mode of a pane opened by New agent.">
+        <SettingField k="agentDefaultMode" label={g.opensIn} hint={g.opensInHint}>
           <Dimmed off={off}>
             <Segmented<'tui' | 'gui'>
               size="sm"
               value={terminal?.agentDefaultMode ?? 'tui'}
               onChange={(v) => patch({ agentDefaultMode: v })}
               options={[
-                { value: 'tui', label: 'Terminal (TUI)' },
-                { value: 'gui', label: 'GUI' },
+                { value: 'tui', label: g.tui },
+                { value: 'gui', label: g.gui },
               ]}
             />
           </Dimmed>
         </SettingField>
         <SettingField
           k="agentLaunchCommand"
-          label="TUI mode runs"
+          label={g.tuiRuns}
           htmlFor="agent-launch-command"
           hint={
-            <>
-              Typed in a new terminal, then Enter. Any command or alias: <Code>claude</Code>, <Code>cc</Code>,{' '}
-              <Code>codex</Code>…
-            </>
+            <Interleave
+              parts={g.tuiRunsHint}
+              nodes={[<Code key="a">claude</Code>, <Code key="b">cc</Code>, <Code key="c">codex</Code>]}
+            />
           }
         >
           <Input
@@ -118,13 +115,13 @@ export function AgentSettingsSection() {
         </SettingField>
         <SettingField
           k="agentGuiCommand"
-          label="GUI mode runs"
+          label={g.guiRuns}
           htmlFor="agent-gui-command"
           hint={
-            <>
-              CortX adds the stream-json flags (and <Code>--resume</Code>). Not run by your shell: use{' '}
-              <Code>claude</Code>, or an alias shim such as <Code>cc</Code> (Shell &amp; aliases).
-            </>
+            <Interleave
+              parts={g.guiRunsHint}
+              nodes={[<Code key="a">--resume</Code>, <Code key="b">claude</Code>, <Code key="c">cc</Code>]}
+            />
           }
         >
           <Input
@@ -139,15 +136,15 @@ export function AgentSettingsSection() {
         <SelectField<AgentPermissionMode | 'command'>
           k="agentGuiPermissionMode"
           id="agent-gui-permission-mode"
-          label="GUI agents start in"
-          hint="“As the command says” passes nothing, so a shim carrying --dangerously-skip-permissions keeps it. One session can change it from the view's options."
+          label={g.permissionMode}
+          hint={g.permissionModeHint}
           value={terminal?.agentGuiPermissionMode ?? 'command'}
           options={[
-            { value: 'command', label: 'As the command says' },
-            { value: 'default', label: 'Ask' },
-            { value: 'acceptEdits', label: 'Accept edits' },
-            { value: 'plan', label: 'Plan' },
-            { value: 'bypassPermissions', label: 'Bypass permissions' },
+            { value: 'command', label: g.permissionCommand },
+            { value: 'default', label: g.permissionDefault },
+            { value: 'acceptEdits', label: g.permissionAcceptEdits },
+            { value: 'plan', label: g.permissionPlan },
+            { value: 'bypassPermissions', label: g.permissionBypass },
           ]}
           onChange={(v) => patch({ agentGuiPermissionMode: v === 'command' ? undefined : v })}
           disabled={off}
@@ -155,8 +152,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentGuiTaskList"
           id="agent-gui-task-list"
-          label="Task list in GUI mode"
-          hint="Lets Claude keep a task list (TaskCreate, TaskUpdate…), pinned over the composer as in the Claude desktop app. Claude Code no longer offers these tools by default on recent models. Applies to agents started from then on."
+          label={g.taskList}
+          hint={g.taskListHint}
           checked={terminal?.agentGuiTaskList ?? true}
           onChange={(v) => patch({ agentGuiTaskList: v })}
           disabled={off}
@@ -164,8 +161,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentGuiPromptSuggestions"
           id="agent-gui-prompt-suggestions"
-          label="Suggest the next prompt"
-          hint="After a turn, Claude Code's guess at what you will ask next shows greyed in the composer; Tab takes it. Nearly free (it reuses the turn's cache). Applies to agents started from then on."
+          label={g.promptSuggestions}
+          hint={g.promptSuggestionsHint}
           checked={terminal?.agentGuiPromptSuggestions ?? true}
           onChange={(v) => patch({ agentGuiPromptSuggestions: v })}
           disabled={off}
@@ -173,28 +170,28 @@ export function AgentSettingsSection() {
       </Group>
 
       <Group group="agentView">
-        <SettingField k="agentViewBackground" label="Background" hint="The terminal's (theme colour, wallpaper, opacity) or the app's.">
+        <SettingField k="agentViewBackground" label={g.background} hint={g.backgroundHint}>
           <Dimmed off={off}>
             <Segmented<AgentViewBackground>
               size="sm"
               value={terminal?.agentViewBackground ?? 'terminal'}
               onChange={(v) => patch({ agentViewBackground: v })}
               options={[
-                { value: 'terminal', label: 'Terminal' },
-                { value: 'app', label: 'App' },
+                { value: 'terminal', label: g.terminal },
+                { value: 'app', label: g.app },
               ]}
             />
           </Dimmed>
         </SettingField>
-        <SettingField k="agentViewFont" label="Font" hint="The interface font, or the terminal's.">
+        <SettingField k="agentViewFont" label={g.font} hint={g.fontHint}>
           <Dimmed off={off}>
             <Segmented<AgentViewFont>
               size="sm"
               value={terminal?.agentViewFont ?? 'interface'}
               onChange={(v) => patch({ agentViewFont: v })}
               options={[
-                { value: 'interface', label: 'Interface' },
-                { value: 'terminal', label: 'Terminal' },
+                { value: 'interface', label: g.interface },
+                { value: 'terminal', label: g.terminal },
               ]}
             />
           </Dimmed>
@@ -202,37 +199,37 @@ export function AgentSettingsSection() {
         <SelectField<string>
           k="agentViewScale"
           id="agent-view-scale"
-          label="Size"
-          hint="The whole view — messages, composer, bars, panels — whatever the interface's size. The pane's zoom (Ctrl + = / −) comes on top."
+          label={g.size}
+          hint={g.sizeHint}
           value={String(terminal?.agentViewScale ?? 100)}
-          options={[80, 90, 100, 110, 125, 150].map((n) => ({ value: String(n), label: `${n} %${n === 100 ? ' (default)' : ''}` }))}
+          options={[80, 90, 100, 110, 125, 150].map((n) => ({ value: String(n), label: g.sizeOption(n) }))}
           onChange={(v) => patch({ agentViewScale: Number(v) })}
           disabled={off}
         />
-        <SettingField k="agentViewWidth" label="Width" hint="How wide the conversation runs in the pane.">
+        <SettingField k="agentViewWidth" label={g.width} hint={g.widthHint}>
           <Dimmed off={off}>
             <Segmented<AgentViewWidth>
               size="sm"
               value={terminal?.agentViewWidth ?? 'wide'}
               onChange={(v) => patch({ agentViewWidth: v })}
               options={[
-                { value: 'narrow', label: 'Narrow' },
-                { value: 'wide', label: 'Wide' },
-                { value: 'full', label: 'Full' },
+                { value: 'narrow', label: g.narrow },
+                { value: 'wide', label: g.wide },
+                { value: 'full', label: g.full },
               ]}
             />
           </Dimmed>
         </SettingField>
-        <SettingField k="agentViewLineHeight" label="Line spacing">
+        <SettingField k="agentViewLineHeight" label={g.lineSpacing}>
           <Dimmed off={off}>
             <Segmented<AgentViewLineHeight>
               size="sm"
               value={terminal?.agentViewLineHeight ?? 'normal'}
               onChange={(v) => patch({ agentViewLineHeight: v })}
               options={[
-                { value: 'compact', label: 'Compact' },
-                { value: 'normal', label: 'Normal' },
-                { value: 'relaxed', label: 'Relaxed' },
+                { value: 'compact', label: g.compact },
+                { value: 'normal', label: g.normal },
+                { value: 'relaxed', label: g.relaxed },
               ]}
             />
           </Dimmed>
@@ -240,8 +237,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentAutocorrect"
           id="agent-autocorrect"
-          label="Autocorrect when writing to an agent"
-          hint="The system's autocorrect (on macOS, a word replaced as you type a space), in the composer and the Ctrl+G prompt. Typing suggestions stay, accepted with Tab."
+          label={g.autocorrect}
+          hint={g.autocorrectHint}
           checked={terminal?.agentAutocorrect ?? false}
           onChange={(v) => patch({ agentAutocorrect: v })}
           disabled={off}
@@ -249,13 +246,13 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentViewStatusBar"
           id="agent-view-status-bar"
-          label="Status bar under the composer"
-          hint="Context used, model, effort, permission mode… each one a control. Also from the gauge button in the view's header."
+          label={g.statusBar}
+          hint={g.statusBarHint}
           checked={terminal?.agentViewStatusBar ?? true}
           onChange={(v) => patch({ agentViewStatusBar: v })}
           disabled={off}
         />
-        <SettingField k="agentViewStatusItems" label="It shows" indent disabled={off || terminal?.agentViewStatusBar === false}>
+        <SettingField k="agentViewStatusItems" label={g.itShows} indent disabled={off || terminal?.agentViewStatusBar === false}>
           <div className="flex max-w-md flex-wrap gap-x-4 gap-y-1.5">
             {STATUS_ITEMS.map((it) => {
               const on = statusItems.includes(it.id);
@@ -274,10 +271,7 @@ export function AgentSettingsSection() {
             })}
           </div>
         </SettingField>
-        <SectionNote>
-          Switch a pane between the TUI and the GUI with its button or Ctrl+Shift+M. Zoom one conversation with Ctrl + =
-          / − / 0 or Ctrl + wheel.
-        </SectionNote>
+        <SectionNote>{g.viewNote}</SectionNote>
       </Group>
 
       <AgentSurfacesSettings />
@@ -288,8 +282,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentPromptBar"
           id="agent-prompt-bar"
-          label="Agent prompt (Ctrl+G)"
-          hint="An editor over the agent's last rows: write your prompt there, paste or drop images and files, and it goes to the agent as if typed."
+          label={g.promptBar}
+          hint={g.promptBarHint}
           checked={promptBar}
           onChange={(v) => patch({ agentPromptBar: v })}
           disabled={off}
@@ -297,8 +291,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentStatusBar"
           id="agent-status-bar"
-          label="Status bar under the terminal"
-          hint="Which agent, what it is doing, a draft waiting to be sent. Click it to open the agent prompt."
+          label={g.terminalStatusBar}
+          hint={g.terminalStatusBarHint}
           checked={terminal?.agentStatusBar ?? true}
           onChange={(v) => patch({ agentStatusBar: v })}
           disabled={off || !promptBar}
@@ -306,8 +300,8 @@ export function AgentSettingsSection() {
         />
         <SettingField
           k={['agentPromptMaterial', 'agentPromptColor', 'agentPromptOpacity', 'agentPromptBlur']}
-          label="Bubble"
-          hint="What the prompt's bubble is made of, over the terminal it covers."
+          label={g.bubble}
+          hint={g.bubbleHint}
           wide
           indent
           disabled={!promptBar}
@@ -315,7 +309,7 @@ export function AgentSettingsSection() {
           <div className="flex w-full items-start gap-3">
             <div className="min-w-0 flex-1">
               <MaterialPicker
-                label="Agent prompt bubble"
+                label={g.bubbleLabel}
                 kinds={POP_KINDS}
                 minOpacity={20}
                 value={readMaterial({
@@ -352,8 +346,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="agentModeHidesTabs"
           id="agent-mode-hides-tabs"
-          label="Hide the rail in agent mode"
-          hint="The sessions rail (or the tab strip) disappears entirely and the grid takes the whole window."
+          label={g.hidesTabs}
+          hint={g.hidesTabsHint}
           checked={terminal?.agentModeHidesTabs ?? false}
           onChange={(v) => patch({ agentModeHidesTabs: v })}
           disabled={off}
@@ -361,8 +355,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="gridTilesInteractive"
           id="grid-tiles-interactive"
-          label="Type into grid tiles"
-          hint="Each tile is a working terminal; click its header to open it full size. Off, the tiles are only watched and a click opens one."
+          label={g.tilesInteractive}
+          hint={g.tilesInteractiveHint}
           checked={terminal?.gridTilesInteractive ?? true}
           onChange={(v) => patch({ gridTilesInteractive: v })}
           disabled={off}
@@ -370,8 +364,8 @@ export function AgentSettingsSection() {
         <SwitchField
           k="gridTilesKeepSize"
           id="grid-tiles-keep-size"
-          label="Tiles keep the session's size"
-          hint="A tile shows its session at full size, scaled down, so the grid never resizes it. Off, each session is resized to its tile, and Claude Code keeps what it drew narrow."
+          label={g.tilesKeepSize}
+          hint={g.tilesKeepSizeHint}
           checked={keepSize}
           onChange={(v) => patch({ gridTilesKeepSize: v })}
           disabled={off}
@@ -379,15 +373,15 @@ export function AgentSettingsSection() {
         <SelectField<string>
           k="gridTileTextScale"
           id="grid-tile-text-scale"
-          label="Tile text size"
-          hint="At a readable size a tile shows the part of the page around the cursor. Whole page = everything, however small."
+          label={g.tileTextSize}
+          hint={g.tileTextSizeHint}
           value={String(resolveGridTileTextScale(terminal))}
           options={GRID_TILE_TEXT_SCALE_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
           onChange={(v) => patch({ gridTileTextScale: Number(v) })}
           disabled={off || !keepSize}
           indent
         />
-        <SettingField k="gridTileInfo" label="A tile's header shows" hint="Besides its name and its dot. Also in the grid's View menu." wide>
+        <SettingField k="gridTileInfo" label={g.tileInfo} hint={g.tileInfoHint} wide>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {GRID_TILE_INFO_OPTIONS.map((o) => (
               <label key={o.value} className="flex items-center gap-2 text-sm" htmlFor={`grid-tile-info-${o.value}`}>
@@ -406,7 +400,7 @@ export function AgentSettingsSection() {
 
       <Group group="agentColors">
         {COLORS.map((c) => (
-          <SettingField key={c.key} k={c.field} label={c.label} hint={c.hint}>
+          <SettingField key={c.key} k={c.field} label={g.colors[c.key].label} hint={g.colors[c.key].hint}>
             <AgentPhaseDot phase={c.phase} size={9} />
             <ColorField
               value={terminal?.[c.field] ?? ''}
@@ -415,7 +409,7 @@ export function AgentSettingsSection() {
               placeholder={DEFAULT_AGENT_COLORS[c.key]}
               swatches={Object.values(DEFAULT_AGENT_COLORS)}
               disabled={off}
-              aria-label={`${c.label} colour`}
+              aria-label={g.colourLabel(g.colors[c.key].label)}
               className={CONTROL_WIDTH}
             />
           </SettingField>

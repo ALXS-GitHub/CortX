@@ -40,6 +40,6 @@ export const common: typeof en = {
   system: 'Système',
   showAll: 'Tout afficher',
   showLess: 'Afficher moins',
-  noMatch: (query: string) => (query ? `Aucun résultat pour « ${query} ».` : 'Rien ici.'),
+  noMatch: (query: string) => (query ? `Aucun résultat pour «\u00a0${query}\u00a0».` : 'Rien ici.'),
   language: 'Langue',
 };

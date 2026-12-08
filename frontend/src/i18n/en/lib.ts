@@ -19,6 +19,19 @@ function copyNoun(target: CopyTarget): string {
 
 export const lib = {
   /** Command blocks of the terminal: statuses, actions, toolbar, toasts. */
+  /** The tab colours' names. */
+  tabColors: {
+    teal: 'Teal',
+    emerald: 'Emerald',
+    sky: 'Sky',
+    blue: 'Blue',
+    indigo: 'Indigo',
+    violet: 'Violet',
+    pink: 'Pink',
+    coral: 'Coral',
+    amber: 'Amber',
+    slate: 'Slate',
+  },
   blocks: {
     status: {
       prompt: 'Prompt',

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { CONTROL_WIDTH, SectionNote } from '@/components/settings/SettingsPrimitives';
 import { DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, speakAnswer, VOICE_LANGUAGES, speechAvailable, stopSpeaking, useSystemVoices, webDictationAvailable } from '@/lib/voice';
 import { cn } from '@/lib/utils';
+import { useT, type Messages } from '@/i18n';
 import { Group, SettingField, SliderField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { LocalVoiceSettings } from './LocalVoiceSettings';
@@ -19,30 +20,25 @@ const IS_WINDOWS = /Windows/i.test(navigator.userAgent);
 
 type InputMode = 'off' | 'web' | 'native' | 'realtime' | 'offline';
 
-function inputHint(mode: InputMode): string {
-  if (mode === 'off') return 'No microphone in the composer.';
-  if (mode === 'realtime')
-    return 'A realtime model on this machine (Nemotron, Voxtral Realtime): free, offline, no limit. What it writes as you speak is the text; it writes out the end when you turn the microphone off.';
-  if (mode === 'offline')
-    return 'An offline model on this machine (Parakeet, Whisper, Voxtral Mini): free, offline, no limit, the best text. It writes out what you said once you stop (or at each long pause); a preview shows it meanwhile, then the model’s text takes its place.';
+function inputHint(t: Messages, mode: InputMode): string {
+  const h = t.settings.terminal.voice.inputHints;
+  if (mode === 'off') return h.off;
+  if (mode === 'realtime') return h.realtime;
+  if (mode === 'offline') return h.offline;
   if (mode === 'web') {
-    if (!webDictationAvailable()) return 'This window has no web speech recognition (Linux, or an older system): use Built-in, or Off.';
-    return IS_MAC
-      ? "The window's speech recognition, which is Apple's: macOS asks for the microphone and speech recognition the first time."
-      : IS_WINDOWS
-        ? "The window's speech recognition, Microsoft's online service: it often fails inside an app (a 'network' error) — Built-in is the surer one here."
-        : "The window's speech recognition.";
+    if (!webDictationAvailable()) return h.webUnavailable;
+    return IS_MAC ? h.webMac : IS_WINDOWS ? h.webWindows : h.web;
   }
   const kind = nativeVoiceKind();
-  if (kind === 'system-dictation')
-    return "macOS dictation: its own panel, typing into the composer. Turn it on in System Settings › Keyboard › Dictation; it ends on Done, Escape or a pause.";
-  if (kind === 'voice-typing')
-    return "Windows voice typing (Win+H): its panel types into the composer, in the language Windows uses for it. It needs Settings › Privacy & security › Speech › Online speech recognition.";
-  return 'No built-in dictation on this system.';
+  if (kind === 'system-dictation') return h.systemDictation;
+  if (kind === 'voice-typing') return h.voiceTyping;
+  return h.none;
 }
 
 export function AgentVoiceSettings() {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const vo = t.settings.terminal.voice;
   const off = !terminal;
   const input = terminal?.voiceInput ?? 'off';
   const output = terminal?.voiceOutput ?? 'off';
@@ -59,44 +55,44 @@ export function AgentVoiceSettings() {
 
   return (
     <Group group="agentVoice">
-      <SettingField k="voiceInput" label="Dictation" hint={inputHint(input)}>
+      <SettingField k="voiceInput" label={vo.dictation} hint={inputHint(t, input)}>
         <div className={cn(off && 'pointer-events-none opacity-50')}>
           <Segmented<InputMode>
             size="sm"
             value={input}
             onChange={(v) => patch({ voiceInput: v })}
             options={[
-              { value: 'off', label: 'Off' },
-              { value: 'web', label: 'Web', title: 'The window\'s speech recognition' },
+              { value: 'off', label: vo.off },
+              { value: 'web', label: vo.web, title: vo.webTitle },
               ...(nativeOk
-                ? [{ value: 'native' as const, label: 'Built-in', title: IS_MAC ? 'macOS dictation' : 'Windows voice typing (Win+H)' }]
+                ? [{ value: 'native' as const, label: vo.builtIn, title: IS_MAC ? vo.builtInMac : vo.builtInWindows }]
                 : []),
-              { value: 'realtime', label: 'Local realtime', title: 'A realtime model on this machine: its text as you speak' },
-              { value: 'offline', label: 'Local offline', title: 'An offline model on this machine: the best text, once you stop' },
+              { value: 'realtime', label: vo.realtime, title: vo.realtimeTitle },
+              { value: 'offline', label: vo.offline, title: vo.offlineTitle },
             ]}
           />
         </div>
       </SettingField>
       <SettingField
         k="voiceLanguage"
-        label="Language"
-        hint={`The web dictation listens for one language at a time: this one. It is also the reading voice's language.${
-          input === 'native' ? ' The built-in dictation uses the system\'s own language setting.' : ''
-        }${input === 'realtime' || input === 'offline' ? ' Whisper, Voxtral Mini and the Nemotrons are set to it; Parakeet and Voxtral Realtime find the language by themselves.' : ''}`}
+        label={vo.language}
+        hint={`${vo.languageHint}${input === 'native' ? vo.languageNative : ''}${
+          input === 'realtime' || input === 'offline' ? vo.languageLocal : ''
+        }`}
       >
         <Select
           value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE}
           onValueChange={(v) => patch({ voiceLanguage: v })}
           disabled={off}
         >
-          <SelectTrigger className="w-40" aria-label="Voice language">
+          <SelectTrigger className="w-40" aria-label={vo.languageLabel}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {VOICE_LANGUAGES.map((l) => (
               <SelectItem key={l.tag} value={l.tag}>
                 {l.label}
-                {l.tag === DEFAULT_VOICE_LANGUAGE ? ' (default)' : ''}
+                {l.tag === DEFAULT_VOICE_LANGUAGE ? vo.default : ''}
               </SelectItem>
             ))}
           </SelectContent>
@@ -109,35 +105,35 @@ export function AgentVoiceSettings() {
           <SwitchField
             k="voiceVersions"
             id="voice-versions"
-            label="Versions of a dictation"
-            hint="Hover text you dictated in the composer: it is tinted, and a button after it lists its versions — the live preview, the model's text, Claude's — to put one in its place. Off: neither, for when you trust the dictation."
+            label={vo.versions}
+            hint={vo.versionsHint}
             checked={terminal?.voiceVersions !== false}
             onChange={(v) => patch({ voiceVersions: v ? undefined : false })}
           />
           <SwitchField
             k="voiceTagDictated"
             id="voice-tag-dictated"
-            label="Tag dictated text"
-            hint="Each passage you dictated goes to the agent between <dictated> tags, and nothing else: no instructions are added to your messages (what the tags mean is in CortX's guide). The agent can tell which words came from your voice, and may have been misheard."
+            label={vo.tag}
+            hint={vo.tagHint}
             checked={terminal?.voiceTagDictated !== false}
             onChange={(v) => patch({ voiceTagDictated: v ? undefined : false })}
           />
           {terminal?.voiceTagDictated !== false && (
             <SettingField
               k="voiceTagDisplay"
-              label="Dictated text shows"
+              label={vo.tagDisplay}
               indent
-              hint="How your messages show the dictated passages in the conversation; the agent gets the tags whatever you choose."
+              hint={vo.tagDisplayHint}
             >
               <Segmented<'highlight' | 'mic' | 'plain' | 'raw'>
                 size="sm"
                 value={terminal?.voiceTagDisplay ?? 'highlight'}
                 onChange={(v) => patch({ voiceTagDisplay: v === 'highlight' ? undefined : v })}
                 options={[
-                  { value: 'highlight', label: 'Tinted', title: 'Tinted, as in the composer' },
-                  { value: 'mic', label: 'Microphone', title: 'After a small microphone' },
-                  { value: 'plain', label: 'Plain', title: 'As any text' },
-                  { value: 'raw', label: 'Tags', title: 'With the tags, as sent' },
+                  { value: 'highlight', label: vo.tinted, title: vo.tintedTitle },
+                  { value: 'mic', label: vo.microphone, title: vo.microphoneTitle },
+                  { value: 'plain', label: vo.plain, title: vo.plainTitle },
+                  { value: 'raw', label: vo.tags, title: vo.tagsTitle },
                 ]}
               />
             </SettingField>
@@ -147,12 +143,8 @@ export function AgentVoiceSettings() {
 
       <SettingField
         k="voiceOutput"
-        label="Read answers aloud"
-        hint={
-          speechAvailable()
-            ? "The system's voices (free, offline): a Read button under each answer. Download better voices in the system's settings (macOS: Spoken Content › System voice › Manage voices; Windows: Time & language › Speech)."
-            : 'This window cannot speak (no speech synthesis).'
-        }
+        label={vo.read}
+        hint={speechAvailable() ? vo.readHint : vo.readUnavailable}
       >
         <div className={cn((off || !speechAvailable()) && 'pointer-events-none opacity-50')}>
           <Segmented<'off' | 'system'>
@@ -163,15 +155,15 @@ export function AgentVoiceSettings() {
               patch({ voiceOutput: v });
             }}
             options={[
-              { value: 'off', label: 'Off' },
-              { value: 'system', label: 'System voices' },
+              { value: 'off', label: vo.off },
+              { value: 'system', label: vo.systemVoices },
             ]}
           />
         </div>
       </SettingField>
       {output === 'system' && (
         <>
-          <SettingField k="voiceOutputVoice" label="Voice" indent hint={`${voices.length} voices on this system; those for “${base}” first.`}>
+          <SettingField k="voiceOutputVoice" label={vo.voice} indent hint={vo.voiceHint(voices.length, base)}>
             <div className="flex items-center gap-2">
               <Select
                 value={terminal?.voiceOutputVoice ?? '__default'}
@@ -182,7 +174,7 @@ export function AgentVoiceSettings() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="max-h-80">
-                  <SelectItem value="__default">The language's default</SelectItem>
+                  <SelectItem value="__default">{vo.languageDefault}</SelectItem>
                   {sorted.map((v) => (
                     <SelectItem key={v.voiceURI} value={v.name}>
                       {v.name} <span className="text-faint">({v.lang})</span>
@@ -201,14 +193,14 @@ export function AgentVoiceSettings() {
                   })
                 }
               >
-                Test
+                {vo.test}
               </Button>
             </div>
           </SettingField>
           <SliderField
             k="voiceOutputRate"
             id="voice-output-rate"
-            label="Speed"
+            label={vo.speed}
             value={terminal?.voiceOutputRate ?? 100}
             min={50}
             max={200}
@@ -219,8 +211,8 @@ export function AgentVoiceSettings() {
           <SwitchField
             k="voiceOutputAuto"
             id="voice-output-auto"
-            label="Read each answer as it ends"
-            hint="Its prose only: code blocks and tables are named, not read."
+            label={vo.auto}
+            hint={vo.autoHint}
             checked={terminal?.voiceOutputAuto === true}
             onChange={(v) => patch({ voiceOutputAuto: v })}
             disabled={off}
@@ -228,12 +220,7 @@ export function AgentVoiceSettings() {
           />
         </>
       )}
-      <SectionNote>
-        Experimental: what works depends on the system and its settings. Nothing is sent anywhere by CortX itself — the
-        web dictation (and the Local offline mode's web preview) and Windows voice typing use their system's online
-        service; macOS dictation and the voices are Apple's and Microsoft's own. The Local modes stay on this machine:
-        only their models are downloaded (Hugging Face, NuGet). Tidy up with Claude sends the dictated text to Claude.
-      </SectionNote>
+      <SectionNote>{vo.note}</SectionNote>
     </Group>
   );
 }

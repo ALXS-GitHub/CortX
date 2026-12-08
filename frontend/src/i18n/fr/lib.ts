@@ -21,6 +21,19 @@ function copyNoun(target: CopyTarget): { the: string; bare: string; feminine: bo
 
 /** Texts shown from outside components: lib, stores, hooks (toasts, notifications). */
 export const lib: typeof en = {
+  /** The tab colours' names. */
+  tabColors: {
+    teal: 'Sarcelle',
+    emerald: 'Émeraude',
+    sky: 'Ciel',
+    blue: 'Bleu',
+    indigo: 'Indigo',
+    violet: 'Violet',
+    pink: 'Rose',
+    coral: 'Corail',
+    amber: 'Ambre',
+    slate: 'Ardoise',
+  },
   blocks: {
     status: {
       prompt: 'Prompt',

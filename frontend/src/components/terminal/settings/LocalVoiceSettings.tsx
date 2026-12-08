@@ -19,7 +19,9 @@ import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { openInExplorer } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
+import { msg, useT } from '@/i18n';
 import { SettingField, SwitchField } from './controls';
+import { Interleave } from '@/components/settings/SettingsPrimitives';
 import { useTerminalSettings } from './useTerminalSettings';
 
 interface ModelView {
@@ -81,31 +83,27 @@ interface DownloadEvent {
   error: string | null;
 }
 
+// Read when shown, in the current language (the units: GB, or Go in French).
 function formatBytes(n: number | null | undefined): string {
+  const u = msg().settings.terminal.localVoice.units;
   if (n == null) return '?';
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} GB`;
-  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`;
-  if (n >= 1024) return `${Math.round(n / 1024)} KB`;
-  return `${n} B`;
+  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(1)} ${u.gb}`;
+  if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} ${u.mb}`;
+  if (n >= 1024) return `${Math.round(n / 1024)} ${u.kb}`;
+  return `${n} ${u.b}`;
 }
 
 function formatMb(mb: number | null | undefined): string {
+  const u = msg().settings.terminal.localVoice.units;
   if (mb == null) return '?';
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
+  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} ${u.gb}` : `${mb} ${u.mb}`;
 }
 
-const ENGINE_LABEL: Record<string, string> = {
-  parakeet: 'Parakeet (ONNX)',
-  whisper: 'Whisper (transcribe.cpp)',
-  nemotron: 'Nemotron (ONNX)',
-  gguf: 'GGUF (transcribe.cpp)',
-};
-
 function languagesLabel(langs: string[]): string {
+  const lv = msg().settings.terminal.localVoice;
   if (langs.length === 0) return '';
-  if (langs.includes('multilingual')) return '99 languages';
-  const fr = langs.includes('fr') ? 'French, ' : '';
-  return `${fr}${langs.length} languages`;
+  if (langs.includes('multilingual')) return lv.manyLanguages;
+  return lv.languages(langs.includes('fr'), langs.length);
 }
 
 /** The model of a kind the settings choose (the older single setting when it is of that kind). */
@@ -122,6 +120,8 @@ function chosenModel(
 
 export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
   const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const lv = t.settings.terminal.localVoice;
   const [catalog, setCatalog] = useState<CatalogView | null>(null);
   const [status, setStatus] = useState<StatusView | null>(null);
   const [progress, setProgress] = useState<Record<string, DownloadEvent>>({});
@@ -156,7 +156,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
           delete next[ev.id];
           return next;
         });
-        if (ev.state === 'error') toast.error('Download failed', { description: ev.error ?? undefined, duration: 12_000 });
+        if (ev.state === 'error') toast.error(msg().settings.terminal.localVoice.downloadFailed, { description: ev.error ?? undefined, duration: 12_000 });
         refresh();
       }),
       listen('voice-local-model', () => refresh()),
@@ -166,7 +166,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
 
   if (!catalog) {
     return (
-      <SettingField k="voiceLocalModel" label="Model" hint="Reading the catalog…">
+      <SettingField k="voiceLocalModel" label={lv.model} hint={lv.readingCatalog}>
         <Loader2 className="size-4 animate-spin text-muted-foreground" />
       </SettingField>
     );
@@ -175,7 +175,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
   const install = (id: string) => {
     setProgress((p) => ({ ...p, [id]: { id, stage: 'model', done: 0, total: null, state: 'running', error: null } }));
     void invoke('voice_local_install', { id }).catch((e) => {
-      toast.error('Download failed', { description: String(e) });
+      toast.error(lv.downloadFailed, { description: String(e) });
       setProgress((p) => {
         const next = { ...p };
         delete next[id];
@@ -186,15 +186,15 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
   const remove = (m: ModelView) =>
     void invoke('voice_local_remove', { id: m.id })
       .then(refresh)
-      .catch((e) => toast.error('Could not delete it', { description: String(e) }));
+      .catch((e) => toast.error(lv.deleteFailed, { description: String(e) }));
   const removeComponent = (c: ComponentView) =>
     void invoke('voice_local_remove_component', { id: c.id })
       .then(refresh)
-      .catch((e) => toast.error('Could not delete it', { description: String(e) }));
+      .catch((e) => toast.error(lv.deleteFailed, { description: String(e) }));
   const load = () => {
     setLoading(true);
     void invoke('voice_local_load')
-      .catch((e) => toast.error('The model could not load', { description: String(e), duration: 12_000 }))
+      .catch((e) => toast.error(lv.loadFailed, { description: String(e), duration: 12_000 }))
       .finally(() => {
         setLoading(false);
         refresh();
@@ -205,9 +205,9 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
   const loaded = status?.loaded ?? [];
   const select = (kind: 'realtime' | 'offline', id: string) => patch(kind === 'realtime' ? { voiceRealtimeModel: id } : { voiceOfflineModel: id });
   const gpuNote = [
-    catalog.gpuOnnx ? `Parakeet: ${catalog.gpuOnnx}` : 'Parakeet: CPU only here',
-    catalog.gpuOnnx === 'DirectML' ? 'Nemotron: DirectML' : 'Nemotron: CPU',
-    catalog.gpuWhisper ? `Whisper, Voxtral, Nemotron Unified: ${catalog.gpuWhisper}` : 'Whisper, Voxtral, Nemotron Unified: CPU only here',
+    lv.gpuParakeet(catalog.gpuOnnx),
+    lv.gpuNemotron(catalog.gpuOnnx === 'DirectML'),
+    lv.gpuWhisper(catalog.gpuWhisper),
   ].join(' · ');
   const replacements = terminal?.voiceLocalReplacements ?? [];
   const modelCards = (kind: 'realtime' | 'offline', chosen: string | undefined) =>
@@ -237,8 +237,8 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
                       isSelected ? 'border-accent-text bg-accent-text text-background' : 'border-border-strong',
                       !m.installed && 'cursor-not-allowed opacity-40'
                     )}
-                    title={m.installed ? 'Use this model' : 'Download it first'}
-                    aria-label={`Use ${m.name}`}
+                    title={m.installed ? lv.useThis : lv.downloadFirst}
+                    aria-label={lv.use(m.name)}
                     aria-pressed={isSelected}
                   >
                     {isSelected && <Check className="size-3" />}
@@ -252,41 +252,39 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
                           m.realtime ? 'bg-accent-text/12 text-accent-text' : 'bg-surface-muted text-muted-foreground'
                         )}
                         title={
-                          m.realtime
-                            ? 'Built for streaming: writes out what you say as it comes, about half a second behind (Local realtime, or the preview of Local offline).'
-                            : 'Writes out a recording once it is whole (Local offline): better, but only once you stop — or at each long pause.'
+                          m.realtime ? lv.realtimeTitle : lv.offlineTitle
                         }
                       >
-                        {m.realtime ? 'Realtime' : 'Offline'}
+                        {m.realtime ? lv.realtime : lv.offline}
                       </span>
-                      {m.recommended && <span className="rounded-full bg-st-done/15 px-1.5 py-px text-[10px] font-medium text-st-done">Recommended</span>}
+                      {m.recommended && <span className="rounded-full bg-st-done/15 px-1.5 py-px text-[10px] font-medium text-st-done">{lv.recommended}</span>}
                       {m.source !== 'builtin' && (
-                        <span className="rounded-full bg-surface-muted px-1.5 py-px text-[10px] text-muted-foreground">{m.source === 'user' ? 'Yours' : 'Yours (edited)'}</span>
+                        <span className="rounded-full bg-surface-muted px-1.5 py-px text-[10px] text-muted-foreground">{m.source === 'user' ? lv.yours : lv.yoursEdited}</span>
                       )}
-                      {inMemory && <span className="rounded-full bg-accent-text/12 px-1.5 py-px text-[10px] text-accent-text">In memory · {inMemory.device}</span>}
+                      {inMemory && <span className="rounded-full bg-accent-text/12 px-1.5 py-px text-[10px] text-accent-text">{lv.inMemory(inMemory.device)}</span>}
                     </div>
                     {m.description && <p className="mt-0.5 text-xs text-muted-foreground">{m.description}</p>}
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-faint">
-                      <span>{ENGINE_LABEL[m.engine] ?? m.engine}</span>
+                      <span>{lv.engines[m.engine] ?? m.engine}</span>
                       {m.languages.length > 0 && <span>{languagesLabel(m.languages)}</span>}
-                      <span className="flex items-center gap-1" title="Download size">
+                      <span className="flex items-center gap-1" title={lv.downloadSize}>
                         <HardDrive className="size-3" /> {formatBytes(m.downloadBytes)}
                       </span>
-                      <span className="flex items-center gap-1" title="Memory while loaded">
-                        <MemoryStick className="size-3" /> {inMemory?.ramMb ? `${formatMb(inMemory.ramMb)} measured` : `≈ ${formatMb(m.ramMb)}`}
+                      <span className="flex items-center gap-1" title={lv.memory}>
+                        <MemoryStick className="size-3" /> {inMemory?.ramMb ? lv.measured(formatMb(inMemory.ramMb)) : `≈ ${formatMb(m.ramMb)}`}
                       </span>
-                      {m.wer != null && <span title="Words wrong (indicative)">{m.wer}% errors</span>}
-                      {m.speed != null && <span title="× real time (indicative)">{m.speed}× real time</span>}
+                      {m.wer != null && <span title={lv.errorsTitle}>{lv.errors(m.wer)}</span>}
+                      {m.speed != null && <span title={lv.speedTitle}>{lv.speed(m.speed)}</span>}
                     </div>
                     {!m.supported && m.unsupportedReason && <p className="mt-1 text-[11px] text-st-blocked">{m.unsupportedReason}</p>}
                     {p && (
                       <div className="mt-2 flex items-center gap-2">
                         {pct != null ? <Progress value={pct} className="h-1.5 flex-1" /> : <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
                         <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                          {p.stage === 'runtime' ? 'Runtime ' : ''}
+                          {p.stage === 'runtime' ? lv.runtime : ''}
                           {p.total ? `${formatBytes(p.done)} / ${formatBytes(p.total)}` : formatBytes(p.done)}
                         </span>
-                        <Button variant="ghost" size="xs" onClick={() => void invoke('voice_local_cancel_install', { id: m.id })} title="Cancel" aria-label="Cancel the download">
+                        <Button variant="ghost" size="xs" onClick={() => void invoke('voice_local_cancel_install', { id: m.id })} title={t.common.cancel} aria-label={lv.cancelDownload}>
                           <X />
                         </Button>
                       </div>
@@ -296,14 +294,14 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
                     {m.installed ? (
                       <>
                         <span className="text-[11px] text-faint">{formatBytes(m.diskBytes)}</span>
-                        <Button variant="ghost" size="xs" onClick={() => remove(m)} title="Delete its files" aria-label={`Delete ${m.name}`}>
+                        <Button variant="ghost" size="xs" onClick={() => remove(m)} title={lv.deleteFiles} aria-label={lv.delete(m.name)}>
                           <Trash2 />
                         </Button>
                       </>
                     ) : (
                       !p && (
                         <Button variant="outline" size="xs" disabled={!m.supported} onClick={() => install(m.id)}>
-                          <Download /> {m.diskBytes > 0 ? 'Resume' : 'Download'}
+                          <Download /> {m.diskBytes > 0 ? lv.resume : lv.download}
                         </Button>
                       )
                     )}
@@ -319,10 +317,10 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
     <>
       <SettingField
         k="voiceLocalModel"
-        label="Model"
+        label={lv.model}
         indent
         wide
-        hint={`${realtime ? "Realtime models are built for streaming: what they write as you speak is the text." : "Offline models write out a recording once it is whole — whole when they can take it, Parakeet in pieces of 20 seconds at most cut at pauses."} Downloaded once, then everything stays on this machine. The memory is what the model takes while loaded; the error rate and speed are indicative (published by Superwhisper, on an Apple M4).`}
+        hint={`${realtime ? lv.modelHintRealtime : lv.modelHintOffline}${lv.modelHintEnd}`}
       >
         <div className="flex w-full flex-col gap-1.5">
           {modelCards(mode, selected)}
@@ -331,23 +329,33 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
               <Cpu className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1">
                 <span className="text-foreground">{c.name}</span>
-                <span className="text-faint"> · {c.installed ? `${formatBytes(c.diskBytes)} on disk` : `${formatBytes(c.downloadBytes)}, downloaded with its first model`}</span>
+                <span className="text-faint"> · {c.installed ? lv.onDisk(formatBytes(c.diskBytes)) : lv.withFirstModel(formatBytes(c.downloadBytes))}</span>
                 <span className="block text-[11px] text-faint">{c.description}</span>
               </span>
               {c.installed && (
-                <Button variant="ghost" size="xs" onClick={() => removeComponent(c)} title="Delete it" aria-label={`Delete ${c.name}`}>
+                <Button variant="ghost" size="xs" onClick={() => removeComponent(c)} title={lv.deleteIt} aria-label={lv.delete(c.name)}>
                   <Trash2 />
                 </Button>
               )}
             </div>
           ))}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[11px] text-faint">
-            <span>{formatBytes(catalog.totalBytes)} used in all</span>
+            <span>{lv.usedInAll(formatBytes(catalog.totalBytes))}</span>
             <button type="button" className="flex items-center gap-1 hover:text-foreground" onClick={() => void openInExplorer(catalog.modelsDir).catch(() => {})}>
-              <FolderOpen className="size-3" /> Models folder
+              <FolderOpen className="size-3" /> {lv.modelsFolder}
             </button>
             <span title={catalog.catalogPath}>
-              More models: your catalog file, or <code className="font-mono">cortx voice models add</code> (see <code className="font-mono">cortx docs</code>)
+              <Interleave
+                parts={lv.moreModels}
+                nodes={[
+                  <code key="a" className="font-mono">
+                    cortx voice models add
+                  </code>,
+                  <code key="b" className="font-mono">
+                    cortx docs
+                  </code>,
+                ]}
+              />
             </span>
           </div>
           {catalog.warnings.map((w) => (
@@ -362,37 +370,31 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
         <>
           <SettingField
             k="voicePreview"
-            label="Preview while you speak"
+            label={lv.preview}
             indent
-            hint={
-              preview === 'web'
-                ? "The window's speech recognition shows what you say, dimmed, and the offline model's text takes its place. It is only for show; on Windows it is Microsoft's online service, which may fail inside an app — then there is no preview, the dictation goes on."
-                : preview === 'local'
-                  ? 'A realtime model below shows what you say, dimmed, and the offline model’s text takes its place: both stay on this machine, and both are in memory.'
-                  : 'Nothing shows while you speak: the text comes when the offline model has written it out (at each long pause, with the background passes).'
-            }
+            hint={preview === 'web' ? lv.previewWeb : preview === 'local' ? lv.previewLocal : lv.previewOff}
           >
             <Segmented<'web' | 'local' | 'off'>
               size="sm"
               value={preview}
               onChange={(v) => patch({ voicePreview: v === 'web' ? undefined : v })}
               options={[
-                { value: 'web', label: 'Web', title: "The window's speech recognition" },
-                { value: 'local', label: 'Realtime model', title: 'A realtime model on this machine' },
-                { value: 'off', label: 'Off' },
+                { value: 'web', label: lv.web, title: lv.webTitle },
+                { value: 'local', label: lv.realtimeModel, title: lv.realtimeModelTitle },
+                { value: 'off', label: lv.off },
               ]}
             />
           </SettingField>
           {preview === 'local' && (
-            <SettingField k="voiceRealtimeModel" label="Preview model" indent wide hint="A realtime model, for the preview only.">
+            <SettingField k="voiceRealtimeModel" label={lv.previewModel} indent wide hint={lv.previewModelHint}>
               <div className="flex w-full flex-col gap-1.5">{modelCards('realtime', chosenModel(terminal ?? undefined, catalog.models, true))}</div>
             </SettingField>
           )}
           <SwitchField
             k="voiceBackgroundPasses"
             id="voice-background-passes"
-            label="Write phrases out at long pauses"
-            hint="While you speak, each time you pause for a second the offline model writes out the phrase before it, in place of its preview: when you stop, only the last one is left to write. Off: all of it is written out when you stop."
+            label={lv.backgroundPasses}
+            hint={lv.backgroundPassesHint}
             checked={terminal?.voiceBackgroundPasses !== false}
             onChange={(v) => patch({ voiceBackgroundPasses: v ? undefined : false })}
             indent
@@ -402,9 +404,9 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
 
       <SettingField
         k="voiceLocalProcessor"
-        label="Runs on"
+        label={lv.runsOn}
         indent
-        hint={`Automatic: the graphics card when there is a way to it, else the processor — and the processor again if the card fails to load the model. ${gpuNote}.`}
+        hint={lv.runsOnHint(gpuNote)}
       >
         <div className="flex flex-col items-end gap-1.5">
           <Segmented<'auto' | 'gpu' | 'cpu'>
@@ -412,7 +414,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
             value={processor}
             onChange={(v) => patch({ voiceLocalProcessor: v === 'auto' ? undefined : v })}
             options={[
-              { value: 'auto', label: 'Automatic' },
+              { value: 'auto', label: lv.automatic },
               { value: 'gpu', label: 'GPU' },
               { value: 'cpu', label: 'CPU' },
             ]}
@@ -424,19 +426,20 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
                 <ul className="min-w-0 text-right">
                   {loaded.map((l) => (
                     <li key={l.id} className="break-words">
-                      <span className="text-foreground">{catalog.models.find((m) => m.id === l.id)?.name ?? l.id}</span> on {l.device}
+                      <span className="text-foreground">{catalog.models.find((m) => m.id === l.id)?.name ?? l.id}</span>
+                      {lv.loadedOn(l.device)}
                       {l.ramMb ? ` · ${formatMb(l.ramMb)}` : ''}
                     </li>
                   ))}
                 </ul>
                 <Button variant="ghost" size="xs" className="shrink-0" onClick={() => void invoke('voice_local_unload').then(refresh)}>
-                  Unload
+                  {lv.unload}
                 </Button>
               </>
             ) : (
               current?.installed && (
                 <Button variant="ghost" size="xs" onClick={load} disabled={loading}>
-                  {loading ? <Loader2 className="animate-spin" /> : null} Load now
+                  {loading ? <Loader2 className="animate-spin" /> : null} {lv.loadNow}
                 </Button>
               )
             )}
@@ -444,18 +447,18 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
         </div>
       </SettingField>
 
-      <SettingField k="voiceLocalUnloadMinutes" label="Free the memory after" indent hint="Without a dictation for this long, the model leaves memory; the next dictation loads it again (a second or two).">
+      <SettingField k="voiceLocalUnloadMinutes" label={lv.unloadAfter} indent hint={lv.unloadAfterHint}>
         <Select
           value={String(terminal?.voiceLocalUnloadMinutes ?? 10)}
           onValueChange={(v) => patch({ voiceLocalUnloadMinutes: Number(v) === 10 ? undefined : Number(v) })}
         >
-          <SelectTrigger className="w-40" aria-label="Unload the model after">
+          <SelectTrigger className="w-40" aria-label={lv.unloadAfterLabel}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {[2, 5, 10, 30, 60, 0].map((n) => (
               <SelectItem key={n} value={String(n)}>
-                {n === 0 ? 'Never' : `${n} minutes${n === 10 ? ' (default)' : ''}`}
+                {n === 0 ? lv.never : lv.minutes(n)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -464,35 +467,35 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
 
       <SettingField
         k="voiceLocalReplacements"
-        label="Words to correct"
+        label={lv.replacements}
         indent
         wide
-        hint="Put right after each dictation, whole words, any case. The corrected words are also given to Whisper as vocabulary, which helps it spell them."
+        hint={lv.replacementsHint}
       >
         <div className="flex w-full flex-col gap-1.5">
           {replacements.map((r, i) => (
             <div key={i} className="flex items-center gap-2">
               <Input
                 value={r.from}
-                placeholder="heard"
+                placeholder={lv.heard}
                 className="h-7 flex-1 text-xs"
                 onChange={(e) => setReplacements(replacements.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
               />
               <span className="text-faint">→</span>
               <Input
                 value={r.to}
-                placeholder="written"
+                placeholder={lv.written}
                 className="h-7 flex-1 text-xs"
                 onChange={(e) => setReplacements(replacements.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
               />
-              <Button variant="ghost" size="xs" onClick={() => setReplacements(replacements.filter((_, j) => j !== i))} aria-label="Remove">
+              <Button variant="ghost" size="xs" onClick={() => setReplacements(replacements.filter((_, j) => j !== i))} aria-label={t.common.remove}>
                 <X />
               </Button>
             </div>
           ))}
           <div>
             <Button variant="outline" size="xs" onClick={() => setReplacements([...replacements, { from: '', to: '' }])}>
-              <Plus /> Add a word
+              <Plus /> {lv.addWord}
             </Button>
           </div>
         </div>

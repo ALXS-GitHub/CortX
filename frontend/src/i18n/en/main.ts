@@ -663,5 +663,4 @@ export const main = {
       hide: 'Hide tab',
     },
   },
-  // @@en-end
 };

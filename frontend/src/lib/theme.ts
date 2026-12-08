@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { applyTheme, type NeutralId, type ThemeSeed } from '@zinc/ui/theme';
+import { msg } from '../i18n/index.ts';
 
 /**
  * The app's colours, built by the Zinc theme engine (`@zinc/ui/theme`) from
@@ -29,17 +30,18 @@ export interface ThemeColors {
 export const DEFAULT_COLORS: ThemeColors = { neutral: 'ardoise', accent: { preset: 'teal' } };
 
 /** Colours offered for terminal tabs and project dots (not the app accent). */
+/** Named colours for tabs; `name` reads the current language when shown. */
 export const TAB_COLORS = [
-  { name: 'Teal', value: '#0d9488' },
-  { name: 'Emerald', value: '#10b981' },
-  { name: 'Sky', value: '#2aa6f0' },
-  { name: 'Blue', value: '#3b82f6' },
-  { name: 'Indigo', value: '#6366f1' },
-  { name: 'Violet', value: '#8b5cf6' },
-  { name: 'Pink', value: '#ec4899' },
-  { name: 'Coral', value: '#fb5d6b' },
-  { name: 'Amber', value: '#f59e0b' },
-  { name: 'Slate', value: '#64748b' },
+  { get name() { return msg().lib.tabColors.teal; }, value: '#0d9488' },
+  { get name() { return msg().lib.tabColors.emerald; }, value: '#10b981' },
+  { get name() { return msg().lib.tabColors.sky; }, value: '#2aa6f0' },
+  { get name() { return msg().lib.tabColors.blue; }, value: '#3b82f6' },
+  { get name() { return msg().lib.tabColors.indigo; }, value: '#6366f1' },
+  { get name() { return msg().lib.tabColors.violet; }, value: '#8b5cf6' },
+  { get name() { return msg().lib.tabColors.pink; }, value: '#ec4899' },
+  { get name() { return msg().lib.tabColors.coral; }, value: '#fb5d6b' },
+  { get name() { return msg().lib.tabColors.amber; }, value: '#f59e0b' },
+  { get name() { return msg().lib.tabColors.slate; }, value: '#64748b' },
 ] as const;
 
 /** Pick a readable text colour (light/dark) for a hex background. */

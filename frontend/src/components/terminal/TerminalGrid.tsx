@@ -109,7 +109,7 @@ export function TerminalGrid({ tabs, items, showProject }: { tabs: TerminalTab[]
     });
     // Agent mode is for the agents: the tabs come filtered (TerminalWindow).
     return arrangeGrid(facts, { ...view, agentsOnly: true });
-  }, [tabs, projects, view, agents, unseen]);
+  }, [tabs, projects, view, agents, unseen, t]);
 
   const total = groups.reduce((n, g) => n + g.tabs.length, 0);
   const grouped = view.groupByProject;
