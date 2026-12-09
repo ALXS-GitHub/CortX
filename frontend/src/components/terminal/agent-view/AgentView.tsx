@@ -163,6 +163,10 @@ const SCROLL_MEMORY = new Map<string, SavedScroll>();
 
 /** Within this (CSS px, a zoomed view rounds), the view is at its very bottom. */
 const BOTTOM_EPSILON = 3;
+/** How long a pane shown again keeps its place against its content settling. */
+const RESTORE_FOR_MS = 1500;
+const restoreDeadline = () => performance.now() + RESTORE_FOR_MS;
+const restoreExpired = (until: number) => performance.now() > until;
 
 export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, paneActions }: AgentViewProps) {
   const t = useT();
@@ -376,6 +380,17 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   // While set, the place to keep in sight as the content settles (code
   // highlighted, images decoded…); a scroll of yours drops it.
   const restoring = useRef<SavedScroll | null>(saved && !saved.stuck ? saved : null);
+  // Until when that place is kept: the content settles within a moment of
+  // coming back. Kept longer, it pulled the view back to an old place much
+  // later — a line taken by the composer as you typed was enough.
+  const restoringUntil = useRef(Infinity);
+  useEffect(() => {
+    restoringUntil.current = restoreDeadline();
+  }, []);
+  const restoreFrom = (at: SavedScroll | null | undefined) => {
+    restoring.current = at ?? restoring.current;
+    restoringUntil.current = restoreDeadline();
+  };
   const [showJump, setShowJump] = useState(!!saved && !saved.stuck);
   const toBottom = () => {
     const el = scrollRef.current;
@@ -385,6 +400,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   };
   const toSavedPlace = () => {
     const el = scrollRef.current;
+    if (restoring.current && restoreExpired(restoringUntil.current)) restoring.current = null;
     const at = restoring.current;
     if (!el || !at) return;
     const block = el.firstElementChild?.children[at.anchor] as HTMLElement | undefined;
@@ -405,7 +421,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     const ro = new ResizeObserver(() => {
       // Shown again after being hidden (a hidden view loses its scroll):
       // back to where it was read.
-      if (height === 0 && el.clientHeight > 0 && !stuck.current) restoring.current = SCROLL_MEMORY.get(scrollKeyRef.current) ?? restoring.current;
+      if (height === 0 && el.clientHeight > 0 && !stuck.current) restoreFrom(SCROLL_MEMORY.get(scrollKeyRef.current));
+      if (restoring.current && restoreExpired(restoringUntil.current)) restoring.current = null;
       const resized = height > 0 && el.clientHeight > 0 && el.clientHeight !== height;
       height = el.clientHeight;
       // The view itself got taller or shorter (the composer took a line, or
@@ -429,7 +446,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   }, []);
   // Coming back to this pane (or this mode): at the bottom if you were, else where you were.
   useEffect(() => {
-    if (active && !stuck.current) restoring.current = SCROLL_MEMORY.get(scrollKeyRef.current) ?? restoring.current;
+    if (active && !stuck.current) restoreFrom(SCROLL_MEMORY.get(scrollKeyRef.current));
     if (active)
       requestAnimationFrame(() => {
         toSavedPlace();
