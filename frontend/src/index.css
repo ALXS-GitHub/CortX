@@ -355,6 +355,11 @@
 .agent-view .agent-prose :where(p, ul, ol, blockquote, pre, table) {
   margin-block: 0.6em;
 }
+/* A table sits in its own frame (the wrapper's bordered box): no margin
+   there, its header row touches the frame's top and its last row the bottom. */
+.agent-view .agent-prose [data-streamdown='table-wrapper'] table {
+  margin-block: 0;
+}
 .agent-view .agent-prose :where(h1, h2, h3, h4, h5, h6) {
   margin-top: 1.1em;
   margin-bottom: 0.35em;

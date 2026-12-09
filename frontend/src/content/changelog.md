@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- Tables in the agent view: the header row now touches the top of the table's frame (a small gap was left above it, and under the last row).
 - **The agent view's scroll moved by itself as you typed**, at times, near the bottom: a pane shown again kept "the place you were reading" with no end, and a line taken by the composer pulled the view back to that old place. The place is now given back only while the pane settles, a moment after it shows.
 - **The agent view pulled you back to the bottom while Claude was writing**, at times: a small scroll up (a trackpad, a gentle wheel) still counted as "at the bottom" for the first 80 pixels, so the next words brought the view back down, again and again. Now any scroll up of yours (wheel, trackpad, keys, the scrollbar, touch) lets go of the bottom at once, and the view follows the answer again only once you are back at the very bottom (or with the ↓ button).
 - **A long card over the agent view's composer** (several questions from Claude, a long plan, a big command) ran off the view with no way to scroll it, its buttons out of reach. A card now takes at most about half the view: what it asks scrolls inside, its buttons stay in sight under it, and the conversation above stays readable. **Reduce**, in its corner, folds it to its title line to read what Claude wrote before answering; **Show** brings it back. The /skills, /plugins… panels are sized from the view too, not the window.
