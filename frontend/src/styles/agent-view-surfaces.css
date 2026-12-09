@@ -24,14 +24,19 @@
 }
 
 /* Code: the frame of Streamdown's blocks and the commands / diffs / outputs
-   of the steps and permission cards. The block's inner body keeps
-   Streamdown's own background (`bg-background`, see-through in the Terminal
-   window), as in the Default look. */
+   of the steps and permission cards. The block's inner body (the code
+   itself) is see-through then, so the material shows under the code: with
+   Streamdown's own background (`bg-background`) it was hidden wherever that
+   background is opaque — a Solid window, the main window's dock — and only
+   the frame's edge and inline code changed. */
 .agent-view[data-av-surfaces~='code'] [data-streamdown='code-block'],
 .agent-view[data-av-surfaces~='code'] .av-code {
   background-color: var(--av-code-bg) !important;
   -webkit-backdrop-filter: var(--av-code-filter) !important;
   backdrop-filter: var(--av-code-filter) !important;
+}
+.agent-view[data-av-surfaces~='code'] [data-streamdown='code-block-body'] {
+  background-color: transparent !important;
 }
 /* Inline code: the same material's colour from its own shade (`--muted`), so
    it stays visible on the page — and no backdrop filter, ever: on a piece of

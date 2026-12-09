@@ -92,8 +92,10 @@ export function SettingRow({
   disabled?: boolean;
   children: ReactNode;
 }) {
+  // Never narrower than this beside its control: a wide control (a choice of
+  // looks and its buttons) goes under it instead of squeezing it to a word a line.
   const text = (
-    <div className="min-w-0 flex-1">
+    <div className={cn('flex-1', wide ? 'min-w-0' : 'min-w-[min(100%,14rem)]')}>
       <Label htmlFor={htmlFor} className={cn('leading-5', disabled && 'text-muted-foreground')}>
         {label}
       </Label>
@@ -111,9 +113,9 @@ export function SettingRow({
           <div className="mt-2.5">{children}</div>
         </>
       ) : (
-        <div className="flex items-center justify-between gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           {text}
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
             {reset}
             {children}
           </div>

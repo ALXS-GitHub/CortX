@@ -391,7 +391,11 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     restoring.current = at ?? restoring.current;
     restoringUntil.current = restoreDeadline();
   };
-  const [showJump, setShowJump] = useState(!!saved && !saved.stuck);
+  // The ↓ button's own state (`JumpToLatest`): shown or hidden as you
+  // scroll, it must not draw the whole conversation again — that cost a
+  // stutter right as a scroll up from the bottom began.
+  const [initialJump] = useState(!!saved && !saved.stuck);
+  const showJumpRef = useRef<(show: boolean) => void>(() => {});
   const toBottom = () => {
     const el = scrollRef.current;
     if (!el || !stuck.current) return;
@@ -484,9 +488,25 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
     stuck.current = false;
   };
   const dragging = useRef(false);
+  const nudgeFrame = useRef(0);
+  const nudgeTimer = useRef(0);
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
+    // WebKit: the blurred surfaces scrolled with the conversation keep the
+    // blur of where they were drawn (or none) — their backdrop is not taken
+    // again as the scroll moves them. A filter that changes (`data-av-nudge`,
+    // `styles/webkit-backdrop.css`) makes it take it again: on each frame of
+    // a scroll, and once more when it stops.
+    if (document.documentElement.dataset.webkit !== undefined) {
+      const nudge = () => {
+        el.dataset.avNudge = el.dataset.avNudge === '1' ? '0' : '1';
+      };
+      cancelAnimationFrame(nudgeFrame.current);
+      nudgeFrame.current = requestAnimationFrame(nudge);
+      window.clearTimeout(nudgeTimer.current);
+      nudgeTimer.current = window.setTimeout(nudge, 160);
+    }
     const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
     gapBefore.current = gap;
     // Back at the very bottom (by your own scroll, or the jump): it follows again.
@@ -495,7 +515,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
       restoring.current = null;
     } else if (el.scrollTop < lastTop.current - 2 || dragging.current) stuck.current = false;
     lastTop.current = el.scrollTop;
-    setShowJump(gap >= 80);
+    showJumpRef.current(gap >= 80);
     cancelAnimationFrame(rememberFrame.current);
     rememberFrame.current = requestAnimationFrame(remember);
   };
@@ -807,16 +827,12 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                     </div>
                   )}
                 </div>
-                {showJump && (
-                  <button
-                    type="button"
-                    onClick={jump}
-                    className="sticky bottom-3 left-1/2 mb-2 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-pop hover:text-foreground"
-                    aria-label={t.agent.view.scrollLatest}
-                  >
-                    <ArrowDown className="size-4" />
-                  </button>
-                )}
+                {/* Out of the flow (a zero-height sticky line): shown, it must not
+                    make the conversation taller — gone at the bottom, it took 40
+                    pixels with it and the view jumped up. */}
+                <div className="pointer-events-none sticky bottom-3 h-0">
+                  <JumpToLatest initial={initialJump} setterRef={showJumpRef} onJump={jump} label={t.agent.view.scrollLatest} />
+                </div>
               </div>
 
               <div className={cn('mx-auto flex w-full shrink-0 flex-col gap-2 px-5 pt-1 pb-4', column)}>
@@ -1097,5 +1113,34 @@ function QueuedRow({
         </button>
       </div>
     </div>
+  );
+}
+
+/** The ↓ button back to the latest message, with its own state (see `showJumpRef`). */
+function JumpToLatest({
+  initial,
+  setterRef,
+  onJump,
+  label,
+}: {
+  initial: boolean;
+  setterRef: { current: (show: boolean) => void };
+  onJump: () => void;
+  label: string;
+}) {
+  const [show, setShow] = useState(initial);
+  useEffect(() => {
+    setterRef.current = setShow;
+  }, [setterRef]);
+  if (!show) return null;
+  return (
+    <button
+      type="button"
+      onClick={onJump}
+      className="pointer-events-auto absolute bottom-0 left-1/2 grid size-8 -translate-x-1/2 place-items-center rounded-full border border-border bg-card text-muted-foreground shadow-pop hover:text-foreground"
+      aria-label={label}
+    >
+      <ArrowDown className="size-4" />
+    </button>
   );
 }

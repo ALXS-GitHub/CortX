@@ -6,23 +6,39 @@
    Promoted to a layer of its own, it keeps it. Chromium (Windows) does
    not need it and is left as it is (`main.tsx` sets `data-webkit`).
 
-   Only the surfaces that do carry a blur (the same selectors as their
-   materials'): a backdrop filter already makes an element the containing
-   block of what it holds, so the layer moves nothing inside it, and
-   `transform` moves nothing itself (Tailwind's offsets use the separate
-   `translate` property).
+   Only the surfaces that do carry a blur and stay in place (the window's
+   chrome, the tabs, the composer): a backdrop filter already makes an
+   element the containing block of what it holds, so the layer moves
+   nothing inside it, and `transform` moves nothing itself (Tailwind's
+   offsets use the separate `translate` property).
    ============================================================ */
 :root[data-webkit].terminal-window :is(.glass, .glass-strong),
 :root[data-webkit][data-tab-surfaces~='current'] .cx-tab[data-current='true'],
 :root[data-webkit][data-tab-surfaces~='other'] .cx-tab[data-current='false'],
-:root[data-webkit] .agent-view[data-av-surfaces~='bubble'] .av-bubble,
-:root[data-webkit] .agent-view[data-av-surfaces~='card'] .av-card,
-:root[data-webkit] .agent-view[data-av-surfaces~='composer'] .av-composer,
-:root[data-webkit] .agent-view[data-av-surfaces~='panel'] .av-panel,
-:root[data-webkit] .agent-view[data-av-surfaces~='code'] :is([data-streamdown='code-block'], .av-code),
-:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper'],
-:root[data-webkit] [class*='backdrop-blur'] {
+:root[data-webkit] .agent-view[data-av-surfaces~='composer'] .av-composer {
   transform: translateZ(0);
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+}
+
+/* The surfaces that scroll with the conversation: no layer of their own
+   (moved as a layer, a surface kept the backdrop it was drawn over). Each
+   frame of a scroll switches `data-av-nudge` on the scroller
+   (`AgentView.tsx`), which changes their filter by a no-op — and WebKit takes
+   their backdrop again. Chromium needs none of it. */
+:root[data-webkit] .agent-view[data-av-surfaces~='bubble'] [data-av-nudge='1'] .av-bubble {
+  -webkit-backdrop-filter: var(--av-bubble-filter) brightness(1) !important;
+  backdrop-filter: var(--av-bubble-filter) brightness(1) !important;
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='code'] [data-av-nudge='1'] :is([data-streamdown='code-block'], .av-code) {
+  -webkit-backdrop-filter: var(--av-code-filter) brightness(1) !important;
+  backdrop-filter: var(--av-code-filter) brightness(1) !important;
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-av-nudge='1'] [data-streamdown='table-wrapper'] {
+  -webkit-backdrop-filter: var(--av-table-filter) brightness(1) !important;
+  backdrop-filter: var(--av-table-filter) brightness(1) !important;
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='card'] [data-av-nudge='1'] .av-card {
+  -webkit-backdrop-filter: var(--av-card-filter) brightness(1) !important;
+  backdrop-filter: var(--av-card-filter) brightness(1) !important;
 }
