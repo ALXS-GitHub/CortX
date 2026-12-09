@@ -109,7 +109,7 @@ export function NativePanelView({
           <X className="size-3.5" />
         </button>
       </div>
-      <div className="max-h-[50vh] overflow-y-auto p-2 [scrollbar-width:thin]">
+      <div className="max-h-[50cqh] overflow-y-auto p-2 [scrollbar-width:thin]">
         {panel === 'mcp' && <McpPanel paneKey={paneKey} />}
         {panel === 'model' && <ModelPanel paneKey={paneKey} state={state} onDone={onClose} />}
         {panel === 'effort' && <EffortPanel paneKey={paneKey} state={state} onDone={onClose} />}

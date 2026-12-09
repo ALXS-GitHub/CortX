@@ -258,6 +258,10 @@ export const agent: typeof en = {
   },
 
   prompt: {
+    foldCard: 'Réduire',
+    foldCardTitle: 'Replier cette carte pour lire la conversation derrière',
+    showCard: 'Afficher',
+    showCardTitle: 'Afficher la carte à nouveau',
     title: {
       input: (agent) => `${agent} a besoin de vous`,
       command: (agent) => `Autoriser ${agent} à exécuter cette commande\u00a0?`,

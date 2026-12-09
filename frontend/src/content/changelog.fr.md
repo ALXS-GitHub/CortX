@@ -4,6 +4,7 @@
 
 ### Corrections
 
+- **Une longue carte au-dessus de la zone de saisie de la vue agent** (plusieurs questions de Claude, un long plan, une grosse commande) dépassait de la vue sans pouvoir défiler, ses boutons hors d’atteinte. Une carte prend désormais au plus la moitié de la vue environ : ce qu’elle demande défile à l’intérieur, ses boutons restent visibles en dessous, et la conversation au-dessus reste lisible. **Réduire**, dans son coin, la replie sur sa ligne de titre pour lire ce que Claude a écrit avant de répondre ; **Afficher** la rouvre. Les panneaux /skills, /plugins… se dimensionnent aussi d’après la vue, et non plus la fenêtre.
 - **Après une mise à jour sous Windows, les terminaux s’ouvraient dans Windows PowerShell 5.1 au lieu de PowerShell 7** — un autre shell avec un autre profil : pas de prompt oh-my-posh, aucune de vos fonctions ni de vos alias. Relancé par l’outil de mise à jour, CortX pouvait garder `system32` dans son PATH mais perdre le dossier de PowerShell 7, et sa réparation ne cherchait que `system32`. Il ajoute désormais chaque dossier de votre PATH qui lui manque, et cherche PowerShell 7 là où il s’installe (Program Files, le registre, le Microsoft Store) quand le PATH ne l’a pas.
 
 ## 1.0.22 — 2026-12-08

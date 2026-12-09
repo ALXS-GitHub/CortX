@@ -676,7 +676,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                 }}
               />
             )}
-            <div className="flex min-w-0 flex-1 flex-col">
+            {/* A size container: the cards over the composer are sized from its height (`cqh`). */}
+            <div className="flex min-w-0 flex-1 flex-col [container-type:size]">
               <div
                 ref={scrollRef}
                 onScroll={onScroll}

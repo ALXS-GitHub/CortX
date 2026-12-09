@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   CornerDownLeft,
   FileCode2,
   Globe,
@@ -112,16 +114,50 @@ function Preview({ preview }: { preview: ToolPreview }) {
   }
 }
 
-function CardFrame({ icon: Icon, title, children }: { icon: typeof ShieldQuestion; title: string; children: React.ReactNode }) {
+/**
+ * A card over the composer. Never taller than about half the view (`cqh`:
+ * the agent view's column is the container): what it asks scrolls inside,
+ * its buttons stay in sight under it, and the conversation above stays
+ * readable. **Reduce** folds it to its title line, to read what the agent
+ * wrote before answering.
+ */
+function CardFrame({
+  icon: Icon,
+  title,
+  children,
+  footer,
+}: {
+  icon: typeof ShieldQuestion;
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
+  const p = useT().agent.prompt;
+  const [folded, setFolded] = useState(false);
   return (
-    <div data-agent-view-prompt className="av-card overflow-hidden rounded-lg border border-border-strong bg-card shadow-pop">
-      <div className="flex items-center gap-2.5 px-4 pt-3.5 pb-1">
+    <div data-agent-view-prompt className="av-card flex max-h-[55cqh] min-h-0 flex-col overflow-hidden rounded-lg border border-border-strong bg-card shadow-pop">
+      <div className={cn('flex shrink-0 items-center gap-2.5 px-4 pt-3.5', folded ? 'pb-3.5' : 'pb-1')}>
         <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-accent-text/12 text-primary">
           <Icon className="size-3.5" />
         </span>
-        <h3 className="min-w-0 text-sm font-medium text-foreground">{title}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{title}</h3>
+        <button
+          type="button"
+          onClick={() => setFolded((f) => !f)}
+          aria-expanded={!folded}
+          title={folded ? p.showCardTitle : p.foldCardTitle}
+          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          {folded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          {folded ? p.showCard : p.foldCard}
+        </button>
       </div>
-      <div className="space-y-3 px-4 pt-2 pb-3.5">{children}</div>
+      {!folded && (
+        <>
+          <div className="min-h-0 space-y-3 overflow-y-auto px-4 pt-2 pb-3.5 [scrollbar-width:thin]">{children}</div>
+          {footer && <div className="shrink-0 border-t border-border/60 px-4 py-2.5">{footer}</div>}
+        </>
+      )}
     </div>
   );
 }
@@ -185,7 +221,24 @@ function WorkflowCard({ paneKey, request }: PermissionCardProps) {
           updatedPermissions: [{ type: 'addRules', rules: [{ toolName: 'Workflow' }], behavior: 'allow', destination: 'session' }],
         };
   return (
-    <CardFrame icon={Workflow} title={p.workflow.title(meta.name)}>
+    <CardFrame
+      icon={Workflow}
+      title={p.workflow.title(meta.name)}
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ActionButton
+            variant="ghost"
+            onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to run this workflow.' })}
+          >
+            {p.deny}
+          </ActionButton>
+          <ActionButton onClick={() => void answerPermission(paneKey, request, always)}>{p.workflow.always}</ActionButton>
+          <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
+            {p.workflow.once}
+          </ActionButton>
+        </div>
+      }
+    >
       {(meta.description ?? request.description) && (
         <p className="text-xs text-muted-foreground">{meta.description ?? request.description}</p>
       )}
@@ -205,18 +258,6 @@ function WorkflowCard({ paneKey, request }: PermissionCardProps) {
         <TriangleAlert className="mt-px size-3.5 shrink-0 text-st-progress" />
         {p.workflow.warning}
       </p>
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-        <ActionButton
-          variant="ghost"
-          onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to run this workflow.' })}
-        >
-          {p.deny}
-        </ActionButton>
-        <ActionButton onClick={() => void answerPermission(paneKey, request, always)}>{p.workflow.always}</ActionButton>
-        <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
-          {p.workflow.once}
-        </ActionButton>
-      </div>
     </CardFrame>
   );
 }
@@ -227,24 +268,29 @@ function ToolCard({ paneKey, request }: PermissionCardProps) {
   const title = request.title ?? toolCardTitle({ name: request.toolName, input: request.input }, 'Claude');
   const canAlways = request.suggestions.length > 0 && !request.suppressAlways;
   return (
-    <CardFrame icon={iconFor(request.toolName)} title={title}>
+    <CardFrame
+      icon={iconFor(request.toolName)}
+      title={title}
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ActionButton
+            variant="ghost"
+            onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user denied this tool call.' })}
+          >
+            {p.deny}
+          </ActionButton>
+          {canAlways && (
+            <ActionButton onClick={() => void answerPermission(paneKey, request, { kind: 'allow', always: true })}>{p.alwaysAllow}</ActionButton>
+          )}
+          <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
+            {p.allowOnce}
+          </ActionButton>
+        </div>
+      }
+    >
       {request.description && <p className="text-xs text-muted-foreground">{request.description}</p>}
       <Preview preview={preview} />
       {request.reason && <p className="text-xs text-faint">{request.reason}</p>}
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-0.5">
-        <ActionButton
-          variant="ghost"
-          onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user denied this tool call.' })}
-        >
-          {p.deny}
-        </ActionButton>
-        {canAlways && (
-          <ActionButton onClick={() => void answerPermission(paneKey, request, { kind: 'allow', always: true })}>{p.alwaysAllow}</ActionButton>
-        )}
-        <ActionButton variant="primary" onClick={() => void answerPermission(paneKey, request, { kind: 'allow' })}>
-          {p.allowOnce}
-        </ActionButton>
-      </div>
     </CardFrame>
   );
 }
@@ -308,7 +354,31 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
   };
 
   return (
-    <CardFrame icon={MessageCircleQuestion} title={questions.length > 1 ? p.questions.several : p.questions.one}>
+    <CardFrame
+      icon={MessageCircleQuestion}
+      title={questions.length > 1 ? p.questions.several : p.questions.one}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <ActionButton
+            variant="ghost"
+            onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to answer.' })}
+          >
+            {p.questions.skip}
+          </ActionButton>
+          {(questions.length > 1 || questions.some((q) => q.multiSelect || other[q.question])) && (
+            <button
+              type="button"
+              disabled={!complete}
+              onClick={() => submit()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-accent-hover disabled:opacity-50"
+            >
+              {p.questions.submit}
+              <CornerDownLeft className="size-3.5" />
+            </button>
+          )}
+        </div>
+      }
+    >
       {questions.map((q) => (
         <div key={q.question} className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -367,25 +437,6 @@ function QuestionCard({ paneKey, request }: PermissionCardProps) {
           </div>
         </div>
       ))}
-      <div className="flex items-center justify-end gap-2">
-        <ActionButton
-          variant="ghost"
-          onClick={() => void answerPermission(paneKey, request, { kind: 'deny', message: 'The user chose not to answer.' })}
-        >
-          {p.questions.skip}
-        </ActionButton>
-        {(questions.length > 1 || questions.some((q) => q.multiSelect || other[q.question])) && (
-          <button
-            type="button"
-            disabled={!complete}
-            onClick={() => submit()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-sm bg-primary px-3 text-[13px] font-medium text-primary-foreground hover:bg-accent-hover disabled:opacity-50"
-          >
-            {p.questions.submit}
-            <CornerDownLeft className="size-3.5" />
-          </button>
-        )}
-      </div>
     </CardFrame>
   );
 }
@@ -396,9 +447,38 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
   const [feedback, setFeedback] = useState('');
   const plan = (request.input as { plan?: unknown } | null)?.plan;
   return (
-    <CardFrame icon={ListChecks} title={p.plan.title}>
+    <CardFrame
+      icon={ListChecks}
+      title={p.plan.title}
+      footer={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ActionButton
+            variant="ghost"
+            onClick={() =>
+              void answerPermission(paneKey, request, {
+                kind: 'deny',
+                message: feedback.trim() || 'The user wants to keep planning.',
+              })
+            }
+          >
+            {p.plan.keepPlanning}
+          </ActionButton>
+          <ActionButton
+            onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('default')] })}
+          >
+            {p.plan.approveAsk}
+          </ActionButton>
+          <ActionButton
+            variant="primary"
+            onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('acceptEdits')] })}
+          >
+            {p.plan.approveAccept}
+          </ActionButton>
+        </div>
+      }
+    >
       {typeof plan === 'string' && plan.trim() && (
-        <div className="agent-prose max-h-[24rem] overflow-auto rounded-md border border-border bg-background/40 px-4 py-3 text-sm leading-7">
+        <div className="agent-prose rounded-md border border-border bg-background/40 px-4 py-3 text-sm leading-7">
           <MessageResponse>{plan}</MessageResponse>
         </div>
       )}
@@ -408,30 +488,6 @@ function PlanCard({ paneKey, request }: PermissionCardProps) {
         placeholder={p.plan.feedback}
         className="h-8 w-full rounded-sm border border-border-control bg-background/40 px-3 text-[13px] outline-none placeholder:text-faint focus:border-accent-text/60"
       />
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <ActionButton
-          variant="ghost"
-          onClick={() =>
-            void answerPermission(paneKey, request, {
-              kind: 'deny',
-              message: feedback.trim() || 'The user wants to keep planning.',
-            })
-          }
-        >
-          {p.plan.keepPlanning}
-        </ActionButton>
-        <ActionButton
-          onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('default')] })}
-        >
-          {p.plan.approveAsk}
-        </ActionButton>
-        <ActionButton
-          variant="primary"
-          onClick={() => void answerPermission(paneKey, request, { kind: 'allow', updatedPermissions: [setModeUpdate('acceptEdits')] })}
-        >
-          {p.plan.approveAccept}
-        </ActionButton>
-      </div>
     </CardFrame>
   );
 }

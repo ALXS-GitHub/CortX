@@ -271,6 +271,10 @@ export const agent = {
 
   /** What the agent waits on you for (`AgentViewPrompt.tsx`, `pendingTool.ts`). */
   prompt: {
+    foldCard: 'Reduce',
+    foldCardTitle: 'Fold this card to read the conversation behind it',
+    showCard: 'Show',
+    showCardTitle: 'Show the card again',
     title: {
       input: (agent: string) => `${agent} needs your input`,
       command: (agent: string) => `Allow ${agent} to run this command?`,
