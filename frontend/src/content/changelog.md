@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **The agent view pulled you back to the bottom while Claude was writing**, at times: a small scroll up (a trackpad, a gentle wheel) still counted as "at the bottom" for the first 80 pixels, so the next words brought the view back down, again and again. Now any scroll up of yours (wheel, trackpad, keys, the scrollbar, touch) lets go of the bottom at once, and the view follows the answer again only once you are back at the very bottom (or with the ↓ button).
 - **A long card over the agent view's composer** (several questions from Claude, a long plan, a big command) ran off the view with no way to scroll it, its buttons out of reach. A card now takes at most about half the view: what it asks scrolls inside, its buttons stay in sight under it, and the conversation above stays readable. **Reduce**, in its corner, folds it to its title line to read what Claude wrote before answering; **Show** brings it back. The /skills, /plugins… panels are sized from the view too, not the window.
 - **After an update on Windows, terminals opened in Windows PowerShell 5.1 instead of PowerShell 7** — another shell with another profile: no oh-my-posh prompt, none of your functions and aliases. Started by the updater, CortX could keep `system32` on its PATH but lose PowerShell 7's folder, and its repair only looked for `system32`. It now adds every folder of your PATH it lacks, and looks for PowerShell 7 where it installs (Program Files, the registry, the Microsoft Store) when the PATH does not have it.
 

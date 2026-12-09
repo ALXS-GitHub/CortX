@@ -455,17 +455,30 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const userScrolls = () => {
     restoring.current = null;
   };
+  /**
+   * You scroll up (wheel, keys, touch, the scrollbar): the view lets go of
+   * the bottom at once — before the scroll even lands. Waiting for the
+   * scroll to say so lost against an answer being written: a wheel's first
+   * small steps stayed "near the bottom", and the next words pulled the
+   * view back down, again and again.
+   */
+  const letGo = () => {
+    restoring.current = null;
+    stuck.current = false;
+  };
+  const dragging = useRef(false);
   const onScroll = () => {
     const el = scrollRef.current;
     if (!el) return;
-    gapBefore.current = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-    if (atBottom) {
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    gapBefore.current = gap;
+    // Back at the very bottom (by your own scroll, or the jump): it follows again.
+    if (gap <= BOTTOM_EPSILON + 2) {
       stuck.current = true;
       restoring.current = null;
-    } else if (el.scrollTop < lastTop.current - 2) stuck.current = false;
+    } else if (el.scrollTop < lastTop.current - 2 || dragging.current) stuck.current = false;
     lastTop.current = el.scrollTop;
-    setShowJump(!atBottom);
+    setShowJump(gap >= 80);
     cancelAnimationFrame(rememberFrame.current);
     rememberFrame.current = requestAnimationFrame(remember);
   };
@@ -681,10 +694,24 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               <div
                 ref={scrollRef}
                 onScroll={onScroll}
-                onWheel={userScrolls}
-                onPointerDown={userScrolls}
-                onKeyDown={userScrolls}
+                onWheel={(e) => (e.deltaY < 0 ? letGo() : userScrolls())}
+                onPointerDown={(e) => {
+                  userScrolls();
+                  // On the scrollbar (the scroller itself, not its content): a drag of yours.
+                  if (e.target === e.currentTarget) dragging.current = true;
+                }}
+                onPointerUp={() => {
+                  dragging.current = false;
+                }}
+                onPointerCancel={() => {
+                  dragging.current = false;
+                }}
+                onKeyDown={(e) => {
+                  if (['ArrowUp', 'PageUp', 'Home'].includes(e.key) || (e.key === ' ' && e.shiftKey)) letGo();
+                  else userScrolls();
+                }}
                 onTouchStart={userScrolls}
+                onTouchMove={letGo}
                 className="relative min-h-0 flex-1 overflow-y-auto"
               >
                 <div className={cn('mx-auto flex w-full flex-col gap-6 px-5 pt-6 pb-4', column)}>
