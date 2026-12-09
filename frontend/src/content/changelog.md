@@ -1,13 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **macOS: a blurred or frosted surface of the agent view lost its blur as the conversation scrolled** (a code block kept it only while scrolled inside): the surfaces that scroll with the conversation now take their backdrop again at each frame of a scroll, and no longer get a layer of their own; the title bar, the rail, the tabs and the composer keep theirs.
+- **The Code material showed only on inline code**: the code of a block kept its own background, opaque in a Solid window and in the main window's dock, over the material. The code is see-through now when a Code material is set.
+- **A setting's label was squeezed to a word a line** beside a wide control (Agent view look and its buttons, for one): the control now goes under the label when they do not fit side by side.
+- **At the bottom of the agent view, the scroll went past the end and jumped back up**, and a scroll up from the bottom stuttered as it began: the ↓ button took room in the conversation (40 pixels gone as it hid at the bottom) and showing it drew the whole conversation again. It is out of the conversation's flow now, and draws only itself.
+
 ## 1.0.23 — 2026-12-09
 
 ### Fixed
 
-- **The Code material showed only on inline code**: the code of a block kept its own background, opaque in a Solid window and in the main window's dock, over the material. The code is see-through now when a Code material is set.
-- **A setting's label was squeezed to a word a line** beside a wide control (Agent view look and its buttons, for one): the control now goes under the label when they do not fit side by side.
-- **At the bottom of the agent view, the scroll went past the end and jumped back up**, and a scroll up from the bottom stuttered as it began: the ↓ button took room in the conversation (40 pixels gone as it hid at the bottom) and showing it drew the whole conversation again. It is out of the conversation's flow now, and draws only itself.
-- **macOS: blurred and frosted surfaces lost their blur now and then** while you scrolled or typed (the window's title bar and rail, the tabs, the agent view's cards, code, composer…): WebKit drops a surface's blur when it repaints it without a layer of its own. The surfaces that stay in place (the chrome, the tabs, the composer) now have one; those that scroll with the conversation take their backdrop again at each frame of a scroll — a code block kept its blur only while scrolled inside, and lost it as the conversation moved (macOS and Linux; Windows is not concerned).
+- **macOS: blurred and frosted surfaces lost their blur now and then** while you scrolled or typed (the window's title bar and rail, the tabs, the agent view's cards, code, composer…): WebKit drops a surface's blur when it repaints it without a layer of its own. Each blurred surface now has one (macOS and Linux; Windows is not concerned).
 - Tables in the agent view: the header row now touches the top of the table's frame (a small gap was left above it, and under the last row).
 - **The agent view's scroll moved by itself as you typed**, at times, near the bottom: a pane shown again kept "the place you were reading" with no end, and a line taken by the composer pulled the view back to that old place. The place is now given back only while the pane settles, a moment after it shows.
 - **The agent view pulled you back to the bottom while Claude was writing**, at times: a small scroll up (a trackpad, a gentle wheel) still counted as "at the bottom" for the first 80 pixels, so the next words brought the view back down, again and again. Now any scroll up of yours (wheel, trackpad, keys, the scrollbar, touch) lets go of the bottom at once, and the view follows the answer again only once you are back at the very bottom (or with the ↓ button).

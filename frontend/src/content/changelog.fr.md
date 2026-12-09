@@ -1,13 +1,19 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **macOS : une surface floutée ou givrée de la vue agent perdait son flou quand la conversation défilait** (un bloc de code ne le gardait que défilé de l’intérieur) : les surfaces qui défilent avec la conversation reprennent désormais leur arrière-plan à chaque image d’un défilement, et n’ont plus de couche à elles ; la barre de titre, le rail, les onglets et la zone de saisie gardent la leur.
+- **La matière Code ne s’appliquait qu’au code en ligne** : le code d’un bloc gardait son propre fond, opaque dans une fenêtre Unie et dans le dock de la fenêtre principale, par-dessus la matière. Le code est désormais transparent quand une matière Code est réglée.
+- **Le nom d’un réglage était écrasé à un mot par ligne** à côté d’un contrôle large (l’aspect de la vue agent et ses boutons, par exemple) : le contrôle passe désormais sous le nom quand ils ne tiennent pas côte à côte.
+- **En bas de la vue agent, le défilement dépassait la fin puis remontait d’un coup**, et un défilement vers le haut depuis le bas commençait par un à-coup : le bouton ↓ prenait de la place dans la conversation (40 pixels disparus en se cachant en bas) et son apparition redessinait toute la conversation. Il est désormais hors du flux de la conversation, et ne redessine que lui-même.
+
 ## 1.0.23 — 2026-12-09
 
 ### Corrections
 
-- **La matière Code ne s’appliquait qu’au code en ligne** : le code d’un bloc gardait son propre fond, opaque dans une fenêtre Unie et dans le dock de la fenêtre principale, par-dessus la matière. Le code est désormais transparent quand une matière Code est réglée.
-- **Le nom d’un réglage était écrasé à un mot par ligne** à côté d’un contrôle large (l’aspect de la vue agent et ses boutons, par exemple) : le contrôle passe désormais sous le nom quand ils ne tiennent pas côte à côte.
-- **En bas de la vue agent, le défilement dépassait la fin puis remontait d’un coup**, et un défilement vers le haut depuis le bas commençait par un à-coup : le bouton ↓ prenait de la place dans la conversation (40 pixels disparus en se cachant en bas) et son apparition redessinait toute la conversation. Il est désormais hors du flux de la conversation, et ne redessine que lui-même.
-- **macOS : les surfaces floutées et givrées perdaient parfois leur flou** pendant le défilement ou la frappe (barre de titre et rail de la fenêtre, onglets, cartes, code, zone de saisie de la vue agent…) : WebKit laisse tomber le flou d’une surface quand il la redessine sans couche à elle. Les surfaces qui restent en place (la barre et le rail, les onglets, la zone de saisie) ont désormais la leur ; celles qui défilent avec la conversation reprennent leur arrière-plan à chaque image d’un défilement — un bloc de code ne gardait son flou que défilé de l’intérieur, et le perdait quand la conversation bougeait (macOS et Linux ; Windows n’est pas concerné).
+- **macOS : les surfaces floutées et givrées perdaient parfois leur flou** pendant le défilement ou la frappe (barre de titre et rail de la fenêtre, onglets, cartes, code, zone de saisie de la vue agent…) : WebKit laisse tomber le flou d’une surface quand il la redessine sans couche à elle. Chaque surface floutée a désormais la sienne (macOS et Linux ; Windows n’est pas concerné).
 - Tableaux de la vue agent : la ligne d’en-tête touche désormais le haut du cadre du tableau (un petit espace restait au-dessus, et sous la dernière ligne).
 - **Le défilement de la vue agent bougeait parfois tout seul pendant que vous tapiez**, vers le bas : un panneau réaffiché gardait « l’endroit où vous lisiez » sans fin, et une ligne prise par la zone de saisie ramenait la vue à cet ancien endroit. Cet endroit n’est plus rendu que le temps que le panneau se mette en place, un instant après son affichage.
 - **La vue agent vous ramenait parfois en bas pendant que Claude écrivait** : un petit défilement vers le haut (un pavé tactile, une molette douce) comptait encore comme « en bas » sur les 80 premiers pixels, et les mots suivants faisaient redescendre la vue, encore et encore. Désormais, tout défilement vers le haut de votre part (molette, pavé tactile, touches, barre de défilement, tactile) lâche le bas aussitôt, et la vue ne suit à nouveau la réponse qu’une fois revenue tout en bas (ou avec le bouton ↓).
