@@ -14,6 +14,7 @@ import './styles/code-text.css'
 // The agent view's surface colours (Settings > Agents > Agent view colours).
 import './styles/agent-view-surfaces.css'
 import './styles/streamdown-overlays.css'
+import './styles/webkit-backdrop.css'
 import App from './App.tsx'
 import { watchPointerAway } from './lib/pointerAway'
 import { TerminalWindow } from './windows/TerminalWindow.tsx'
@@ -30,6 +31,12 @@ const isTerminalWindow = (() => {
     return false;
   }
 })();
+
+// WebKit's webview (macOS, Linux) needs its blurred surfaces on layers of
+// their own (`styles/webkit-backdrop.css`); Chromium's (Windows) does not.
+if (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent)) {
+  document.documentElement.dataset.webkit = ''
+}
 
 // Buttons must not stay lit once the mouse is gone (`lib/pointerAway.ts`).
 watchPointerAway()

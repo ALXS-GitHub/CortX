@@ -757,6 +757,7 @@
    app look elsewhere stays flat. */
 :root.terminal-window .glass,
 :root.terminal-window .glass-strong {
+  -webkit-backdrop-filter: blur(var(--glass-strong-blur, 0px)) saturate(var(--glass-saturate, 100%));
   backdrop-filter: blur(var(--glass-strong-blur, 0px)) saturate(var(--glass-saturate, 100%));
 }
 :root.terminal-window ::selection {

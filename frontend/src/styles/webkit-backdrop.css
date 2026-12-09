@@ -1,0 +1,28 @@
+/* ============================================================
+   WebKit (macOS's webview, and Linux's): a blurred or frosted surface
+   (`backdrop-filter`) that is repainted without a compositing layer of its
+   own — a conversation scrolling under it, a composer being typed in —
+   now and then loses its blur for a frame or more, and shows flat.
+   Promoted to a layer of its own, it keeps it. Chromium (Windows) does
+   not need it and is left as it is (`main.tsx` sets `data-webkit`).
+
+   Only the surfaces that do carry a blur (the same selectors as their
+   materials'): a backdrop filter already makes an element the containing
+   block of what it holds, so the layer moves nothing inside it, and
+   `transform` moves nothing itself (Tailwind's offsets use the separate
+   `translate` property).
+   ============================================================ */
+:root[data-webkit].terminal-window :is(.glass, .glass-strong),
+:root[data-webkit][data-tab-surfaces~='current'] .cx-tab[data-current='true'],
+:root[data-webkit][data-tab-surfaces~='other'] .cx-tab[data-current='false'],
+:root[data-webkit] .agent-view[data-av-surfaces~='bubble'] .av-bubble,
+:root[data-webkit] .agent-view[data-av-surfaces~='card'] .av-card,
+:root[data-webkit] .agent-view[data-av-surfaces~='composer'] .av-composer,
+:root[data-webkit] .agent-view[data-av-surfaces~='panel'] .av-panel,
+:root[data-webkit] .agent-view[data-av-surfaces~='code'] :is([data-streamdown='code-block'], .av-code),
+:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper'],
+:root[data-webkit] [class*='backdrop-blur'] {
+  transform: translateZ(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
