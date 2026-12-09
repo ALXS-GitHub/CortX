@@ -1,5 +1,5 @@
 import { effectiveWallpaper, effectiveWindowLook } from '@/lib/terminalTheme';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { loadThemeImage, loadThemeThumbnail, useCurrentTerminalTheme, useTerminalThemeStore } from '@/stores/terminalThemeStore';
@@ -54,6 +54,9 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
   // `thumb`: the small picture shown while the full one is read (a preview
   // or a theme just chosen paints at once instead of after a 24 MB read).
   const [src, setSrc] = useState<{ key: string; url: string; thumb?: boolean } | null>(null);
+  // The theme whose video covers the wallpaper now (`VideoWallpaper`'s `onCover`).
+  const [videoCovers, setVideoCovers] = useState<string | null>(null);
+  const onVideoCover = useCallback((covers: boolean) => setVideoCovers(covers ? key ?? null : null), [key]);
 
   useEffect(() => {
     if (!key || !imagePath) return;
@@ -131,7 +134,9 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
   const fit: Fit = wallpaper.fit;
   // Tile and centre are sized from the picture's own pixels: the thumbnail's
   // would be wrong, so they wait for the full one.
-  const showPicture = !!picture && !(picture.thumb && (fit === 'tile' || fit === 'center'));
+  // The video, once it plays, is the wallpaper: its picture (the poster)
+  // only shows until then, or if it cannot play.
+  const showPicture = !!picture && !(picture.thumb && (fit === 'tile' || fit === 'center')) && !(hasVideo && videoCovers === theme.key);
   if (!showPicture && !hasVideo) return null;
   const blur = wallpaper.blur;
   const dim = wallpaper.dim / 100;
@@ -156,6 +161,7 @@ export function TerminalThemeLayer({ area = 'window' }: { area?: 'window' | 'con
       {showPicture && <div aria-hidden className="terminal-theme-layer" style={style} />}
       {hasVideo && (
         <VideoWallpaper
+          onCover={onVideoCover}
           themeKey={theme.key}
           fit={fit}
           scale={wallpaper.scale}

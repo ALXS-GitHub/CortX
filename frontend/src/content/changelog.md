@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **A video wallpaper showed through its own picture**: the picture (the thumbnail or the poster) stayed under the video, and at the wallpaper's opacity both showed at once. The picture now shows only until the video plays (or if it cannot), then the video alone is the wallpaper.
 - **macOS: a blurred or frosted surface of the agent view lost its blur as the conversation scrolled** (a code block kept it only while scrolled inside): the surfaces that scroll with the conversation now take their backdrop again at each frame of a scroll, and no longer get a layer of their own; the title bar, the rail, the tabs and the composer keep theirs.
 - **The Code material showed only on inline code**: the code of a block kept its own background, opaque in a Solid window and in the main window's dock, over the material. The code is see-through now when a Code material is set.
 - **A setting's label was squeezed to a word a line** beside a wide control (Agent view look and its buttons, for one): the control now goes under the label when they do not fit side by side.

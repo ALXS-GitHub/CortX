@@ -4,6 +4,7 @@
 
 ### Corrections
 
+- **Un fond d’écran vidéo laissait voir sa propre image** : l’image (la miniature ou l’affiche) restait sous la vidéo, et à l’opacité du fond d’écran les deux se voyaient en même temps. L’image ne s’affiche désormais que jusqu’à ce que la vidéo joue (ou si elle ne peut pas), puis la vidéo seule fait le fond d’écran.
 - **macOS : une surface floutée ou givrée de la vue agent perdait son flou quand la conversation défilait** (un bloc de code ne le gardait que défilé de l’intérieur) : les surfaces qui défilent avec la conversation reprennent désormais leur arrière-plan à chaque image d’un défilement, et n’ont plus de couche à elles ; la barre de titre, le rail, les onglets et la zone de saisie gardent la leur.
 - **La matière Code ne s’appliquait qu’au code en ligne** : le code d’un bloc gardait son propre fond, opaque dans une fenêtre Unie et dans le dock de la fenêtre principale, par-dessus la matière. Le code est désormais transparent quand une matière Code est réglée.
 - **Le nom d’un réglage était écrasé à un mot par ligne** à côté d’un contrôle large (l’aspect de la vue agent et ses boutons, par exemple) : le contrôle passe désormais sous le nom quand ils ne tiennent pas côte à côte.

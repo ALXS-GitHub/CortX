@@ -47,6 +47,7 @@ export function VideoWallpaper({
   layerStyle,
   sound,
   volume,
+  onCover,
 }: {
   themeKey: string;
   fit: TerminalThemeImageFit;
@@ -56,6 +57,12 @@ export function VideoWallpaper({
   sound: boolean;
   /** 0–100. */
   volume: number;
+  /**
+   * Whether the video now covers the wallpaper: playing, its fade-in done.
+   * The picture (the poster) is hidden then — at the wallpaper's opacity,
+   * the two showed through each other.
+   */
+  onCover?: (covers: boolean) => void;
 }) {
   const t = useT().terminal.theme.video;
   const [source, setSource] = useState<{ key: string; src: ThemeVideoSource } | null>(null);
@@ -156,6 +163,20 @@ export function VideoWallpaper({
     };
   }, [videoUrl, audioUrl, sound]);
 
+  // The picture goes once the video has faded in (400 ms), and comes back
+  // if the video goes (another theme, a file gone, a download replaced).
+  const covers = playing && !!videoUrl;
+  useEffect(() => {
+    if (!onCover) return;
+    if (!covers) {
+      onCover(false);
+      return;
+    }
+    const timer = window.setTimeout(() => onCover(true), 450);
+    return () => window.clearTimeout(timer);
+  }, [covers, onCover]);
+  useEffect(() => () => onCover?.(false), [onCover]);
+
   return (
     <>
       {videoUrl && (
@@ -170,6 +191,7 @@ export function VideoWallpaper({
             preload="auto"
             onLoadStart={() => setPlaying(false)}
             onPlaying={() => setPlaying(true)}
+            onError={() => setPlaying(false)}
             onLoadedMetadata={(e) => setNatural({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
             // The poster (the picture under it) shows until the first frame plays.
             style={{ ...videoStyle(fit, natural, scale), opacity: playing ? 1 : 0, transition: 'opacity 400ms ease' }}
