@@ -4,6 +4,8 @@
 
 ### Corrections
 
+- **macOS : la zone de saisie clignotait entre flou et sans flou, et certains blocs de code n’avaient pas de flou** (les longs) : WebKit perd le flou d’une surface quand quelque chose défile à l’intérieur — le texte de la zone de saisie, un bloc de code de plus de 400 px, les questions d’une carte, un tableau large. Sur macOS (et Linux), le flou de ces surfaces est désormais un calque à part, derrière elles, sans rien qui défile dedans. Les couches forcées de la 1.0.23, qui n’aidaient pas, sont retirées.
+- **macOS : un fond d’écran vidéo s’arrêtait quelques secondes ou minutes**, puis reprenait : la vue web le mettait parfois en pause, ou attendait une partie du fichier. Une vidéo qui devrait jouer et ne joue pas est désormais relancée, et une vidéo bloquée sur la même image pendant 3 secondes redemande le fichier à partir de là.
 - **Coller plusieurs lignes dans un terminal** : à une invite PowerShell sous Windows, la première ligne s’exécutait aussitôt (chaque saut de ligne d’un collage y est une touche Entrée). CortX confie désormais le collage à celui de PSReadLine (Ctrl+V), qui garde toutes les lignes dans l’invite, à lancer ensemble avec Entrée. Avec l’éditeur de saisie activé (Réglages › Terminal › Saisie et complétion), un collage de plusieurs lignes ne gardait que la première ; il part désormais au shell comme un terminal l’envoie (encadré pour bash, zsh et fish, dont l’invite prend alors les lignes sans les exécuter).
 
 ## 1.0.24 — 2026-12-09

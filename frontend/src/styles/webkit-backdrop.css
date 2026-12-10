@@ -1,44 +1,83 @@
 /* ============================================================
-   WebKit (macOS's webview, and Linux's): a blurred or frosted surface
-   (`backdrop-filter`) that is repainted without a compositing layer of its
-   own — a conversation scrolling under it, a composer being typed in —
-   now and then loses its blur for a frame or more, and shows flat.
-   Promoted to a layer of its own, it keeps it. Chromium (Windows) does
-   not need it and is left as it is (`main.tsx` sets `data-webkit`).
+   WebKit (macOS's webview, and Linux's): blurred and frosted surfaces
+   (`backdrop-filter`). Chromium (Windows) needs none of this and is left as
+   it is (`main.tsx` sets `data-webkit`).
 
-   Only the surfaces that do carry a blur and stay in place (the window's
-   chrome, the tabs, the composer): a backdrop filter already makes an
-   element the containing block of what it holds, so the layer moves
-   nothing inside it, and `transform` moves nothing itself (Tailwind's
-   offsets use the separate `translate` property).
+   WebKit loses a surface's blur, now and then or for good, in two cases:
+
+   1. **Something inside it scrolls** — the composer's text at its full
+      height, a code block over Streamdown's 400 px, a card's questions, a
+      wide table. The inner scroller gets a layer of its own, and the
+      surface around it shows flat, or flashes between blurred and flat as
+      the caret blinks — until the inner part is scrolled by hand. So for the
+      surfaces that hold a scroller, the blur is not on the surface itself
+      but on a layer of its own *behind* it (`::before`): nothing scrolls
+      inside the blurred element any more. Its colour (the material's tint)
+      stays on the surface, over the blur.
+
+   2. **It scrolls with the conversation** — moved as part of the scrolled
+      content, a surface keeps the backdrop it was drawn over. Each frame of
+      a scroll switches `data-av-nudge` on the conversation's scroller
+      (`AgentView.tsx`), which changes its filter by a no-op (`brightness(1)`)
+      and makes WebKit take the backdrop again.
+
+   The `::before` layer sits under the surface (`z-index: -1`, the surface
+   making no stacking context of its own): it is painted before the
+   surface's tint, so the order is the one a backdrop filter has — the blur,
+   then the colour. `position: relative` only gives it its box.
    ============================================================ */
-:root[data-webkit].terminal-window :is(.glass, .glass-strong),
-:root[data-webkit][data-tab-surfaces~='current'] .cx-tab[data-current='true'],
-:root[data-webkit][data-tab-surfaces~='other'] .cx-tab[data-current='false'],
+
+/* 1. The surfaces that hold a scroller: the blur behind, not on them. */
+:root[data-webkit] .agent-view[data-av-surfaces~='code'] :is([data-streamdown='code-block'], .av-code),
+:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper'],
+:root[data-webkit] .agent-view[data-av-surfaces~='card'] .av-card,
 :root[data-webkit] .agent-view[data-av-surfaces~='composer'] .av-composer {
-  transform: translateZ(0);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  position: relative;
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='code'] :is([data-streamdown='code-block'], .av-code)::before,
+:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper']::before,
+:root[data-webkit] .agent-view[data-av-surfaces~='card'] .av-card::before,
+:root[data-webkit] .agent-view[data-av-surfaces~='composer'] .av-composer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='code'] :is([data-streamdown='code-block'], .av-code)::before {
+  -webkit-backdrop-filter: var(--av-code-filter);
+  backdrop-filter: var(--av-code-filter);
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-streamdown='table-wrapper']::before {
+  -webkit-backdrop-filter: var(--av-table-filter);
+  backdrop-filter: var(--av-table-filter);
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='card'] .av-card::before {
+  -webkit-backdrop-filter: var(--av-card-filter);
+  backdrop-filter: var(--av-card-filter);
+}
+:root[data-webkit] .agent-view[data-av-surfaces~='composer'] .av-composer::before {
+  -webkit-backdrop-filter: var(--av-composer-filter);
+  backdrop-filter: var(--av-composer-filter);
 }
 
-/* The surfaces that scroll with the conversation: no layer of their own
-   (moved as a layer, a surface kept the backdrop it was drawn over). Each
-   frame of a scroll switches `data-av-nudge` on the scroller
-   (`AgentView.tsx`), which changes their filter by a no-op — and WebKit takes
-   their backdrop again. Chromium needs none of it. */
+/* 2. Scrolled with the conversation: the backdrop taken again on each frame. */
 :root[data-webkit] .agent-view[data-av-surfaces~='bubble'] [data-av-nudge='1'] .av-bubble {
   -webkit-backdrop-filter: var(--av-bubble-filter) brightness(1) !important;
   backdrop-filter: var(--av-bubble-filter) brightness(1) !important;
 }
-:root[data-webkit] .agent-view[data-av-surfaces~='code'] [data-av-nudge='1'] :is([data-streamdown='code-block'], .av-code) {
-  -webkit-backdrop-filter: var(--av-code-filter) brightness(1) !important;
-  backdrop-filter: var(--av-code-filter) brightness(1) !important;
+:root[data-webkit] .agent-view[data-av-surfaces~='code'] [data-av-nudge='1'] :is([data-streamdown='code-block'], .av-code)::before {
+  -webkit-backdrop-filter: var(--av-code-filter) brightness(1);
+  backdrop-filter: var(--av-code-filter) brightness(1);
 }
-:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-av-nudge='1'] [data-streamdown='table-wrapper'] {
-  -webkit-backdrop-filter: var(--av-table-filter) brightness(1) !important;
-  backdrop-filter: var(--av-table-filter) brightness(1) !important;
+:root[data-webkit] .agent-view[data-av-surfaces~='table'] [data-av-nudge='1'] [data-streamdown='table-wrapper']::before {
+  -webkit-backdrop-filter: var(--av-table-filter) brightness(1);
+  backdrop-filter: var(--av-table-filter) brightness(1);
 }
-:root[data-webkit] .agent-view[data-av-surfaces~='card'] [data-av-nudge='1'] .av-card {
-  -webkit-backdrop-filter: var(--av-card-filter) brightness(1) !important;
-  backdrop-filter: var(--av-card-filter) brightness(1) !important;
+:root[data-webkit] .agent-view[data-av-surfaces~='card'] [data-av-nudge='1'] .av-card::before {
+  -webkit-backdrop-filter: var(--av-card-filter) brightness(1);
+  backdrop-filter: var(--av-card-filter) brightness(1);
 }

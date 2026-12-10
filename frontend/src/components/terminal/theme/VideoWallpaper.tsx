@@ -152,6 +152,29 @@ export function VideoWallpaper({
     const onVisibility = () => (document.visibilityState === 'visible' ? play() : pause());
     const onSeeked = () => sync();
     const timer = a ? window.setInterval(sync, 2000) : null;
+    // A video that should play and does not: macOS's webview pauses it now and
+    // then, or waits on a part of the file (served by the asset protocol, in
+    // ranges) for seconds or minutes. Paused, it is played again; stuck on the
+    // same frame for 3 s, it asks for the file again from just there.
+    let lastTime = -1;
+    let stuck = 0;
+    const watchdog = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      if (v.paused || v.ended) {
+        stuck = 0;
+        play();
+      } else if (v.currentTime === lastTime) {
+        stuck += 1;
+        if (stuck >= 2) {
+          stuck = 0;
+          const next = v.currentTime + 0.05;
+          v.currentTime = Number.isFinite(v.duration) && next >= v.duration ? 0 : next;
+          void v.play().catch(() => {});
+          sync();
+        }
+      } else stuck = 0;
+      lastTime = v.currentTime;
+    }, 1500);
     v.addEventListener('seeked', onSeeked);
     document.addEventListener('visibilitychange', onVisibility);
     play();
@@ -159,6 +182,7 @@ export function VideoWallpaper({
       v.removeEventListener('seeked', onSeeked);
       document.removeEventListener('visibilitychange', onVisibility);
       if (timer !== null) window.clearInterval(timer);
+      window.clearInterval(watchdog);
       pause();
     };
   }, [videoUrl, audioUrl, sound]);
