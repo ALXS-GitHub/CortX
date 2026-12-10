@@ -1,15 +1,10 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **macOS: the agent view scrolled up by itself as you typed**, now and then, though read at its bottom: to fit its text, the composer is measured by collapsing it for an instant, which gave the conversation more room for that instant — and WebKit moved its scroll to fit, which stayed when the composer took its height back (with a composer of several lines). The conversation's place is now kept while the composer is measured.
-
 ## 1.0.25 — 2026-12-10
 
 ### Fixed
 
+- **macOS: the agent view scrolled up by itself as you typed**, now and then, though read at its bottom: to fit its text, the composer is measured by collapsing it for an instant, which gave the conversation more room for that instant — and WebKit moved its scroll to fit, which stayed when the composer took its height back (with a composer of several lines). The conversation's place is now kept while the composer is measured.
 - **macOS: the composer flashed between blurred and flat, and some code blocks kept no blur** (the long ones): WebKit loses a surface's blur when something inside it scrolls — the composer's text, a code block over 400 px, a card's questions, a wide table. On macOS (and Linux) the blur of these surfaces is now a layer of its own behind them, with nothing scrolling inside it. The forced layers of 1.0.23, which did not help, are gone.
 - **macOS: a video wallpaper stopped for seconds or minutes**, then went on: the webview paused it now and then, or waited on a part of the file. A video that should play and does not is now played again, and one stuck on the same frame for 3 seconds asks for the file again from there.
 - **Pasting several lines in a terminal**: at a PowerShell prompt on Windows, the first line ran at once (each line break of a paste is an Enter there). CortX now hands the paste to PSReadLine's own (Ctrl+V), which keeps every line in the prompt, to run together on Enter. With the input editor on (Settings › Terminal › Input & completion), a paste of several lines kept only its first line; it now goes to the shell as a terminal sends it (bracketed for bash, zsh and fish, so their prompt takes the lines in without running them).
