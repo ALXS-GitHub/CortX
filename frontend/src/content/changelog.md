@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **macOS: the agent view scrolled up by itself as you typed**, now and then, though read at its bottom: to fit its text, the composer is measured by collapsing it for an instant, which gave the conversation more room for that instant — and WebKit moved its scroll to fit, which stayed when the composer took its height back (with a composer of several lines). The conversation's place is now kept while the composer is measured.
+
 ## 1.0.25 — 2026-12-10
 
 ### Fixed

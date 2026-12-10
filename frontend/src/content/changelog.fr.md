@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **macOS : la vue agent remontait parfois toute seule pendant la frappe**, alors qu’elle était tout en bas : pour s’ajuster à son texte, la zone de saisie est mesurée en la repliant un instant, ce qui donnait plus de place à la conversation pendant cet instant — et WebKit déplaçait son défilement en conséquence, qui restait décalé quand la zone de saisie reprenait sa hauteur (avec une zone de saisie de plusieurs lignes). La position de la conversation est désormais gardée pendant la mesure.
+
 ## 1.0.25 — 2026-12-10
 
 ### Corrections

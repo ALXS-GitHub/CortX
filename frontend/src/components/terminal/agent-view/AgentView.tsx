@@ -730,6 +730,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
             <div className="flex min-w-0 flex-1 flex-col [container-type:size]">
               <div
                 ref={scrollRef}
+                data-av-scroller=""
                 onScroll={onScroll}
                 onWheel={(e) => (e.deltaY < 0 ? letGo() : userScrolls())}
                 onPointerDown={(e) => {

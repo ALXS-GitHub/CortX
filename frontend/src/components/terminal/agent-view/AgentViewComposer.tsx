@@ -286,7 +286,9 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   useLayoutEffect(() => {
     const field = fieldRef.current;
     if (!field) return;
-    growField(field, field.closest('.agent-view'));
+    const view = field.closest('.agent-view');
+    // The conversation keeps its place while the field is measured (`growField`).
+    growField(field, view, 12, 0.4, view?.querySelector('[data-av-scroller]') ?? null);
     // Dictating into a field at its full height: the words being written stay in sight.
     if (followCaret.current) {
       followCaret.current = false;
