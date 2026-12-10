@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Pasting several lines in a terminal**: at a PowerShell prompt on Windows, the first line ran at once (each line break of a paste is an Enter there). CortX now hands the paste to PSReadLine's own (Ctrl+V), which keeps every line in the prompt, to run together on Enter. With the input editor on (Settings › Terminal › Input & completion), a paste of several lines kept only its first line; it now goes to the shell as a terminal sends it (bracketed for bash, zsh and fish, so their prompt takes the lines in without running them).
+
 ## 1.0.24 — 2026-12-09
 
 ### Fixed

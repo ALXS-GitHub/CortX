@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Coller plusieurs lignes dans un terminal** : à une invite PowerShell sous Windows, la première ligne s’exécutait aussitôt (chaque saut de ligne d’un collage y est une touche Entrée). CortX confie désormais le collage à celui de PSReadLine (Ctrl+V), qui garde toutes les lignes dans l’invite, à lancer ensemble avec Entrée. Avec l’éditeur de saisie activé (Réglages › Terminal › Saisie et complétion), un collage de plusieurs lignes ne gardait que la première ; il part désormais au shell comme un terminal l’envoie (encadré pour bash, zsh et fish, dont l’invite prend alors les lignes sans les exécuter).
+
 ## 1.0.24 — 2026-12-09
 
 ### Corrections

@@ -118,8 +118,10 @@ import {
   type CompletionMenuKey,
   type InputAction,
   type KeyDescriptor,
+  pasteBytes,
 } from '@/lib/terminalInputState';
 import { caretOffsetAtPoint } from '@/lib/terminalInputHit';
+import { PSREADLINE_PASTE, wantsPsReadLinePaste } from '@/lib/terminalPaste';
 import { acceptanceFor, aliasHintFor, type CompletionItem } from '@/lib/terminalCompletion';
 import { onCompletionData, peekAliases } from '@/lib/terminalCompletionData';
 import {
@@ -963,7 +965,10 @@ class InputEditorController {
     }
     const value = this.field.value;
     if (value.includes('\n')) {
-      // A multi-line drop that got past the paste handler (drag and drop, IME).
+      // A multi-line drop that got past the paste handler (drag and drop, IME):
+      // to the shell, as a paste.
+      const caret = this.field.selectionStart ?? value.length;
+      if (this.pasteLines(value, caret, caret, '', false)) return;
       const { line } = firstLine(value);
       this.field.value = line;
       this.machine.setText(line, line.length);
@@ -989,6 +994,14 @@ class InputEditorController {
 
   insertText(raw: string) {
     const { line, truncated } = firstLine(raw);
+    // Several lines: the shell takes them, as in any terminal (the editor
+    // holds one line).
+    if (truncated) {
+      const value = this.field.value;
+      const from = this.field.selectionStart ?? value.length;
+      const to = this.field.selectionEnd ?? from;
+      if (this.pasteLines(value, from, to, raw, true)) return;
+    }
     if (line) {
       this.machine.setText(this.field.value, this.field.selectionStart ?? this.field.value.length);
       this.machine.insert(line);
@@ -999,6 +1012,33 @@ class InputEditorController {
         description: msg().lib.input.multiLineLater,
       });
     }
+  }
+
+  /**
+   * A paste of several lines, handed to the shell the way a terminal pastes:
+   * what was typed before the caret, then the pasted lines (bracketed when the
+   * shell asked for it) and what followed the caret — one write, so nothing
+   * comes between them. The editor closes; it comes back at the next prompt.
+   * PowerShell on Windows gets PSReadLine's own paste instead, for a paste
+   * from the clipboard (`terminalPaste.ts`): its lines stay in the prompt.
+   * `false` when the hand-off is off (the caller keeps the first line).
+   */
+  pasteLines(value: string, from: number, to: number, pasted: string, fromClipboard: boolean): boolean {
+    const before = value.slice(0, from);
+    const after = value.slice(to);
+    this.machine.setText(before, before.length);
+    const data =
+      fromClipboard && wantsPsReadLinePaste(this.id, pasted)
+        ? PSREADLINE_PASTE + after
+        : pasteBytes(pasted + after, this.term.modes.bracketedPasteMode);
+    const action = this.machine.handoff(data);
+    if (action.type !== 'handoff') {
+      this.machine.setText(value, from);
+      return false;
+    }
+    this.hide();
+    this.write(action.flush + action.data);
+    return true;
   }
 
   // -- completion menu (U2.b) -----------------------------------------------

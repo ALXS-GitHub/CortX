@@ -35,6 +35,7 @@ import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { useTerminalAgentsStore } from '@/components/terminal/agentsStore';
 import { effectiveTerminalLook, getXtermThemeOverride, isWindowThemeActive, onXtermThemeOverrideChange, themeToXterm } from '@/lib/terminalTheme';
 import { IS_MAC } from '@/lib/keybindings';
+import { atShellPrompt, isWindowsPowerShell, pasteLinesIntoPsReadLine } from '@/lib/terminalPaste';
 import {
   copyOnSelectEnabled,
   macOptionIsMetaOption,
@@ -1003,9 +1004,11 @@ async function pasteFromClipboard(term: Terminal, terminalId?: string) {
   } catch {
     // No text on the clipboard (an image, a file) reads as an error here.
   }
+  if (text && terminalId && pasteLinesIntoPsReadLine(terminalId, text)) return;
   if (text) term.paste(text);
   else if (terminalId) pasteImageIntoAgent(terminalId);
 }
+
 
 /**
  * A paste with an image and no text, in a terminal Claude Code runs in: send
@@ -1457,6 +1460,14 @@ function createSession(id: string): TerminalSession {
   // Codex read an *image* off the clipboard (zorg #28) — CortX used to swallow
   // it and paste the clipboard's text instead, so an image could not be
   // pasted at all there.
+  // At the prompt or not (the multi-line paste at a PowerShell prompt).
+  term.parser.registerOscHandler(133, (data) => {
+    const kind = data.split(';')[0];
+    if (kind === 'B') atShellPrompt.set(id, true);
+    else if (kind === 'A' || kind === 'C' || kind === 'D') atShellPrompt.set(id, false);
+    // Not consumed: the blocks, the suggestions and the input editor read it too.
+    return false;
+  });
   term.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown') return true;
 
@@ -1521,6 +1532,13 @@ function createSession(id: string): TerminalSession {
       // cancel the event so Chromium's "paste and match style" does not
       // paste a second time.
       if (e.shiftKey || webviewPastesOnCtrlV === false) {
+        e.preventDefault();
+        void pasteFromClipboard(term, id);
+        return false;
+      }
+      // Several lines at a PowerShell prompt (Windows): PSReadLine's own
+      // paste, which keeps them in the prompt (`pasteLinesIntoPsReadLine`).
+      if (atShellPrompt.get(id) === true && isWindowsPowerShell(id)) {
         e.preventDefault();
         void pasteFromClipboard(term, id);
         return false;

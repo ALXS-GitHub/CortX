@@ -120,6 +120,18 @@ export const ESC_CR_SEQUENCE = '\x1b\r';
 export const ERASE_BYTE = '\x7f';
 
 /**
+ * Text pasted into the shell, as xterm.js sends a paste: each line break a
+ * CR (what Enter sends), and the whole between the bracketed-paste markers
+ * when the shell asked for them (`ESC[?2004h`: bash, zsh, fish), so its line
+ * editor takes the lines in without running them. A shell that did not ask
+ * (PowerShell) gets them as typed lines, as in any terminal.
+ */
+export function pasteBytes(text: string, bracketed: boolean): string {
+  const body = text.replace(/\r?\n/g, '\r');
+  return bracketed ? `\x1b[200~${body}\x1b[201~` : body;
+}
+
+/**
  * The control byte a shell expects for `Ctrl+<key>`, or null when the
  * combination has no C0 encoding (digits, `=`, F-keys with Ctrl…).
  */

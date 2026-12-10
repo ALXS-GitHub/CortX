@@ -26,6 +26,7 @@ import {
   ESC_CR_SEQUENCE,
   TerminalInputMachine,
   controlByte,
+  pasteBytes,
   wordEnd,
   wordStart,
   type InputAction,
@@ -647,6 +648,12 @@ test('word boundaries skip the whitespace next to the caret', () => {
   assert.equal(wordEnd('git commit', 0), 3);
   assert.equal(wordStart('', 0), 0);
   assert.equal(wordEnd('', 0), 0);
+});
+
+test('a paste of several lines goes out as a terminal sends it', () => {
+  assert.equal(pasteBytes('echo a\necho b', false), 'echo a\recho b');
+  assert.equal(pasteBytes('echo a\r\necho b\n', false), 'echo a\recho b\r');
+  assert.equal(pasteBytes('echo a\necho b', true), '\x1b[200~echo a\recho b\x1b[201~');
 });
 
 test('reset() puts a pane back to the day it was born', () => {
