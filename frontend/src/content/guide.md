@@ -720,6 +720,8 @@ When Claude needs you, a card appears above the composer (and the composer waits
 
 When Claude uses your browser (Claude in Chrome), its calls of an answer are gathered under one line: **Used Claude in Chrome**, how many actions and how long. Under it, a card shows the site, "Chrome on your computer", the latest screenshot (click to open it) and the others beside it. Click the line to see every call as a row in words, a **batch** ("Batch · 3 actions") with what it did, each row's screenshot at its end, and what Claude wrote between them; click a row for its details (the address, the text typed, what came back). While Claude works in the browser, the line says what it is doing.
 
+In the agent view, Claude in Chrome is on when Claude Code turns it on by default (its own `/chrome` › Enabled by default, in the terminal) — Claude Code itself only does so in its terminal, so CortX starts the agent with it. **`/chrome`** shows whether it is on for this conversation and whether the extension is connected (**Reconnect**), and turns it on or off for this conversation: the agent restarts on the same conversation, which goes on where it was.
+
 ### Sub-agents and side chats
 
 - Click a **sub-agent** step or row to open its own conversation in a sheet: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works and is read-only. The sheet does not block the conversation behind it: that one still scrolls; the sheet's ✕ or `Esc` closes it.

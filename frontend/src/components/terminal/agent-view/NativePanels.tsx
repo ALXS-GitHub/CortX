@@ -1,28 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import {
-  Bot,
-  Brain,
-  Check,
-  CircleDot,
-  Gauge,
-  History,
-  Loader2,
-  Plug,
-  Smartphone,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
-  Wallet,
-  Webhook,
-  X,
-  Zap,
-} from 'lucide-react';
+import { Bot, Brain, Check, CircleDot, Gauge, History, Loader2, Plug, Smartphone, Settings2, ShieldCheck, Sparkles, Wallet, Webhook, X, Zap, Globe } from 'lucide-react';
 import { PlanLimitsBars } from './PlanLimits';
 import { ResumePanel } from './ResumePanel';
 import { RemoteControlPanel } from './RemoteControlPanel';
 import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } from './SettingsPanels';
 import { AgentsPanel, McpPanel, PluginsPanel, SkillsPanel } from './CatalogPanels';
 import { useT } from '@/i18n';
+import { ChromePanel } from './ChromePanel';
 import { cn } from '@/lib/utils';
 import {
   loadPaneUsage,
@@ -52,6 +36,7 @@ const ICONS: Record<NativePanel, typeof Plug> = {
   fast: Zap,
   resume: History,
   remote: Smartphone,
+  chrome: Globe,
   btw: Bot,
 };
 
@@ -125,6 +110,7 @@ export function NativePanelView({
         {panel === 'fast' && <FastModeRow paneKey={paneKey} state={state} />}
         {panel === 'resume' && <ResumePanel paneKey={paneKey} initialQuery={arg} onDone={onClose} />}
         {panel === 'remote' && <RemoteControlPanel paneKey={paneKey} name={arg} onDone={onClose} />}
+        {panel === 'chrome' && <ChromePanel paneKey={paneKey} state={state} />}
       </div>
     </div>
   );

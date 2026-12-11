@@ -89,6 +89,13 @@ export interface PaneAgent {
   resumeAt: string | null;
   /** Start as a copy of the session (a side chat): its own conversation from there. */
   fork?: boolean;
+  /**
+   * Claude in Chrome for this conversation (`/chrome`): on, off, or null —
+   * Claude Code's own choice (`/chrome` › Enabled by default in its terminal).
+   */
+  chrome?: boolean | null;
+  /** Its agent runs with Claude in Chrome (as started). */
+  chromeActive?: boolean;
   /** Remote Control (`/rc`) while it is on: where to reach the session. Ends with the process. */
   remoteControl?: RemoteControlInfo | null;
 }
@@ -363,7 +370,8 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       guiPermissionMode(),
       pane.resumeAt,
       useAppStore.getState().settings?.terminal?.agentGuiTaskList ?? true,
-      !!pane.fork
+      !!pane.fork,
+      pane.chrome ?? null
     );
     const generation = started.generation;
     // Forked once: a restart resumes the copy itself (its id comes with `init`).
@@ -374,6 +382,7 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       generation,
       status: 'running',
       startedAt: Date.now(),
+      chromeActive: !!started.chrome,
       // A new process: its background tasks start from none (the level
       // signal is per process).
       state: { ...p.state, permissionMode: started.permissionMode ?? 'default', tasks: {} },
@@ -1069,6 +1078,21 @@ export async function resumeInPane(key: string, sessionId: string): Promise<void
   useTerminalLayoutStore.getState().setLeafView(key, 'agent', sessionId);
   ensurePaneAgent(key, pane.cwd, sessionId);
   void startPaneAgent(key);
+}
+
+/**
+ * Claude in Chrome for this conversation (`/chrome`). Claude Code takes it
+ * only at its start in this mode (`--chrome`): a running agent is restarted,
+ * on the same session — the conversation goes on where it was.
+ */
+export async function setPaneChrome(key: string, on: boolean): Promise<void> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return;
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, chrome: on }));
+  if (pane.status !== 'running' && pane.status !== 'starting') return;
+  if (pane.chromeActive === on) return;
+  await stopPaneAgent(key);
+  await startPaneAgent(key);
 }
 
 /**

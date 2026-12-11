@@ -34,8 +34,8 @@ const agent = [
 
 test('every command is listed, none cut off; the view panels first, no duplicates', () => {
   const items = allCommands(agent);
-  // The view's 18, compact, design:ux-copy, the 40 skills, and /clear and /init (Claude Code's own, not announced).
-  assert.equal(items.length, 18 + 1 + 1 + 40 + 2);
+  // The view's 19, compact, design:ux-copy, the 40 skills, and /clear and /init (Claude Code's own, not announced).
+  assert.equal(items.length, 19 + 1 + 1 + 40 + 2);
   assert.equal(items[0].name, 'mcp');
   assert.equal(items.filter((i) => i.name === 'mcp').length, 1);
   assert.equal(matchCommands('', items).length, items.length);

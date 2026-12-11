@@ -714,15 +714,23 @@ export async function agentGuiStart(
   permissionMode: string | null = null,
   resumeAt: string | null = null,
   taskList = true,
-  fork = false
+  fork = false,
+  chrome: boolean | null = null
 ): Promise<AgentGuiStarted> {
-  return invoke('agent_gui_start', { key, cwd, command, resume, permissionMode, resumeAt, taskList, fork });
+  return invoke('agent_gui_start', { key, cwd, command, resume, permissionMode, resumeAt, taskList, fork, chrome });
+}
+
+/** Claude Code's own choice for Claude in Chrome (`/chrome` › Enabled by default). */
+export async function agentGuiChromeDefault(): Promise<boolean> {
+  return invoke('agent_gui_chrome_default');
 }
 
 /** What starting a GUI agent gives back: its generation, the mode its command line starts it in. */
 export interface AgentGuiStarted {
   generation: number;
   permissionMode?: string;
+  /** Started with Claude in Chrome. */
+  chrome?: boolean;
 }
 
 /** Has anyone written in this session yet? Only then can it be resumed (CORT-66). */

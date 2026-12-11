@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Claude in Chrome in the agent view**: it never loaded there, though it worked in the terminal — Claude Code turns it on by default (`/chrome` › Enabled by default) only in its terminal, not when CortX drives it. The agent view now starts it with that same choice, and **`/chrome`** is there too: on or off for this conversation (the agent restarts on the same conversation), whether the extension is connected, Reconnect.
+
 ## 1.0.25 — 2026-12-10
 
 ### Fixed

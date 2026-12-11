@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Claude in Chrome dans la vue agent** : il ne s’y chargeait jamais, alors qu’il marchait dans le terminal — Claude Code ne l’active par défaut (`/chrome` › Enabled by default) que dans son terminal, pas quand CortX le pilote. La vue agent le démarre désormais avec ce même choix, et **`/chrome`** y est aussi : activé ou non pour cette conversation (l’agent redémarre sur la même conversation), état de la connexion de l’extension, Reconnecter.
+
 ## 1.0.25 — 2026-12-10
 
 ### Corrections

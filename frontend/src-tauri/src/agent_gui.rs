@@ -700,6 +700,32 @@ pub struct AgentGuiStarted {
     pub generation: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub permission_mode: Option<String>,
+    /// Started with Claude in Chrome.
+    pub chrome: bool,
+}
+
+/// Claude Code's own choice for Claude in Chrome (`/chrome` › Enabled by
+/// default): `claudeInChromeDefaultEnabled` in its global config,
+/// `~/.claude.json` (or `$CLAUDE_CONFIG_DIR/.claude.json`).
+pub fn chrome_enabled_by_default() -> bool {
+    let file = match std::env::var_os("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()) {
+        Some(dir) => std::path::PathBuf::from(dir).join(".claude.json"),
+        None => match std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).filter(|h| !h.is_empty()) {
+            Some(home) => std::path::PathBuf::from(home).join(".claude.json"),
+            None => return false,
+        },
+    };
+    std::fs::read_to_string(file)
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|v| v.get("claudeInChromeDefaultEnabled").and_then(|b| b.as_bool()))
+        .unwrap_or(false)
+}
+
+/// Is Claude in Chrome on by default for this user (the GUI's `/chrome` panel)?
+#[tauri::command]
+pub fn agent_gui_chrome_default() -> bool {
+    chrome_enabled_by_default()
 }
 
 /// Start the agent of a pane (stopping the one it had). Returns the
@@ -716,6 +742,7 @@ pub fn agent_gui_start(
     resume_at: Option<String>,
     task_list: Option<bool>,
     fork: Option<bool>,
+    chrome: Option<bool>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
@@ -740,7 +767,17 @@ pub fn agent_gui_start(
     });
     // Resuming up to a message only makes sense with the session it is in.
     let resume_at = resume_at.filter(|_| resume.is_some());
-    let line = command_line_at(&command, resume.as_deref(), resume_at.as_deref(), permission_mode.as_deref(), fork.unwrap_or(false))?;
+    let mut line = command_line_at(&command, resume.as_deref(), resume_at.as_deref(), permission_mode.as_deref(), fork.unwrap_or(false))?;
+    // Claude in Chrome: its interactive mode turns it on from the user's own
+    // choice (`/chrome` › Enabled by default), stream-json mode never does —
+    // it takes `--chrome`. Unset here: that same choice.
+    // Unset and off: no flag (an alias of yours may carry its own).
+    let chrome_on = chrome.unwrap_or_else(chrome_enabled_by_default);
+    if chrome_on {
+        line.push_str(" --chrome");
+    } else if chrome == Some(false) {
+        line.push_str(" --no-chrome");
+    }
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
         cmd.current_dir(&cwd);
@@ -862,7 +899,7 @@ pub fn agent_gui_start(
     }
 
     log::info!("Agent GUI {} started (pid {}, generation {})", key, pid, generation);
-    Ok(AgentGuiStarted { generation, permission_mode: launch_mode(&line) })
+    Ok(AgentGuiStarted { generation, permission_mode: launch_mode(&line), chrome: chrome_on })
 }
 
 /// Write one message (a JSON line) to the agent of a pane.

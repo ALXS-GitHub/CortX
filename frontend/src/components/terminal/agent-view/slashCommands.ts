@@ -28,6 +28,7 @@ export type NativePanel =
   | 'fast'
   | 'resume'
   | 'remote'
+  | 'chrome'
   | 'btw';
 
 type NativeKey = keyof Messages['agentPanels']['slash']['native'];
@@ -71,6 +72,7 @@ export const NATIVE_COMMANDS: readonly { name: string; panel: NativePanel; reado
   native('resume', 'resume'),
   native('remote-control', 'remote'),
   native('rc', 'remote'),
+  native('chrome', 'chrome'),
 ];
 
 /** The panels a typed line may give an argument to (`/resume favorites`): it fills the panel's search. */
