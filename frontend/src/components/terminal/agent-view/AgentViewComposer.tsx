@@ -280,7 +280,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
 
   // Dictation writing: show where it writes (`revealCaret`) after the field has grown.
   const followCaret = useRef(false);
-  // Off once you scroll the field yourself while dictating, back on with the next dictation.
+  // Off once you scroll the field yourself while dictating; back on when you
+  // scroll back down to its end, or with the next dictation.
   const dictationFollow = useRef(true);
   // The field grows with its text, up to a third of the window.
   useLayoutEffect(() => {
@@ -292,7 +293,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     // Dictating into a field at its full height: the words being written stay in sight.
     if (followCaret.current) {
       followCaret.current = false;
-      revealCaret(field);
+      if (dictationFollow.current) revealCaret(field);
     }
   }, [draft.text]);
 
@@ -789,7 +790,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     followCaret.current = true;
     editField(placed.text, placed.caret);
     // No new render when the text did not change: the caret shown all the same.
-    if (fieldRef.current?.value === placed.text) revealCaret(field, placed.caret);
+    if (fieldRef.current?.value === placed.text && dictationFollow.current) revealCaret(field, placed.caret);
     // And once more after the frame's layout: a webview may reset the
     // field's scroll while it grows (WebKit does), after the reveal above.
     const caretNow = placed.caret;
@@ -1263,7 +1264,12 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             if (CARET_KEYS.has(e.key)) movedWhileDictating(e.currentTarget);
           }}
           onScroll={(e) => {
-            if (backdropRef.current) backdropRef.current.scrollTop = e.currentTarget.scrollTop;
+            const field = e.currentTarget;
+            if (backdropRef.current) backdropRef.current.scrollTop = field.scrollTop;
+            // Scrolled back down to the end while dictating: it follows the words again.
+            if (dictation.current && !dictationFollow.current && field.scrollTop + field.clientHeight >= field.scrollHeight - 4) {
+              dictationFollow.current = true;
+            }
             // The button would stay where the passage was.
             if (versionsAt) {
               setVersionsAt(null);

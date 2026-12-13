@@ -12,6 +12,10 @@
  * conversation read at its bottom was left scrolled up: now and then, as you
  * typed in a field of several lines. Its place is put back before anything
  * is drawn.
+ *
+ * The field's own scroll is kept the same way: collapsed, it has nothing to
+ * scroll, and WebKit put it back at the top — a long text you were writing
+ * (or dictating) at its bottom jumped to its first lines, and stayed there.
  */
 export function growField(
   field: HTMLTextAreaElement,
@@ -26,12 +30,14 @@ export function growField(
   const room = pane?.clientHeight ? pane.clientHeight * paneShare : window.innerHeight / 3;
   const max = Math.max(line * 3 + padding, Math.min(line * maxLines + padding, room));
   const top = keep ? keep.scrollTop : 0;
+  const ownTop = field.scrollTop;
   const before = field.style.height;
   field.style.height = 'auto';
   const needed = field.scrollHeight;
   const height = `${Math.min(needed, max)}px`;
   field.style.height = height;
   field.style.overflowY = needed > max ? 'auto' : 'hidden';
+  if (field.scrollTop !== ownTop) field.scrollTop = ownTop;
   // Unchanged height: the scroller is exactly as it was — its place too.
   // Changed: kept where it was (the view's own resize logic then decides,
   // from where it was read, whether it follows the bottom).
