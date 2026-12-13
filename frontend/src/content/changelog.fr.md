@@ -1,11 +1,11 @@
 # Nouveautés
 
-## Non publiée
+## 1.0.27 — 2026-12-13
 
 ### Corrections
 
 - **Claude in Chrome dans la vue agent n’était jamais connecté au démarrage** : il fallait faire `/chrome` › Reconnecter à chaque fois. Piloté par un programme, Claude Code ne rejoint pas l’extension de lui-même — seulement dans son propre terminal. La vue agent le démarre désormais avec `CLAUDE_CODE_ENABLE_CFC=1` (ce que Claude Code demande pour se connecter au démarrage) et reconnecte l’extension une fois l’agent démarré.
-- **En dictant un long message, le composeur ressautait à ses premières lignes (macOS)** : à chaque fois que le champ recalculait sa hauteur, WebKit remettait son défilement en haut, et redescendre à la main l’empêchait de suivre vos mots pour le reste de la dictée. Le champ garde désormais sa place, et suit de nouveau les mots dès que vous redescendez jusqu’à sa fin.
+- **En dictant un long message, le composeur ressautait à ses premières lignes et ne revenait plus jamais au curseur** : le texte affiché est souvent dessiné sous le champ (passage dicté marqué, aperçu grisé, passage en cours de nettoyage), et ce calque ne suivait le défilement que quand le champ défilait — redessiné, il montrait les premières lignes, et y restait tant que le champ, déjà en bas, ne bougeait pas. Il montre désormais toujours la place du champ. Sur macOS, le champ lui-même revenait aussi en haut à chaque fois qu’il recalculait sa hauteur ; il garde sa place. Remonter pour relire pendant la dictée arrête le suivi des mots, et redescendre jusqu’en bas le reprend.
 
 ## 1.0.26 — 2026-12-11
 

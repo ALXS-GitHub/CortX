@@ -1066,6 +1066,16 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const dimmed = tidyingRange ? { start: tidyingRange.start, end: tidyingRange.end } : previewRange && previewRange.end > previewRange.start ? previewRange : null;
   const dictatedMarks: DictatedMarks | undefined = offered.length > 0 ? { ranges: offered, hot: shownVersions ? shownVersions.id : null } : undefined;
   const backdropOn = spans.length > 0 || !!dimmed || !!dictatedMarks;
+  // The text drawn under the field (the field is then transparent) is
+  // scrolled with it — and not only when the field scrolls: drawn anew (a
+  // dictated passage tagged, a preview dimmed, a passage being tidied), it
+  // started at the top, the field's place left below, and showed the first
+  // lines until the field moved again — when dictating at its end, never.
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    const backdrop = backdropRef.current;
+    if (field && backdrop && backdrop.scrollTop !== field.scrollTop) backdrop.scrollTop = field.scrollTop;
+  });
   const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;

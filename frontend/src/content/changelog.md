@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.0.27 — 2026-12-13
 
 ### Fixed
 
 - **Claude in Chrome in the agent view was never connected at start**: you had to `/chrome` › Reconnect each time. Driven by a program, Claude Code does not reach the extension by itself — only in its own terminal. The agent view now starts it with `CLAUDE_CODE_ENABLE_CFC=1` (what Claude Code asks for to connect at start-up) and reconnects the extension once the agent has started.
-- **Dictating into a long message, the composer jumped back to its first lines (macOS)**: each time the field re-measured its height, WebKit put its scroll back at the top, and scrolling back down by hand stopped it following your words for the rest of the dictation. The field now keeps its place, and follows the words again once you scroll back down to its end.
+- **Dictating into a long message, the composer jumped back to its first lines and never came back to the caret**: the text you see is often drawn under the field (a dictated passage tagged, the dimmed preview, a passage being tidied), and that layer was only scrolled along when the field itself scrolled — drawn anew, it showed the first lines, and stayed there while the field, at its end, did not move. It now always shows the field's place. On macOS, the field itself also went back to the top each time it re-measured its height; it keeps its place. Scrolling up to read while dictating stops the field following your words, and scrolling back down to its end makes it follow them again.
 
 ## 1.0.26 — 2026-12-11
 

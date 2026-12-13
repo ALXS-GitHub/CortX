@@ -4,19 +4,13 @@
  * the field went on growing out of view while you spoke.
  *
  * The caret's line is measured in a hidden copy of the field (same font,
- * width, padding, wrapping), the text up to the caret in it.
+ * text width, padding, wrapping), the text up to the caret in it.
  */
 const COPIED = [
-  'boxSizing',
-  'width',
   'paddingTop',
   'paddingRight',
   'paddingBottom',
   'paddingLeft',
-  'borderTopWidth',
-  'borderRightWidth',
-  'borderBottomWidth',
-  'borderLeftWidth',
   'fontFamily',
   'fontSize',
   'fontWeight',
@@ -35,6 +29,12 @@ function caretLine(field: HTMLTextAreaElement, caret: number): { top: number; he
   const style = getComputedStyle(field);
   const copy = document.createElement('div');
   for (const key of COPIED) copy.style[key] = style[key];
+  // The width the text wraps in: the field's, less its scrollbar (a copy
+  // with the field's own width wrapped later than the field, and put the
+  // caret's line too high once the text had a few lines).
+  const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  copy.style.boxSizing = 'content-box';
+  copy.style.width = `${Math.max(0, field.clientWidth - padX)}px`;
   copy.style.position = 'absolute';
   copy.style.visibility = 'hidden';
   copy.style.top = '0';
