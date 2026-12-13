@@ -63,6 +63,23 @@ test('the site comes from the address opened, or from the tab listing', () => {
   );
 });
 
+test("the site is where the tab went, never Chrome's empty tab", () => {
+  const tabs = (url: string) => `{"availableTabs":[{"tabId":5,"title":"x","url":"${url}"}]}`;
+  assert.equal(
+    sitesOf([
+      { name: `${C}tabs_create_mcp`, input: {}, output: tabs('chrome://newtab/') },
+      { name: `${C}computer`, input: { action: 'screenshot', tabId: 5 }, output: tabs('chrome://newtab/') },
+      { name: `${C}navigate`, input: { url: 'www.pinterest.com', tabId: 5 }, output: tabs('https://www.pinterest.com/') },
+      // A click that took the tab to another site.
+      { name: `${C}browser_batch`, input: { actions: [{ name: 'computer', input: { action: 'left_click', tabId: 5 } }] }, output: tabs('https://example.org/pin/1') },
+      { name: `${C}computer`, input: { action: 'screenshot', tabId: 5 }, output: '' },
+    ]),
+    ['www.pinterest.com', 'example.org']
+  );
+  assert.equal(sitesOf([{ name: `${C}navigate`, input: { url: 'localhost:5173', tabId: 1 }, output: '' }]), ['localhost:5173']);
+  assert.equal(sitesOf([{ name: `${C}navigate`, input: { url: 'about:blank', tabId: 1 }, output: '' }]), []);
+});
+
 test("an answer's browser calls are one group, with the words between them", () => {
   let k = 0;
   const msg = (role: 'user' | 'assistant', parts: unknown[], at = '2026-12-07T10:00:00Z') => ({ id: `m${++k}`, role, timestamp: at, parts, isSidechain: false }) as never;

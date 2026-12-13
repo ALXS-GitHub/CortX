@@ -61,7 +61,8 @@ function oneLine(s: string, max = 70): string {
 export function hostOf(url: string): string | null {
   if (!url || url === 'back' || url === 'forward') return null;
   try {
-    return new URL(/^[a-z][\w+.-]*:/i.test(url) ? url : `https://${url}`).host || null;
+    // `localhost:5173` is an address without its scheme, not a scheme.
+    return new URL(/^[a-z][\w+.-]*:(\/\/|[a-z])/i.test(url) ? url : `https://${url}`).host || null;
   } catch {
     return null;
   }
@@ -258,40 +259,52 @@ export interface SiteStep {
 }
 
 /**
+ * The site of an address the browser was on: a web page's host — not one of
+ * Chrome's own pages (`chrome://newtab/`, the empty tab Claude opens before
+ * going anywhere), nor `about:blank`. Without an address: none.
+ */
+function siteOf(url: string | null | undefined): string | null {
+  if (!url || /^(?!https?:)[a-z][\w+.-]*:(\/\/|[a-z])/i.test(url)) return null;
+  return hostOf(url);
+}
+
+/**
  * The sites the browser was on, in order (hosts), the last one last: from
- * the addresses it opened and the tabs it listed, for the tab each action
- * worked in.
+ * the addresses it opened, and from the tabs as they were after each action
+ * (the listing Claude in Chrome adds to its results) — a link clicked takes
+ * the tab to another page, and that page is where it went.
  */
 export function sitesOf(steps: readonly SiteStep[]): string[] {
   const tabUrl = new Map<number, string>();
   const sites: string[] = [];
   const visit = (url: string | null | undefined) => {
-    const host = url ? hostOf(url) : null;
+    const host = siteOf(url);
     if (!host) return;
     const i = sites.indexOf(host);
     if (i >= 0) sites.splice(i, 1);
     sites.push(host);
   };
-  const act = (tool: string, input: Input) => {
-    const tabId = typeof input.tabId === 'number' ? input.tabId : null;
-    if (tool === 'navigate') {
-      const host = hostOf(str(input, 'url') ?? '');
-      if (host) {
-        if (tabId !== null) tabUrl.set(tabId, `https://${host}`);
-        visit(`https://${host}`);
-        return;
-      }
-    }
-    if (tabId !== null) visit(tabUrl.get(tabId));
-  };
   for (const s of steps) {
     const tool = browserTool(s.name);
     if (!tool) continue;
-    if (s.output && (tool === 'tabs_context_mcp' || tool === 'tabs_create_mcp' || s.output.includes('"availableTabs"'))) {
-      for (const [id, tab] of tabsOf(s.output)) tabUrl.set(id, tab.url);
-    }
     const actions = tool === 'browser_batch' ? batchActions(tool, s.input) : [{ name: tool, input: obj(s.input) }];
-    for (const a of actions) act(a.name, a.input);
+    // The tab the step worked in last.
+    let tab: number | null = null;
+    for (const a of actions) {
+      const tabId = typeof a.input.tabId === 'number' ? a.input.tabId : null;
+      if (tabId !== null) tab = tabId;
+      const host = a.name === 'navigate' ? siteOf(str(a.input, 'url') ?? '') : null;
+      if (host) {
+        if (tabId !== null) tabUrl.set(tabId, `https://${host}`);
+        visit(`https://${host}`);
+      } else if (tabId !== null) visit(tabUrl.get(tabId));
+    }
+    // The tabs after the step: where that tab really is now.
+    if (s.output && (tool === 'tabs_context_mcp' || tool === 'tabs_create_mcp' || s.output.includes('"availableTabs"') || s.output.includes('tabId '))) {
+      const listed = tabsOf(s.output);
+      for (const [id, t] of listed) tabUrl.set(id, t.url);
+      if (tab !== null && listed.has(tab)) visit(listed.get(tab)!.url);
+    }
   }
   return sites;
 }

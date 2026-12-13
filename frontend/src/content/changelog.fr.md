@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **La carte de Claude in Chrome affichait `newtab` comme site** : l’onglet vide de Chrome, ou une page que le navigateur avait déjà quittée. Elle n’affiche plus que des pages web, et celle où se trouve vraiment l’onglet après chaque action (un lien cliqué l’emmène ailleurs).
+
 ## 1.0.27 — 2026-12-13
 
 ### Corrections

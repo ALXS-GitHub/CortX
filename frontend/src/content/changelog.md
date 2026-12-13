@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Claude in Chrome's card named the site `newtab`**, Chrome's empty tab, or a page the browser had already left. It now shows only web pages, and the page the tab is really on after each action (a link clicked takes it elsewhere).
+
 ## 1.0.27 — 2026-12-13
 
 ### Fixed
