@@ -408,6 +408,9 @@ export async function startPaneAgent(key: string): Promise<boolean> {
     if (running) void refreshPaneStatus(key);
     // Which MCP tools bring their own interface (MCP Apps).
     if (running) void loadPaneMcp(key).catch(() => {});
+    // Claude in Chrome: what `/chrome` › Reconnect did by hand at each start —
+    // driven by a program, Claude Code does not reach the extension by itself.
+    if (running && started.chrome) void reconnectPaneMcp(key, 'claude-in-chrome').catch(() => {});
     return running;
   } catch (error) {
     store.patch(key, (p) => ({ ...p, status: 'exited', generation: null, error: String(error) }));

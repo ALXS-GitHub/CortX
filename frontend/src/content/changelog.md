@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Claude in Chrome in the agent view was never connected at start**: you had to `/chrome` › Reconnect each time. Driven by a program, Claude Code does not reach the extension by itself — only in its own terminal. The agent view now starts it with `CLAUDE_CODE_ENABLE_CFC=1` (what Claude Code asks for to connect at start-up) and reconnects the extension once the agent has started.
+
 ## 1.0.26 — 2026-12-11
 
 ### Fixed

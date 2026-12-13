@@ -801,6 +801,12 @@ pub fn agent_gui_start(
     if task_list.unwrap_or(true) {
         cmd.env("CLAUDE_CODE_ENABLE_TODO_TOOLS", "1");
     }
+    // Claude in Chrome: driven by a program, Claude Code connects to the
+    // extension at its start only with this (its own words: "connects Chrome
+    // at start-up only with --chrome or with CLAUDE_CODE_ENABLE_CFC=1").
+    if chrome_on {
+        cmd.env("CLAUDE_CODE_ENABLE_CFC", "1");
+    }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = cmd

@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Claude in Chrome dans la vue agent n’était jamais connecté au démarrage** : il fallait faire `/chrome` › Reconnecter à chaque fois. Piloté par un programme, Claude Code ne rejoint pas l’extension de lui-même — seulement dans son propre terminal. La vue agent le démarre désormais avec `CLAUDE_CODE_ENABLE_CFC=1` (ce que Claude Code demande pour se connecter au démarrage) et reconnecte l’extension une fois l’agent démarré.
+
 ## 1.0.26 — 2026-12-11
 
 ### Corrections
