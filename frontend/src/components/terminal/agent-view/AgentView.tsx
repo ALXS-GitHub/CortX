@@ -25,7 +25,7 @@ import { useAppStore } from '@/stores/appStore';
 import { msg, useT } from '@/i18n';
 import { comboLabelFor } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
-import { AGENT_VIEW_FIND_EVENT, AGENT_VIEW_FOCUS_EVENT, closeGuiToShell } from './paneMode';
+import { AGENT_VIEW_FIND_EVENT, AGENT_VIEW_FOCUS_EVENT, closeGuiToShell, switchToTui } from './paneMode';
 import { ConversationFind } from './ConversationFind';
 import { AgentViewComposer, type AgentViewComposerHandle } from './AgentViewComposer';
 import { PermissionCard } from './AgentViewPrompt';
@@ -40,22 +40,27 @@ import {
   startPaneAgent,
   useAgentGuiStore,
   interruptPaneAgent,
+  addPaneDir,
+  sendPanePrompt,
 } from './agentGuiStore';
+import { CLAUDE_CODE_CHANGELOG, CLAUDE_CODE_ISSUES, copyIndex, isAbsoluteDir, lastAnswer } from './viewCommands';
+import { open as openExternal } from '@tauri-apps/plugin-shell';
 import {
   RunningTasksContext,
   setComposerText,
   SubagentOpenerContext,
   TurnActionsContext,
+  ViewCommandContext,
   type SubagentRef,
   type TurnActions,
 } from './turnActions';
 import { SubagentSheet } from './SubagentSheet';
-import { allCommands, type NativePanel } from './slashCommands';
+import { allCommands, viewCommand, type NativePanel, type ViewCommand } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
 import { currentModel, modelName, statusItemsOf } from './statusItems';
 import type { RewindMode } from './rewind';
-import { ask, save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { ask, open as openDialog, save as saveDialog } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { conversationMarkdown } from './conversationExport';
@@ -72,7 +77,7 @@ import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
 import { McpAppsContext } from './turnActions';
 import { AgentSideArea } from './AgentSideArea';
-import { openSideChatTab, toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
+import { openSide, openSideChatTab, toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
 import { useInterfaceScale } from '@/lib/interfaceScale';
 import { copyOnSelectEnabled } from '@/lib/terminalKeys';
@@ -242,9 +247,88 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const [panelArg, setPanelArg] = useState('');
   const agentCommands = state?.commands;
   const agentCommandNames = state?.slashCommands;
+  const terminalCommandNames = state?.terminalSlashCommands;
   const slashItems = useMemo(
-    () => allCommands(agentCommands ?? [], agentCommandNames ?? []),
-    [agentCommands, agentCommandNames],
+    () => allCommands(agentCommands ?? [], agentCommandNames ?? [], terminalCommandNames ?? []),
+    [agentCommands, agentCommandNames, terminalCommandNames],
+  );
+  // A typed `/command`: a panel, an action of the view, Claude Code's terminal — or sent.
+  const routeCommand = (text: string) =>
+    viewCommand(text, [...(agentCommandNames ?? []), ...(agentCommands ?? []).map((c) => c.name)], terminalCommandNames ?? []);
+  // Claude Code's screens that only its terminal has: the pane switches to it,
+  // on this conversation, and the command is typed there.
+  const runInTerminal = (line: string) => {
+    const r = msg().agentPanels.panels.terminalRun;
+    toast.message(r.opening(line), { description: r.openingHint });
+    void switchToTui(terminalId, { then: line });
+  };
+  const runViewCommand = (command: ViewCommand) => {
+    if (command.kind === 'panel') return openPanel(command.panel, command.arg);
+    if (command.kind === 'terminal') return runInTerminal(`/${command.name}${command.arg ? ` ${command.arg}` : ''}`);
+    const v = msg().agentPanels.panels.viewActions;
+    const name = basename(workDir) || 'conversation';
+    switch (command.action) {
+      case 'export':
+        void (async () => {
+          try {
+            const path = await saveDialog({ defaultPath: `claude-${name}-${new Date().toISOString().slice(0, 10)}.md`, filters: [{ name: 'Markdown', extensions: ['md'] }] });
+            if (!path) return;
+            await writeFile(path, new TextEncoder().encode(conversationMarkdown(buildTurns(messages), `Claude — ${name}`)));
+            toast.success(v.exportSaved, { description: path });
+          } catch (e) {
+            toast.error(v.exportFailed, { description: String(e) });
+          }
+        })();
+        return;
+      case 'copy': {
+        const text = lastAnswer(buildTurns(messages), copyIndex(command.arg));
+        if (!text) return void toast.message(v.nothingToCopy);
+        void writeText(text).then(() => toast.success(v.copied));
+        return;
+      }
+      case 'plan':
+        void (async () => {
+          await setPanePermissionMode(terminalId, 'plan');
+          toast.message(v.planOn);
+          if (command.arg) await sendPanePrompt(terminalId, { text: command.arg, images: [], files: [] });
+        })();
+        return;
+      case 'exit':
+        void closeGuiToShell(terminalId);
+        return;
+      case 'tasks':
+        openSide(terminalId, 'session');
+        return;
+      case 'add-dir':
+        void (async () => {
+          const picked = command.arg || (await openDialog({ directory: true, multiple: false, defaultPath: workDir, title: v.addDirPick }));
+          const dir = typeof picked === 'string' ? picked.trim().replace(/^["']|["']$/g, '') : '';
+          if (!dir) return;
+          if (!isAbsoluteDir(dir)) return void toast.error(v.addDirBad, { description: dir });
+          try {
+            await addPaneDir(terminalId, dir);
+            toast.success(v.addDirAdded(dir));
+          } catch (e) {
+            toast.error(v.addDirBad, { description: String(e) });
+          }
+        })();
+        return;
+      case 'release-notes':
+        void openExternal(CLAUDE_CODE_CHANGELOG).catch(() => {});
+        return;
+      case 'feedback':
+        void openExternal(CLAUDE_CODE_ISSUES).catch(() => {});
+        return;
+    }
+  };
+  // For the conversation (a button under "/x isn't available"): steady, the latest of both.
+  const viewCommandRef = useRef<{ run: (c: ViewCommand) => void; route: (text: string) => ViewCommand | null }>({ run: () => {}, route: () => null });
+  useEffect(() => {
+    viewCommandRef.current = { run: runViewCommand, route: routeCommand };
+  });
+  const viewCommands = useMemo(
+    () => ({ run: (c: ViewCommand) => viewCommandRef.current.run(c), route: (text: string) => viewCommandRef.current.route(text) }),
+    [],
   );
   // The line under the composer (Settings > Agents > Agent view, or the header's button).
   const statusBarOn = useAppStore((s) => s.settings?.terminal?.agentViewStatusBar ?? true);
@@ -772,11 +856,13 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                     </div>
                   )}
                   <TurnActionsContext.Provider value={turnActions}>
-                    <RunningTasksContext.Provider value={runningByTool}>
-                      <McpAppsContext.Provider value={mcpAppsValue}>
-                        <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
-                      </McpAppsContext.Provider>
-                    </RunningTasksContext.Provider>
+                    <ViewCommandContext.Provider value={viewCommands}>
+                      <RunningTasksContext.Provider value={runningByTool}>
+                        <McpAppsContext.Provider value={mcpAppsValue}>
+                          <ConversationTurns messages={messages} live={busy} subagents={state?.subagents ?? {}} />
+                        </McpAppsContext.Provider>
+                      </RunningTasksContext.Provider>
+                    </ViewCommandContext.Provider>
                   </TurnActionsContext.Provider>
                   {(state?.queue ?? []).map((q) => (
                     <QueuedRow
@@ -854,6 +940,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                       setNativePanel(null);
                       setComposerText(terminalId, text);
                     }}
+                    messages={messages}
+                    onRewind={turnActions.rewind}
                   />
                 )}
                 {exitArmedAt !== null && (
@@ -874,6 +962,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   locked={permissions.length > 0}
                   commands={slashItems}
                   onPanel={openPanel}
+                  route={routeCommand}
+                  onCommand={runViewCommand}
                   queued={state?.queue.length ?? 0}
                   agents={state?.agents ?? NO_AGENTS}
                   onSideChat={(question) => openSideChatTab(terminalId, question)}

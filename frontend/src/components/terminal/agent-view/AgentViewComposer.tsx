@@ -35,7 +35,7 @@ import {
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
 import { ImageChip, MarkerPreview } from './AgentImages';
 import { imageFileUrl, useLightbox } from './agentImageStore';
-import { matchCommands, panelCommand, type NativePanel, type SlashItem } from './slashCommands';
+import { matchCommands, type NativePanel, type SlashItem, type ViewCommand } from './slashCommands';
 import { applyMention, mentionAt, mentionItems, type MentionItem } from './mentions';
 import { fileSuggestions, interruptPaneAgent, runPaneShell, sendPanePrompt } from './agentGuiStore';
 
@@ -60,6 +60,13 @@ interface AgentViewComposerProps {
   commands: SlashItem[];
   /** Open one of the view's panels (`/mcp`, `/model`…). */
   onPanel: (panel: NativePanel, arg?: string) => void;
+  /**
+   * What a typed `/command` is for the view (`viewCommand`): a panel, an
+   * action, a screen of Claude Code's terminal — null when it is sent.
+   */
+  route: (text: string) => ViewCommand | null;
+  /** Do it (the panels go through `onPanel`). */
+  onCommand: (command: ViewCommand) => void;
   /** Prompts waiting in the agent's queue (↑ on an empty field takes them back). */
   queued: number;
   /** The agent's sub-agents, for `@agent-…`. */
@@ -182,7 +189,7 @@ const lastCaret = new Map<string, number>();
 const CARET_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, onPanel, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, route, onCommand, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
   ref,
 ) {
   const t = useT();
@@ -319,11 +326,13 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       onSideChat(btw[1].trim());
       return;
     }
-    // `/mcp`, `/model`…: the view's own panel, not sent.
-    const panel = value.attachments.length === 0 ? panelCommand(value.text) : null;
-    if (panel) {
+    // `/mcp`, `/model`, `/login`, `/export`, `/vim`…: the view's own panel
+    // or action, or Claude Code's terminal — not sent.
+    const routed = value.attachments.length === 0 ? route(value.text) : null;
+    if (routed) {
       setDraft({ text: '', attachments: [] });
-      onPanel(panel.panel, panel.arg);
+      if (routed.kind === 'panel') onPanel(routed.panel, routed.arg);
+      else onCommand(routed);
       return;
     }
     // `!ls`: a shell command (Claude Code's bash mode), run here, its
@@ -398,10 +407,18 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     listRef.current?.querySelector<HTMLElement>(`[data-index="${pick}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [pick]);
   /** A command taken from the list: a panel of the view opens, any other goes in the field. */
-  const choose = (item: SlashItem) => {
+  const choose = (item: SlashItem, viaTab = false) => {
     if (item.panel) {
       setDraft((d) => ({ ...d, text: '' }));
       onPanel(item.panel);
+      return;
+    }
+    // The view's actions and the terminal's screens: done at once — Tab on
+    // one that takes words after it (`/plan`, `/add-dir`) puts it in the field.
+    const routed = item.run && !(viaTab && item.argumentHint) ? route(`/${item.name}`) : null;
+    if (routed && routed.kind !== 'panel') {
+      setDraft((d) => ({ ...d, text: '' }));
+      onCommand(routed);
       return;
     }
     const text = `/${item.name} `;
@@ -511,9 +528,9 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         setPick((i) => (i + (e.key === 'ArrowDown' ? 1 : matches.length - 1)) % matches.length);
         return;
       }
-      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && (`/${matches[pick].name}` !== draft.text || matches[pick].panel))) {
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && (`/${matches[pick].name}` !== draft.text || matches[pick].panel || matches[pick].run))) {
         e.preventDefault();
-        choose(matches[pick]);
+        choose(matches[pick], e.key === 'Tab');
         return;
       }
       if (e.key === 'Escape') {
@@ -1200,7 +1217,11 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               <span className="min-w-0 flex-1 truncate" title={c.description}>
                 {c.description}
               </span>
-              {c.panel && <span className="shrink-0 rounded-sm bg-accent-text/10 px-1.5 text-[10px] text-accent-text">{c.panel}</span>}
+              {(c.panel || c.run) && (
+                <span className="shrink-0 rounded-sm bg-accent-text/10 px-1.5 text-[10px] text-accent-text">
+                  {c.panel ? c.panel : c.run === 'terminal' ? t.agentPanels.panels.help.terminal : t.agentPanels.panels.help.action}
+                </span>
+              )}
             </button>
           ))}
         </div>

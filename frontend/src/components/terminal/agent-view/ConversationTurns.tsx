@@ -69,7 +69,9 @@ import {
   RunningTasksContext,
   SubagentOpenerContext,
   TurnActionsContext,
+  ViewCommandContext,
 } from './turnActions';
+import { unavailableCommand } from './slashCommands';
 import { McpAppFrame } from './McpAppFrame';
 import { BrowserGroup } from './BrowserGroup';
 import type { McpApp } from './mcpApps';
@@ -779,6 +781,29 @@ function AssistantTurn({
   );
 }
 
+/**
+ * Under Claude Code's "/vim isn't available in this environment": a button
+ * that does it anyway — in a panel of the view when it has one, else in
+ * Claude Code's terminal, on this conversation.
+ */
+function UnavailableCommand({ text }: { text: string }) {
+  const r = useT().agentPanels.panels.terminalRun;
+  const view = useContext(ViewCommandContext);
+  const name = unavailableCommand(text);
+  if (!name || !view) return null;
+  const routed = view.route(`/${name}`) ?? { kind: 'terminal' as const, name, arg: '' };
+  return (
+    <button
+      type="button"
+      onClick={() => view.run(routed)}
+      className="not-prose mt-2 inline-flex h-7 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+    >
+      <SquareTerminal className="size-3.5" />
+      {routed.kind === 'terminal' ? r.button : r.here}
+    </button>
+  );
+}
+
 function BlockView({ block, live, subagents }: { block: Block; live: boolean; subagents: Record<string, string> }) {
   const tr = useT().agent.turns;
   switch (block.kind) {
@@ -795,6 +820,7 @@ function BlockView({ block, live, subagents }: { block: Block; live: boolean; su
         <div className="agent-prose text-sm text-foreground">
           <Markdown text={block.text} />
           {!live && <PathImages text={block.text} className="mt-2" />}
+          {!live && <UnavailableCommand text={block.text} />}
         </div>
       );
     case 'thinking':

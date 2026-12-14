@@ -610,6 +610,10 @@ const CLAUDE_CLI_ALLOWED: &[&[&str]] = &[
     &["plugin", "marketplace", "add"],
     &["plugin", "marketplace", "remove"],
     &["edit-skill-overrides"],
+    // `/login`, `/logout`, `/status`: the account panel. Signing in itself
+    // is a browser flow, run in the pane's terminal.
+    &["auth", "status"],
+    &["auth", "logout"],
 ];
 
 /// An argument the panels may pass: a word, a plugin id, a flag, or a
@@ -623,7 +627,7 @@ fn safe_cli_arg(arg: &str) -> bool {
     }
     // Flags: only those the panels use.
     if arg.starts_with('-') {
-        return matches!(arg, "--json" | "--available" | "--scope");
+        return matches!(arg, "--json" | "--text" | "--available" | "--scope");
     }
     arg.chars().all(|c| !c.is_control() && !"\"'%^&|<>$`!;(){}*?~#".contains(c))
 }
@@ -638,6 +642,24 @@ fn quote_cli_arg(arg: &str) -> String {
         format!("\"{}\"", arg)
     } else {
         format!("'{}'", arg)
+    }
+}
+
+/// A folder given to `--add-dir` (`/add-dir`): an absolute path, nothing a
+/// shell would read as more than text.
+fn safe_dir_arg(dir: &str) -> bool {
+    let b = dir.as_bytes();
+    let drive = b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && (b[2] == b'\\' || b[2] == b'/');
+    let absolute = std::path::Path::new(dir).is_absolute() || dir.starts_with('/') || drive;
+    absolute && dir.len() <= 1000 && dir.chars().all(|c| !c.is_control() && !"\"'%^&|<>$`!;*?#".contains(c))
+}
+
+/// A path on the line `shell_command` runs, always quoted.
+fn quote_path_arg(dir: &str) -> String {
+    if cfg!(windows) {
+        format!("\"{}\"", dir)
+    } else {
+        format!("'{}'", dir)
     }
 }
 
@@ -743,6 +765,7 @@ pub fn agent_gui_start(
     task_list: Option<bool>,
     fork: Option<bool>,
     chrome: Option<bool>,
+    add_dirs: Option<Vec<String>>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
@@ -777,6 +800,14 @@ pub fn agent_gui_start(
         line.push_str(" --chrome");
     } else if chrome == Some(false) {
         line.push_str(" --no-chrome");
+    }
+    // `/add-dir`: more folders Claude may work in, for this process.
+    for dir in add_dirs.unwrap_or_default() {
+        if !safe_dir_arg(&dir) {
+            return Err(format!("Not a folder CortX can pass on: {}", dir));
+        }
+        line.push_str(" --add-dir ");
+        line.push_str(&quote_path_arg(&dir));
     }
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
@@ -1093,6 +1124,16 @@ pub fn agent_gui_git_branch(cwd: String) -> Option<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn add_dir_takes_plain_absolute_folders() {
+        assert!(safe_dir_arg("/Users/me/dev/other project"));
+        assert!(safe_dir_arg("C:\\Users\\me\\dev\\other"));
+        assert!(!safe_dir_arg("relative/folder"));
+        assert!(!safe_dir_arg("/tmp/x'; rm -rf ~"));
+        assert!(!safe_dir_arg("/tmp/$(whoami)"));
+        assert!(!safe_dir_arg("C:\\%PATH%"));
+    }
+
     #[cfg(not(target_os = "windows"))]
     #[test]
     fn only_the_panels_claude_commands_run() {
@@ -1108,6 +1149,11 @@ mod tests {
         assert!(!allowed_claude_cli(&args("plugin marketplace add $(rm)")));
         assert!(!allowed_claude_cli(&["plugin".into(), "marketplace".into(), "add".into(), "a'b".into()]));
         assert!(!allowed_claude_cli(&args("plugin install x --dangerous")));
+        assert!(allowed_claude_cli(&args("auth status --json")));
+        assert!(allowed_claude_cli(&args("auth status --text")));
+        assert!(allowed_claude_cli(&args("auth logout")));
+        assert!(!allowed_claude_cli(&args("auth login")));
+        assert!(!allowed_claude_cli(&args("setup-token")));
         assert_eq!(quote_cli_arg("a b"), if cfg!(windows) { "\"a b\"" } else { "'a b'" });
     }
 

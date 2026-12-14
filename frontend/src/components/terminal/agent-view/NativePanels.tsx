@@ -1,5 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Bot, Brain, Check, CircleDot, Gauge, History, Loader2, Plug, Smartphone, Settings2, ShieldCheck, Sparkles, Wallet, Webhook, X, Zap, Globe } from 'lucide-react';
+import { Bot, Brain, Check, CircleDot, Gauge, History, Loader2, Plug, Smartphone, Settings2, ShieldCheck, Sparkles, Wallet, Webhook, X, Zap, Globe, UserRound, CircleHelp, RotateCcw } from 'lucide-react';
+import { AccountPanel, HelpPanel, RewindPanel } from './CommandPanels';
+import type { RewindMode } from './rewind';
+import type { AgentMessage } from '@/types';
 import { PlanLimitsBars } from './PlanLimits';
 import { ResumePanel } from './ResumePanel';
 import { RemoteControlPanel } from './RemoteControlPanel';
@@ -37,6 +40,9 @@ const ICONS: Record<NativePanel, typeof Plug> = {
   resume: History,
   remote: Smartphone,
   chrome: Globe,
+  account: UserRound,
+  help: CircleHelp,
+  rewind: RotateCcw,
   btw: Bot,
 };
 
@@ -53,6 +59,8 @@ export function NativePanelView({
   arg = '',
   onClose,
   onInsert,
+  messages = [],
+  onRewind,
 }: {
   paneKey: string;
   panel: NativePanel;
@@ -62,6 +70,9 @@ export function NativePanelView({
   onClose: () => void;
   /** Put a command in the composer (a skill, an agent). */
   onInsert: (text: string) => void;
+  /** The conversation (`/rewind`), and going back in it. */
+  messages?: readonly AgentMessage[];
+  onRewind?: (messageId: string, mode: RewindMode) => void;
 }) {
   const t = useT();
   const cwd = state.info.cwd ?? '';
@@ -111,6 +122,9 @@ export function NativePanelView({
         {panel === 'resume' && <ResumePanel paneKey={paneKey} initialQuery={arg} onDone={onClose} />}
         {panel === 'remote' && <RemoteControlPanel paneKey={paneKey} name={arg} onDone={onClose} />}
         {panel === 'chrome' && <ChromePanel paneKey={paneKey} state={state} />}
+        {panel === 'account' && <AccountPanel paneKey={paneKey} state={state} onClose={onClose} />}
+        {panel === 'help' && <HelpPanel state={state} onInsert={onInsert} />}
+        {panel === 'rewind' && onRewind && <RewindPanel messages={messages} onRewind={onRewind} onDone={onClose} />}
       </div>
     </div>
   );

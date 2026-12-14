@@ -171,6 +171,13 @@ mockIPC(
         return wallpaper(args.name);
       case 'get_terminal_states':
         return [];
+      case 'agent_claude_cli': {
+        // `/login`, `/status`: a fictional account.
+        const a = ((args as { args?: string[] })?.args ?? []).join(' ');
+        if (a === 'auth status --json') return { stdout: JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty' }), stderr: '', code: 0, timedOut: false };
+        if (a === 'auth status --text') return { stdout: 'Login method: Claude Max account\nOrganization: Lumen Studio\nEmail: demo@lumen.example', stderr: '', code: 0, timedOut: false };
+        return { stdout: '', stderr: '', code: 0, timedOut: false };
+      }
       case 'get_terminal_layout':
         return { revision: 1, layout: null };
     }

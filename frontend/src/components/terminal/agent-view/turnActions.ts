@@ -8,6 +8,7 @@ import type { BackgroundTask } from './streamJson';
 import type { RewindMode } from './rewind';
 import type { McpApp } from './mcpApps';
 import type { AgentDirectory } from './conversationModel';
+import type { ViewCommand } from './slashCommands';
 
 export interface TurnActions {
   copy: (text: string) => void;
@@ -17,6 +18,13 @@ export interface TurnActions {
 }
 
 export const TurnActionsContext = createContext<TurnActions | null>(null);
+
+/**
+ * Does a `/command` the view's way (a panel, an action, Claude Code's
+ * terminal): the button under Claude Code's "/x isn't available in this
+ * environment".
+ */
+export const ViewCommandContext = createContext<{ run: (command: ViewCommand) => void; route: (text: string) => ViewCommand | null } | null>(null);
 
 /** Event the composer of one pane answers (`detail.terminalId`, `detail.text`): put this text in it. */
 export const AGENT_VIEW_DRAFT_EVENT = 'cortx:agent-view-draft';

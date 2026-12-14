@@ -2,6 +2,10 @@
 
 ## Non publiée
 
+### Ajouts
+
+- **Toutes les commandes de Claude Code dans la vue agent.** Piloté par un programme, Claude Code répond à certaines de ses commandes « isn't available in this environment » — dont `/login`. La vue les fait désormais elle-même : `/login`, `/logout` et `/status` ouvrent un panneau **Compte** (avec quoi Claude Code est connecté ; se connecter — compte Claude, Console ou SSO — via la connexion de Claude Code dans le terminal du panneau, la conversation s’y rouvrant ; se déconnecter ; redémarrer l’agent), `/help` liste toutes les commandes, `/rewind` revient avant l’un de vos messages, et `/export`, `/copy`, `/plan`, `/add-dir`, `/tasks`, `/exit`, `/release-notes` et `/feedback` sont faits par la vue. Les écrans que seul le terminal de Claude Code possède (`/theme`, `/vim`, `/terminal-setup`, `/ide`, `/doctor`…) font passer le panneau au terminal de Claude Code sur la même conversation et y tapent la commande. Tout ce que Claude Code refuse encore reçoit sous sa réponse un bouton qui fait de même. La liste `/` marque chacune : panneau, CortX ou terminal.
+
 ### Corrections
 
 - **La carte de Claude in Chrome affichait `newtab` comme site** : l’onglet vide de Chrome, ou une page que le navigateur avait déjà quittée. Elle n’affiche plus que des pages web, et celle où se trouve vraiment l’onglet après chaque action (un lien cliqué l’emmène ailleurs).

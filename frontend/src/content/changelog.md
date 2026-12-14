@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Every Claude Code command in the agent view.** Driven by a program, Claude Code answers some of its commands with "isn't available in this environment" — `/login` among them. The view now does them itself: `/login`, `/logout` and `/status` open an **Account** panel (what Claude Code is signed in with; sign in — Claude account, Console or SSO — through Claude Code's own sign-in in the pane's terminal, the conversation opening again there; sign out; restart the agent), `/help` lists every command, `/rewind` goes back to before one of your messages, and `/export`, `/copy`, `/plan`, `/add-dir`, `/tasks`, `/exit`, `/release-notes` and `/feedback` are done by the view. The screens only Claude Code's terminal has (`/theme`, `/vim`, `/terminal-setup`, `/ide`, `/doctor`…) switch the pane to Claude Code's terminal on the same conversation and type the command there. Anything Claude Code still refuses gets a button under its answer that does the same. The `/` list marks each: panel, CortX or terminal.
+
 ### Fixed
 
 - **Claude in Chrome's card named the site `newtab`**, Chrome's empty tab, or a page the browser had already left. It now shows only web pages, and the page the tab is really on after each action (a link clicked takes it elsewhere).

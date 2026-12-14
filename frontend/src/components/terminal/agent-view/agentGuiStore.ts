@@ -96,6 +96,8 @@ export interface PaneAgent {
   chrome?: boolean | null;
   /** Its agent runs with Claude in Chrome (as started). */
   chromeActive?: boolean;
+  /** More folders Claude may work in (`/add-dir`), for this pane's agent. */
+  addDirs?: string[];
   /** Remote Control (`/rc`) while it is on: where to reach the session. Ends with the process. */
   remoteControl?: RemoteControlInfo | null;
 }
@@ -371,7 +373,8 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       pane.resumeAt,
       useAppStore.getState().settings?.terminal?.agentGuiTaskList ?? true,
       !!pane.fork,
-      pane.chrome ?? null
+      pane.chrome ?? null,
+      pane.addDirs ?? []
     );
     const generation = started.generation;
     // Forked once: a restart resumes the copy itself (its id comes with `init`).
@@ -1095,6 +1098,28 @@ export async function setPaneChrome(key: string, on: boolean): Promise<void> {
   if (pane.status !== 'running' && pane.status !== 'starting') return;
   if (pane.chromeActive === on) return;
   await stopPaneAgent(key);
+  await startPaneAgent(key);
+}
+
+/**
+ * `/add-dir <folder>`: Claude may work there too. Claude Code takes it at
+ * its start (`--add-dir`): a running agent restarts on the same conversation.
+ */
+export async function addPaneDir(key: string, dir: string): Promise<void> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return;
+  if (pane.addDirs?.includes(dir)) return;
+  useAgentGuiStore.getState().patch(key, (p) => ({ ...p, addDirs: [...(p.addDirs ?? []), dir] }));
+  if (pane.status !== 'running' && pane.status !== 'starting') return;
+  await stopPaneAgent(key);
+  await startPaneAgent(key);
+}
+
+/** Start the pane's agent again on the same conversation (after a sign-in, say). */
+export async function restartPaneAgent(key: string): Promise<void> {
+  const pane = useAgentGuiStore.getState().panes[key];
+  if (!pane) return;
+  if (pane.status === 'running' || pane.status === 'starting') await stopPaneAgent(key);
   await startPaneAgent(key);
 }
 

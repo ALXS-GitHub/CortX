@@ -72,6 +72,8 @@ export interface GuiAgentState {
   model: string | null;
   permissionMode: string | null;
   slashCommands: string[];
+  /** Those Claude Code runs only in its own terminal (its `init`: `terminal_slash_commands`). */
+  terminalSlashCommands?: string[];
   /** This process's messages (a resumed session's history is kept apart). */
   messages: AgentMessage[];
   streaming: StreamingMessage | null;
@@ -684,6 +686,9 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
           slashCommands: Array.isArray(message.slash_commands)
             ? message.slash_commands.filter((c): c is string => typeof c === 'string')
             : state.slashCommands,
+          terminalSlashCommands: Array.isArray(message.terminal_slash_commands)
+            ? strings(message.terminal_slash_commands)
+            : state.terminalSlashCommands,
           info: {
             ...state.info,
             cwd: str(message.cwd) ?? state.info.cwd,

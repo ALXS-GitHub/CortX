@@ -125,6 +125,9 @@ export function SideChatPane({ paneKey }: { paneKey: string }) {
           locked={(state?.permissions.length ?? 0) > 0}
           commands={NO_COMMANDS}
           onPanel={() => {}}
+          // A side chat sends every line as typed: its commands are the conversation's.
+          route={() => null}
+          onCommand={() => {}}
           queued={state?.queue.length ?? 0}
           agents={NO_AGENTS}
           onTakeBackQueue={async () => null}

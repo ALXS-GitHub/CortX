@@ -638,6 +638,15 @@ The commands that are an interactive screen in the TUI open a **panel** of the v
 - `/btw`: a side chat (see below). `/btw <question>` opens it with that question.
 - `/rc` or `/remote-control`: **Remote Control**, as in Claude Code — this session can be continued from claude.ai/code or the Claude app on your phone. The command turns it on and the panel shows the session's link and a QR code to scan, with **Open**, **Copy link** and **Turn off**; `/rc <name>` names the session there. A **Remote** chip in the status bar says it is on (click it for the panel). It lasts as long as the pane's agent runs, and needs Claude Code signed in with a Claude account.
 - `/resume`: the earlier conversations of this folder, the latest first; type to search them (`/resume <words>` opens the list already searched), `↑`/`↓` and `Enter` or a click to resume one in this pane. The conversation you leave stays in the history. `Tab` or **All projects** lists every folder's: one of another folder opens in a new tab, in its folder, and one already open in CortX is brought into view rather than run twice.
+- `/login`, `/logout` and `/status`: the **Account** panel — what Claude Code is signed in with (method, organization, email) and what this session runs with (version, session, folder, model, permission mode). **Sign in** (Claude account, Anthropic Console or SSO) runs Claude Code's own sign-in in the pane's terminal — your browser opens; once you are signed in the conversation opens again there, and the pane's mode button brings it back to this view. **Sign out** signs Claude Code out (asked first). An agent keeps the sign-in it started with: **Restart the agent** after a change.
+- `/help`: every command with what it does, searchable; one chosen goes in the composer.
+- `/rewind` (or `/checkpoint`): your messages, the latest first, each with the three ways back (conversation, code, both) — the same as under each message.
+
+Some of Claude Code's commands do not run when a program drives it (it answers "isn't available in this environment"): the view does them itself, marked **CortX** in the list:
+
+- `/export`: save the conversation as Markdown. `/copy [n]`: copy Claude's last answer (or the nth latest). `/plan [what]`: plan mode, and what follows is sent. `/add-dir <folder>`: Claude may work in that folder too (no folder: a picker; the agent restarts on the same conversation). `/tasks`, `/bashes`, `/todos`: the background work in the side panel. `/exit`, `/quit`: leave the conversation view. `/release-notes`: what is new in Claude Code. `/feedback`, `/bug`: report to Claude Code.
+
+The screens only Claude Code's terminal has (`/theme`, `/vim`, `/statusline`, `/terminal-setup`, `/keybindings`, `/ide`, `/doctor`, `/privacy-settings`, `/upgrade`, `/sandbox`, `/install-github-app`…, marked **terminal**): the pane switches to Claude Code's terminal on this same conversation and the command is typed there; the pane's mode button brings it back to this view. A command Claude Code still refuses in the view gets a button under its answer that does the same.
 
 ### Mentions and shell commands
 

@@ -134,8 +134,29 @@ export async function switchToGui(terminalId: string): Promise<boolean> {
   return true;
 }
 
+/** Wait until Claude Code's TUI is detected in the terminal. */
+async function tuiStarted(terminalId: string, timeoutMs: number): Promise<boolean> {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    if (tuiThere(terminalId)) return true;
+    await sleep(200);
+  }
+  return tuiThere(terminalId);
+}
+
+/** What to do around the switch to the terminal. */
+export interface TuiSwitchOptions {
+  /**
+   * A command run in the shell first, Claude Code then started when it is
+   * done (`claude auth login`: the sign-in, then the conversation again).
+   */
+  before?: string;
+  /** A command typed in Claude Code once it has started (`/vim`): a screen only its terminal has. */
+  then?: string;
+}
+
 /** GUI → TUI: stop the GUI agent, resume its session with Claude Code in the terminal. */
-export async function switchToTui(terminalId: string): Promise<boolean> {
+export async function switchToTui(terminalId: string, options: TuiSwitchOptions = {}): Promise<boolean> {
   const pane = useAgentGuiStore.getState().panes[terminalId];
   const session = pane?.state.sessionId ?? pane?.resumeId ?? leafOf(terminalId)?.agentSession ?? null;
   if (pane?.state.busy) {
@@ -151,12 +172,29 @@ export async function switchToTui(terminalId: string): Promise<boolean> {
   // would stop on "No conversation found". A new one is started instead.
   const resumable = session ? await agentSessionHasConversation(session).catch(() => true) : false;
   const command = session && resumable ? `${tuiCommand()} --resume ${session}` : tuiCommand();
-  await writeTerminal(terminalId, `${command}\r`).catch((error) => {
+  // `;`: the next command runs once the first is done, in every shell CortX
+  // opens (zsh, bash, fish, PowerShell).
+  const line = options.before ? `${options.before}; ${command}` : command;
+  await writeTerminal(terminalId, `${line}\r`).catch((error) => {
     toast.error(msg().agentPanels.paneMode.startFailed, { description: String(error) });
   });
   focusTerminal(terminalId);
   // Back in the terminal: at its bottom, where Claude Code starts again.
   requestAnimationFrame(() => scrollTerminalToBottom(terminalId));
+  if (options.then) {
+    const typed = options.then;
+    // Typed once Claude Code is there, never in the shell; a moment more for its input to be ready.
+    void tuiStarted(terminalId, 30_000).then(async (up) => {
+      if (!up) {
+        toast.message(msg().agentPanels.panels.terminalRun.typeIt(typed));
+        return;
+      }
+      await sleep(1200);
+      await writeTerminal(terminalId, typed);
+      await sleep(80);
+      await writeTerminal(terminalId, '\r');
+    });
+  }
   return true;
 }
 
