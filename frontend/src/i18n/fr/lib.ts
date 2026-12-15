@@ -200,6 +200,7 @@ export const lib: typeof en = {
     open: 'Ouvrir',
     copy: 'Copier',
     openFolder: 'Ouvrir le dossier',
+    code: 'Code',
     copyPath: 'Copier le chemin',
     openPathFailed: 'Impossible d’ouvrir ce chemin',
     openLinkFailed: 'Impossible d’ouvrir ce lien',

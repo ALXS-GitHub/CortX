@@ -417,6 +417,38 @@ export async function activate(path: string, reveal: boolean, line?: number, col
 // The hover panel
 // ---------------------------------------------------------------------------
 
+/** A web page (`.html`, `.svg`…): Open shows it in the browser (`open_path.rs`). */
+export function isWebPage(path: string): boolean {
+  return /\.(html?|xhtml|svg)$/i.test(path);
+}
+
+/**
+ * A path's actions: Open (a web page as a page, with **Code** beside it for
+ * its source in the editor; at a line, the editor anyway), Open folder, and
+ * Copy path in the page's panel.
+ */
+function pathActions(path: string, line: number | undefined, column: number | undefined, copy: boolean): LinkAction[] {
+  const t = msg().lib.links;
+  const page = isWebPage(path) && line === undefined;
+  return [
+    { label: t.open, icon: page ? 'external' : 'file', run: () => void activate(path, false, line, column) },
+    ...(page
+      ? [
+          {
+            label: t.code,
+            icon: 'code' as const,
+            run: () =>
+              void api.openInEditor(path).catch((err: unknown) =>
+                toast.error(t.openPathFailed, { description: err instanceof Error ? err.message : String(err) })
+              ),
+          },
+        ]
+      : []),
+    { label: t.openFolder, icon: 'folder', run: () => void activate(path, true) },
+    ...(copy ? [{ label: t.copyPath, icon: 'copy' as const, run: () => void writeText(path).catch(() => {}) }] : []),
+  ];
+}
+
 /** Lucide outlines, as bare path data (`lucide-react` is React-only). */
 const ICON_PATHS = {
   file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v5h5', 'M9 13h6', 'M9 17h4'],
@@ -427,6 +459,7 @@ const ICON_PATHS = {
     'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
   ],
   panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M15 3v18'],
+  code: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
 } as const;
 
 type IconId = keyof typeof ICON_PATHS;
@@ -933,11 +966,7 @@ class LinkHover {
         },
       ];
     }
-    const path = token.target;
-    return [
-      { label: t.open, icon: 'file', run: () => void activate(path, false, token.line, token.column) },
-      { label: t.openFolder, icon: 'folder', run: () => void activate(path, true) },
-    ];
+    return pathActions(token.target, token.line, token.column, false);
   }
 
   /**
@@ -1052,12 +1081,7 @@ function pageLinkActions(link: PageLink): LinkAction[] {
       { label: t.copy, icon: 'copy', run: () => void writeText(url).catch(() => {}) },
     ];
   }
-  const path = link.target;
-  return [
-    { label: t.open, icon: 'file', run: () => void activate(path, false, link.line, link.column) },
-    { label: t.openFolder, icon: 'folder', run: () => void activate(path, true) },
-    { label: t.copyPath, icon: 'copy', run: () => void writeText(path).catch(() => {}) },
-  ];
+  return pathActions(link.target, link.line, link.column, true);
 }
 
 /** Open a page link as its Ctrl+click would (Alt: reveal a path in its folder). */

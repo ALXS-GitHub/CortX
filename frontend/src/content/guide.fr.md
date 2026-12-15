@@ -364,9 +364,9 @@ Le terminal est un vrai terminal (couleurs, barres de progression, prompts et pr
 
 ### Liens et chemins de fichiers
 
-- Les URL et les chemins de fichiers qui existent sur le disque (`src/main.rs:42:7`, `C:\dev\build.log`, `./scripts/build.ts`) sont soulignés au survol. **`Ctrl+clic`** les ouvre : une URL dans votre navigateur, un fichier texte dans votre éditeur à la ligne indiquée par la sortie, tout autre fichier avec son programme par défaut, un dossier dans le gestionnaire de fichiers. **`Ctrl+Alt+clic`** affiche plutôt le fichier dans son dossier.
+- Les URL et les chemins de fichiers qui existent sur le disque (`src/main.rs:42:7`, `C:\dev\build.log`, `./scripts/build.ts`) sont soulignés au survol. **`Ctrl+clic`** les ouvre : une URL dans votre navigateur, une page web (`.html`, `.htm`, `.svg`) comme une page dans votre navigateur, un fichier texte dans votre éditeur à la ligne indiquée par la sortie, tout autre fichier avec son programme par défaut, un dossier dans le gestionnaire de fichiers. **`Ctrl+Alt+clic`** affiche plutôt le fichier dans son dossier.
 - Un simple clic n’ouvre jamais rien : il place le curseur et sélectionne du texte.
-- Survoler un lien affiche sa cible avec les boutons **Ouvrir** et **Ouvrir le dossier** (**Afficher la cible d’un lien au survol**).
+- Survoler un lien affiche sa cible avec les boutons **Ouvrir** et **Ouvrir le dossier** (**Afficher la cible d’un lien au survol**) ; une page web a aussi **Code**, sa source dans votre éditeur.
 
 ### Blocs de commande
 
@@ -594,7 +594,7 @@ Il utilise le même programme `claude` que le terminal, connecté avec votre com
 
 **Rechercher** (`Ctrl+F`, comme dans un terminal) : une barre par-dessus la conversation surligne chaque résultat et le résultat courant ; `Enter` / `Shift+Enter` les parcourent, `Esc` ferme.
 
-**Les chemins et les liens** fonctionnent comme dans le terminal : ils s’affichent dans la couleur de lien du thème (un chemin, une fois trouvé sur le disque) ; survolez un chemin de fichier qui existe (dans une réponse, du code en ligne, un bloc de code, une étape), une URL ou un lien Markdown, et un panneau affiche sa cible avec **Ouvrir** et **Ouvrir le dossier** (un chemin), ou **Ouvrir** et **Copier** (une URL). **`Ctrl+clic`** l’ouvre, **`Ctrl+Alt+clic`** affiche un fichier dans son dossier ; un simple clic sur un lien Markdown vers un fichier l’ouvre aussi. Les chemins relatifs sont lus depuis le dossier de l’agent, et `file.ts:42` ouvre l’éditeur à cette ligne.
+**Les chemins et les liens** fonctionnent comme dans le terminal : ils s’affichent dans la couleur de lien du thème (un chemin, une fois trouvé sur le disque) ; survolez un chemin de fichier qui existe (dans une réponse, du code en ligne, un bloc de code, une étape), une URL ou un lien Markdown, et un panneau affiche sa cible avec **Ouvrir** et **Ouvrir le dossier** (un chemin ; une page web s’ouvre dans votre navigateur, et **Code** ouvre sa source), ou **Ouvrir** et **Copier** (une URL). **`Ctrl+clic`** l’ouvre, **`Ctrl+Alt+clic`** affiche un fichier dans son dossier ; un simple clic sur un lien Markdown vers un fichier l’ouvre aussi. Les chemins relatifs sont lus depuis le dossier de l’agent, et `file.ts:42` ouvre l’éditeur à cette ligne.
 
 ### L’en-tête
 

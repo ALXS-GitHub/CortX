@@ -195,6 +195,7 @@ export const lib = {
     open: 'Open',
     copy: 'Copy',
     openFolder: 'Open folder',
+    code: 'Code',
     copyPath: 'Copy path',
     openPathFailed: 'Could not open that path',
     openLinkFailed: 'Could not open that link',

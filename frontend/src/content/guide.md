@@ -364,9 +364,9 @@ The terminal is a real terminal (colours, progress bars, prompts and full-screen
 
 ### Links and file paths
 
-- URLs and file paths that exist on disk (`src/main.rs:42:7`, `C:\dev\build.log`, `./scripts/build.ts`) are underlined on hover. **`Ctrl+click`** opens them: a URL in your browser, a text file in your editor at the line the output pointed at, any other file with its default program, a folder in the file manager. **`Ctrl+Alt+click`** reveals the file in its folder instead.
+- URLs and file paths that exist on disk (`src/main.rs:42:7`, `C:\dev\build.log`, `./scripts/build.ts`) are underlined on hover. **`Ctrl+click`** opens them: a URL in your browser, a web page (`.html`, `.htm`, `.svg`) as a page in your browser, a text file in your editor at the line the output pointed at, any other file with its default program, a folder in the file manager. **`Ctrl+Alt+click`** reveals the file in its folder instead.
 - A plain click never opens anything: it places the caret and selects text.
-- Hovering a link shows its target with **Open** and **Open folder** buttons (**Show a link's target on hover**).
+- Hovering a link shows its target with **Open** and **Open folder** buttons (**Show a link's target on hover**); a web page also has **Code**, its source in your editor.
 
 ### Command blocks
 
@@ -594,7 +594,7 @@ It uses the same `claude` program as the terminal, signed in with your account: 
 
 **Find** (`Ctrl+F`, as in a terminal): a bar over the conversation highlights every match and the current one; `Enter` / `Shift+Enter` go through them, `Esc` closes.
 
-**Paths and links** work as in the terminal: they show in the theme's link colour (a path once it is found on disk); hover a file path that exists (in an answer, inline code, a code block, a step), a URL or a markdown link, and a panel shows its target with **Open** and **Open folder** (a path), or **Open** and **Copy** (a URL). **`Ctrl+click`** opens it, **`Ctrl+Alt+click`** reveals a file in its folder; a plain click on a markdown link to a file opens it too. Relative paths are read from the agent's folder, and `file.ts:42` opens the editor at that line.
+**Paths and links** work as in the terminal: they show in the theme's link colour (a path once it is found on disk); hover a file path that exists (in an answer, inline code, a code block, a step), a URL or a markdown link, and a panel shows its target with **Open** and **Open folder** (a path; a web page opens in your browser, and **Code** opens its source), or **Open** and **Copy** (a URL). **`Ctrl+click`** opens it, **`Ctrl+Alt+click`** reveals a file in its folder; a plain click on a markdown link to a file opens it too. Relative paths are read from the agent's folder, and `file.ts:42` opens the editor at that line.
 
 ### The header
 
