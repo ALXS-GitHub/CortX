@@ -214,38 +214,44 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   useEffect(() => {
     draftRef.current = draft;
   }, [draft]);
+  // The caret after a pasted image's marker, set once the text is in.
+  const pendingCaret = useRef<number | null>(null);
+  // Focus the field, the caret back where it was in this pane (else at the end).
+  const focusAtCaret = useCallback(() => {
+    const field = fieldRef.current;
+    if (!field) return null;
+    if (document.activeElement !== field) {
+      field.focus();
+      const saved = lastCaret.get(terminalId);
+      const at = saved === undefined ? field.value.length : Math.min(saved, field.value.length);
+      field.setSelectionRange(at, at);
+    }
+    return field;
+  }, [terminalId]);
+  // Text typed at the caret, as if typed in the field: React's onChange
+  // runs, and Undo knows it (`insertText` is the editing command browsers
+  // keep for this).
+  const typeAtCaret = useCallback(
+    (text: string) => {
+      const field = focusAtCaret();
+      if (!field) return;
+      if (!document.execCommand('insertText', false, text)) {
+        const at = field.selectionStart;
+        const end = field.selectionEnd;
+        pendingCaret.current = at + text.length;
+        setDraft((d) => ({ ...d, text: d.text.slice(0, at) + text + d.text.slice(end) }));
+      }
+    },
+    [focusAtCaret, setDraft],
+  );
   useImperativeHandle(
     ref,
-    () => {
-      const focusAtCaret = () => {
-        const field = fieldRef.current;
-        if (!field) return null;
-        if (document.activeElement !== field) {
-          field.focus();
-          const saved = lastCaret.get(terminalId);
-          const at = saved === undefined ? field.value.length : Math.min(saved, field.value.length);
-          field.setSelectionRange(at, at);
-        }
-        return field;
-      };
-      return {
-        focus: () => focusAtCaret(),
-        typeText: (text: string) => {
-          const field = focusAtCaret();
-          if (!field) return;
-          // As if typed in the field: React's onChange runs, and Undo knows it.
-          // (`insertText` is the editing command browsers keep for this.)
-          if (!document.execCommand('insertText', false, text)) {
-            const at = field.selectionStart;
-            const end = field.selectionEnd;
-            pendingCaret.current = at + text.length;
-            setDraft((d) => ({ ...d, text: d.text.slice(0, at) + text + d.text.slice(end) }));
-          }
-        },
-        isEmpty: () => !draftRef.current.text.trim() && draftRef.current.attachments.length === 0,
-      };
-    },
-    [terminalId, setDraft],
+    () => ({
+      focus: () => void focusAtCaret(),
+      typeText: typeAtCaret,
+      isEmpty: () => !draftRef.current.text.trim() && draftRef.current.attachments.length === 0,
+    }),
+    [focusAtCaret, typeAtCaret],
   );
 
   const addPaths = useCallback(
@@ -267,12 +273,14 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const onDraft = (e: Event) => {
       const detail = (e as CustomEvent).detail;
       if (detail?.terminalId !== terminalId || typeof detail.text !== 'string') return;
+      // A mention from the workspace's file tree: typed at the caret.
+      if (detail.insert) return typeAtCaret(detail.text);
       setDraft({ text: takeTaggedRef.current(detail.text), attachments: [] });
       fieldRef.current?.focus();
     };
     window.addEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
     return () => window.removeEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
-  }, [terminalId, setDraft]);
+  }, [terminalId, setDraft, typeAtCaret]);
 
   // Files dropped on the view (`pasteDroppedPaths` sends them to the prompt
   // of the terminal; in the agent view, that is this field).
@@ -600,8 +608,6 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
     return null;
   };
-  // The caret after a pasted image's marker, set once the text is in.
-  const pendingCaret = useRef<number | null>(null);
   /** True while CortX itself edits the field: its onChange is then not yours. */
   const ownEdit = useRef(false);
   /**

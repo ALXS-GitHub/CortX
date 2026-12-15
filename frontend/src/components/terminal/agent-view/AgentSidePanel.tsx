@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Bot,
   Check,
@@ -11,6 +11,7 @@ import {
   FilePlus2,
   FolderOpen,
   GitBranch,
+  GitCompareArrows,
   Globe,
   Image as ImageIcon,
   ListChecks,
@@ -48,7 +49,8 @@ const DOCUMENT_ICON: Record<DocumentKind, LucideIcon> = {
   notebook: BookOpen,
 };
 import type { GuiAgentState } from './streamJson';
-import { openSide } from './sideArea';
+import { openWork } from './sideArea';
+import { SubagentOpenerContext } from './turnActions';
 import { BackgroundTaskList } from './BackgroundTasks';
 import { PlanLimitsBars } from './PlanLimits';
 
@@ -158,6 +160,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const panel = useMemo(() => sessionPanel(messages, busy), [messages, busy, locale]);
   const openImages = useLightbox((s) => s.open);
+  const openSubagent = useContext(SubagentOpenerContext);
   const dir = state.info.cwd ?? cwd;
 
   // The branch, again after each turn (the agent may have switched it).
@@ -333,7 +336,12 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
           >
             <ul className="space-y-1.5">
               {panel.subagents.map((a) => (
-                <li key={a.id} className="flex items-start gap-2 text-xs">
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => openSubagent?.({ agentId: null, toolUseId: a.id, title: a.description })}
+                    className="flex w-full items-start gap-2 rounded-md px-1 py-0.5 text-left text-xs hover:bg-accent"
+                  >
                   <span className="mt-0.5">
                     <StatusIcon status={a.status} />
                   </span>
@@ -346,6 +354,7 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                       <span className="block truncate text-xs text-muted-foreground">↳ {state.subagents[a.id]}</span>
                     )}
                   </span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -386,9 +395,9 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                   <li key={d.path} className="group/doc flex items-center gap-1">
                     <button
                       type="button"
-                      // Read in the side area's File tab; PDF and Office files in their own app.
+                      // Read in the workspace's Files tab; PDF and Office files in their own app.
                       onClick={() =>
-                        d.kind === 'pdf' || d.kind === 'office' ? void openTerminalPath(d.path) : openSide(paneKey, 'file', { file: d.path })
+                        d.kind === 'pdf' || d.kind === 'office' ? void openTerminalPath(d.path) : openWork(paneKey, 'files', { file: d.path })
                       }
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-xs hover:bg-accent"
                       title={t.openDocument(d.path)}
@@ -445,6 +454,14 @@ export function AgentSidePanel({ paneKey, state, messages, busy, cwd }: AgentSid
                 </li>
               ))}
             </ul>
+            <button
+              type="button"
+              onClick={() => openWork(paneKey, 'changes')}
+              className="mt-1.5 inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs text-accent-text hover:bg-accent"
+            >
+              <GitCompareArrows className="size-3.5" />
+              {t.reviewChanges}
+            </button>
           </Section>
         )}
 

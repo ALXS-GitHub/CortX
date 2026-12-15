@@ -426,6 +426,7 @@ const ICON_PATHS = {
     'M20 9h-9a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Z',
     'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
   ],
+  panel: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z', 'M15 3v18'],
 } as const;
 
 type IconId = keyof typeof ICON_PATHS;
@@ -449,7 +450,7 @@ function iconSvg(id: IconId): SVGSVGElement {
   return svg;
 }
 
-interface LinkAction {
+export interface LinkAction {
   label: string;
   icon: IconId;
   run: () => void;
@@ -1076,12 +1077,13 @@ export function showPageLinkPanel(
   owner: object,
   link: PageLink,
   anchor: { left: number; top: number; bottom: number },
-  hooks: { onEnter: () => void; onLeave: () => void },
+  hooks: { onEnter: () => void; onLeave: () => void; extra?: LinkAction[] },
   palette: { fg: string; bg: string } = { fg: 'var(--popover-foreground, var(--foreground))', bg: 'var(--popover, var(--card))' }
 ): void {
   const position =
     link.kind === 'path' && link.line !== undefined ? `:${link.line}${link.column === undefined ? '' : `:${link.column}`}` : '';
-  panel().show(owner, { target: link.target, position, actions: pageLinkActions(link), palette, anchor, ...hooks });
+  const { extra = [], ...rest } = hooks;
+  panel().show(owner, { target: link.target, position, actions: [...extra, ...pageLinkActions(link)], palette, anchor, ...rest });
 }
 
 export function hidePageLinkPanel(owner: object): void {

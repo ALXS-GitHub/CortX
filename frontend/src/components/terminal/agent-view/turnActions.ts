@@ -33,6 +33,11 @@ export function setComposerText(terminalId: string, text: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text } }));
 }
 
+/** Type this text at the composer's caret (a file mention from the workspace's tree). */
+export function insertComposerText(terminalId: string, text: string) {
+  window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text, insert: true } }));
+}
+
 /**
  * The tasks still running, by the tool call that started them: a sub-agent
  * sent to the background has its call answered at once, yet works on — its
@@ -47,7 +52,7 @@ export interface SubagentRef {
   title: string;
 }
 
-/** Opens a sub-agent's conversation (a sheet over the agent view). */
+/** Opens a sub-agent's conversation (a tab of the agent view's workspace). */
 export const SubagentOpenerContext = createContext<((ref: SubagentRef) => void) | null>(null);
 
 /** The sub-agents of the conversation shown: titles for their ids and names. */

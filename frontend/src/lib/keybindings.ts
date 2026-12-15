@@ -65,6 +65,9 @@ const ACTIONS = [
   // Ticket CORT-62. Only taken while an agent runs in the pane (or the pane
   // shows its agent view): anywhere else the key reaches the program.
   { id: 'agent.view', category: 'Terminal', defaults: ['ctrl+shift+m'] },
+  // The agent view's workspace: its "+" menu, a letter then opens a tab
+  // (Changes, Files, Side chat…). Only taken in GUI mode.
+  { id: 'agent.workspace', category: 'Terminal', defaults: ['ctrl+shift+k'] },
   { id: 'terminal.find', category: 'Terminal', defaults: ['ctrl+shift+f'] },
   { id: 'terminal.clear', category: 'Terminal', defaults: ['ctrl+shift+l'] },
   { id: 'terminal.zoomIn', category: 'Terminal', defaults: ['ctrl+='] },

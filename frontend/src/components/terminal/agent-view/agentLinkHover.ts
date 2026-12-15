@@ -33,6 +33,7 @@ import {
   showPageLinkPanel,
   wantsReveal,
   watchOpenModifier,
+  type LinkAction,
   type PageLink,
 } from '@/lib/terminalLinks';
 
@@ -268,7 +269,11 @@ async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () =
 }
 
 /** Watch `root` for links under the pointer. Returns the disposer. */
-export function attachLinkHover(root: HTMLElement, cwd: () => string | undefined): () => void {
+export function attachLinkHover(
+  root: HTMLElement,
+  cwd: () => string | undefined,
+  extra: (link: PageLink) => LinkAction[] = () => []
+): () => void {
   watchOpenModifier();
   // Every link marked, rescanned a moment after the conversation changes.
   let scanTimer = 0;
@@ -338,7 +343,7 @@ export function attachLinkHover(root: HTMLElement, cwd: () => string | undefined
       owner,
       found.link,
       { left: rect.left, top: rect.top, bottom: rect.bottom },
-      { onEnter: () => window.clearTimeout(closeTimer), onLeave: scheduleClose }
+      { onEnter: () => window.clearTimeout(closeTimer), onLeave: scheduleClose, extra: extra(found.link) }
     );
   };
 

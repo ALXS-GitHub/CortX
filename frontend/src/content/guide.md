@@ -603,8 +603,8 @@ From left to right:
 - **Claude**, the model, and a dot for the agent's state (starting, working, ready), plus a badge when the session is in **Plan mode** or **Accept edits**,
 - **View options**: **Zoom** for this pane, **Width** (narrow, wide, full), **Line spacing** (compact, normal, relaxed) and **Permissions** (the session's permission mode),
 - the gauge: show or hide the **status bar** under the composer,
-- **Side chat** (`/btw`),
-- **Panel**: show or hide the side area,
+- **Activity**: show or hide the activity panel (the session's facts),
+- **Workspace**: show or hide the workspace (changes, files, side chat, background tasks, sub-agents…),
 - **Terminal**: continue this session in the terminal (TUI mode),
 - then the pane's own buttons: **Split right**, **Split down**, **Maximize pane**, **Close**.
 
@@ -644,7 +644,7 @@ The commands that are an interactive screen in the TUI open a **panel** of the v
 
 Some of Claude Code's commands do not run when a program drives it (it answers "isn't available in this environment"): the view does them itself, marked **CortX** in the list:
 
-- `/export`: save the conversation as Markdown. `/copy [n]`: copy Claude's last answer (or the nth latest). `/plan [what]`: plan mode, and what follows is sent. `/add-dir <folder>`: Claude may work in that folder too (no folder: a picker; the agent restarts on the same conversation). `/tasks`, `/bashes`, `/todos`: the background work in the side panel. `/exit`, `/quit`: leave the conversation view. `/release-notes`: what is new in Claude Code. `/feedback`, `/bug`: report to Claude Code.
+- `/export`: save the conversation as Markdown. `/copy [n]`: copy Claude's last answer (or the nth latest). `/plan [what]`: plan mode, and what follows is sent. `/add-dir <folder>`: Claude may work in that folder too (no folder: a picker; the agent restarts on the same conversation). `/tasks`, `/bashes`, `/todos`: the background work, in the workspace's **Background tasks** tab. `/exit`, `/quit`: leave the conversation view. `/release-notes`: what is new in Claude Code. `/feedback`, `/bug`: report to Claude Code.
 
 The screens only Claude Code's terminal has (`/theme`, `/vim`, `/statusline`, `/terminal-setup`, `/keybindings`, `/ide`, `/doctor`, `/privacy-settings`, `/upgrade`, `/sandbox`, `/install-github-app`…, marked **terminal**): the pane switches to Claude Code's terminal on this same conversation and the command is typed there; the pane's mode button brings it back to this view. A command Claude Code still refuses in the view gets a button under its answer that does the same.
 
@@ -710,19 +710,26 @@ When Claude needs you, a card appears above the composer (and the composer waits
 - **Plan** (plan mode): the plan to read, then **Keep planning** (with what to change), **Approve, ask before edits**, or **Approve, auto-accept edits**.
 - **Workflow**: "Run the workflow …?" with a warning that a workflow runs several agents at once and can use a large share of your usage; **Deny**, **Always**, **Once**.
 
-### The side area
+### Activity and workspace
 
-**Panel** opens an area beside the conversation with five tabs. In a narrow pane it opens over the conversation and is closed by default.
+Two things can sit beside the conversation, as in the Claude desktop app: a narrow **activity panel**, to glance at, and a wide **workspace**, to work in.
 
-- **Session**: the session's facts, in foldable sections: **Environment** (model, mode, folder, branch, Claude Code version, account, session id), **Context**, **Plan usage** (this week, the last 5 hours and a model's own weekly limit, each with when it resets), **Tasks**, **Background tasks**, **Sub-agents**, **Background** commands, **Documents** Claude wrote (a click reads it in the **File** tab; PDF and Office files open in their app), or show it in its folder, **Changes**, **Images**, **Sources** (web pages) and **Connectors**.
-- **Changes**: what the folder changed since the last commit, file by file, as a diff. Click the `+` on a line to **comment** on it; **Send N comments to Claude** sends them as one review (**Discard** drops them). Then **Commit…** (write a message and **Commit all** with `Ctrl+Enter`, or **Let Claude write it**), **Push**, and **Create PR** (Claude commits what is left, pushes the branch and opens the pull request with `gh`).
-- **Plan**: the plan Claude proposed last, to read beside the work.
-- **File**: a file read in place: Markdown rendered, code highlighted, images shown. Open one from the session's documents or a changed file.
-- **Preview**: a web page in the pane, typically the dev server Claude started (its address shows up on its own). Type an address, **Reload**, or **Open in the browser**.
+**Activity** shows the session's facts, in foldable sections: **Environment** (model, mode, folder, branch, Claude Code version, account, session id), **Context**, **Plan usage** (this week, the last 5 hours and a model's own weekly limit, each with when it resets), **Tasks**, **Background tasks**, **Sub-agents** (a click opens one's conversation), **Background** commands, **Documents** Claude wrote (a click reads it in the **Files** tab; PDF and Office files open in their app), or show it in its folder, **Changes** (**Review in the workspace** opens the diff), **Images**, **Sources** (web pages) and **Connectors**. In a wide pane it is a column beside the conversation; in a narrow pane, or while the workspace is open, it is a card over the view (`Esc` or a click outside closes it).
+
+**Workspace** opens a wide area with tabs. Its **+** (or `Ctrl+Shift+K` from anywhere in the view, then a letter) opens:
+
+- **Changes** (`D`): what the folder changed since the last commit, file by file, as a diff. Click the `+` on a line to **comment** on it; **Send N comments to Claude** sends them as one review (**Discard** drops them). Then **Commit…** (write a message and **Commit all** with `Ctrl+Enter`, or **Let Claude write it**), **Push**, and **Create PR** (Claude commits what is left, pushes the branch and opens the pull request with `gh`).
+- **Files** (`F`): the project's tree (as git sees it: ignored files stay out), with a **filter**; the file you pick is read beside it: Markdown rendered, code highlighted, images shown. The **@** on a file mentions it in your message. A path in the conversation opens here too: its link panel has **Show in Files**.
+- **Side chat** (`B`): see below.
+- **Background tasks** (`T`): every task of the session, finished ones included, each opening on its detail.
+- **Plan** (`P`): the plan Claude proposed last, to read beside the work.
+- **Preview** (`W`): a web page in the pane, typically the dev server Claude started (its address shows up on its own). Type an address, **Reload**, or **Open in the browser**.
+
+A **sub-agent**'s conversation opens as a tab of its own, so several can stay open. Drag the workspace's left edge to resize it (double-click: its default width; the width is kept for every pane); **Fill the view** gives it the whole pane, and its last button hides it — its tabs stay, and the header's **Workspace** button shows how many. In a narrow pane it opens over the conversation.
 
 ### Background tasks and the task list
 
-- **Background tasks** (sub-agents, background commands, workflows) show as chips over the composer while they run, with their time, their tokens and a **Stop**. Click one to see what it is doing: a sub-agent's prompt and progress, a command's latest output. A task the turn is waiting on can be **moved to the background** (the turn goes on; `Ctrl+B` in the terminal does the same). The side panel lists them all, finished ones included.
+- **Background tasks** (sub-agents, background commands, workflows) show as chips over the composer while they run, with their time, their tokens and a **Stop**. Click one to see what it is doing: a sub-agent's prompt and progress, a command's latest output. A task the turn is waiting on can be **moved to the background** (the turn goes on; `Ctrl+B` in the terminal does the same). The workspace's **Background tasks** tab lists them all, finished ones included.
 - **Task list**: when Claude keeps a to-do list, it is pinned over the composer while Claude works through it: how far along it is, what it is doing now, five rows at a time; it folds to one line. **Settings > Agents > New agent > Task list in GUI mode** gives Claude these tools (on by default; recent Claude Code versions no longer offer them on their own).
 
 ### Claude in Chrome
@@ -733,9 +740,9 @@ In the agent view, Claude in Chrome is on when Claude Code turns it on by defaul
 
 ### Sub-agents and side chats
 
-- Click a **sub-agent** step or row to open its own conversation in a sheet: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works and is read-only. The sheet does not block the conversation behind it: that one still scrolls; the sheet's ✕ or `Esc` closes it.
+- Click a **sub-agent** step or row to open its own conversation in a tab of the workspace, beside the main one: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works (its tab spins) and is read-only. Several can stay open, one tab each.
 - In the main conversation, a **message to a sub-agent** (the step "Messaged …") opens on what was said, and a **sub-agent's report** comes as a card of its own — "Report from a sub-agent", folded when long — never as a message of yours. Both lead to the sub-agent's conversation.
-- A **side chat** (`/btw`, or the header's button) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. It opens as a tab of the side area, beside the conversation, with the same conversation and composer as the agent view (the side area's close button, or another tab, hides it; its tab stays). There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
+- A **side chat** (`/btw`, or the workspace's **+** › **Side chat**) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. It opens as a tab of the workspace, beside the conversation, with the same conversation and composer as the agent view (hiding the workspace, or another tab, keeps it; closing its tab does too — it comes back as it was). There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
 
 ### Images and zoom
 
@@ -876,6 +883,7 @@ These are the shortcuts of the Terminal window. Every one can be changed in **Se
 | Next block | `Ctrl+↓` |
 | Agent prompt (write to the running agent) | `Ctrl+G` |
 | Agent view (Claude in GUI mode in this pane, or back to the terminal) | `Ctrl+Shift+M` |
+| Agent view workspace: its **+** menu, then a letter (`D` Changes, `F` Files, `B` Side chat, `T` Background tasks, `P` Plan, `W` Preview) | `Ctrl+Shift+K` |
 | Find in terminal | `Ctrl+Shift+F` |
 | Clear terminal | `Ctrl+Shift+L` |
 | Zoom in | `Ctrl+=` |

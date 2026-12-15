@@ -127,6 +127,7 @@ export const lib: typeof en = {
       'agent.prompt': 'Prompt de l’agent (écrire à l’agent en cours)',
       'agent.view':
         'Vue agent (Claude en interface graphique dans ce panneau — une nouvelle session si aucune ne tourne — / retour au terminal)',
+      'agent.workspace': 'Espace de travail de la vue agent\u00a0: son menu + (Modifications, Fichiers, Discussion annexe, Tâches en arrière-plan…)',
       'terminal.find': 'Rechercher dans le terminal',
       'terminal.clear': 'Effacer le terminal',
       'terminal.zoomIn': 'Zoom avant',

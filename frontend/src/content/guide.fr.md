@@ -603,8 +603,8 @@ De gauche à droite :
 - **Claude**, le modèle, et un point pour l’état de l’agent (démarrage, au travail, prêt), plus un badge quand la session est en **Mode plan** ou en **Accepter les modifications**,
 - **Options d’affichage** : **Zoom** pour ce panneau, **Largeur** (étroite, large, pleine), **Interligne** (serré, normal, aéré) et **Permissions** (le mode de permission de la session),
 - la jauge : affiche ou masque la **barre d’état** sous la zone de saisie,
-- **Discussion annexe** (`/btw`),
-- **Panneau** : affiche ou masque la zone latérale,
+- **Activité** : affiche ou masque le panneau d’activité (les informations de la session),
+- **Espace** : affiche ou masque l’espace de travail (modifications, fichiers, discussion annexe, tâches en arrière-plan, sous-agents…),
 - **Terminal** : continue cette session dans le terminal (mode TUI),
 - puis les boutons propres au panneau : **Diviser à droite**, **Diviser en bas**, **Agrandir le panneau**, **Fermer**.
 
@@ -644,7 +644,7 @@ Les commandes qui ouvrent un écran interactif dans la TUI ouvrent plutôt un **
 
 Certaines commandes de Claude Code ne tournent pas quand un programme le pilote (il répond « isn't available in this environment ») : la vue les fait elle-même, marquées **CortX** dans la liste :
 
-- `/export` : enregistrer la conversation en Markdown. `/copy [n]` : copier la dernière réponse de Claude (ou la n-ième plus récente). `/plan [quoi]` : le mode plan, et ce qui suit est envoyé. `/add-dir <dossier>` : Claude peut aussi travailler dans ce dossier (sans dossier : un sélecteur ; l’agent redémarre sur la même conversation). `/tasks`, `/bashes`, `/todos` : le travail en arrière-plan dans le panneau latéral. `/exit`, `/quit` : quitter la vue conversation. `/release-notes` : les nouveautés de Claude Code. `/feedback`, `/bug` : signaler à Claude Code.
+- `/export` : enregistrer la conversation en Markdown. `/copy [n]` : copier la dernière réponse de Claude (ou la n-ième plus récente). `/plan [quoi]` : le mode plan, et ce qui suit est envoyé. `/add-dir <dossier>` : Claude peut aussi travailler dans ce dossier (sans dossier : un sélecteur ; l’agent redémarre sur la même conversation). `/tasks`, `/bashes`, `/todos` : le travail en arrière-plan, dans l’onglet **Tâches en arrière-plan** de l’espace de travail. `/exit`, `/quit` : quitter la vue conversation. `/release-notes` : les nouveautés de Claude Code. `/feedback`, `/bug` : signaler à Claude Code.
 
 Les écrans que seul le terminal de Claude Code possède (`/theme`, `/vim`, `/statusline`, `/terminal-setup`, `/keybindings`, `/ide`, `/doctor`, `/privacy-settings`, `/upgrade`, `/sandbox`, `/install-github-app`…, marqués **terminal**) : le panneau passe au terminal de Claude Code sur cette même conversation et la commande y est tapée ; le bouton de mode du panneau la ramène dans cette vue. Une commande que Claude Code refuse encore dans la vue reçoit sous sa réponse un bouton qui fait de même.
 
@@ -710,19 +710,26 @@ Quand Claude a besoin de vous, une carte apparaît au-dessus de la zone de saisi
 - **Plan** (mode plan) : le plan à lire, puis **Continuer à planifier** (en précisant quoi changer), **Approuver, demander avant les modifications**, ou **Approuver, accepter les modifications automatiquement**.
 - **Workflow** : « Lancer le workflow … ? » avec l’avertissement qu’un workflow lance plusieurs agents à la fois et peut consommer une grande part de votre quota ; **Refuser**, **Toujours**, **Une fois**.
 
-### La zone latérale
+### Activité et espace de travail
 
-**Panneau** ouvre une zone à côté de la conversation, avec cinq onglets. Dans un panneau étroit, elle s’ouvre par-dessus la conversation et est fermée par défaut.
+Deux choses peuvent se placer à côté de la conversation, comme dans l’app Claude desktop : un **panneau d’activité** étroit, à consulter d’un coup d’œil, et un **espace de travail** large, pour travailler.
 
-- **Session** : les informations de la session, en sections repliables : **Environnement** (modèle, mode, dossier, branche, version de Claude Code, compte, identifiant de session), **Contexte**, **Utilisation du forfait** (cette semaine, les 5 dernières heures et la limite hebdomadaire propre à un modèle, chacune avec sa date de réinitialisation), **Tâches**, **Tâches en arrière-plan**, **Sous-agents**, commandes en **Arrière-plan**, **Documents** écrits par Claude (un clic le lit dans l’onglet **Fichier** ; les fichiers PDF et Office s’ouvrent dans leur app), ou l’affiche dans son dossier, **Modifications**, **Images**, **Sources** (pages web) et **Connecteurs**.
-- **Modifications** : ce qui a changé dans le dossier depuis le dernier commit, fichier par fichier, sous forme de diff. Cliquez sur le `+` d’une ligne pour la **commenter** ; **Envoyer N commentaires à Claude** les envoie sous forme d’une seule revue (**Abandonner** les supprime). Ensuite **Commiter…** (écrivez un message et **Tout commiter** avec `Ctrl+Enter`, ou **Laisser Claude l’écrire**), **Push**, et **Créer la PR** (Claude commite ce qui reste, pousse la branche et ouvre la pull request avec `gh`).
-- **Plan** : le dernier plan proposé par Claude, à lire à côté du travail.
-- **Fichier** : un fichier lu sur place : Markdown rendu, code coloré, images affichées. Ouvrez-en un depuis les documents de la session ou un fichier modifié.
-- **Aperçu** : une page web dans le panneau, en général le serveur de dev lancé par Claude (son adresse s’affiche d’elle-même). Saisissez une adresse, **Recharger**, ou **Ouvrir dans le navigateur**.
+**Activité** affiche les informations de la session, en sections repliables : **Environnement** (modèle, mode, dossier, branche, version de Claude Code, compte, identifiant de session), **Contexte**, **Utilisation du forfait** (cette semaine, les 5 dernières heures et la limite hebdomadaire propre à un modèle, chacune avec sa date de réinitialisation), **Tâches**, **Tâches en arrière-plan**, **Sous-agents** (un clic ouvre sa conversation), commandes en **Arrière-plan**, **Documents** écrits par Claude (un clic le lit dans l’onglet **Fichiers** ; les fichiers PDF et Office s’ouvrent dans leur app), ou l’affiche dans son dossier, **Modifications** (**Relire dans l’espace de travail** ouvre le diff), **Images**, **Sources** (pages web) et **Connecteurs**. Dans un panneau large, c’est une colonne à côté de la conversation ; dans un panneau étroit, ou quand l’espace de travail est ouvert, c’est une carte par-dessus la vue (`Esc` ou un clic à l’extérieur la ferme).
+
+**Espace** ouvre une zone large à onglets. Son **+** (ou `Ctrl+Shift+K` depuis n’importe où dans la vue, puis une lettre) ouvre :
+
+- **Modifications** (`D`) : ce qui a changé dans le dossier depuis le dernier commit, fichier par fichier, sous forme de diff. Cliquez sur le `+` d’une ligne pour la **commenter** ; **Envoyer N commentaires à Claude** les envoie sous forme d’une seule revue (**Abandonner** les supprime). Ensuite **Commiter…** (écrivez un message et **Tout commiter** avec `Ctrl+Enter`, ou **Laisser Claude l’écrire**), **Push**, et **Créer la PR** (Claude commite ce qui reste, pousse la branche et ouvre la pull request avec `gh`).
+- **Fichiers** (`F`) : l’arborescence du projet (telle que git la voit : les fichiers ignorés restent dehors), avec un **filtre** ; le fichier choisi se lit à côté : Markdown rendu, code coloré, images affichées. Le **@** d’un fichier le mentionne dans votre message. Un chemin de la conversation s’ouvre ici aussi : son panneau de lien propose **Afficher dans Fichiers**.
+- **Discussion annexe** (`B`) : voir plus bas.
+- **Tâches en arrière-plan** (`T`) : toutes les tâches de la session, y compris celles terminées, chacune s’ouvrant sur son détail.
+- **Plan** (`P`) : le dernier plan proposé par Claude, à lire à côté du travail.
+- **Aperçu** (`W`) : une page web dans le panneau, en général le serveur de dev lancé par Claude (son adresse s’affiche d’elle-même). Saisissez une adresse, **Recharger**, ou **Ouvrir dans le navigateur**.
+
+La conversation d’un **sous-agent** s’ouvre dans son propre onglet : plusieurs peuvent rester ouvertes. Faites glisser le bord gauche de l’espace de travail pour le redimensionner (double-clic : sa largeur par défaut ; la largeur vaut pour tous les panneaux) ; **Occuper toute la vue** lui donne tout le panneau, et son dernier bouton le masque — ses onglets restent, et le bouton **Espace** de l’en-tête indique combien. Dans un panneau étroit, il s’ouvre par-dessus la conversation.
 
 ### Tâches en arrière-plan et liste de tâches
 
-- Les **tâches en arrière-plan** (sous-agents, commandes en arrière-plan, workflows) s’affichent sous forme de pastilles au-dessus de la zone de saisie pendant qu’elles tournent, avec leur durée, leurs tokens et un bouton **Arrêter**. Cliquez sur l’une d’elles pour voir ce qu’elle fait : le prompt et l’avancement d’un sous-agent, la dernière sortie d’une commande. Une tâche que le tour attend peut être **passée en arrière-plan** (le tour continue ; `Ctrl+B` dans le terminal fait la même chose). Le panneau latéral les liste toutes, y compris celles terminées.
+- Les **tâches en arrière-plan** (sous-agents, commandes en arrière-plan, workflows) s’affichent sous forme de pastilles au-dessus de la zone de saisie pendant qu’elles tournent, avec leur durée, leurs tokens et un bouton **Arrêter**. Cliquez sur l’une d’elles pour voir ce qu’elle fait : le prompt et l’avancement d’un sous-agent, la dernière sortie d’une commande. Une tâche que le tour attend peut être **passée en arrière-plan** (le tour continue ; `Ctrl+B` dans le terminal fait la même chose). L’onglet **Tâches en arrière-plan** de l’espace de travail les liste toutes, y compris celles terminées.
 - **Liste de tâches** : quand Claude tient une liste de choses à faire, elle est épinglée au-dessus de la zone de saisie pendant que Claude la parcourt : son avancement, ce qu’il fait en ce moment, cinq lignes à la fois ; elle se replie en une ligne. **Réglages > Agents > Nouvel agent > Liste de tâches en mode GUI** donne ces outils à Claude (activé par défaut ; les versions récentes de Claude Code ne les proposent plus d’elles-mêmes).
 
 ### Claude in Chrome
@@ -733,9 +740,9 @@ Dans la vue agent, Claude in Chrome est activé quand Claude Code l’active par
 
 ### Sous-agents et discussions annexes
 
-- Cliquez sur une étape ou une ligne de **sous-agent** pour ouvrir sa propre conversation dans un volet : sa **tâche** et chaque **message de l’agent principal** sous forme de cartes, ce qu’il a lu et exécuté, et son **rapport** (ses derniers mots) dans une carte à part. Le volet se met à jour pendant que le sous-agent travaille et est en lecture seule. Il ne bloque pas la conversation derrière lui : celle-ci défile toujours ; le ✕ du volet ou `Esc` le ferme.
+- Cliquez sur une étape ou une ligne de **sous-agent** pour ouvrir sa propre conversation dans un onglet de l’espace de travail, à côté de la principale : sa **tâche** et chaque **message de l’agent principal** sous forme de cartes, ce qu’il a lu et exécuté, et son **rapport** (ses derniers mots) dans une carte à part. Elle se met à jour pendant que le sous-agent travaille (son onglet tourne) et est en lecture seule. Plusieurs peuvent rester ouvertes, un onglet chacune.
 - Dans la conversation principale, un **message à un sous-agent** (l’étape « Message envoyé à … ») s’ouvre sur ce qui a été dit, et le **rapport d’un sous-agent** arrive dans une carte à part — « Rapport d’un sous-agent », repliée quand elle est longue —, jamais comme un message de votre part. Les deux mènent à la conversation du sous-agent.
-- Une **discussion annexe** (`/btw`, ou le bouton de l’en-tête) permet de poser une question à côté du travail : elle reçoit la réponse d’une copie de la conversation jusque-là, et ce que vous y demandez reste en dehors de la conversation principale et de son contexte. Elle s’ouvre dans un onglet de la zone latérale, à côté de la conversation, avec la même conversation et la même zone de saisie que la vue agent (le bouton de fermeture de la zone latérale, ou un autre onglet, la masque ; son onglet reste). Il y en a une par panneau, conservée tant que le panneau existe ; **Nouvelle** la recommence à partir de la conversation telle qu’elle est maintenant.
+- Une **discussion annexe** (`/btw`, ou le **+** de l’espace de travail › **Discussion annexe**) permet de poser une question à côté du travail : elle reçoit la réponse d’une copie de la conversation jusque-là, et ce que vous y demandez reste en dehors de la conversation principale et de son contexte. Elle s’ouvre dans un onglet de l’espace de travail, à côté de la conversation, avec la même conversation et la même zone de saisie que la vue agent (masquer l’espace de travail, ou passer à un autre onglet, la garde ; fermer son onglet aussi — elle revient telle quelle). Il y en a une par panneau, conservée tant que le panneau existe ; **Nouvelle** la recommence à partir de la conversation telle qu’elle est maintenant.
 
 ### Images et zoom
 
@@ -876,6 +883,7 @@ Voici les raccourcis de la fenêtre Terminal. Chacun peut être modifié dans **
 | Bloc suivant | `Ctrl+↓` |
 | Prompt de l’agent (écrire à l’agent en cours) | `Ctrl+G` |
 | Vue agent (Claude en mode GUI dans ce panneau, ou retour au terminal) | `Ctrl+Shift+M` |
+| Espace de travail de la vue agent : son menu **+**, puis une lettre (`D` Modifications, `F` Fichiers, `B` Discussion annexe, `T` Tâches en arrière-plan, `P` Plan, `W` Aperçu) | `Ctrl+Shift+K` |
 | Rechercher dans le terminal | `Ctrl+Shift+F` |
 | Effacer le terminal | `Ctrl+Shift+L` |
 | Zoom avant | `Ctrl+=` |

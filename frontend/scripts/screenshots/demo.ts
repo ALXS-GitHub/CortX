@@ -171,6 +171,18 @@ mockIPC(
         return wallpaper(args.name);
       case 'get_terminal_states':
         return [];
+      case 'agent_project_files': {
+        // The workspace's Files tab: a fictional project.
+        const files = [
+          '.gitignore', 'README.md', 'package.json', 'tsconfig.json', 'vite.config.ts',
+          'docs/architecture.md', 'docs/roadmap.md',
+          'src/main.tsx', 'src/App.tsx', 'src/routes/index.tsx', 'src/routes/settings.tsx',
+          'src/components/Header.tsx', 'src/components/Sidebar.tsx', 'src/components/StarMap.tsx',
+          'src/lib/api.ts', 'src/lib/format.ts', 'src/lib/orbit.ts', 'src/styles/app.css',
+          'tests/orbit.test.ts', 'tests/format.test.ts',
+        ];
+        return { root: String(args.cwd ?? '/Users/demo/dev/lumen'), files, truncated: false, git: true };
+      }
       case 'agent_claude_cli': {
         // `/login`, `/status`: a fictional account.
         const a = ((args as { args?: string[] })?.args ?? []).join(' ');

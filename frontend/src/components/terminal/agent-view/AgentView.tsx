@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   Check,
   Gauge,
   Loader2,
-  MessageCircleDashed,
+  ListChecks,
   Minus,
   PanelRight,
   Plus,
@@ -54,7 +54,7 @@ import {
   type SubagentRef,
   type TurnActions,
 } from './turnActions';
-import { SubagentSheet } from './SubagentSheet';
+import { AgentWorkspace } from './AgentWorkspace';
 import { allCommands, viewCommand, type NativePanel, type ViewCommand } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
@@ -77,7 +77,7 @@ import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
 import { McpAppsContext } from './turnActions';
 import { AgentSideArea } from './AgentSideArea';
-import { openSide, openSideChatTab, toggleSide, usePaneSide, useSideAreaStore } from './sideArea';
+import { openAgentTab, openSideChatTab, openWork, toggleInfo, toggleWork, usePaneSide, useSideAreaStore } from './sideArea';
 import { adjustAgentViewZoom, resetAgentViewZoom, useAgentViewZoom } from './agentViewZoom';
 import { useInterfaceScale } from '@/lib/interfaceScale';
 import { copyOnSelectEnabled } from '@/lib/terminalKeys';
@@ -206,7 +206,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const history = pane?.history;
   const messages = useMemo(() => [...(history ?? []), ...live], [history, live]);
   const taskItems = useMemo(() => taskListOf(messages), [messages]);
-  const [subagent, setSubagent] = useState<SubagentRef | null>(null);
+  // A sub-agent's conversation: a tab of the workspace.
+  const openSubagent = useCallback((ref: SubagentRef) => openAgentTab(terminalId, ref), [terminalId]);
   // A side chat (`/btw`): open, and the question it opened with.
   const openPanel = (panel: NativePanel, arg = '') => {
     if (panel === 'btw') return openSideChatTab(terminalId);
@@ -297,7 +298,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
         void closeGuiToShell(terminalId);
         return;
       case 'tasks':
-        openSide(terminalId, 'session');
+        openWork(terminalId, 'tasks');
         return;
       case 'add-dir':
         void (async () => {
@@ -621,17 +622,30 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
-    return attachLinkHover(el, () => workDirRef.current || undefined);
-  }, []);
+    // A path also opens in the workspace's Files tab.
+    return attachLinkHover(
+      el,
+      () => workDirRef.current || undefined,
+      (link) =>
+        link.kind === 'path'
+          ? [{ label: msg().agentPanels.files.showInFiles, icon: 'panel', run: () => openWork(terminalId, 'files', { file: link.target }) }]
+          : [],
+    );
+  }, [terminalId]);
   const paneWidth = useWidth(rootRef);
   const panelOpen = useSideAreaStore((st) => st.open);
   const side = usePaneSide(terminalId);
   // A narrow pane: the panel goes over the conversation, closed by default.
   // Zoomed in, the conversation has less room: the threshold follows.
   const narrowPane = paneWidth > 0 && paneWidth / zoom < 780;
-  const showPanel = narrowPane ? side.overlay : panelOpen;
+  // The activity panel: a column beside the conversation, or a card over the
+  // view in a narrow pane and while the workspace is open.
+  const infoCard = narrowPane || side.work;
+  const showPanel = infoCard ? side.info : panelOpen;
+  const workFull = side.work && side.full && !narrowPane;
 
   const viewCombo = comboLabelFor('agent.view', keybindings);
+  const workspaceCombo = comboLabelFor('agent.workspace', keybindings);
   // Ctrl+C, as in Claude Code's terminal: the first one stops the turn (or
   // clears the composer), a second one within a second quits — the GUI agent
   // stops and the pane's shell shows again. With text selected it copies.
@@ -683,7 +697,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
 
   return (
     <AgentCwdContext.Provider value={workDir}>
-      <SubagentOpenerContext.Provider value={setSubagent}>
+      <SubagentOpenerContext.Provider value={openSubagent}>
         <div
           ref={rootRef}
           data-agent-view={terminalId}
@@ -760,31 +774,40 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
             >
               <Gauge className="size-3.5" />
             </button>
-            <button
-              type="button"
-              onClick={() => openSideChatTab(terminalId)}
-              className="grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-              title={t.agent.view.sideChatTitle}
-              aria-label={t.agent.view.sideChat}
-            >
-              <MessageCircleDashed className="size-3.5" />
-            </button>
-            {/* The view's two switches, named: what shows beside the
-                conversation, and the terminal — apart from the pane's own
-                icons (split, dock, close) that follow. */}
+            {/* The view's three switches, named: what shows beside the
+                conversation (the activity panel, the workspace), and the
+                terminal — apart from the pane's own icons (split, dock,
+                close) that follow. */}
             <span className="mx-0.5 h-4 w-px shrink-0 bg-border/70" aria-hidden />
             <button
               type="button"
-              onClick={() => toggleSide(terminalId, narrowPane)}
+              data-activity-toggle=""
+              onClick={() => toggleInfo(terminalId, infoCard)}
               className={cn(
                 'inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs transition-colors hover:bg-surface-muted hover:text-foreground',
                 showPanel ? 'bg-surface-muted text-foreground' : 'text-muted-foreground',
               )}
-              title={showPanel ? t.agent.view.panelHide : t.agent.view.panelShow}
+              title={showPanel ? t.agent.view.activityHide : t.agent.view.activityShow}
               aria-pressed={showPanel}
             >
+              <ListChecks className="size-3.5" />
+              {t.agent.view.activity}
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleWork(terminalId)}
+              className={cn(
+                'inline-flex h-7 shrink-0 items-center gap-1 rounded-sm px-2 text-xs transition-colors hover:bg-surface-muted hover:text-foreground',
+                side.work ? 'bg-surface-muted text-foreground' : 'text-muted-foreground',
+              )}
+              title={side.work ? t.agent.view.workspaceHide : t.agent.view.workspaceShow(workspaceCombo)}
+              aria-pressed={side.work}
+            >
               <PanelRight className="size-3.5" />
-              {t.agent.view.panel}
+              {t.agent.view.workspace}
+              {!side.work && side.tabs.length > 0 && (
+                <span className="rounded-full bg-accent px-1.5 text-[10px] leading-4 text-foreground tabular-nums">{side.tabs.length}</span>
+              )}
             </button>
             <button
               type="button"
@@ -811,7 +834,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               />
             )}
             {/* A size container: the cards over the composer are sized from its height (`cqh`). */}
-            <div className="flex min-w-0 flex-1 flex-col [container-type:size]">
+            <div className={cn('flex min-w-0 flex-1 flex-col [container-type:size]', workFull && 'hidden')}>
               <div
                 ref={scrollRef}
                 data-av-scroller=""
@@ -991,13 +1014,25 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                 />
               </div>
             </div>
+            {side.work && (
+              <AgentWorkspace
+                paneKey={terminalId}
+                state={state}
+                messages={messages}
+                busy={busy}
+                cwd={workDir}
+                sessionId={state?.sessionId ?? sessionId ?? null}
+                overlay={narrowPane}
+                rowWidth={paneWidth / zoom}
+                zoom={zoom}
+              />
+            )}
             {showPanel && state && (
-              <AgentSideArea paneKey={terminalId} state={state} messages={messages} busy={busy} cwd={workDir} overlay={narrowPane} />
+              <AgentSideArea paneKey={terminalId} state={state} messages={messages} busy={busy} cwd={workDir} card={infoCard} />
             )}
           </div>
           <ImageLightbox />
         </div>
-      <SubagentSheet sessionId={state?.sessionId ?? sessionId ?? null} subagent={subagent} tasks={tasks} onClose={() => setSubagent(null)} />
       </SubagentOpenerContext.Provider>
     </AgentCwdContext.Provider>
   );

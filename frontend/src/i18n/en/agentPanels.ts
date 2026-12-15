@@ -205,16 +205,53 @@ export const agentPanels = {
   },
 
   /** The side area: its tabs. */
-  sideArea: {
+  /** The activity panel: the session's facts, beside the conversation or over it. */
+  activity: {
+    title: 'Activity',
+    close: 'Close the activity panel',
+  },
+
+  /** The workspace: tabs beside the conversation, opened from its + menu. */
+  workspace: {
+    title: 'Workspace',
     tabs: {
-      session: 'Session',
       changes: 'Changes',
-      plan: 'Plan',
-      file: 'File',
-      preview: 'Preview',
+      files: 'Files',
       chat: 'Side chat',
+      tasks: 'Background tasks',
+      plan: 'Plan',
+      preview: 'Preview',
     },
-    close: 'Close the side area',
+    agent: 'Sub-agent',
+    add: 'Open in the workspace',
+    closeTab: (name: string) => `Close ${name}`,
+    full: 'Fill the view',
+    unfull: 'Back beside the conversation',
+    hide: 'Hide the workspace (its tabs stay)',
+    resize: 'Drag to resize — double-click: default width',
+    emptyTitle: 'The workspace',
+    emptyHint: "What you work on beside the conversation: the changes to review, the project's files, a side chat, the background tasks…",
+    agentHint: "A sub-agent's conversation opens here from its row.",
+    tasksEmpty: 'No background task in this session yet: sub-agents, background commands and workflows show here.',
+  },
+
+  /** The workspace's Files tab. */
+  files: {
+    filter: 'Filter files…',
+    clear: 'Clear the filter',
+    collapse: 'Collapse all',
+    refresh: 'Read the folder again',
+    hideTree: 'Hide the tree',
+    showTree: 'Show the tree',
+    loading: 'Reading the folder…',
+    none: 'No files here.',
+    noMatch: 'No file matches.',
+    truncated: (n: number) => `Only the first ${n} files are listed.`,
+    notGit: 'Not a git repository: build folders (node_modules, target…) are left out.',
+    emptyTitle: 'Open files show here',
+    emptyHint: 'Pick a file in the tree, or "Show in Files" on a path in the conversation.',
+    mention: (path: string) => `Mention ${path} in your message (@)`,
+    showInFiles: 'Show in Files',
   },
 
   /** The Session tab: the session's facts and what the agent works through. */
@@ -256,6 +293,7 @@ export const agentPanels = {
     weekPct: (pct: number) => `${pct}% week`,
     running: (n: number) => `${n} running`,
     openDocument: (path: string) => `${path} — open`,
+    reviewChanges: 'Review in the workspace',
     documentNew: 'new',
     documentEdited: 'edited',
     showInFolder: 'Show in its folder',
@@ -626,6 +664,9 @@ export const agentPanels = {
       none: 'Open a document from the session panel, or a changed file.',
       editor: 'Editor',
       truncated: 'Only its beginning: open it in the editor for the rest.',
+      tooBig: 'Too large to show here: open it in the editor.',
+      binary: 'Not a text file: open it in its own app.',
+      folder: 'A folder: its files are in the tree.',
     },
     preview: {
       reload: 'Reload',

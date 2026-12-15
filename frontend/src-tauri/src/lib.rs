@@ -1,3 +1,4 @@
+mod agent_files;
 mod agent_gui;
 mod agent_git;
 mod commands;
@@ -977,6 +978,7 @@ pub fn run() {
             agent_gui::agent_claude_cli,
             agent_gui::agent_gui_chrome_default,
             set_tray_labels,
+            agent_files::agent_project_files,
             agent_git::agent_git_changes,
             agent_git::agent_git_diff,
             agent_git::agent_git_commit,

@@ -1,57 +1,109 @@
 /**
- * The side area of the agent view (ticket CORT-62), as the Claude desktop
- * app arranges panes beside the chat: the session's facts, the changes to
- * review, the plan, a file, a web preview. Which tab each pane shows, the
- * file and the address it shows; open or not (remembered in this browser,
- * as before), and, in a narrow pane, over the conversation.
+ * What sits beside the conversation of the agent view (ticket CORT-62), as
+ * the Claude desktop app sets two things on the right of the chat:
+ *
+ * - the **activity panel**, narrow: the session's facts (`AgentSidePanel`).
+ *   A column beside the conversation in a wide pane (open or not, for every
+ *   pane, remembered in this browser); a card over it in a narrow pane or
+ *   while the workspace is open.
+ * - the **workspace**, wide, with tabs opened from its "+" menu: the changes
+ *   to review, the project's files, the plan, a web preview, the side chat
+ *   (`/btw`), the background tasks, a sub-agent's own conversation. Per
+ *   pane; its width is remembered, for every pane.
  */
 import { create } from 'zustand';
+import type { SubagentRef } from './turnActions';
+import type { BackgroundTask } from './streamJson';
 
-export type SideTab = 'session' | 'changes' | 'plan' | 'file' | 'preview' | 'chat';
+export type WorkKind = 'changes' | 'files' | 'plan' | 'preview' | 'chat' | 'tasks' | 'agent';
+
+/** The kinds the "+" menu opens, in its order (a sub-agent opens from its row). */
+export const WORK_MENU: readonly Exclude<WorkKind, 'agent'>[] = ['changes', 'files', 'chat', 'tasks', 'plan', 'preview'];
+
+/** The key that opens each one while the "+" menu shows. */
+export const WORK_KEYS: Record<Exclude<WorkKind, 'agent'>, string> = {
+  changes: 'D',
+  files: 'F',
+  chat: 'B',
+  tasks: 'T',
+  plan: 'P',
+  preview: 'W',
+};
+
+export interface WorkTab {
+  /** The kind for one-of-a-kind tabs; `agent:<id>` for a sub-agent's. */
+  id: string;
+  kind: WorkKind;
+  agent?: SubagentRef;
+}
 
 export interface PaneSide {
-  tab: SideTab;
-  /** The file the File tab shows. */
+  tabs: WorkTab[];
+  active: string | null;
+  /** The workspace shows (with no tab, its launcher). */
+  work: boolean;
+  /** The workspace takes the whole view (the conversation hidden). */
+  full: boolean;
+  /** The activity panel as a card over the view (narrow pane, workspace open). */
+  info: boolean;
+  /** The file the Files tab shows (absolute). */
   file: string | null;
   /** The Changes tab's selected file (repository-relative). */
   changed: string | null;
   /** The Preview tab's address. */
   url: string | null;
-  /** In a narrow pane: shown over the conversation. */
-  overlay: boolean;
   /** A question for the side chat (`/btw <question>`), asked when it shows; taken once. */
   chatQuestion: string | null;
-  /** The side chat was opened in this pane: its tab stays. */
-  chat: boolean;
+  /** Bumped to open the "+" menu (its shortcut). */
+  menu: number;
 }
 
 const OPEN_KEY = 'cortx.agentPanel.open';
+const WIDTH_KEY = 'cortx.agentWorkspace.width';
 
-function readOpen(): boolean {
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(OPEN_KEY) !== 'false';
+    return localStorage.getItem(key);
   } catch {
-    return true;
+    return null;
   }
 }
 
-function writeOpen(open: boolean) {
+function write(key: string, value: string) {
   try {
-    localStorage.setItem(OPEN_KEY, String(open));
+    localStorage.setItem(key, value);
   } catch {
     // Not remembered: fine.
   }
 }
 
-const EMPTY: PaneSide = { tab: 'session', file: null, changed: null, url: null, overlay: false, chatQuestion: null, chat: false };
+const EMPTY: PaneSide = {
+  tabs: [],
+  active: null,
+  work: false,
+  full: false,
+  info: false,
+  file: null,
+  changed: null,
+  url: null,
+  chatQuestion: null,
+  menu: 0,
+};
 
 interface SideAreaStore {
-  /** Open beside the conversation (wide panes), for every pane. */
+  /** The activity panel open beside the conversation (wide panes), for every pane. */
   open: boolean;
+  /** The workspace's width in CSS pixels (unzoomed); null: its default. */
+  width: number | null;
   panes: Record<string, PaneSide>;
 }
 
-export const useSideAreaStore = create<SideAreaStore>(() => ({ open: readOpen(), panes: {} }));
+function readWidth(): number | null {
+  const n = Number(read(WIDTH_KEY));
+  return Number.isFinite(n) && n >= 280 ? n : null;
+}
+
+export const useSideAreaStore = create<SideAreaStore>(() => ({ open: read(OPEN_KEY) !== 'false', width: readWidth(), panes: {} }));
 
 export function paneSide(key: string): PaneSide {
   return useSideAreaStore.getState().panes[key] ?? EMPTY;
@@ -61,21 +113,58 @@ export function usePaneSide(key: string): PaneSide {
   return useSideAreaStore((s) => s.panes[key] ?? EMPTY);
 }
 
-function patch(key: string, fn: (p: PaneSide) => PaneSide, open?: boolean) {
-  useSideAreaStore.setState((s) => {
-    if (open !== undefined) writeOpen(open);
-    return { open: open ?? s.open, panes: { ...s.panes, [key]: fn(s.panes[key] ?? EMPTY) } };
-  });
+function patch(key: string, fn: (p: PaneSide) => PaneSide) {
+  useSideAreaStore.setState((s) => ({ panes: { ...s.panes, [key]: fn(s.panes[key] ?? EMPTY) } }));
 }
 
-/** Show the side area on a tab (opening it), with what it should show. */
-export function openSide(key: string, tab: SideTab, what: Partial<Pick<PaneSide, 'file' | 'changed' | 'url'>> = {}) {
-  patch(key, (p) => ({ ...p, ...what, tab, overlay: true }), true);
+/** A sub-agent's task: by its id, or by the call that started it. */
+export function subagentTask(subagent: SubagentRef, tasks: Record<string, BackgroundTask>): BackgroundTask | null {
+  return (
+    (subagent.agentId && tasks[subagent.agentId]) ||
+    Object.values(tasks).find((t) => t.toolUseId && t.toolUseId === subagent.toolUseId) ||
+    null
+  );
 }
 
-/** Show the side chat beside the conversation, a question to ask in it if any (`/btw …`). */
+/** A sub-agent's tab id: by its id, else by the call that started it. */
+export function agentTabId(ref: SubagentRef): string {
+  return `agent:${ref.agentId ?? ref.toolUseId ?? ref.title}`;
+}
+
+/** The tabs with `tab` in them (added after the active one) and shown. */
+export function withTab(p: PaneSide, tab: WorkTab): PaneSide {
+  const at = p.tabs.findIndex((x) => x.id === tab.id);
+  let tabs: WorkTab[];
+  if (at >= 0) tabs = p.tabs.map((x, i) => (i === at ? { ...x, ...tab } : x));
+  else {
+    const after = p.tabs.findIndex((x) => x.id === p.active);
+    tabs = after < 0 ? [...p.tabs, tab] : [...p.tabs.slice(0, after + 1), tab, ...p.tabs.slice(after + 1)];
+  }
+  return { ...p, tabs, active: tab.id, work: true, info: false };
+}
+
+/** The tabs without `id`; the neighbour becomes active, and with none left the workspace closes. */
+export function withoutTab(p: PaneSide, id: string): PaneSide {
+  const at = p.tabs.findIndex((x) => x.id === id);
+  if (at < 0) return p;
+  const tabs = p.tabs.filter((x) => x.id !== id);
+  const active = p.active !== id ? p.active : (tabs[Math.min(at, tabs.length - 1)]?.id ?? null);
+  return { ...p, tabs, active, work: tabs.length > 0 && p.work, full: tabs.length > 0 && p.full };
+}
+
+/** Open a workspace tab (or show it), with what it should show. */
+export function openWork(key: string, kind: Exclude<WorkKind, 'agent'>, what: Partial<Pick<PaneSide, 'file' | 'changed' | 'url'>> = {}) {
+  patch(key, (p) => withTab({ ...p, ...what }, { id: kind, kind }));
+}
+
+/** A sub-agent's conversation, in its own workspace tab. */
+export function openAgentTab(key: string, agent: SubagentRef) {
+  patch(key, (p) => withTab(p, { id: agentTabId(agent), kind: 'agent', agent }));
+}
+
+/** Show the side chat in the workspace, a question to ask in it if any (`/btw …`). */
 export function openSideChatTab(key: string, question: string | null = null) {
-  patch(key, (p) => ({ ...p, tab: 'chat', overlay: true, chat: true, chatQuestion: question ?? p.chatQuestion }), true);
+  patch(key, (p) => withTab({ ...p, chatQuestion: question ?? p.chatQuestion }, { id: 'chat', kind: 'chat' }));
 }
 
 /** The side chat's pending question, taken (asked once). */
@@ -85,8 +174,31 @@ export function takeSideChatQuestion(key: string): string | null {
   return question;
 }
 
-export function setSideTab(key: string, tab: SideTab) {
-  patch(key, (p) => ({ ...p, tab }));
+export function setWorkTab(key: string, id: string) {
+  patch(key, (p) => ({ ...p, active: id }));
+}
+
+export function closeWorkTab(key: string, id: string) {
+  patch(key, (p) => withoutTab(p, id));
+}
+
+/** The header's workspace button: shown or hidden (its tabs kept). */
+export function toggleWork(key: string) {
+  patch(key, (p) => ({ ...p, work: !p.work, full: false, info: false }));
+}
+
+export function setWorkFull(key: string, full: boolean) {
+  patch(key, (p) => ({ ...p, full }));
+}
+
+/** The workspace's "+" menu, opened (its shortcut): the workspace shows. */
+export function requestWorkMenu(key: string) {
+  patch(key, (p) => ({ ...p, work: true, info: false, menu: p.menu + 1 }));
+}
+
+export function setWorkWidth(width: number | null) {
+  write(WIDTH_KEY, width === null ? '' : String(Math.round(width)));
+  useSideAreaStore.setState({ width });
 }
 
 export function setSideUrl(key: string, url: string | null) {
@@ -97,13 +209,23 @@ export function setSideChanged(key: string, changed: string | null) {
   patch(key, (p) => ({ ...p, changed }));
 }
 
-/** The header's button: open or close (over the conversation in a narrow pane). */
-export function toggleSide(key: string, narrow: boolean) {
-  if (narrow) patch(key, (p) => ({ ...p, overlay: !p.overlay }));
-  else patch(key, (p) => p, !useSideAreaStore.getState().open);
+export function setSideFile(key: string, file: string | null) {
+  patch(key, (p) => ({ ...p, file }));
 }
 
-export function closeSide(key: string, narrow: boolean) {
-  if (narrow) patch(key, (p) => ({ ...p, overlay: false }));
-  else patch(key, (p) => p, false);
+/**
+ * The header's activity button: the column beside the conversation (wide
+ * pane, no workspace), else the card over the view.
+ */
+export function toggleInfo(key: string, asCard: boolean) {
+  if (asCard) patch(key, (p) => ({ ...p, info: !p.info }));
+  else
+    useSideAreaStore.setState((s) => {
+      write(OPEN_KEY, String(!s.open));
+      return { open: !s.open };
+    });
+}
+
+export function closeInfoCard(key: string) {
+  patch(key, (p) => ({ ...p, info: false }));
 }

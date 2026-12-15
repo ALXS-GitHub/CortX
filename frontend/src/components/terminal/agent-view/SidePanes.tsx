@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
+import { readFile, stat } from '@tauri-apps/plugin-fs';
 import { MessageResponse } from '@/components/ai-elements/message';
 import {
   agentGitChanges,
@@ -37,10 +38,11 @@ import {
 import { msg, useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
-import { askPane, sendPanePrompt } from './agentGuiStore';
+import { sendPanePrompt } from './agentGuiStore';
 import { parseUnifiedDiff, reviewPrompt, type DiffLine, type ReviewComment } from './diffModel';
 import { setSideChanged, setSideUrl, usePaneSide } from './sideArea';
 import { localUrls } from './sidePaneModel';
+import { imageFileUrl } from './agentImageStore';
 
 const button =
   'inline-flex h-7 items-center gap-1.5 rounded-sm border border-border px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50';
@@ -485,26 +487,39 @@ const FENCE_LANG: Record<string, string> = {
   csv: 'csv',
 };
 
+/** Enough of a text file to read here; the editor has the rest. */
+const SHOWN_BYTES = 512_000;
+/** Past this, not read at all (a log, a dump): the editor opens it. */
+const READ_LIMIT = 8_000_000;
+
+/** A file to show: an image's URL, or the beginning of a text. */
+async function readShown(path: string, image: boolean): Promise<{ contents: string | null; truncated: boolean; error: string | null }> {
+  const t = msg().agentPanels.panes.file;
+  try {
+    if (image) return { contents: await imageFileUrl(path), truncated: false, error: null };
+    const info = await stat(path);
+    if (info.isDirectory) return { contents: null, truncated: false, error: t.folder };
+    if (info.size > READ_LIMIT) return { contents: null, truncated: false, error: t.tooBig };
+    const bytes = await readFile(path);
+    const head = bytes.subarray(0, SHOWN_BYTES);
+    // A NUL in its beginning: not text.
+    if (head.subarray(0, 8000).includes(0)) return { contents: null, truncated: false, error: t.binary };
+    return { contents: new TextDecoder().decode(head), truncated: bytes.length > SHOWN_BYTES, error: null };
+  } catch (e) {
+    return { contents: null, truncated: false, error: `${t.readFailed}: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
 export function FilePane({ paneKey, path }: { paneKey: string; path: string | null }) {
   const t = useT().agentPanels.panes.file;
   const [state, setState] = useState<{ path: string; contents: string | null; truncated: boolean; error: string | null } | null>(null);
   const ext = path?.split('.').pop()?.toLowerCase() ?? '';
   const image = IMAGE_TYPES[ext];
+  // Read from the disk by CortX itself: no agent needed (nor started) for it.
   useEffect(() => {
     if (!path) return;
     let alive = true;
-    void askPane(paneKey, 'read_file', { path, max_bytes: 512_000, ...(image ? { encoding: 'base64' } : {}) }).then(
-      ({ response, error }) => {
-        if (!alive) return;
-        const contents = typeof response?.contents === 'string' ? response.contents : null;
-        setState({
-          path,
-          contents,
-          truncated: response?.truncated === true,
-          error: contents === null ? (error ?? msg().agentPanels.panes.file.readFailed) : null,
-        });
-      },
-    );
+    void readShown(path, !!image).then((read) => alive && setState({ path, ...read }));
     return () => {
       alive = false;
     };
@@ -529,7 +544,7 @@ export function FilePane({ paneKey, path }: { paneKey: string; path: string | nu
         ) : current.error ? (
           <p className="text-muted-foreground">{current.error}</p>
         ) : image ? (
-          <img src={`data:${image};base64,${current.contents}`} alt={path} className="max-w-full rounded-md" />
+          <img src={current.contents ?? ''} alt={path} className="max-w-full rounded-md" />
         ) : ext === 'md' || ext === 'markdown' || ext === 'mdx' ? (
           <MessageResponse>{current.contents ?? ''}</MessageResponse>
         ) : (

@@ -757,6 +757,19 @@ export async function agentGuiGitBranch(cwd: string): Promise<string | null> {
   return invoke('agent_gui_git_branch', { cwd });
 }
 
+/** The session folder's files for the workspace's tree (`agent_files.rs`). */
+export interface ProjectFiles {
+  root: string;
+  /** Relative, with `/`, sorted. */
+  files: string[];
+  truncated: boolean;
+  git: boolean;
+}
+
+export async function agentProjectFiles(cwd: string): Promise<ProjectFiles> {
+  return invoke('agent_project_files', { cwd });
+}
+
 export async function onAgentGuiEvent(callback: (payload: AgentGuiEventPayload) => void): Promise<UnlistenFn> {
   return listen<AgentGuiEventPayload>('agent-gui', (e) => callback(e.payload));
 }

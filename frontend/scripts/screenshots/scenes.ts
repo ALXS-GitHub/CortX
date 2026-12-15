@@ -95,6 +95,18 @@ function deliver(channel: any, text: string) {
   setTimeout(() => channel.onmessage?.(encoder.encode(text).buffer), 200);
 }
 
+const DEMO_FILE = `/** Where a star sits on the map, from its orbit. */
+export interface Orbit {
+  radius: number;
+  period: number;
+}
+
+export function positionAt(orbit: Orbit, t: number): { x: number; y: number } {
+  const angle = (2 * Math.PI * t) / orbit.period;
+  return { x: orbit.radius * Math.cos(angle), y: orbit.radius * Math.sin(angle) };
+}
+`;
+
 export function handleScene(cmd: string, args: any): unknown {
   switch (cmd) {
     case 'get_terminal_layout':
@@ -145,6 +157,13 @@ export function handleScene(cmd: string, args: any): unknown {
       return 'feat/favorites';
     case 'plugin:fs|exists':
       return true;
+    // The workspace's Files tab reads a fictional source file.
+    case 'plugin:fs|stat':
+      if (!String(args.path ?? '').endsWith('.ts')) break;
+      return { isFile: true, isDirectory: false, isSymlink: false, size: DEMO_FILE.length, mtime: 0, atime: 0, birthtime: 0, readonly: false };
+    case 'plugin:fs|read_file':
+      if (!String(args.path ?? '').endsWith('.ts')) break;
+      return Array.from(new TextEncoder().encode(DEMO_FILE));
     case 'is_terminal_alive':
     case 'terminal_exists':
       return true;

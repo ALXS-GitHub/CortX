@@ -20,6 +20,7 @@ import { useTerminalAgentsStore } from './agentsStore';
 import { attachToAgentPrompt, isEditorOpen, toggleAgentPrompt } from './agentPrompt';
 import { AGENT_VIEW_FIND_EVENT, focusAgentView, isGuiPane, toggleAgentView } from './agent-view/paneMode';
 import { adjustAgentViewZoom, resetAgentViewZoom } from './agent-view/agentViewZoom';
+import { requestWorkMenu } from './agent-view/sideArea';
 import { ensurePaneAgent, startPaneAgent, useAgentGuiStore } from './agent-view/agentGuiStore';
 import { openInExplorer, showMainWindow, writeTerminal } from '@/lib/tauri';
 import { basename } from '@/lib/terminalNames';
@@ -1218,6 +1219,12 @@ export function runAction(id: KeybindingActionId): boolean {
     case 'agent.view': {
       const terminalId = activeTerminalId();
       return terminalId ? toggleAgentView(terminalId) : false;
+    }
+    case 'agent.workspace': {
+      const terminalId = activeTerminalId();
+      if (!terminalId || !isGuiPane(terminalId)) return false;
+      requestWorkMenu(terminalId);
+      return true;
     }
     case 'terminal.find':
       return openFindInActiveTerminal();

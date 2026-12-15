@@ -119,6 +119,7 @@ export const lib = {
       'block.next': 'Next block',
       'agent.prompt': 'Agent prompt (write to the running agent)',
       'agent.view': 'Agent view (Claude in GUI mode in this pane — a new session if none runs — / back to the terminal)',
+      'agent.workspace': 'Agent view workspace: its + menu (Changes, Files, Side chat, Background tasks…)',
       'terminal.find': 'Find in terminal',
       'terminal.clear': 'Clear terminal',
       'terminal.zoomIn': 'Zoom in',
