@@ -1,6 +1,6 @@
 # Nouveautés
 
-## Non publiée
+## 1.0.28 — 2026-12-16
 
 ### Ajouts
 
