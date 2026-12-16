@@ -6,10 +6,6 @@ import { fileIconFor } from './fileIcons';
  * The logo of a file (Python, JSON…), as editors show them: the dark-theme
  * logo on dark themes, its light twin (when it has one) on light ones.
  * Nothing (or `fallback`) when the text names no file.
- *
- * In running text, a logo before a name that wraps would wrap apart from
- * it: there `className` places it out of the flow, in the padding its
- * (relative) parent keeps at the start of its first line.
  */
 export function FileLogo({
   text,

@@ -44,7 +44,7 @@ export const CONVERSATION = [
           '| `api/albums/photos.go` | its photos are the starred ones |',
           '| `web/src/albums/AlbumGrid.tsx` | a star badge on its cover |',
           '',
-          'All API tests pass. To try it:',
+          'All API tests pass, `api/albums/albums_test.go` included (see also [the README](README.md)). To try it:',
           '',
           '```bash',
           'curl localhost:4100/api/albums | jq ".[0]"',

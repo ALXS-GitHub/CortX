@@ -61,6 +61,7 @@ import { useAppStore } from '@/stores/appStore';
 import { msg, useT } from '@/i18n';
 import { resolveLinkPath } from './agentLinkHover';
 import { FileLogo } from './FileLogo';
+import { AGENT_REHYPE_PLUGINS, keepLocalUrl, localLinkTarget } from './localLinks';
 import { fileIconFor } from './fileIcons';
 import { openPageLink } from '@/lib/terminalLinks';
 import { toast } from 'sonner';
@@ -106,18 +107,18 @@ const OUTPUT_LIMIT = 6000;
  * or `file://`) opens the file, as the terminal does; Alt+click shows it in
  * its folder. Hovering either shows the link panel (`agentLinkHover.ts`).
  */
-function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
+function MarkdownLink({ href: rawHref, children, className }: ComponentProps<'a'>) {
   const cwd = useContext(AgentCwdContext);
+  const href = localLinkTarget(rawHref);
   const external = !!href && /^(https?:|mailto:)/i.test(href);
   const icons = useFileIcons();
-  // A link to a file shows its logo; one around inline code leaves it to the code.
+  // A link to a file is a file chip with its logo; one around inline code leaves it to the code.
   const logoPath = icons && href && !external && plainText(children) !== null ? fileLinkPath(href) : null;
   const logo = useMemo(() => (logoPath && fileIconFor(logoPath, true) ? logoPath : null), [logoPath]);
   return (
     <a
       href={href}
-      className={cn('wrap-anywhere font-medium text-accent-text underline underline-offset-2', logo && 'relative', className)}
-      style={logo ? { paddingLeft: '1.3em' } : undefined}
+      className={cn('wrap-anywhere font-medium text-accent-text underline underline-offset-2', logo && 'av-file-chip', className)}
       onClick={(e) => {
         e.preventDefault();
         if (!href) return;
@@ -131,7 +132,7 @@ function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
         }
       }}
     >
-      {logo && <FileLogo text={logo} isPath className="absolute top-[0.1em] left-0 size-[1.05em]" />}
+      {logo && <FileLogo text={logo} isPath className="size-[1.1em]" />}
       {children}
     </a>
   );
@@ -162,7 +163,11 @@ function plainText(children: ReactNode): string | null {
   return null;
 }
 
-/** Inline code, as Streamdown draws it, with a file's logo when it names one. */
+/**
+ * Inline code, as Streamdown draws it; one that names a file is a file chip,
+ * its logo before the name (`.av-file-chip`). The name stays the code's own
+ * text, so the link panel and clicks find it as before.
+ */
 function InlineCode({ children, className, style, ...props }: ComponentProps<'code'> & { node?: unknown }) {
   const icons = useFileIcons();
   // Streamdown's hast node is no attribute of the element.
@@ -172,12 +177,12 @@ function InlineCode({ children, className, style, ...props }: ComponentProps<'co
   const icon = useMemo(() => (text === null ? null : fileIconFor(text)), [text]);
   return (
     <code
-      className={cn('rounded bg-muted px-1.5 py-0.5 font-mono text-sm', icon && 'relative', className)}
-      style={icon ? { ...style, paddingLeft: 'calc(0.35em + 1.35em)' } : style}
+      className={cn('rounded bg-muted px-1.5 py-0.5 font-mono text-sm', icon && 'av-file-chip', className)}
+      style={style}
       data-streamdown="inline-code"
       {...rest}
     >
-      {icon && <FileLogo text={text!} className="absolute top-[0.17em] left-[0.35em] size-[1.05em]" />}
+      {icon && <FileLogo text={text!} className="size-[1.1em]" />}
       {children}
     </code>
   );
@@ -223,6 +228,8 @@ function Markdown({ text }: { text: string }) {
       <MessageResponse
         components={MARKDOWN_COMPONENTS}
         plugins={MARKDOWN_PLUGINS}
+        rehypePlugins={AGENT_REHYPE_PLUGINS}
+        urlTransform={keepLocalUrl}
         linkSafety={NO_LINK_SAFETY}
         tableMaxHeight={expanded ? 'none' : undefined}
         codeBlockMaxHeight={expanded ? 'none' : undefined}

@@ -748,7 +748,7 @@ Dans la vue agent, Claude in Chrome est activé quand Claude Code l’active par
 
 - Les images de la conversation (les vôtres, et celles des réponses de Claude) s’affichent en petit ; cliquez sur l’une d’elles pour l’ouvrir en taille réelle : zoomez avec la molette ou les boutons, faites glisser pour la déplacer, `←`/`→` pour passer d’une image à l’autre dans le même message, **Ajuster** (`0`). Cliquez à côté de l’image pour la fermer, ou près du bord gauche ou droit pour passer à l’image précédente ou suivante s’il y en a une ; `Esc` ferme aussi.
 - Les liens des réponses de Claude s’ouvrent dans votre navigateur.
-- Un fichier nommé dans une réponse (`src/main.py`, `package.json`, un lien vers un fichier) reçoit son petit logo devant lui — Python, JSON, Rust, React… comme dans les éditeurs ; l’onglet **Fichiers** les montre aussi. À désactiver dans **Réglages > Agents > Vue agent > Logos de fichiers dans les réponses**.
+- Un fichier nommé dans une réponse (`src/main.py`, `package.json`, un lien vers un fichier) s’affiche en pastille de fichier, son petit logo devant son nom — Python, JSON, Rust, React… comme dans les éditeurs ; l’onglet **Fichiers** les montre aussi. À désactiver dans **Réglages > Agents > Vue agent > Logos de fichiers dans les réponses**.
 - `Ctrl+=` / `Ctrl+-` / `Ctrl+0` et `Ctrl+molette` ne zooment que cette conversation (aussi dans **Options d’affichage**). Le zoom est mémorisé par panneau.
 - Sa taille de base est **Réglages > Agents > Vue agent > Taille**, pour tous les panneaux ; le zoom est un ajustement rapide par-dessus, et `Ctrl+0` le ramène à cette taille.
 

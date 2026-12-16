@@ -397,6 +397,30 @@
   font-size: 0.88em;
   padding: 0.1em 0.35em;
 }
+/* A file an answer names (inline code) or links to: a chip, its logo
+   centred on the name's line and never wrapped apart from it. The name stays
+   one text node, for the link panel. */
+.av-file-chip,
+.agent-view .agent-prose .av-file-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  max-width: 100%;
+  vertical-align: baseline;
+  padding: 0.08em 0.45em 0.08em 0.38em;
+  border-radius: 0.4em;
+  border: 1px solid color-mix(in oklab, var(--border) 75%, transparent);
+}
+.av-file-chip > .av-file-icon {
+  align-self: center;
+}
+a.av-file-chip {
+  text-decoration: none;
+  background-color: color-mix(in oklab, var(--accent-text, var(--primary)) 8%, transparent);
+}
+a.av-file-chip:hover {
+  text-decoration: underline;
+}
 .agent-view .agent-prose [data-streamdown="code-block"] {
   margin-block: 0.75em;
 }
