@@ -510,7 +510,7 @@ cortx:                       # all optional: what is left out is worked out from
   agentView:                 # suggestions for the agent view (see Agent view look)
     card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
     composer: { material: frosted, opacity: 60, blur: 20 }
-    # also: bubble (your messages), code, table, panel (the side panel)
+    # also: bubble (your messages), code, table, panel (Activity and the workspace)
     # material: theme | clear | tint | blur | frosted | solid
 ```
 
@@ -762,7 +762,7 @@ If Claude Code stops, the view says **Claude Code stopped** with its error outpu
 
 - **New agent**: **Opens in** (Terminal (TUI) or GUI), **TUI mode runs** (the command typed in a new terminal), **GUI mode runs** (the command CortX starts with the stream-json flags, `claude` by default), **GUI agents start in** (the permission mode: **As the command says**, **Ask**, **Accept edits**, **Plan**, **Bypass permissions**; one session can change it from its view options), **Task list in GUI mode**.
 - **Agent view**: **Background** (the terminal's theme, wallpaper and opacity, or the app's), **Font** (interface or terminal), **Size** (the whole view, 80–150 %, whatever the interface's size; the pane's zoom comes on top), **Width**, **Line spacing**, **Autocorrect when writing to an agent**, **File logos in answers**, **Status bar under the composer** and what it shows.
-- **Agent view surfaces**: what each surface is made of (your messages, code, tables, cards, the composer, the side panel), each in its own card with a preview: **Default** (CortX's own look for it, in the theme's colours), **Transparent**, **Tinted**, **Blurred**, **Frosted** or **Solid**, plus its colour, opacity and blur where the material uses them (see *Materials* below).
+- **Agent view surfaces**: what each surface is made of (your messages, code, tables, cards, the composer, the side panels: Activity and the workspace, also when they float over the conversation), each in its own card with a preview: **Default** (CortX's own look for it, in the theme's colours), **Transparent**, **Tinted**, **Blurred**, **Frosted** or **Solid**, plus its colour, opacity and blur where the material uses them (see *Materials* below).
   - **Agent view look**: a theme may suggest a material for some surfaces. **Theme's suggestions** (the default) applies them to those surfaces, your settings to the others; **My settings** always uses yours. Separate from the window look; switching asks first, listing what changes. A surface the theme styles says **from the theme · locked** while they apply; the others stay yours and editable. To change a styled one for yourself, choose **My settings**: your own values are there, untouched. **Use the theme's values** (in My settings) copies the suggestions into your settings and **All to default** puts every surface back to **Default**, both with an undo. **Edit the suggestions** (in Theme's suggestions) edits what the theme suggests, on a draft saved into its file with **Save to the theme**.
 
 ### Materials

@@ -215,7 +215,7 @@ export function AgentWorkspace({
       className={cn(
         'flex h-full min-w-0 flex-col',
         overlay
-          ? 'absolute inset-0 z-20 bg-popover backdrop-blur-xl shadow-pop'
+          ? 'av-panel-float absolute inset-0 z-20 bg-popover backdrop-blur-xl shadow-pop'
           : full
             ? 'flex-1'
             : 'av-panel relative shrink-0 border-l border-border/60 bg-card/40 backdrop-blur-sm',

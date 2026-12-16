@@ -75,6 +75,15 @@
   -webkit-backdrop-filter: var(--av-panel-filter) !important;
   backdrop-filter: var(--av-panel-filter) !important;
 }
+/* The same panels floating over text (Activity as a card, the workspace
+   over the conversation): the material's colour on a wash of the popover's,
+   through a strong blur, so what lies under never reads through. */
+.agent-view[data-av-surfaces~='panel'] .av-panel-float {
+  background-color: color-mix(in oklab, var(--popover) 55%, transparent) !important;
+  background-image: linear-gradient(var(--av-panel-bg), var(--av-panel-bg));
+  -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+  backdrop-filter: blur(24px) saturate(1.4) !important;
+}
 
 /* Frosted: the light catching the top edge of the glass. */
 .agent-view[data-av-frosted~='bubble'] .av-bubble {

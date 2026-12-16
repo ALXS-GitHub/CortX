@@ -681,6 +681,6 @@ export const agentPanels: typeof en = {
       themeLook: 'teinté à environ 75\u00a0%, un léger flou sur la liste de tâches',
     },
     composer: { label: 'Champ de saisie', hint: 'Le champ où vous écrivez.', themeLook: 'opaque' },
-    panel: { label: 'Panneau latéral', hint: 'Le panneau de session à droite.', themeLook: 'teinté à 40\u00a0%, légèrement flouté' },
+    panel: { label: 'Panneaux latéraux', hint: 'Activité et l’espace de travail, à côté de la conversation ou par-dessus.', themeLook: 'teinté à 40\u00a0%, légèrement flouté' },
   },
 };

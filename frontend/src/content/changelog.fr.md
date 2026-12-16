@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **La matière du panneau latéral ne s’appliquait ni à la carte Activité ni à l’Espace par-dessus la conversation** : **Réglages > Agents > Surfaces de la vue agent > Panneaux latéraux** (anciennement *Panneau latéral*) habille désormais Activité et l’espace de travail où qu’ils soient, ceux qui flottent à travers un flou marqué pour que le texte dessous ne se lise jamais au travers.
+
 ## 1.0.28 — 2026-12-16
 
 ### Ajouts

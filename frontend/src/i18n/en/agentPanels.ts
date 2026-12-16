@@ -699,6 +699,6 @@ export const agentPanels = {
       themeLook: 'tinted about 75 %, a light blur on the task list',
     },
     composer: { label: 'Composer', hint: 'The field you write in.', themeLook: 'solid' },
-    panel: { label: 'Side panel', hint: 'The session panel on the right.', themeLook: 'tinted 40 %, lightly blurred' },
+    panel: { label: 'Side panels', hint: 'Activity and the workspace, beside the conversation or over it.', themeLook: 'tinted 40 %, lightly blurred' },
   },
 };

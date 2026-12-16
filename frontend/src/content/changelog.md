@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **The side panel material skipped Activity's card and the workspace over the conversation**: **Settings > Agents > Agent view surfaces > Side panels** (renamed from *Side panel*) now dresses Activity and the workspace wherever they are, floating ones through a strong blur so the text under them never reads through.
+
 ## 1.0.28 — 2026-12-16
 
 ### Added

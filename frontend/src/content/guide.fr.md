@@ -510,7 +510,7 @@ cortx:                       # all optional: what is left out is worked out from
   agentView:                 # suggestions for the agent view (see Agent view look)
     card: { material: blur, color: "#1d1f24", opacity: 70, blur: 14 }
     composer: { material: frosted, opacity: 60, blur: 20 }
-    # also: bubble (your messages), code, table, panel (the side panel)
+    # also: bubble (your messages), code, table, panel (Activité et l’espace de travail)
     # material: theme | clear | tint | blur | frosted | solid
 ```
 
@@ -762,7 +762,7 @@ Si Claude Code s’arrête, la vue affiche **Claude Code s’est arrêté** avec
 
 - **Nouvel agent** : **S’ouvre en** (Terminal (TUI) ou GUI), **Le mode TUI lance** (la commande tapée dans un nouveau terminal), **Le mode GUI lance** (la commande que CortX lance avec les options stream-json, `claude` par défaut), **Les agents GUI démarrent en** (le mode de permission : **Selon la commande**, **Demander**, **Accepter les modifications**, **Plan**, **Contourner les permissions** ; une session peut le changer depuis ses options d’affichage), **Liste de tâches en mode GUI**.
 - **Vue agent** : **Fond** (le thème, le fond d’écran et l’opacité du terminal, ou ceux de l’app), **Police** (celle de l’interface ou celle du terminal), **Taille** (toute la vue, 80–150 %, quelle que soit la taille de l’interface ; le zoom du panneau s’y ajoute), **Largeur**, **Interligne**, **Correction automatique en écrivant à un agent**, **Logos de fichiers dans les réponses**, **Barre d’état sous la zone de saisie** et ce qu’elle montre.
-- **Surfaces de la vue agent** : la matière de chaque surface (vos messages, le code, les tableaux, les cartes, la zone de saisie, le panneau latéral), chacune dans sa propre carte avec un aperçu : **Par défaut** (l’apparence propre de CortX, aux couleurs du thème), **Transparent**, **Teinté**, **Flouté**, **Givré** ou **Uni**, plus sa couleur, son opacité et son flou quand la matière les utilise (voir *Matières* ci-dessous).
+- **Surfaces de la vue agent** : la matière de chaque surface (vos messages, le code, les tableaux, les cartes, la zone de saisie, les panneaux latéraux : Activité et l’espace de travail, y compris quand ils flottent par-dessus la conversation), chacune dans sa propre carte avec un aperçu : **Par défaut** (l’apparence propre de CortX, aux couleurs du thème), **Transparent**, **Teinté**, **Flouté**, **Givré** ou **Uni**, plus sa couleur, son opacité et son flou quand la matière les utilise (voir *Matières* ci-dessous).
   - **Aspect de la vue agent** : un thème peut suggérer une matière pour certaines surfaces. **Suggestions du thème** (par défaut) les applique à ces surfaces, et vos réglages aux autres ; **Mes réglages** utilise toujours les vôtres. Indépendant de l’aspect de la fenêtre ; changer d’option demande d’abord confirmation, en listant ce qui change. Une surface stylée par le thème indique **du thème · verrouillé** tant qu’elles s’appliquent ; les autres restent à vous et modifiables. Pour changer vous-même une surface stylée, choisissez **Mes réglages** : vos propres valeurs y sont, intactes. **Utiliser les valeurs du thème** (dans Mes réglages) copie les suggestions dans vos réglages et **Tout par défaut** remet chaque surface sur **Par défaut**, avec possibilité d’annuler dans les deux cas. **Modifier les suggestions** (dans Suggestions du thème) modifie ce que suggère le thème, sur un brouillon enregistré dans son fichier avec **Enregistrer dans le thème**.
 
 ### Matières

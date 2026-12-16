@@ -65,7 +65,7 @@ export function AgentSideArea({
       className={cn(
         'flex shrink-0 flex-col',
         card
-          ? 'absolute top-2 right-2 z-30 max-h-[calc(100%-1rem)] w-80 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg border border-border bg-popover shadow-pop'
+          ? 'absolute top-2 right-2 z-30 max-h-[calc(100%-1rem)] w-80 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg border border-border bg-popover shadow-pop av-panel-float'
           : 'av-panel h-full w-72 border-l border-border/60 bg-card/40 backdrop-blur-sm',
       )}
     >
