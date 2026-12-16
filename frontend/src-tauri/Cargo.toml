@@ -61,6 +61,9 @@ sha2 = "0.10"
 flate2 = "1"
 sysinfo = "0.32"
 regex = "1"
+# A local web page opens in the default browser, not with the program `.html`
+# is associated with (often an editor): `commands::open_in_browser`.
+webbrowser = "1"
 
 [features]
 # The GGML models (Whisper, Voxtral…) on the GPU through Vulkan (Windows): needs the Vulkan SDK to

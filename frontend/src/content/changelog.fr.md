@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Une page web cliquée dans le terminal ou une vue agent (`.html`, `.svg`) s’ouvrait dans l’éditeur** quand les fichiers `.html` sont réglés pour s’ouvrir dans celui-ci : elle s’ouvre désormais toujours dans le navigateur par défaut. **Code**, dans son panneau de lien, ouvre toujours sa source.
+
 ## 1.0.29 — 2026-12-16
 
 ### Ajouts

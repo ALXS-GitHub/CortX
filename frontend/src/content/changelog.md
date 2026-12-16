@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A web page clicked in the terminal or an agent view (`.html`, `.svg`) opened in the editor** when `.html` files are set to open there: it now always opens in the default web browser. **Code** in its link panel still opens its source.
+
 ## 1.0.29 — 2026-12-16
 
 ### Added

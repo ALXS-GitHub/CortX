@@ -7,8 +7,9 @@
 //!
 //! - **A position** (`:42`) goes to the editor, at that line — a default
 //!   application cannot take one, and it is the reason the link was clicked.
-//! - **A web page** (`.html`, `.svg`…) opens as a page, in the browser the OS
-//!   has for it: you want to see it, and the link panel has **Code** for its
+//! - **A web page** (`.html`, `.svg`…) opens as a page, in the default web
+//!   browser — not with the program `.html` is associated with, which is often
+//!   an editor: you want to see it, and the link panel has **Code** for its
 //!   source.
 //! - **Other text** goes to the editor as well. Deciding by extension would get
 //!   `.ts` wrong (Windows maps it to MPEG transport streams) and every
@@ -48,6 +49,9 @@ pub enum OpenAction {
     Editor,
     /// Open with the application the OS associates with the file.
     DefaultApp,
+    /// Open as a page in the default web browser, whatever program the file's
+    /// extension is associated with.
+    Browser,
     /// Show the containing folder with the file selected.
     Reveal,
 }
@@ -93,7 +97,7 @@ pub fn open_action(path: &Path, has_position: bool) -> OpenAction {
         return OpenAction::Editor;
     }
     if is_web_page(path) {
-        return OpenAction::DefaultApp;
+        return OpenAction::Browser;
     }
     let mut sample = Vec::with_capacity(SNIFF_BYTES);
     let read =
@@ -149,10 +153,10 @@ mod tests {
     #[test]
     fn a_web_page_opens_as_a_page_unless_at_a_line() {
         let html = temp_file("index.HTML", b"<!doctype html><title>x</title>\n");
-        assert_eq!(open_action(&html, false), OpenAction::DefaultApp);
+        assert_eq!(open_action(&html, false), OpenAction::Browser);
         assert_eq!(open_action(&html, true), OpenAction::Editor);
         let svg = temp_file("logo.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>\n");
-        assert_eq!(open_action(&svg, false), OpenAction::DefaultApp);
+        assert_eq!(open_action(&svg, false), OpenAction::Browser);
     }
 
     #[test]

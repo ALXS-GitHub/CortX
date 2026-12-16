@@ -929,7 +929,18 @@ pub fn open_terminal_path(path: String, line: Option<u32>, column: Option<u32>) 
         OpenAction::Editor => open_in_editor(native, line, column),
         OpenAction::Reveal => reveal_in_file_manager(native),
         OpenAction::DefaultApp => open_with_default_app(&native),
+        OpenAction::Browser => open_in_browser(&native),
     }
+}
+
+/// Open a local web page in the default web browser. Not the program the OS
+/// associates with `.html`, which is often an editor: `webbrowser` asks for
+/// the program that opens `https` links and hands it the file's URL.
+fn open_in_browser(path: &str) -> Result<(), String> {
+    let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
+    let url = tauri::Url::from_file_path(&absolute)
+        .map_err(|_| format!("Not a file path: {path}"))?;
+    webbrowser::open(url.as_str()).map_err(|e| e.to_string())
 }
 
 /// Open a file with the application the OS associates with it.
