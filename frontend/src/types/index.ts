@@ -252,6 +252,8 @@ export interface TerminalConfig {
   agentViewStatusBar?: boolean;
   /** Agent view: long lines of code blocks wrap (default) instead of scrolling sideways. */
   agentViewWrapCode?: boolean;
+  /** Agent view: a file's logo (Python, JSON…) beside the names and paths of answers. Default true. */
+  agentViewFileIcons?: boolean;
   /** The system's autocorrect in the agent composer and prompt (default off). */
   agentAutocorrect?: boolean;
   /** Agent view: what that line shows. Default context, model, effort, mode. */

@@ -514,6 +514,7 @@ export const settings = {
       agentViewPanelBlur: 'Agent view side panel blur',
       agentViewStatusBar: 'Agent view status bar',
       agentViewWrapCode: 'Wrap long lines in code blocks',
+      agentViewFileIcons: 'File logos in answers',
       agentAutocorrect: 'Autocorrect when writing to an agent',
       agentViewStatusItems: 'Agent view status items',
       agentPromptBar: 'Agent prompt (Ctrl+G)',
@@ -1154,6 +1155,8 @@ export const settings = {
       statusBarHint: "Context used, model, effort, permission mode… each one a control. Also from the gauge button in the view's header.",
       wrapCode: 'Wrap long lines in code blocks',
       wrapCodeHint: 'Long lines of code continue on the next line instead of scrolling sideways.',
+      fileIcons: 'File logos in answers',
+      fileIconsHint: 'A small logo (Python, JSON, Rust…) before the files an answer names or links to, as editors show them.',
       itShows: 'It shows',
       viewNote:
         'Switch a pane between the TUI and the GUI with its button or Ctrl+Shift+M. Zoom one conversation with Ctrl + = / − / 0 or Ctrl + wheel.',

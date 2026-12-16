@@ -253,6 +253,15 @@ export function AgentSettingsSection() {
           disabled={off}
         />
         <SwitchField
+          k="agentViewFileIcons"
+          id="agent-view-file-icons"
+          label={g.fileIcons}
+          hint={g.fileIconsHint}
+          checked={terminal?.agentViewFileIcons ?? true}
+          onChange={(v) => patch({ agentViewFileIcons: v })}
+          disabled={off}
+        />
+        <SwitchField
           k="agentViewStatusBar"
           id="agent-view-status-bar"
           label={g.statusBar}

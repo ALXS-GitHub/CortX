@@ -60,6 +60,8 @@ import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } fro
 import { useAppStore } from '@/stores/appStore';
 import { msg, useT } from '@/i18n';
 import { resolveLinkPath } from './agentLinkHover';
+import { FileLogo } from './FileLogo';
+import { fileIconFor } from './fileIcons';
 import { openPageLink } from '@/lib/terminalLinks';
 import { toast } from 'sonner';
 import {
@@ -107,10 +109,15 @@ const OUTPUT_LIMIT = 6000;
 function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
   const cwd = useContext(AgentCwdContext);
   const external = !!href && /^(https?:|mailto:)/i.test(href);
+  const icons = useFileIcons();
+  // A link to a file shows its logo; one around inline code leaves it to the code.
+  const logoPath = icons && href && !external && plainText(children) !== null ? fileLinkPath(href) : null;
+  const logo = useMemo(() => (logoPath && fileIconFor(logoPath, true) ? logoPath : null), [logoPath]);
   return (
     <a
       href={href}
-      className={cn('wrap-anywhere font-medium text-accent-text underline underline-offset-2', className)}
+      className={cn('wrap-anywhere font-medium text-accent-text underline underline-offset-2', logo && 'relative', className)}
+      style={logo ? { paddingLeft: '1.3em' } : undefined}
       onClick={(e) => {
         e.preventDefault();
         if (!href) return;
@@ -124,13 +131,60 @@ function MarkdownLink({ href, children, className }: ComponentProps<'a'>) {
         }
       }}
     >
+      {logo && <FileLogo text={logo} isPath className="absolute top-[0.1em] left-0 size-[1.05em]" />}
       {children}
     </a>
   );
 }
 
+/** The path of a link to a file (`src/a.ts#L3`, `file:///…`), else null. */
+function fileLinkPath(href: string): string | null {
+  let path = href.replace(/[?#].*$/, '');
+  if (/^file:/i.test(path)) path = path.replace(/^file:\/\/(localhost)?/i, '');
+  else if (/^[a-z][\w+.-]*:/i.test(path) && !/^[a-z]:[\\/]/i.test(path)) return null;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    // Keep it as written.
+  }
+  return path || null;
+}
+
+/** File logos beside names and paths (Settings > Agents > Agent view, on by default). */
+function useFileIcons(): boolean {
+  return useAppStore((s) => s.settings?.terminal?.agentViewFileIcons ?? true);
+}
+
+/** The text of a node that is only text, else null. */
+function plainText(children: ReactNode): string | null {
+  if (typeof children === 'string') return children;
+  if (Array.isArray(children) && children.every((c) => typeof c === 'string')) return children.join('');
+  return null;
+}
+
+/** Inline code, as Streamdown draws it, with a file's logo when it names one. */
+function InlineCode({ children, className, style, ...props }: ComponentProps<'code'> & { node?: unknown }) {
+  const icons = useFileIcons();
+  // Streamdown's hast node is no attribute of the element.
+  const rest = { ...props };
+  delete rest.node;
+  const text = icons ? plainText(children) : null;
+  const icon = useMemo(() => (text === null ? null : fileIconFor(text)), [text]);
+  return (
+    <code
+      className={cn('rounded bg-muted px-1.5 py-0.5 font-mono text-sm', icon && 'relative', className)}
+      style={icon ? { ...style, paddingLeft: 'calc(0.35em + 1.35em)' } : style}
+      data-streamdown="inline-code"
+      {...rest}
+    >
+      {icon && <FileLogo text={text!} className="absolute top-[0.17em] left-[0.35em] size-[1.05em]" />}
+      {children}
+    </code>
+  );
+}
+
 /** Images in the agent's markdown: thumbnails, local files read from disk. */
-const MARKDOWN_COMPONENTS = { img: MarkdownImage, a: MarkdownLink } as const;
+const MARKDOWN_COMPONENTS = { img: MarkdownImage, a: MarkdownLink, inlineCode: InlineCode } as const;
 const MARKDOWN_PLUGINS = { code: codeHighlighter } as const;
 const NO_LINK_SAFETY = { enabled: false } as const;
 

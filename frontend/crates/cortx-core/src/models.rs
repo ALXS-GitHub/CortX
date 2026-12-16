@@ -654,6 +654,10 @@ pub struct TerminalConfig {
     /// sideways. None = wrapped. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_view_wrap_code: Option<bool>,
+    /// Agent view: a file's logo (Python, JSON…) beside the names and paths
+    /// of answers. None = shown. Only the frontend reads this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_view_file_icons: Option<bool>,
     /// Agent view and agent prompt: the system's autocorrect (macOS replaces
     /// a word as you type a space). None = off. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1755,6 +1759,7 @@ impl Default for TerminalConfig {
             agent_view_panel_blur: None,
             agent_view_status_bar: None,
             agent_view_wrap_code: None,
+            agent_view_file_icons: None,
             agent_autocorrect: None,
             agent_view_status_items: None,
             agent_gui_permission_mode: None,

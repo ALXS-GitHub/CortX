@@ -653,6 +653,7 @@ export const TERMINAL_SETTINGS = {
   agentViewPanelBlur: { group: 'agentViewColors', fallback: undefined },
   agentViewStatusBar: { group: 'agentView', fallback: true },
   agentViewWrapCode: { group: 'agentView', fallback: true },
+  agentViewFileIcons: { group: 'agentView', fallback: true },
   agentAutocorrect: { group: 'agentView', fallback: false },
   agentViewStatusItems: { group: 'agentView', fallback: ['context', 'model', 'effort', 'mode'] },
 

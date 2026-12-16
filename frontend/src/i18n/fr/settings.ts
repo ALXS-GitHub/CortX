@@ -521,6 +521,7 @@ export const settings: typeof en = {
       agentViewPanelBlur: 'Flou du panneau latéral de la vue agent',
       agentViewStatusBar: 'Barre d’état de la vue agent',
       agentViewWrapCode: 'Renvoyer à la ligne dans les blocs de code',
+      agentViewFileIcons: 'Logos de fichiers dans les réponses',
       agentAutocorrect: 'Correction automatique en écrivant à un agent',
       agentViewStatusItems: 'Éléments de la barre d’état de la vue agent',
       agentPromptBar: 'Prompt d’agent (Ctrl+G)',
@@ -1433,6 +1434,8 @@ export const settings: typeof en = {
         'Contexte utilisé, modèle, effort, mode de permission… chacun est un contrôle. Aussi depuis le bouton jauge dans l’en-tête de la vue.',
       wrapCode: 'Renvoyer à la ligne dans les blocs de code',
       wrapCodeHint: 'Les longues lignes de code continuent à la ligne suivante au lieu de défiler sur le côté.',
+      fileIcons: 'Logos de fichiers dans les réponses',
+      fileIconsHint: 'Un petit logo (Python, JSON, Rust…) devant les fichiers qu’une réponse nomme ou lie, comme dans les éditeurs.',
       itShows: 'Elle montre',
       viewNote:
         'Basculez un panneau entre la TUI et la GUI avec son bouton ou Ctrl+Maj+M. Zoomez une conversation avec Ctrl + = / − / 0 ou Ctrl + molette.',

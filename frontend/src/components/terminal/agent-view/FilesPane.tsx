@@ -23,6 +23,7 @@ import { useT } from '@/i18n';
 import { agentProjectFiles, type ProjectFiles } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
 import { buildTree, filterFiles, joinRoot, parentsOf, relativeTo, visibleRows } from './fileTree';
+import { FileLogo } from './FileLogo';
 import { FilePane } from './SidePanes';
 import { setSideFile, usePaneSide } from './sideArea';
 import { insertComposerText } from './turnActions';
@@ -104,7 +105,7 @@ export function FilesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: string
     >
       <button type="button" onClick={() => open(rel)} className="flex min-w-0 flex-1 items-center gap-1.5 text-left" title={rel}>
         <span className="size-3 shrink-0" />
-        <FileIcon className="size-3.5 shrink-0 text-faint" />
+        <FileLogo text={rel} isPath className="size-3.5" fallback={<FileIcon className="size-3.5 shrink-0 text-faint" />} />
         <span className="truncate">{label}</span>
         {hint && <span className="min-w-0 truncate text-[11px] text-faint">{hint}</span>}
       </button>
