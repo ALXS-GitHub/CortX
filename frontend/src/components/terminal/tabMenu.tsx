@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useLinger } from '@/lib/useLinger';
 import {
   AppWindow,
   Check,
@@ -258,7 +259,13 @@ interface TabContextMenuProps {
  * name, its pin, its colour, duplicating it, moving it to another window,
  * bulk closes — is left out.
  */
-export function TabContextMenu({ tab, open, onOpenChange, pos, onRename, onClose, pane }: TabContextMenuProps) {
+export function TabContextMenu(props: TabContextMenuProps) {
+  // Closed, nothing: every tab and pane row holds one, re-rendered on each
+  // focus change.
+  return useLinger(props.open) ? <TabContextMenuBody {...props} /> : null;
+}
+
+function TabContextMenuBody({ tab, open, onOpenChange, pos, onRename, onClose, pane }: TabContextMenuProps) {
   const t = useT();
   const tm = t.terminal.tabMenu;
   const togglePinTab = useTerminalLayoutStore((s) => s.togglePinTab);

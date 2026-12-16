@@ -1,5 +1,5 @@
 import { useInterfaceScaleSync } from '@/lib/interfaceScale';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AppWindow, Bot, LayoutGrid, Loader2, Plus, Search, SlidersHorizontal, SquareTerminal } from 'lucide-react';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -8,16 +8,16 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TitleBar } from '@/components/layout/TitleBar';
 import { ScopeSwitcher } from '@/components/terminal/ScopeSwitcher';
-import { SessionRail } from '@/components/terminal/SessionRail';
-import { CloseConfirmDialog } from '@/components/terminal/CloseConfirmDialog';
-import { WindowTabStrip } from '@/components/terminal/WindowTabStrip';
+import { SessionRail as SessionRailComponent } from '@/components/terminal/SessionRail';
+import { CloseConfirmDialog as CloseConfirmDialogComponent } from '@/components/terminal/CloseConfirmDialog';
+import { WindowTabStrip as WindowTabStripComponent } from '@/components/terminal/WindowTabStrip';
 import { SplitTree } from '@/components/terminal/SplitTree';
-import { TerminalPalette } from '@/components/terminal/TerminalPalette';
-import { FindBar } from '@/components/terminal/FindBar';
-import { TerminalThemeLayer, TerminalThemeRoot } from '@/components/terminal/theme/TerminalThemeLayer';
+import { TerminalPalette as TerminalPaletteComponent } from '@/components/terminal/TerminalPalette';
+import { FindBar as FindBarComponent } from '@/components/terminal/FindBar';
+import { TerminalThemeLayer as TerminalThemeLayerComponent, TerminalThemeRoot } from '@/components/terminal/theme/TerminalThemeLayer';
 import { useTabSurfaces } from '@/components/terminal/useTabSurfaces';
-import { ThemePicker } from '@/components/terminal/theme/ThemePicker';
-import { ThemeStudio } from '@/components/terminal/theme/ThemeStudio';
+import { ThemePicker as ThemePickerComponent } from '@/components/terminal/theme/ThemePicker';
+import { ThemeStudio as ThemeStudioComponent } from '@/components/terminal/theme/ThemeStudio';
 import { TerminalSettingsView } from '@/components/terminal/settings/TerminalSettingsView';
 import { OPEN_TERMINAL_SETTINGS_EVENT, openTerminalSettingsPanel } from '@/components/terminal/settings/meta';
 import { flushTerminalSettings } from '@/components/terminal/settings/useTerminalSettings';
@@ -53,8 +53,8 @@ import {
 } from '@/components/terminal/terminalWindows';
 import { OtherWindowsMenu } from '@/components/terminal/OtherWindowsMenu';
 import { restoreTerminalSessions } from '@/lib/terminalRestore';
-import { DetachDropHint } from '@/components/terminal/DetachDropHint';
-import { SubshellBanner } from '@/components/terminal/SubshellBanner';
+import { DetachDropHint as DetachDropHintComponent } from '@/components/terminal/DetachDropHint';
+import { SubshellBanner as SubshellBannerComponent } from '@/components/terminal/SubshellBanner';
 import { bootstrapThemeStyle } from '@/lib/theme';
 import {
   onTerminalScope,
@@ -66,6 +66,20 @@ import {
 } from '@/lib/tauri';
 import { runLaunchConfig } from '@/lib/launchConfigs';
 import { toast } from 'sonner';
+
+// What the window holds besides its panes: each re-renders only when its own
+// props or stores change, not on every focus change of the window (a pane
+// switch re-renders the window; the theme studio alone took ~100 ms).
+const SessionRail = memo(SessionRailComponent);
+const CloseConfirmDialog = memo(CloseConfirmDialogComponent);
+const WindowTabStrip = memo(WindowTabStripComponent);
+const TerminalPalette = memo(TerminalPaletteComponent);
+const FindBar = memo(FindBarComponent);
+const TerminalThemeLayer = memo(TerminalThemeLayerComponent);
+const ThemePicker = memo(ThemePickerComponent);
+const ThemeStudio = memo(ThemeStudioComponent);
+const DetachDropHint = memo(DetachDropHintComponent);
+const SubshellBanner = memo(SubshellBannerComponent);
 
 bootstrapThemeStyle();
 
@@ -301,17 +315,17 @@ export function TerminalWindow() {
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         for (const id of listTerminalSessionIds()) fitTerminal(id);
-        if (!activeTab) return;
-        const leaf =
-          (activeTab.activeLeafId ? findLeaf(activeTab.layout, activeTab.activeLeafId) : null) ??
-          collectLeaves(activeTab.layout)[0];
+        // The tab on screen now (as `activeTab` below), read from the store:
+        // it only matters on the frame the panel closes on.
+        const w = useTerminalLayoutStore.getState().doc.window;
+        const scoped = tabsInScope(w, w.scope);
+        const tab = scoped.find((t) => t.id === w.activeTabId) ?? scoped[0];
+        if (!tab) return;
+        const leaf = (tab.activeLeafId ? findLeaf(tab.layout, tab.activeLeafId) : null) ?? collectLeaves(tab.layout)[0];
         if (leaf) focusTerminal(leaf.terminalId);
       });
     });
     return () => cancelAnimationFrame(frame);
-    // `activeTab` is read, not watched: it only matters on the frame the
-    // panel closes on.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsOpen]);
 
   // Scope requested at creation (`cortx terminal --project`, or a project's

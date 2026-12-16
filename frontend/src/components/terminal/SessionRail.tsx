@@ -207,6 +207,11 @@ function SessionRow({
   // Under a group header, the active pane's directory only repeats a row
   // right below it — how many panes there are is what the header can add.
   const secondary = tabSecondary(item, live, display, grouped ? paneCountLabel(panes.length) : undefined);
+  const tooltipLines: string[] = [];
+  if (grouped) tooltipLines.push(title);
+  const described = item ? describeItem(item) : undefined;
+  if (described) tooltipLines.push(described);
+  const tooltip = tooltipLines.filter(Boolean).join('\n') || undefined;
 
   const color = tab.color;
   const tinted = Boolean(color);
@@ -253,12 +258,8 @@ function SessionRow({
         }
       }}
       onContextMenu={menu.onContextMenu}
-      title={
-        rename.editing
-          ? undefined
-          : // The headline is shortened; the tooltip keeps the whole name.
-            [grouped ? title : null, item ? describeItem(item) : null].filter(Boolean).join('\n') || undefined
-      }
+      // The headline is shortened; the tooltip keeps the whole name.
+      title={rename.editing ? undefined : tooltip}
       className={cn(
         'group relative flex h-10 w-full cursor-default select-none items-center gap-2 rounded-md px-2 text-left transition-colors',
         // A tab's surface (Settings > Tabs > Tab look): the standalone row.

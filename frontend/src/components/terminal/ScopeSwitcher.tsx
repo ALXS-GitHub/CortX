@@ -111,6 +111,9 @@ export function ScopeSwitcher() {
   // and light up when the current scope is one of them.
   const rowRef = useRef<HTMLDivElement>(null);
   const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  // Measured again when the pills change, not on every change of the window
+  // (a pane focused): reading the layout here forces it mid-commit.
+  const pillKey = pills.map((p) => `${p.id}\t${p.name}`).join('\n');
   useLayoutEffect(() => {
     const row = rowRef.current;
     if (!row) return;
@@ -124,7 +127,7 @@ export function ScopeSwitcher() {
     const ro = new ResizeObserver(measure);
     ro.observe(row);
     return () => ro.disconnect();
-  }, [pills]);
+  }, [pillKey]);
   const currentHidden = !!currentId && hiddenIds.includes(currentId);
 
   // The menu: every active project (tabs open, or the current scope), then

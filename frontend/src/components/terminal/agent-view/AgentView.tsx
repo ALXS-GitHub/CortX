@@ -211,12 +211,18 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const taskItems = useMemo(() => taskListOf(messages), [messages]);
   // A sub-agent's conversation: a tab of the workspace.
   const openSubagent = useCallback((ref: SubagentRef) => openAgentTab(terminalId, ref), [terminalId]);
+  // `/mcp`, `/model`, `/context`…: the view's own panels (`NativePanels.tsx`).
+  const [nativePanel, setNativePanel] = useState<NativePanel | null>(null);
+  const [panelArg, setPanelArg] = useState('');
   // A side chat (`/btw`): open, and the question it opened with.
-  const openPanel = (panel: NativePanel, arg = '') => {
-    if (panel === 'btw') return openSideChatTab(terminalId);
-    setPanelArg(arg);
-    setNativePanel(panel);
-  };
+  const openPanel = useCallback(
+    (panel: NativePanel, arg = '') => {
+      if (panel === 'btw') return openSideChatTab(terminalId);
+      setPanelArg(arg);
+      setNativePanel(panel);
+    },
+    [terminalId],
+  );
   const tasks = state?.tasks ?? NO_TASKS;
   // Background tasks by the tool call that started them (a sub-agent whose call returned at once).
   const runningByTool = useMemo(() => {
@@ -246,9 +252,6 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
 
   const composerRef = useRef<AgentViewComposerHandle>(null);
 
-  // `/mcp`, `/model`, `/context`…: the view's own panels (`NativePanels.tsx`).
-  const [nativePanel, setNativePanel] = useState<NativePanel | null>(null);
-  const [panelArg, setPanelArg] = useState('');
   const agentCommands = state?.commands;
   const agentCommandNames = state?.slashCommands;
   const terminalCommandNames = state?.terminalSlashCommands;

@@ -221,7 +221,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const field = fieldRef.current;
     if (!field) return null;
     if (document.activeElement !== field) {
-      field.focus();
+      field.focus({ preventScroll: true });
       const saved = lastCaret.get(terminalId);
       const at = saved === undefined ? field.value.length : Math.min(saved, field.value.length);
       field.setSelectionRange(at, at);
