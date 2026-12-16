@@ -1,11 +1,5 @@
 # Changelog
 
-## Unreleased
-
-### Fixed
-
-- **Conversations Claude Code's own `/resume` lists were missing from the agent view's**, older ones mostly: a conversation an older Claude Code resumed was filed as a new one, starting with the copied history — CortX took it for the conversation it came from, and for that one's folder. A conversation is now the one its file names, in the folder it is filed under, as in Claude Code (every list of agents, not only `/resume`).
-
 ## 1.0.29 — 2026-12-16
 
 ### Added
@@ -15,6 +9,7 @@
 
 ### Fixed
 
+- **Conversations Claude Code's own `/resume` lists were missing from the agent view's**, older ones mostly: a conversation an older Claude Code resumed was filed as a new one, starting with the copied history — CortX took it for the conversation it came from, and for that one's folder. A conversation is now the one its file names, in the folder it is filed under, as in Claude Code (every list of agents, not only `/resume`).
 - **A short lag when going from one pane to another**, agent views most of all: the agent view, the window and the session rail now skip the work a focus change does not need (the theme editor, the palette and the tab menus no longer redraw while closed), and the pulsing dot of a working agent no longer repaints the window on every frame.
 - **The link panel of a file chip started after its logo**: it now lines up with the chip.
 - **File chips looked bigger than the code around them**: a chip is now no taller than plain inline code, and a link to a file is written at the code's size (in its font when it shows a name or a path).
