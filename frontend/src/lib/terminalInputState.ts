@@ -108,7 +108,8 @@ export type InputAction =
   | { type: 'paste' }
   | { type: 'scroll'; pages: number }
   | { type: 'complete' }
-  | { type: 'history' };
+  | { type: 'history' }
+  | { type: 'selectAll' };
 
 /** Which key opens CortX's completion menu (`terminal.completionMenu`). */
 export type CompletionMenuKey = 'ctrlSpace' | 'tab' | 'off';
@@ -248,6 +249,13 @@ export class TerminalInputMachine {
    * line was the bare shell's — where ⌥← / ⌥→ print `;3D` / `;3C`.
    */
   macOption: MacOptionMode | null = null;
+  /**
+   * The chord that selects the whole line — the text typed, never the
+   * prompt: Cmd+A on a Mac (where Ctrl+A stays emacs' start of line, as in
+   * every Mac terminal), Ctrl+A on Windows (PSReadLine's own `SelectAll`
+   * there), none elsewhere (bash's Ctrl+A is the start of the line).
+   */
+  selectAllKey: 'meta' | 'ctrl' | null = null;
 
   /**
    * Text parked across a prompt redraw. `133;A` fires far more often than one
@@ -348,7 +356,11 @@ export class TerminalInputMachine {
   /** Decide what a key does. Only meaningful while `editing`. */
   key(k: KeyDescriptor): InputAction {
     if (this.phase !== 'editing') return { type: 'none' };
-    // Cmd on macOS: the platform's own copy / paste / select-all. Never ours.
+    if (k.key.toLowerCase() === 'a' && !k.alt && !k.shift && this.selectAllKey !== null) {
+      const chord = this.selectAllKey === 'meta' ? k.meta && !k.ctrl : k.ctrl && !k.meta;
+      if (chord) return { type: 'selectAll' };
+    }
+    // Cmd on macOS: the platform's own copy / paste. Never ours.
     if (k.meta && !k.ctrl) return { type: 'none' };
 
     if (k.key === 'Enter') {

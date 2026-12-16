@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Tout sélectionner dans l’éditeur de saisie universel prenait tout le bloc, invite comprise** : `Cmd+A` sur Mac, `Ctrl+A` sur Windows sélectionne désormais seulement la commande tapée, et `Suppr`, la frappe ou un collage la remplacent. Sous Linux, `Ctrl+A` reste le début de ligne, comme dans le shell.
+
 ## 1.0.29 — 2026-12-16
 
 ### Ajouts

@@ -396,6 +396,7 @@ What you can do with blocks:
 - accents and dead keys behave, and a multi-line paste never runs by accident; the whole line goes to the shell at once on `Enter`,
 - ghost text (`→`) and the completion menu (`Ctrl+Space`) work inside it,
 - `Ctrl+R` opens the *command history* to pick a command, which replaces your line,
+- `Cmd+A` on a Mac, `Ctrl+A` on Windows selects the command you typed (never the prompt): `Delete`, typing or a paste then replaces it. On Linux `Ctrl+A` stays the start of the line, as in the shell,
 - with **Hand unknown keys back to the shell** on, `Tab`, `Ctrl+R`, `↑` and `↓` hand your line to the shell so its own completion and search still work.
 
 It only appears at a prompt the shell announced: over `ssh`, inside a REPL or in a full-screen program the terminal behaves as usual. **Input line position** keeps the line you type pinned to the bottom of the pane (default) or following the output.

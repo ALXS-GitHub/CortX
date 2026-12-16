@@ -133,6 +133,8 @@ import {
 } from '@/lib/terminalCompletionMenu';
 import { openCommandHistory } from '@/components/terminal/history/openHistory';
 
+const IS_WINDOWS = typeof navigator !== 'undefined' && /Windows/i.test(navigator.userAgent);
+
 /** The editor is beta: off unless the user asks for it. */
 export function inputEditorEnabled(): boolean {
   return useAppStore.getState().settings?.terminal.inputEditor === true;
@@ -1003,7 +1005,11 @@ class InputEditorController {
       if (this.pasteLines(value, from, to, raw, true)) return;
     }
     if (line) {
-      this.machine.setText(this.field.value, this.field.selectionStart ?? this.field.value.length);
+      // Over a selection (Cmd/Ctrl+A, a drag): the pasted text replaces it.
+      const value = this.field.value;
+      const from = this.field.selectionStart ?? value.length;
+      const to = Math.max(from, this.field.selectionEnd ?? from);
+      this.machine.setText(value.slice(0, from) + value.slice(to), from);
       this.machine.insert(line);
       this.syncOut();
     }
@@ -1365,6 +1371,7 @@ class InputEditorController {
     // ⌥ composes on macOS (⌥8 is `\` on French-PC): only the chords the
     // `macOptionAsMeta` setting names are Meta here, exactly as in the grid.
     this.machine.macOption = IS_MAC ? macOptionAsMetaMode() : null;
+    this.machine.selectAllKey = IS_MAC ? 'meta' : IS_WINDOWS ? 'ctrl' : null;
     const action = this.machine.key(describe(e));
     switch (action.type) {
       case 'none':
@@ -1421,6 +1428,16 @@ class InputEditorController {
           e.preventDefault();
           this.fallback(this.machine.handoff('\t'));
         }
+        return;
+      case 'selectAll':
+        // The line typed, and only it: left to the browser, a select-all
+        // started outside the field (the focus on the grid or a block) took
+        // the whole block, prompt included, and Delete did nothing with it.
+        e.preventDefault();
+        this.focusField();
+        this.field.setSelectionRange(0, this.field.value.length);
+        this.machine.setText(this.field.value, 0);
+        this.render();
         return;
       case 'history':
         e.preventDefault();

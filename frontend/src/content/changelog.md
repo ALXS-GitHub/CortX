@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Select all in the universal input editor took the whole block, prompt included**: `Cmd+A` on a Mac, `Ctrl+A` on Windows now selects only the command you typed, and `Delete`, typing or a paste replaces it. On Linux `Ctrl+A` stays the start of the line, as in the shell.
+
 ## 1.0.29 — 2026-12-16
 
 ### Added

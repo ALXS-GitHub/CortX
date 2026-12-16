@@ -396,6 +396,7 @@ L’**Éditeur de saisie universel** (bêta, désactivé par défaut ; **Régla
 - les accents et les touches mortes se comportent bien, et un collage sur plusieurs lignes ne s’exécute jamais par accident ; toute la ligne part au shell d’un coup sur `Enter`,
 - le texte fantôme (`→`) et le menu de complétion (`Ctrl+Space`) y fonctionnent,
 - `Ctrl+R` ouvre l’*historique des commandes* pour choisir une commande, qui remplace votre ligne,
+- `Cmd+A` sur Mac, `Ctrl+A` sur Windows sélectionne la commande tapée (jamais l’invite) : `Suppr`, la frappe ou un collage la remplacent alors. Sous Linux, `Ctrl+A` reste le début de ligne, comme dans le shell,
 - avec **Rendre au shell les touches inconnues** activé, `Tab`, `Ctrl+R`, `↑` et `↓` passent votre ligne au shell, pour que sa propre complétion et sa propre recherche fonctionnent toujours.
 
 Il n’apparaît qu’à un prompt annoncé par le shell : via `ssh`, dans un REPL ou dans un programme plein écran, le terminal se comporte comme d’habitude. **Position de la ligne de saisie** garde la ligne que vous tapez épinglée en bas du panneau (par défaut) ou la fait suivre la sortie.

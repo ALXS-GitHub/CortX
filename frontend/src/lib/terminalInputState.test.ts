@@ -656,6 +656,27 @@ test('a paste of several lines goes out as a terminal sends it', () => {
   assert.equal(pasteBytes('echo a\necho b', true), '\x1b[200~echo a\recho b\x1b[201~');
 });
 
+test('select all: Cmd+A on a Mac, Ctrl+A on Windows; Ctrl+A stays the start of the line elsewhere', () => {
+  const mac = editing('git status');
+  mac.selectAllKey = 'meta';
+  assert.equal(type(mac, 'a', { meta: true }).type, 'selectAll');
+  mac.caret = 5;
+  assert.equal(type(mac, 'a', { ctrl: true }).type, 'edit');
+  assert.equal(mac.caret, 0);
+  assert.equal(mac.text, 'git status');
+
+  const win = editing('git status');
+  win.selectAllKey = 'ctrl';
+  assert.equal(type(win, 'A', { ctrl: true }).type, 'selectAll');
+  assert.equal(type(win, 'a', { ctrl: true, shift: true }).type, 'none');
+  assert.equal(win.text, 'git status');
+
+  const linux = editing('git status');
+  assert.equal(type(linux, 'a', { ctrl: true }).type, 'edit');
+  assert.equal(linux.caret, 0);
+  assert.equal(type(linux, 'a', { meta: true }).type, 'none');
+});
+
 test('reset() puts a pane back to the day it was born', () => {
   const m = editing('anything');
   m.reset();
