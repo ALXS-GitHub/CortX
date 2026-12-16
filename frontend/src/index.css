@@ -418,6 +418,20 @@ a.av-file-chip {
   text-decoration: none;
   background-color: color-mix(in oklab, var(--accent-text, var(--primary)) 8%, transparent);
 }
+.av-file-chip {
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+/* Lit while its link panel is up (a file the disk or the lookup placed), or
+   hovered when it is a link already. */
+.agent-view .agent-prose .av-file-chip[data-link-hot],
+.agent-view .agent-prose a.av-file-chip:hover {
+  background-color: color-mix(in oklab, var(--accent-text, var(--primary)) 14%, var(--av-code-inline-bg, transparent)) !important;
+  border-color: color-mix(in oklab, var(--accent-text, var(--primary)) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent-text, var(--primary)) 18%, transparent);
+}
 a.av-file-chip:hover {
   text-decoration: underline;
 }

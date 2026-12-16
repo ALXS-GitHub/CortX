@@ -51,6 +51,29 @@ interface Found {
   rects: DOMRect[];
   range: Range | null;
   key: string;
+  /** The file chip it is the name of (`[data-av-file]`): the panel's anchor, lit while hovered. */
+  chip?: HTMLElement | null;
+}
+
+/**
+ * Finds a file an answer names without a path the disk places
+ * (`fileLookup.ts`): the resolved path, or null.
+ */
+export type FileLookup = (raw: string) => Promise<string | null>;
+
+const FILE_NAME = '[data-av-file]';
+const POSITION = /:(\d+)(?::(\d+))?$/;
+
+/** A link found by lookup, with the `:line:col` its text carried. */
+function lookedUp(path: string, raw: string): PageLink {
+  const m = POSITION.exec(raw.trim());
+  return { kind: 'path', target: path, line: m ? Number(m[1]) : undefined, column: m?.[2] ? Number(m[2]) : undefined };
+}
+
+/** A link in a file chip: the whole chip, logo and all, is what the panel points at. */
+function inChip(found: Found, chip: HTMLElement | null): Found {
+  if (!chip || !found.range || !chip.contains(found.range.startContainer)) return found;
+  return { ...found, rects: [...chip.getClientRects()], chip };
 }
 
 /** The text node and offset under a point, if the point is on a character. */
@@ -122,7 +145,7 @@ function rangeOf(nodes: { node: Text; start: number }[], start: number, end: num
   return r;
 }
 
-async function findAt(x: number, y: number, target: Element, cwd: string | undefined): Promise<Found | null> {
+async function findAt(x: number, y: number, target: Element, cwd: string | undefined, lookup?: FileLookup): Promise<Found | null> {
   if (target.closest(SKIP)) return null;
   const anchor = target.closest('a[href]') as HTMLAnchorElement | null;
   if (anchor) {
@@ -135,6 +158,20 @@ async function findAt(x: number, y: number, target: Element, cwd: string | undef
   }
   const caret = caretAt(x, y);
   if (!caret) return null;
+  const chip = caret.node.parentElement?.closest<HTMLElement>(FILE_NAME) ?? null;
+  const found = await findInText(caret, cwd, lookup);
+  if (found) return inChip(found, chip);
+  // A file named alone (`service.yaml`): the chip's whole name, looked up.
+  if (!chip || !lookup || !filePathLinksEnabled()) return null;
+  const raw = chip.textContent ?? '';
+  const path = await lookup(raw);
+  if (!path) return null;
+  const range = document.createRange();
+  range.selectNodeContents(chip);
+  return { link: lookedUp(path, raw), rects: [...chip.getClientRects()], range, key: `path\0${path}\0chip`, chip };
+}
+
+async function findInText(caret: { node: Text; offset: number }, cwd: string | undefined, lookup?: FileLookup): Promise<Found | null> {
   const { text, nodes } = blockText(caret.node);
   const offset = (nodes.find((n) => n.node === caret.node)?.start ?? 0) + caret.offset;
   const token = pageTokenAt(text, offset);
@@ -154,6 +191,13 @@ async function findAt(x: number, y: number, target: Element, cwd: string | undef
       range,
       key: `path\0${resolved}\0${v.index}`,
     };
+  }
+  // Not where the folder says (`deploy/x.md` from a sub-folder): looked up.
+  for (const v of lookup ? token.variants : []) {
+    const path = await lookup!(v.raw);
+    if (!path) continue;
+    const range = rangeOf(nodes, v.index, v.index + v.length);
+    return { link: lookedUp(path, v.raw), rects: range ? [...range.getClientRects()] : [], range, key: `path\0${path}\0${v.index}` };
   }
   return null;
 }
@@ -226,15 +270,28 @@ async function existingPath(raw: string, cwd: string | undefined, budget: { left
   return path;
 }
 
+/** A file name looked up, kept as long as a path's existence. */
+async function lookedUpPath(raw: string, cwd: string | undefined, lookup: FileLookup, budget: { left: number }): Promise<string | null> {
+  const key = `lookup\0${cwd ?? ''}\0${raw}`;
+  const hit = known.get(key);
+  if (hit && Date.now() - hit.at < KNOWN_TTL_MS) return hit.path;
+  if (budget.left <= 0) return null;
+  budget.left--;
+  const path = await lookup(raw);
+  if (known.size > 2000) known.clear();
+  known.set(key, { at: Date.now(), path });
+  return path;
+}
+
 /** Find and mark every link in `root` (text nodes one by one). */
-async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () => boolean) {
+async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () => boolean, lookup?: FileLookup) {
   if (!highlights()) return;
   const ranges: Range[] = [];
   const budget = { left: MAX_CHECKS };
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
       const el = n.parentElement;
-      if (!el || !n.nodeValue || !/[\\/]/.test(n.nodeValue)) return NodeFilter.FILTER_REJECT;
+      if (!el || !n.nodeValue || !(/[\\/]/.test(n.nodeValue) || el.closest(FILE_NAME))) return NodeFilter.FILTER_REJECT;
       // Markdown links are links already; fields are being written.
       return el.closest(`a[href],${SKIP}`) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
     },
@@ -242,6 +299,7 @@ async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () =
   let count = 0;
   for (let n = walker.nextNode() as Text | null; n && count < MAX_NODES; n = walker.nextNode() as Text | null, count++) {
     const node = n;
+    const before = ranges.length;
     for (const c of pageLinkCandidates(node.data)) {
       if (c.kind === 'url') {
         const r = document.createRange();
@@ -251,8 +309,10 @@ async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () =
         continue;
       }
       if (!filePathLinksEnabled()) continue;
+      // Where the folder says, else looked up (`fileLookup.ts`).
+      const exists = async (raw: string) => (await existingPath(raw, cwd, budget)) ?? (lookup ? await lookedUpPath(raw, cwd, lookup, budget) : null);
       for (const v of c.variants) {
-        if (!(await existingPath(v.raw, cwd, budget))) continue;
+        if (!(await exists(v.raw))) continue;
         if (!alive() || !node.isConnected || v.index + v.length > node.length) break;
         const r = document.createRange();
         r.setStart(node, v.index);
@@ -260,6 +320,14 @@ async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () =
         ranges.push(r);
         break;
       }
+    }
+    // A file chip the disk did not place: its name, looked up.
+    const chip = lookup && ranges.length === before && filePathLinksEnabled() ? node.parentElement?.closest(FILE_NAME) : null;
+    if (chip && chip.textContent === node.data && (await lookedUpPath(node.data, cwd, lookup!, budget))) {
+      if (!alive() || !node.isConnected) return;
+      const r = document.createRange();
+      r.selectNodeContents(node);
+      ranges.push(r);
     }
     if (!alive()) return;
   }
@@ -272,7 +340,8 @@ async function scanLinks(root: HTMLElement, cwd: string | undefined, alive: () =
 export function attachLinkHover(
   root: HTMLElement,
   cwd: () => string | undefined,
-  extra: (link: PageLink) => LinkAction[] = () => []
+  extra: (link: PageLink) => LinkAction[] = () => [],
+  lookup?: FileLookup
 ): () => void {
   watchOpenModifier();
   // Every link marked, rescanned a moment after the conversation changes.
@@ -289,7 +358,7 @@ export function attachLinkHover(
     scanTimer = window.setTimeout(() => {
       firstPending = 0;
       const gen = ++scanGen;
-      void scanLinks(root, cwd(), () => gen === scanGen);
+      void scanLinks(root, cwd(), () => gen === scanGen, lookup);
     }, SCAN_DELAY_MS);
   };
   const observer = new MutationObserver(scheduleScan);
@@ -314,6 +383,7 @@ export function attachLinkHover(
     window.clearTimeout(timer);
     window.clearTimeout(closeTimer);
     generation++;
+    current?.chip?.removeAttribute('data-link-hot');
     current = null;
     root.removeAttribute('data-link-hot');
     underline(null);
@@ -329,12 +399,14 @@ export function attachLinkHover(
 
   const present = async (x: number, y: number, target: Element) => {
     const gen = ++generation;
-    const found = await findAt(x, y, target, cwd());
+    const found = await findAt(x, y, target, cwd(), lookup);
     if (gen !== generation || pageLinkPanelHasPointer(owner)) return;
     if (!found || found.rects.length === 0) return scheduleClose();
     window.clearTimeout(closeTimer);
     if (current?.key === found.key) return;
+    current?.chip?.removeAttribute('data-link-hot');
     current = found;
+    found.chip?.setAttribute('data-link-hot', '');
     root.setAttribute('data-link-hot', '');
     underline(found.range);
     if (!linkTooltipEnabled()) return;
@@ -372,7 +444,7 @@ export function attachLinkHover(
       return;
     }
     // Clicked before the hover settled: find it now.
-    void findAt(e.clientX, e.clientY, target, cwd()).then((found) => {
+    void findAt(e.clientX, e.clientY, target, cwd(), lookup).then((found) => {
       if (found) openPageLink(found.link, wantsReveal(e));
     });
   };

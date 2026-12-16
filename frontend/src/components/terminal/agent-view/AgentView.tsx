@@ -72,6 +72,9 @@ import { TaskListCard } from './TaskListCard';
 import { TasksStrip } from './BackgroundTasks';
 import { surfaceStyle } from './surfaces';
 import { attachLinkHover } from './agentLinkHover';
+import { findFile, touchedFiles } from './fileLookup';
+import { projectIndex } from './projectIndex';
+import { pathExists, resolveCandidate } from '@/lib/terminalLinks';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { ImageLightbox } from './AgentImages';
 import { AgentCwdContext } from './agentImageStore';
@@ -619,10 +622,25 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   useEffect(() => {
     workDirRef.current = workDir;
   }, [workDir]);
+  // The files the conversation read or wrote: where a bare name is looked up first.
+  const touched = useMemo(() => touchedFiles(messages), [messages]);
+  const touchedRef = useRef(touched);
+  useEffect(() => {
+    touchedRef.current = touched;
+  }, [touched]);
   useEffect(() => {
     const el = rootRef.current;
     if (!el) return;
     // A path also opens in the workspace's Files tab.
+    // A file named without a path the disk places: looked up among the
+    // conversation's files, then the project's (`fileLookup.ts`).
+    const lookup = async (raw: string) => {
+      const dir = workDirRef.current || undefined;
+      const touched = touchedRef.current;
+      const path = findFile(raw, touched, dir, null) ?? findFile(raw, touched, dir, await projectIndex(dir));
+      const native = path ? await resolveCandidate(path, dir) : null;
+      return native && (await pathExists(native)) ? native : null;
+    };
     return attachLinkHover(
       el,
       () => workDirRef.current || undefined,
@@ -630,6 +648,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
         link.kind === 'path'
           ? [{ label: msg().agentPanels.files.showInFiles, icon: 'panel', run: () => openWork(terminalId, 'files', { file: link.target }) }]
           : [],
+      lookup,
     );
   }, [terminalId]);
   const paneWidth = useWidth(rootRef);

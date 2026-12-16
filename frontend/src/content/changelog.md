@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **A file named alone in an answer is a link too** (`service.yaml`, `deploy/COMMANDS.md` from a sub-folder): it is looked up among the files the conversation read or wrote, then the project's files as git lists them — and only taken when exactly one file fits. Two files of that name, or one outside both, and it stays plain text rather than open the wrong one. Nothing searches the disk.
+- **File chips light up** under the pointer when they are a link.
+
 ### Fixed
 
+- **The link panel of a file chip started after its logo**: it now lines up with the chip.
 - **The side panel material skipped Activity's card and the workspace over the conversation**: **Settings > Agents > Agent view surfaces > Side panels** (renamed from *Side panel*) now dresses Activity and the workspace wherever they are, floating ones through a strong blur so the text under them never reads through.
 
 ## 1.0.28 — 2026-12-16

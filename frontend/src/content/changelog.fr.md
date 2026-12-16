@@ -2,8 +2,14 @@
 
 ## Non publiée
 
+### Ajouts
+
+- **Un fichier nommé seul dans une réponse est aussi un lien** (`service.yaml`, `deploy/COMMANDES.md` depuis un sous-dossier) : il est cherché parmi les fichiers que la conversation a lus ou écrits, puis parmi ceux du projet tels que git les liste — et retenu seulement si un seul fichier correspond. Deux fichiers de ce nom, ou aucun dans l’un ou l’autre, et il reste du texte plutôt que d’ouvrir le mauvais. Rien ne fouille le disque.
+- **Les pastilles de fichier s’éclairent** sous le pointeur quand ce sont des liens.
+
 ### Corrections
 
+- **Le panneau de lien d’une pastille de fichier commençait après son logo** : il s’aligne désormais sur la pastille.
 - **La matière du panneau latéral ne s’appliquait ni à la carte Activité ni à l’Espace par-dessus la conversation** : **Réglages > Agents > Surfaces de la vue agent > Panneaux latéraux** (anciennement *Panneau latéral*) habille désormais Activité et l’espace de travail où qu’ils soient, ceux qui flottent à travers un flou marqué pour que le texte dessous ne se lise jamais au travers.
 
 ## 1.0.28 — 2026-12-16

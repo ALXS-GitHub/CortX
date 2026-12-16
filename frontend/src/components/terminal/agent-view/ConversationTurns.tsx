@@ -173,16 +173,19 @@ function InlineCode({ children, className, style, ...props }: ComponentProps<'co
   // Streamdown's hast node is no attribute of the element.
   const rest = { ...props };
   delete rest.node;
-  const text = icons ? plainText(children) : null;
+  const text = plainText(children);
+  // A file name, logo or not: the link panel looks it up (`fileLookup.ts`).
   const icon = useMemo(() => (text === null ? null : fileIconFor(text)), [text]);
+  const chip = icons && icon;
   return (
     <code
-      className={cn('rounded bg-muted px-1.5 py-0.5 font-mono text-sm', icon && 'av-file-chip', className)}
+      className={cn('rounded bg-muted px-1.5 py-0.5 font-mono text-sm', chip && 'av-file-chip', className)}
       style={style}
       data-streamdown="inline-code"
+      data-av-file={icon ? '' : undefined}
       {...rest}
     >
-      {icon && <FileLogo text={text!} className="size-[1.1em]" />}
+      {chip && <FileLogo text={text!} className="size-[1.1em]" />}
       {children}
     </code>
   );
