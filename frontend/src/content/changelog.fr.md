@@ -1,11 +1,5 @@
 # Nouveautés
 
-## Non publiée
-
-### Corrections
-
-- **Tout sélectionner dans l’éditeur de saisie universel prenait tout le bloc, invite comprise** : `Cmd+A` sur Mac, `Ctrl+A` sur Windows sélectionne désormais seulement la commande tapée, et `Suppr`, la frappe ou un collage la remplacent. Sous Linux, `Ctrl+A` reste le début de ligne, comme dans le shell.
-
 ## 1.0.29 — 2026-12-16
 
 ### Ajouts
@@ -15,6 +9,7 @@
 
 ### Corrections
 
+- **Tout sélectionner dans l’éditeur de saisie universel prenait tout le bloc, invite comprise** : `Cmd+A` sur Mac, `Ctrl+A` sur Windows sélectionne désormais seulement la commande tapée, et `Suppr`, la frappe ou un collage la remplacent. Sous Linux, `Ctrl+A` reste le début de ligne, comme dans le shell.
 - **Des conversations que le `/resume` de Claude Code liste manquaient à celui de la vue agent**, surtout les anciennes : une conversation reprise par une ancienne version de Claude Code était rangée comme une nouvelle, commençant par l’historique recopié — CortX la prenait pour celle d’où elle venait, et pour son dossier. Une conversation est désormais celle que son fichier nomme, dans le dossier où il est rangé, comme dans Claude Code (toutes les listes d’agents, pas seulement `/resume`).
 - **Un léger temps de latence en passant d’un pane à l’autre**, surtout entre vues agent : la vue agent, la fenêtre et le rail des sessions sautent désormais le travail qu’un changement de focus ne demande pas (l’éditeur de thème, la palette et les menus d’onglet ne se redessinent plus fermés), et la pastille qui pulse d’un agent au travail ne repeint plus la fenêtre à chaque image.
 - **Le panneau de lien d’une pastille de fichier commençait après son logo** : il s’aligne désormais sur la pastille.
