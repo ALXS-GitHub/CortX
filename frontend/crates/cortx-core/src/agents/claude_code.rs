@@ -56,6 +56,38 @@ pub fn encode_cwd(cwd: &str) -> String {
         .collect()
 }
 
+/// The id of the session a transcript holds: its file name, as Claude Code
+/// itself names and resumes it (`claude --resume <id>` opens `<id>.jsonl`).
+/// The `sessionId` inside can be another one's: an older Claude Code, on
+/// resuming, started a new file with the copied history, ids included.
+pub fn transcript_session_id(path: &Path, summary_id: Option<&str>) -> Option<String> {
+    path.file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .filter(|s| !s.is_empty())
+        .or_else(|| summary_id.map(str::to_string))
+}
+
+/// Remember a folder an entry names (`TranscriptSummary::cwds`).
+fn note_cwd(summary: &mut TranscriptSummary, cwd: &str) {
+    const MAX: usize = 16;
+    if summary.cwds.len() < MAX && !summary.cwds.iter().any(|c| c == cwd) {
+        summary.cwds.push(cwd.to_string());
+    }
+}
+
+/// The folder of a transcript: the one it is filed under
+/// (`projects/<encoded folder>/`), as Claude Code's `/resume` sees it, when
+/// the entries name it; else the first they name.
+pub fn filed_cwd(transcript_path: &Path, summary: &TranscriptSummary) -> Option<String> {
+    let dir = transcript_path.parent().and_then(|d| d.file_name()).map(|d| d.to_string_lossy().to_string());
+    if let Some(dir) = dir {
+        if let Some(c) = summary.cwds.iter().find(|c| encode_cwd(c) == dir) {
+            return Some(c.clone());
+        }
+    }
+    summary.cwd.clone()
+}
+
 pub fn transcript_path_for(projects_dir: &Path, cwd: &str, session_id: &str) -> PathBuf {
     projects_dir
         .join(encode_cwd(cwd))
@@ -356,6 +388,9 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
             if entry.cwd.is_some() && summary.cwd.is_none() {
                 summary.cwd = entry.cwd.clone();
             }
+            if let Some(c) = entry.cwd.as_deref() {
+                note_cwd(summary, c);
+            }
             if entry.git_branch.is_some() && summary.git_branch.is_none() {
                 summary.git_branch = entry.git_branch.clone();
             }
@@ -372,6 +407,9 @@ pub fn update_summary(summary: &mut TranscriptSummary, line: &str) {
         "user" | "assistant" => {
             if entry.cwd.is_some() && summary.cwd.is_none() {
                 summary.cwd = entry.cwd.clone();
+            }
+            if let Some(c) = entry.cwd.as_deref() {
+                note_cwd(summary, c);
             }
             if entry.git_branch.is_some() {
                 summary.git_branch = entry.git_branch.clone();
@@ -718,9 +756,7 @@ pub fn build_session(
     annotations: Option<&AgentAnnotations>,
 ) -> AgentSession {
     let summary = &entry.summary;
-    let cwd = summary
-        .cwd
-        .clone()
+    let cwd = filed_cwd(Path::new(transcript_path), summary)
         .or_else(|| live.map(|l| l.cwd.clone()))
         .unwrap_or_default();
     let state = live.map(|l| l.state_with(summary.turn_ended)).unwrap_or(AgentState::Stopped);

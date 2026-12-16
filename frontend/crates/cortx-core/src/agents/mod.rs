@@ -794,11 +794,7 @@ impl AgentIndex {
             cache
                 .iter(AgentProvider::ClaudeCode)
                 .filter(|(path, entry)| {
-                    let id = entry.summary.session_id.clone().or_else(|| {
-                        Path::new(path)
-                            .file_stem()
-                            .map(|s| s.to_string_lossy().to_string())
-                    });
+                    let id = claude_code::transcript_session_id(Path::new(path), entry.summary.session_id.as_deref());
                     id.is_some_and(|id| live.contains_key(&id))
                 })
                 .map(|(path, _)| PathBuf::from(path))
@@ -894,15 +890,7 @@ impl AgentIndex {
         if settings.claude_enabled {
             let mut seen = HashSet::new();
             for (path, entry) in cache.iter(AgentProvider::ClaudeCode) {
-                let id = entry
-                    .summary
-                    .session_id
-                    .clone()
-                    .or_else(|| {
-                        Path::new(path)
-                            .file_stem()
-                            .map(|s| s.to_string_lossy().to_string())
-                    })
+                let id = claude_code::transcript_session_id(Path::new(path), entry.summary.session_id.as_deref())
                     .unwrap_or_default();
                 if id.is_empty() {
                     continue;
@@ -1026,10 +1014,8 @@ impl AgentIndex {
         {
             let cache = self.cache.read();
             for (path, entry) in cache.iter(AgentProvider::ClaudeCode) {
-                let id = entry.summary.session_id.as_deref().or_else(|| {
-                    Path::new(path).file_stem().and_then(|s| s.to_str())
-                });
-                if id == Some(session_id) {
+                let id = claude_code::transcript_session_id(Path::new(path), entry.summary.session_id.as_deref());
+                if id.as_deref() == Some(session_id) {
                     return Some((AgentProvider::ClaudeCode, PathBuf::from(path)));
                 }
             }
@@ -1211,11 +1197,7 @@ impl AgentIndex {
         let cache = self.cache.read();
         let mut out = HashMap::new();
         for (path, entry) in cache.iter(AgentProvider::ClaudeCode) {
-            let id = match entry.summary.session_id.clone().or_else(|| {
-                Path::new(path)
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-            }) {
+            let id = match claude_code::transcript_session_id(Path::new(path), entry.summary.session_id.as_deref()) {
                 Some(id) => id,
                 None => continue,
             };
@@ -1251,11 +1233,7 @@ impl AgentIndex {
         let mut out = HashMap::new();
         for (path, entry) in cache.iter(AgentProvider::ClaudeCode) {
             let s = &entry.summary;
-            let id = match s.session_id.clone().or_else(|| {
-                Path::new(path)
-                    .file_stem()
-                    .map(|s| s.to_string_lossy().to_string())
-            }) {
+            let id = match claude_code::transcript_session_id(Path::new(path), s.session_id.as_deref()) {
                 Some(id) => id,
                 None => continue,
             };
@@ -1800,6 +1778,60 @@ mod tests {
         assert_eq!(labels.get(renamed).and_then(|l| l.0.as_deref()), Some("My session"));
         assert!(!labels.contains_key("nope"));
         assert!(index.claude_session_labels(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_transcript_is_the_session_its_file_names_filed_where_it_lies() {
+        // An older Claude Code, resuming in folder B a conversation of folder
+        // A, wrote a new file under B starting with the copied history: the
+        // parent's `sessionId` and folder on its first lines. Claude Code's
+        // `/resume` goes by the file: its name, the folder it is filed under.
+        let dir = tempfile::tempdir().unwrap();
+        let claude = dir.path().join("claude");
+        let runtime = dir.path().join("runtime");
+        let projects_dir = claude.join("projects");
+        let (a, b) = ("/home/me/alpha", "/home/me/beta");
+        std::fs::create_dir_all(projects_dir.join(claude_code::encode_cwd(a))).unwrap();
+        std::fs::create_dir_all(projects_dir.join(claude_code::encode_cwd(b))).unwrap();
+        std::fs::create_dir_all(claude.join("sessions")).unwrap();
+        let (parent, child) = ("11111111-0000-4000-8000-000000000001", "22222222-0000-4000-8000-000000000002");
+        let line = |ty: &str, uuid: &str, text: &str, ts: &str, sid: &str, cwd: &str| {
+            format!(
+                "{{\"parentUuid\":null,\"isSidechain\":false,\"type\":\"{ty}\",\"message\":{{\"role\":\"{ty}\",\"id\":\"m-{uuid}\",\"content\":\"{text}\"}},\"uuid\":\"{uuid}\",\"timestamp\":\"{ts}\",\"cwd\":\"{cwd}\",\"sessionId\":\"{sid}\",\"version\":\"1.0.30\"}}\n"
+            )
+        };
+        let history = line("user", "u1", "Start in alpha", "2025-05-01T10:00:00.000Z", parent, a)
+            + &line("assistant", "a1", "Done.", "2025-05-01T10:00:05.000Z", parent, a);
+        let parent_file = projects_dir.join(claude_code::encode_cwd(a)).join(format!("{parent}.jsonl"));
+        let child_file = projects_dir.join(claude_code::encode_cwd(b)).join(format!("{child}.jsonl"));
+        std::fs::write(&parent_file, &history).unwrap();
+        std::fs::write(
+            &child_file,
+            history.clone()
+                + &line("user", "u2", "Go on in beta", "2025-05-02T09:00:00.000Z", child, b)
+                + &line("assistant", "a2", "Going on.", "2025-05-02T09:00:05.000Z", child, b),
+        )
+        .unwrap();
+
+        let settings = AgentsSettings {
+            claude_config_dir: Some(claude.to_string_lossy().to_string()),
+            codex_enabled: false,
+            ..Default::default()
+        };
+        let index = AgentIndex::new(settings, &runtime);
+        index.refresh_all();
+        let sessions = index.list(&ListAgentSessionsOptions::default(), &[], &HashMap::new());
+        let mut ids: Vec<&str> = sessions.iter().map(|s| s.id.as_str()).collect();
+        ids.sort();
+        assert_eq!(ids, vec![parent, child], "{:#?}", sessions);
+        let p = sessions.iter().find(|s| s.id == parent).unwrap();
+        let c = sessions.iter().find(|s| s.id == child).unwrap();
+        assert_eq!(p.cwd, a);
+        assert_eq!(c.cwd, b);
+        assert_eq!(c.last_user_prompt.as_deref(), Some("Go on in beta"));
+        // Each id leads to its own file.
+        assert_eq!(index.locate(parent).unwrap().1, parent_file);
+        assert_eq!(index.locate(child).unwrap().1, child_file);
     }
 
     #[test]

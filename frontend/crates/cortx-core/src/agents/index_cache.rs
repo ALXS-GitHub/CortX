@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
 
-const CACHE_VERSION: u32 = 2;
+// 3: `cwds` (every folder a Claude transcript names), read once more.
+const CACHE_VERSION: u32 = 3;
 
 /// Provider-agnostic facts extracted from one transcript file.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -19,6 +20,11 @@ const CACHE_VERSION: u32 = 2;
 pub struct TranscriptSummary {
     pub session_id: Option<String>,
     pub cwd: Option<String>,
+    /// Claude: the distinct folders the entries name, in order (bounded). A
+    /// transcript an older Claude Code wrote when it resumed a conversation
+    /// starts with the copied history, the first folder's: the one it is
+    /// filed under is among these (`claude_code::filed_cwd`).
+    pub cwds: Vec<String>,
     pub git_branch: Option<String>,
     pub version: Option<String>,
     pub model: Option<String>,

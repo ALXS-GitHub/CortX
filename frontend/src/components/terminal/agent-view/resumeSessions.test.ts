@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/resumeSessions.test.ts
  */
-import { folderName, normalizePath, resumeCandidates, samePath } from './resumeSessions.ts';
+import { encodeCwd, filedUnder, folderName, normalizePath, resumeCandidates, samePath } from './resumeSessions.ts';
 import type { AgentSession } from '../../../types/index.ts';
 
 const failures: string[] = [];
@@ -78,6 +78,15 @@ test('paths: slashes, trailing slash, drive letter case', () => {
   assert.equal(normalizePath('/'), '/');
   assert.equal(folderName('C:\\dev\\lumen\\'), 'lumen');
   assert.equal(folderName('/Users/demo/dev/orbit'), 'orbit');
+});
+
+test('filed under this folder: shown, whatever folder it names inside', () => {
+  const resumed = session('r', '/dev/orbit', '2026-12-04T10:00:00Z', { transcriptPath: '/home/me/.claude/projects/-dev-lumen/r.jsonl' });
+  assert.equal(ids(resumeCandidates([...SESSIONS, resumed], { cwd: '/dev/lumen', currentId: 'cur', all: false, query: '' })), ['r', 'b', 'a']);
+  assert.equal(encodeCwd('C:\\Users\\Me\\my_proj\\'), 'C--Users-Me-my-proj');
+  assert.equal(filedUnder('C:\\Users\\Me\\.claude\\projects\\C--Users-Me-Proj\\x.jsonl', 'c:/Users/Me/Proj'), true);
+  assert.equal(filedUnder('/home/me/.claude/projects/-dev-lumen-api/x.jsonl', '/dev/lumen'), false);
+  assert.equal(filedUnder('', '/dev/lumen'), false);
 });
 
 if (failures.length > 0) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Conversations Claude Code's own `/resume` lists were missing from the agent view's**, older ones mostly: a conversation an older Claude Code resumed was filed as a new one, starting with the copied history — CortX took it for the conversation it came from, and for that one's folder. A conversation is now the one its file names, in the folder it is filed under, as in Claude Code (every list of agents, not only `/resume`).
+
 ## 1.0.29 — 2026-12-16
 
 ### Added

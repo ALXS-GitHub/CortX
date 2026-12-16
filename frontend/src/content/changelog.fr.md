@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Des conversations que le `/resume` de Claude Code liste manquaient à celui de la vue agent**, surtout les anciennes : une conversation reprise par une ancienne version de Claude Code était rangée comme une nouvelle, commençant par l’historique recopié — CortX la prenait pour celle d’où elle venait, et pour son dossier. Une conversation est désormais celle que son fichier nomme, dans le dossier où il est rangé, comme dans Claude Code (toutes les listes d’agents, pas seulement `/resume`).
+
 ## 1.0.29 — 2026-12-16
 
 ### Ajouts
