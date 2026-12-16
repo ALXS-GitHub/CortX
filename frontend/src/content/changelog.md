@@ -11,6 +11,7 @@
 
 - **A short lag when going from one pane to another**, agent views most of all: the agent view, the window and the session rail now skip the work a focus change does not need (the theme editor, the palette and the tab menus no longer redraw while closed), and the pulsing dot of a working agent no longer repaints the window on every frame.
 - **The link panel of a file chip started after its logo**: it now lines up with the chip.
+- **File chips looked bigger than the code around them**: a chip is now no taller than plain inline code, and a link to a file is written at the code's size (in its font when it shows a name or a path).
 - **The side panel material skipped Activity's card and the workspace over the conversation**: **Settings > Agents > Agent view surfaces > Side panels** (renamed from *Side panel*) now dresses Activity and the workspace wherever they are, floating ones through a strong blur so the text under them never reads through.
 
 ## 1.0.28 — 2026-12-16

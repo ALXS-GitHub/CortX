@@ -11,6 +11,7 @@
 
 - **Un léger temps de latence en passant d’un pane à l’autre**, surtout entre vues agent : la vue agent, la fenêtre et le rail des sessions sautent désormais le travail qu’un changement de focus ne demande pas (l’éditeur de thème, la palette et les menus d’onglet ne se redessinent plus fermés), et la pastille qui pulse d’un agent au travail ne repeint plus la fenêtre à chaque image.
 - **Le panneau de lien d’une pastille de fichier commençait après son logo** : il s’aligne désormais sur la pastille.
+- **Les pastilles de fichier paraissaient plus grosses que le code autour** : une pastille n’est plus plus haute qu’un code en ligne ordinaire, et un lien vers un fichier s’écrit à la taille du code (dans sa police quand il montre un nom ou un chemin).
 - **La matière du panneau latéral ne s’appliquait ni à la carte Activité ni à l’Espace par-dessus la conversation** : **Réglages > Agents > Surfaces de la vue agent > Panneaux latéraux** (anciennement *Panneau latéral*) habille désormais Activité et l’espace de travail où qu’ils soient, ceux qui flottent à travers un flou marqué pour que le texte dessous ne se lise jamais au travers.
 
 ## 1.0.28 — 2026-12-16

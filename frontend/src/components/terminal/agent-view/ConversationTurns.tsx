@@ -115,10 +115,17 @@ function MarkdownLink({ href: rawHref, children, className }: ComponentProps<'a'
   // A link to a file is a file chip with its logo; one around inline code leaves it to the code.
   const logoPath = icons && href && !external && plainText(children) !== null ? fileLinkPath(href) : null;
   const logo = useMemo(() => (logoPath && fileIconFor(logoPath, true) ? logoPath : null), [logoPath]);
+  // Its text a name or a path (`AgentView.tsx:42`): written as the code chips are.
+  const named = !!logo && /^\S+$/.test(plainText(children) ?? '');
   return (
     <a
       href={href}
-      className={cn('wrap-anywhere font-medium text-accent-text underline underline-offset-2', logo && 'av-file-chip', className)}
+      className={cn(
+        'wrap-anywhere font-medium text-accent-text underline underline-offset-2',
+        logo && 'av-file-chip',
+        named && 'font-mono font-normal',
+        className,
+      )}
       onClick={(e) => {
         e.preventDefault();
         if (!href) return;
