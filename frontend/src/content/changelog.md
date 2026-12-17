@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **Pasting several lines in the universal input editor kept only the first one** when **Hand unknown keys back to the shell** was off: the lines now go to the shell (through PSReadLine's own paste in PowerShell), as with the option on. A paste while the terminal grid still has the focus reaches the editor too.
 - **The workspace's Preview spilled past the pane** when the agent view was zoomed: the page was laid out narrower than the pane at the view's zoom. It now shows at 100 % and fits the pane.
 - **A web page clicked in the terminal or an agent view (`.html`, `.svg`) opened in the editor** when `.html` files are set to open there: it now always opens in the default web browser. **Code** in its link panel still opens its source.
 

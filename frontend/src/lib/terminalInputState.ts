@@ -551,10 +551,11 @@ export class TerminalInputMachine {
    * Give the line back to the shell: the text goes to the PTY **without** a
    * CR, the editor closes, and the key is replayed so the shell's own line
    * editor acts on the full line. Nothing runs; the editor comes back at the
-   * next prompt.
+   * next prompt. `force`: even with the hand-off off (a paste of several
+   * lines, which the editor cannot hold).
    */
-  handoff(data: string): InputAction {
-    if (!this.handoffEnabled) return { type: 'edit' };
+  handoff(data: string, force = false): InputAction {
+    if (!this.handoffEnabled && !force) return { type: 'edit' };
     const flush = this.text;
     this.draft = null;
     this.leave();

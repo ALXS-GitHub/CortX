@@ -677,6 +677,17 @@ test('select all: Cmd+A on a Mac, Ctrl+A on Windows; Ctrl+A stays the start of t
   assert.equal(type(linux, 'a', { meta: true }).type, 'none');
 });
 
+test('a paste of several lines goes to the shell even with the hand-off off', () => {
+  const m = editing('cd x; ');
+  m.handoffEnabled = false;
+  // An unknown key stays with the editor…
+  assert.equal(m.handoff('\x1b[15~').type, 'edit');
+  assert.equal(m.text, 'cd x; ');
+  // …a paste is forced through, with the line typed so far.
+  assert.deepEqual(m.handoff('\x16', true), { type: 'handoff', flush: 'cd x; ', data: '\x16' });
+  assert.equal(m.isEditing, false);
+});
+
 test('reset() puts a pane back to the day it was born', () => {
   const m = editing('anything');
   m.reset();

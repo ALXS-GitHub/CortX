@@ -268,6 +268,15 @@ function nextWord(remainder: string): string {
   return remainder.match(/^\s*\S+\s?/)?.[0] ?? remainder;
 }
 
+/** The platform's paste chord: Cmd+V on a Mac; Ctrl+V, Ctrl+Shift+V or Shift+Insert elsewhere. */
+function isPasteChord(e: KeyboardEvent): boolean {
+  if (e.altKey) return false;
+  const v = e.code === 'KeyV' || e.key.toLowerCase() === 'v';
+  if (IS_MAC) return v && e.metaKey && !e.ctrlKey;
+  if (e.key === 'Insert' && e.shiftKey && !e.ctrlKey && !e.metaKey) return true;
+  return v && e.ctrlKey && !e.metaKey;
+}
+
 /** First line of a paste; U1 refuses the rest rather than run it by accident. */
 function firstLine(text: string): { line: string; truncated: boolean } {
   const normalised = text.replace(/\r\n?/g, '\n');
@@ -537,6 +546,20 @@ class InputEditorController {
           document.getSelection()?.removeAllRanges();
         }
         this.focusField();
+        // A paste (Ctrl+V, Ctrl+Shift+V, Shift+Insert; Cmd+V on a Mac): read
+        // the clipboard here. Left to the browser, the paste went nowhere —
+        // the event's target is the grid's textarea, which the focus has just
+        // left — and several lines were lost at a PowerShell prompt.
+        if (isPasteChord(e)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          void readText()
+            .then((text) => {
+              if (text) this.insertText(text);
+            })
+            .catch(() => {});
+          return;
+        }
         if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -1037,7 +1060,10 @@ class InputEditorController {
       fromClipboard && wantsPsReadLinePaste(this.id, pasted)
         ? PSREADLINE_PASTE + after
         : pasteBytes(pasted + after, this.term.modes.bracketedPasteMode);
-    const action = this.machine.handoff(data);
+    // Always: a paste of several lines is not an unknown key, and keeping
+    // only its first line (what the editor did with Hand unknown keys back
+    // to the shell off) loses the rest.
+    const action = this.machine.handoff(data, true);
     if (action.type !== 'handoff') {
       this.machine.setText(value, from);
       return false;
