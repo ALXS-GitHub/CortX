@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useLinger } from '@/lib/useLinger';
+import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import {
   AppWindow,
   Check,
@@ -16,7 +17,6 @@ import {
   Pin,
   PinOff,
   Plug,
-  Sparkles,
   Wand2,
   X,
   XCircle,
@@ -361,7 +361,7 @@ function TabContextMenuBody({ tab, open, onOpenChange, pos, onRename, onClose, p
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void revealAgentSession(agent.sessionId!)}>
-              <Sparkles />
+              <AgentProviderIcon provider={agent.provider} plain />
               {tm.openInAgents}
             </DropdownMenuItem>
           </>

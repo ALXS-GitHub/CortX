@@ -1,8 +1,8 @@
-import { Sparkles, Braces } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { AgentProvider } from '@/types';
 import { PROVIDER_LABEL } from './agentUtils';
+import { ClaudeLogo, CodexLogo } from './ProviderLogos';
 
 interface AgentProviderIconProps {
   provider: AgentProvider;
@@ -12,9 +12,9 @@ interface AgentProviderIconProps {
 }
 
 export function AgentProviderIcon({ provider, className, plain = false }: AgentProviderIconProps) {
-  const icon = provider === 'codex'
-    ? <Braces className={cn('size-3.5 shrink-0 text-st-open', className)} aria-label={PROVIDER_LABEL[provider]} />
-    : <Sparkles className={cn('size-3.5 shrink-0 text-primary', className)} aria-label={PROVIDER_LABEL[provider]} />;
+  // The agent's own mark: Claude's for Claude Code, Codex's for Codex.
+  const Logo = provider === 'codex' ? CodexLogo : ClaudeLogo;
+  const icon = <Logo className={cn('size-3.5 shrink-0', className)} aria-label={PROVIDER_LABEL[provider]} role="img" aria-hidden={undefined} />;
 
   if (plain) return icon;
   return (

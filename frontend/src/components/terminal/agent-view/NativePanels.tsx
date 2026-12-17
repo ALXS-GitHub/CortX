@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { Bot, Brain, Check, CircleDot, Gauge, History, Loader2, Plug, Smartphone, Settings2, ShieldCheck, Sparkles, Wallet, Webhook, X, Zap, Globe, UserRound, CircleHelp, RotateCcw } from 'lucide-react';
 import { AccountPanel, HelpPanel, RewindPanel } from './CommandPanels';
 import type { RewindMode } from './rewind';
@@ -10,6 +10,7 @@ import { ConfigPanel, FastModeRow, HooksPanel, MemoryPanel, PermissionsPanel } f
 import { AgentsPanel, McpPanel, PluginsPanel, SkillsPanel } from './CatalogPanels';
 import { useT } from '@/i18n';
 import { ChromePanel } from './ChromePanel';
+import { ClaudeLogo } from '@/components/agents/ProviderLogos';
 import { cn } from '@/lib/utils';
 import {
   loadPaneUsage,
@@ -23,9 +24,9 @@ import { ContextRing } from './StatusBar';
 import { currentModel, DEFAULT_EFFORTS, formatTokens, isDefaultModel, modelName } from './statusItems';
 
 /** Each panel's icon; its title is `agentPanels.panels.titles`. */
-const ICONS: Record<NativePanel, typeof Plug> = {
+const ICONS: Record<NativePanel, ComponentType<{ className?: string }>> = {
   mcp: Plug,
-  model: Sparkles,
+  model: ClaudeLogo,
   effort: Zap,
   context: Gauge,
   skills: Sparkles,

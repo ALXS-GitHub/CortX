@@ -4,6 +4,7 @@
 
 ### Ajouts
 
+- **Les vrais logos des agents** : celui de Claude (et celui de Codex pour une session Codex) à la place de l’étoile scintillante — dans le rail des sessions, les onglets, l’en-tête d’un panneau d’agent, la puce du modèle du compositeur et une conversation vide.
 - **L’Aperçu de l’espace de travail a une largeur et un zoom** : **Ajuster au panneau**, **Bureau** (1280 px, réduit au panneau), **Tablette** ou **Téléphone**, et **−** / **+** pour zoomer ou dézoomer la page.
 - **L’onglet Fichiers lit le code comme un éditeur** : numéros de ligne, couleurs du langage (`.mjs`, `.cjs` et d’autres compris), **Retour à la ligne**, tout le panneau plutôt qu’un petit bloc ; le Markdown **Rendu** ou en **Source** ; une barre pour copier le contenu ou le chemin, afficher le fichier dans son dossier ou l’ouvrir dans l’éditeur.
 

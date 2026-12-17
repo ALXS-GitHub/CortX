@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The agents' own logos**: Claude's mark (and Codex's for a Codex session) in place of the sparkle — in the session rail, the tabs, an agent pane's header, the composer's model chip and an empty conversation.
 - **The workspace's Preview has a width and a zoom**: **Fit the pane**, **Desktop** (1280 px, scaled down to the pane), **Tablet** or **Phone**, and **−** / **+** to zoom the page in or out.
 - **The Files tab reads code as an editor shows it**: line numbers, the language's colours (`.mjs`, `.cjs` and others included), **Wrap long lines**, the whole pane rather than a small block; Markdown **Rendered** or as **Source**; a bar to copy the contents or the path, show the file in its folder or open it in the editor.
 

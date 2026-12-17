@@ -10,13 +10,13 @@ import {
   Plus,
   RotateCcw,
   SlidersHorizontal,
-  Sparkles,
   SquareTerminal,
   TriangleAlert,
   X,
 } from 'lucide-react';
 import { Shimmer } from '@/components/ai-elements/shimmer';
 import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
+import { ClaudeLogo } from '@/components/agents/ProviderLogos';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Segmented } from '@/components/ui/Segmented';
 import { patchTerminalSettings } from '../settings/useTerminalSettings';
@@ -889,8 +889,8 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
                   )}
                   {empty && (
                     <div className="flex flex-col items-center gap-3 py-16 text-center">
-                      <span className="grid size-11 place-items-center rounded-lg bg-accent-text/12 text-primary">
-                        <Sparkles className="size-5" />
+                      <span className="grid size-11 place-items-center rounded-lg bg-accent-text/12">
+                        <ClaudeLogo className="size-6" />
                       </span>
                       <p className="font-display text-lg font-semibold tracking-tight text-foreground">{t.agent.view.emptyTitle}</p>
                       <p className="max-w-sm text-sm text-muted-foreground">

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, GitBranch, Settings2, Smartphone, Sparkles, Zap } from 'lucide-react';
+import { Check, ChevronDown, GitBranch, Settings2, Smartphone, Zap } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { agentGuiGitBranch } from '@/lib/tauri';
+import { ClaudeLogo } from '@/components/agents/ProviderLogos';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
 import { setPaneEffort, setPaneModel, setPanePermissionMode, useAgentGuiStore } from './agentGuiStore';
@@ -126,7 +127,7 @@ export function StatusBar({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" className={chip} title={state.statusPreview ? `${sb.model}${PREVIEW_NOTE}` : sb.model}>
-              <Sparkles className="size-3.5 shrink-0" />
+              <ClaudeLogo className="size-3.5 shrink-0" />
               <span className="truncate">{model ? modelName(model, state.models) : state.model ? prettyModelId(state.model) : sb.model}</span>
               <ChevronDown className="size-3 shrink-0" />
             </button>
