@@ -229,3 +229,66 @@ export function toggleInfo(key: string, asCard: boolean) {
 export function closeInfoCard(key: string) {
   patch(key, (p) => ({ ...p, info: false }));
 }
+
+// ---------------------------------------------------------------------------
+// How the Preview tab shows a page, and how the Files tab shows code: for
+// every pane, remembered in this browser (a convenience).
+// ---------------------------------------------------------------------------
+
+/**
+ * **pane**: the page is laid out at the pane's width, as a browser window
+ * that size. **desktop**, **tablet**, **mobile**: at that device's width,
+ * scaled down when the pane is narrower.
+ */
+export type PreviewFit = 'pane' | 'desktop' | 'tablet' | 'mobile';
+export const PREVIEW_FITS: readonly PreviewFit[] = ['pane', 'desktop', 'tablet', 'mobile'];
+export const PREVIEW_WIDTHS: Record<Exclude<PreviewFit, 'pane'>, number> = { desktop: 1280, tablet: 768, mobile: 390 };
+/** The zoom's steps, as a browser has them. */
+export const PREVIEW_ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+
+const VIEW_KEY = 'cortx.agentWorkspace.view';
+
+interface WorkspaceView {
+  fit: PreviewFit;
+  zoom: number;
+  /** The Files tab wraps long lines. */
+  wrap: boolean;
+}
+
+function readView(): WorkspaceView {
+  const fallback: WorkspaceView = { fit: 'pane', zoom: 1, wrap: false };
+  try {
+    const v = JSON.parse(read(VIEW_KEY) ?? '{}') as Partial<WorkspaceView>;
+    return {
+      fit: PREVIEW_FITS.includes(v.fit as PreviewFit) ? (v.fit as PreviewFit) : fallback.fit,
+      zoom: PREVIEW_ZOOMS.includes(v.zoom as number) ? (v.zoom as number) : fallback.zoom,
+      wrap: v.wrap === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export const useWorkspaceView = create<WorkspaceView>(() => readView());
+
+function setView(patchView: Partial<WorkspaceView>) {
+  useWorkspaceView.setState(patchView);
+  write(VIEW_KEY, JSON.stringify(useWorkspaceView.getState()));
+}
+
+export function setPreviewFit(fit: PreviewFit) {
+  setView({ fit });
+}
+
+/** One step in (1), out (-1), or back to 100 % (0). */
+export function zoomPreview(direction: 1 | -1 | 0) {
+  const current = useWorkspaceView.getState().zoom;
+  const i = PREVIEW_ZOOMS.indexOf(current);
+  const at = i < 0 ? PREVIEW_ZOOMS.indexOf(1) : i;
+  const next = direction === 0 ? 1 : PREVIEW_ZOOMS[Math.max(0, Math.min(PREVIEW_ZOOMS.length - 1, at + direction))];
+  setView({ zoom: next });
+}
+
+export function setFileWrap(wrap: boolean) {
+  setView({ wrap });
+}

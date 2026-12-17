@@ -2,8 +2,14 @@
 
 ## Unreleased
 
+### Added
+
+- **The workspace's Preview has a width and a zoom**: **Fit the pane**, **Desktop** (1280 px, scaled down to the pane), **Tablet** or **Phone**, and **−** / **+** to zoom the page in or out.
+- **The Files tab reads code as an editor shows it**: line numbers, the language's colours (`.mjs`, `.cjs` and others included), **Wrap long lines**, the whole pane rather than a small block; Markdown **Rendered** or as **Source**; a bar to copy the contents or the path, show the file in its folder or open it in the editor.
+
 ### Fixed
 
+- **The workspace's Preview spilled past the pane** when the agent view was zoomed: the page was laid out narrower than the pane at the view's zoom. It now shows at 100 % and fits the pane.
 - **A web page clicked in the terminal or an agent view (`.html`, `.svg`) opened in the editor** when `.html` files are set to open there: it now always opens in the default web browser. **Code** in its link panel still opens its source.
 
 ## 1.0.29 — 2026-12-16

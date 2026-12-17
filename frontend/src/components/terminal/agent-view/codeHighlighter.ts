@@ -84,6 +84,14 @@ const ALIASES: Record<string, string> = {
   cs: 'csharp',
   'c#': 'csharp',
   kt: 'kotlin',
+  kts: 'kotlin',
+  jsonl: 'json',
+  mdx: 'markdown',
+  markdown: 'markdown',
+  xhtml: 'html',
+  cfg: 'ini',
+  conf: 'ini',
+  env: 'shellscript',
   rb: 'ruby',
   docker: 'dockerfile',
   gql: 'graphql',
@@ -91,7 +99,8 @@ const ALIASES: Record<string, string> = {
 
 const THEMES: [string, string] = ['github-light', 'github-dark'];
 
-function langOf(language: string): string | null {
+/** The grammar for a language name, an alias or a file extension (`mjs`), or null. */
+export function langOf(language: string): string | null {
   const id = language.trim().toLowerCase();
   const name = ALIASES[id] ?? id;
   return name in LANGS ? name : null;

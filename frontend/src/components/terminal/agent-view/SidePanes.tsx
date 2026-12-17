@@ -9,19 +9,32 @@
  * - **File**: a file read in place (Markdown rendered, code highlighted, images).
  * - **Preview**: a web page — the dev server Claude started — in the pane.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpFromLine,
+  Check,
+  ClipboardCopy,
+  Copy,
+  Expand,
   ExternalLink,
+  FolderOpen,
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
   Loader2,
   MessageSquarePlus,
+  Minus,
+  Monitor,
+  Plus,
   RefreshCw,
   Send,
+  Smartphone,
+  Tablet,
   Trash2,
+  WrapText,
 } from 'lucide-react';
+import type { HighlightOptions } from 'streamdown';
+import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { toast } from 'sonner';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
 import { readFile, stat } from '@tauri-apps/plugin-fs';
@@ -32,6 +45,7 @@ import {
   agentGitDiff,
   agentGitPush,
   openInEditor,
+  revealInFileManager,
   type GitChangedFile,
   type GitChanges,
 } from '@/lib/tauri';
@@ -40,7 +54,22 @@ import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
 import { sendPanePrompt } from './agentGuiStore';
 import { parseUnifiedDiff, reviewPrompt, type DiffLine, type ReviewComment } from './diffModel';
-import { setSideChanged, setSideUrl, usePaneSide } from './sideArea';
+import {
+  PREVIEW_FITS,
+  PREVIEW_WIDTHS,
+  PREVIEW_ZOOMS,
+  setFileWrap,
+  setPreviewFit,
+  setSideChanged,
+  setSideUrl,
+  usePaneSide,
+  useWorkspaceView,
+  zoomPreview,
+  type PreviewFit,
+} from './sideArea';
+import { codeHighlighter, langOf } from './codeHighlighter';
+import { FileLogo } from './FileLogo';
+import { previewGeometry, type PreviewBox } from './previewGeometry';
 import { localUrls } from './sidePaneModel';
 import { imageFileUrl } from './agentImageStore';
 
@@ -467,26 +496,6 @@ const IMAGE_TYPES: Record<string, string> = {
   svg: 'image/svg+xml',
 };
 
-const FENCE_LANG: Record<string, string> = {
-  ts: 'ts',
-  tsx: 'tsx',
-  js: 'js',
-  jsx: 'jsx',
-  rs: 'rust',
-  py: 'python',
-  json: 'json',
-  toml: 'toml',
-  yaml: 'yaml',
-  yml: 'yaml',
-  css: 'css',
-  html: 'html',
-  sh: 'bash',
-  go: 'go',
-  java: 'java',
-  sql: 'sql',
-  csv: 'csv',
-};
-
 /** Enough of a text file to read here; the editor has the rest. */
 const SHOWN_BYTES = 512_000;
 /** Past this, not read at all (a log, a dump): the editor opens it. */
@@ -510,11 +519,109 @@ async function readShown(path: string, image: boolean): Promise<{ contents: stri
   }
 }
 
+/** Past this, a file shows as plain text: highlighting it would stall the pane. */
+const HIGHLIGHT_LIMIT = 200_000;
+
+type CodeToken = { content: string; htmlStyle?: Record<string, string> | string; color?: string };
+
+/** A token's colours: the light theme's, and the dark one's for `dark:`. */
+function tokenStyle(token: CodeToken): React.CSSProperties | undefined {
+  const style = typeof token.htmlStyle === 'object' ? token.htmlStyle : null;
+  const light = style?.color ?? token.color;
+  const dark = style?.['--shiki-dark'];
+  if (!light && !dark) return undefined;
+  return {
+    '--tc': light ?? 'inherit',
+    '--shiki-dark': dark ?? light ?? 'inherit',
+    ...(style?.['font-style'] ? { fontStyle: style['font-style'] } : {}),
+    ...(style?.['font-weight'] ? { fontWeight: style['font-weight'] } : {}),
+  } as React.CSSProperties;
+}
+
+/**
+ * A text file as an editor shows it: line numbers, the language's colours
+ * (the agent view's grammars, `codeHighlighter.ts`), long lines scrolling or
+ * wrapped. The numbers are not selectable: a selection copies the code alone.
+ */
+function CodeView({ code, ext, wrap }: { code: string; ext: string; wrap: boolean }) {
+  const lang = code.length <= HIGHLIGHT_LIMIT ? langOf(ext) : null;
+  const plain = useMemo(() => code.replace(/\n$/, '').split('\n'), [code]);
+  const [colored, setColored] = useState<{ code: string; lang: string; lines: CodeToken[][] } | null>(null);
+  useEffect(() => {
+    if (!lang) return;
+    let alive = true;
+    const done = (r: { tokens: unknown[][] }) => {
+      const tokens = r.tokens as CodeToken[][];
+      // The final newline ends the last line; it opens no new one.
+      const lines = tokens.length > 1 && tokens[tokens.length - 1].length === 0 && code.endsWith('\n') ? tokens.slice(0, -1) : tokens;
+      if (alive) setColored({ code, lang, lines });
+    };
+    const hit = codeHighlighter.highlight({ code, language: lang, themes: ['github-light', 'github-dark'] } as HighlightOptions, done);
+    if (hit) void Promise.resolve().then(() => done(hit));
+    return () => {
+      alive = false;
+    };
+  }, [code, lang]);
+  const lines = colored && colored.code === code && colored.lang === lang ? colored.lines : null;
+  const count = lines ? lines.length : plain.length;
+  const gutter = `${String(count).length + 1}ch`;
+  return (
+    <div className="min-h-0 flex-1 overflow-auto">
+      <div className={cn('py-2 font-mono text-[12px] leading-[1.6] text-foreground', wrap ? 'min-w-0' : 'w-max min-w-full')}>
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="flex hover:bg-accent/40">
+            <span className="shrink-0 select-none pr-4 pl-3 text-right text-faint tabular-nums" style={{ width: `calc(${gutter} + 1.75rem)` }} aria-hidden>
+              {i + 1}
+            </span>
+            <span className={cn('min-w-0 flex-1 pr-4', wrap ? 'whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre')}>
+              {lines
+                ? lines[i].length === 0
+                  ? ' '
+                  : lines[i].map((token, j) => {
+                      const style = tokenStyle(token);
+                      return (
+                        <span key={j} style={style} className={style ? 'text-[var(--tc)] dark:text-[var(--shiki-dark)]' : undefined}>
+                          {token.content}
+                        </span>
+                      );
+                    })
+                : plain[i] || ' '}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** An icon button of the file's bar. */
+function BarButton({ title, onClick, on, children }: { title: string; onClick: () => void; on?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      aria-pressed={on}
+      className={cn(
+        'grid size-7 shrink-0 place-items-center rounded-sm transition-colors hover:bg-accent hover:text-foreground',
+        on ? 'bg-accent text-foreground' : 'text-muted-foreground',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function FilePane({ paneKey, path }: { paneKey: string; path: string | null }) {
   const t = useT().agentPanels.panes.file;
+  const wrap = useWorkspaceView((v) => v.wrap);
   const [state, setState] = useState<{ path: string; contents: string | null; truncated: boolean; error: string | null } | null>(null);
+  const [source, setSource] = useState(false);
+  const [copied, setCopied] = useState(false);
   const ext = path?.split('.').pop()?.toLowerCase() ?? '';
   const image = IMAGE_TYPES[ext];
+  const markdown = ext === 'md' || ext === 'markdown' || ext === 'mdx';
   // Read from the disk by CortX itself: no agent needed (nor started) for it.
   useEffect(() => {
     if (!path) return;
@@ -527,31 +634,90 @@ export function FilePane({ paneKey, path }: { paneKey: string; path: string | nu
 
   if (!path) return <p className="p-4 text-sm text-muted-foreground">{t.none}</p>;
   const current = state?.path === path ? state : null;
+  const text = current && !current.error && !image ? (current.contents ?? '') : null;
+  const name = path.split(/[\\/]/).pop() ?? path;
+  const failed = (err: unknown) => toast.error(t.actionFailed, { description: err instanceof Error ? err.message : String(err) });
+  const copy = () => {
+    if (text === null) return;
+    void writeText(text)
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(failed);
+  };
+  const lines = text === null ? 0 : text.replace(/\n$/, '').split('\n').length;
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-2 text-xs">
-        <span className="min-w-0 flex-1 truncate font-mono text-foreground" title={path}>
-          {path.split(/[\\/]/).pop()}
+      <div className="@container flex h-10 shrink-0 items-center gap-0.5 overflow-hidden border-b border-border/60 pr-1.5 pl-3 text-xs">
+        <FileLogo text={path} isPath className="mr-1.5 size-4" />
+        <span className="min-w-12 truncate font-mono text-foreground" title={text !== null ? `${path}\n${t.lines(lines)}` : path}>
+          {name}
         </span>
-        <button type="button" onClick={() => void openInEditor(path)} className={button}>
+        {text !== null && <span className="ml-2 hidden shrink-0 text-faint tabular-nums @lg:inline">{t.lines(lines)}</span>}
+        <span className="min-w-1 flex-1" />
+        {markdown && text !== null && (
+          <div className="mr-1 flex shrink-0 rounded-sm border border-border/70 p-0.5">
+            {[false, true].map((src) => (
+              <button
+                key={String(src)}
+                type="button"
+                onClick={() => setSource(src)}
+                className={cn(
+                  'rounded-[3px] px-2 py-0.5 transition-colors',
+                  source === src ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {src ? t.source : t.rendered}
+              </button>
+            ))}
+          </div>
+        )}
+        {text !== null && (!markdown || source) && (
+          <BarButton title={t.wrap} on={wrap} onClick={() => setFileWrap(!wrap)}>
+            <WrapText className="size-3.5" />
+          </BarButton>
+        )}
+        {text !== null && (
+          <BarButton title={copied ? t.copied : t.copy} onClick={copy}>
+            {copied ? <Check className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
+          </BarButton>
+        )}
+        <BarButton title={t.copyPath} onClick={() => void writeText(path).catch(failed)}>
+          <ClipboardCopy className="size-3.5" />
+        </BarButton>
+        <BarButton title={t.reveal} onClick={() => void revealInFileManager(path).catch(failed)}>
+          <FolderOpen className="size-3.5" />
+        </BarButton>
+        <button
+          type="button"
+          onClick={() => void openInEditor(path).catch(failed)}
+          title={t.editor}
+          aria-label={t.editor}
+          className={cn(button, 'ml-1 shrink-0 px-1.5 @md:px-2.5')}
+        >
           <ExternalLink className="size-3.5" />
-          {t.editor}
+          <span className="hidden @md:inline">{t.editor}</span>
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-4 py-3 text-sm">
-        {!current ? (
+      {!current ? (
+        <div className="p-4">
           <Spinner />
-        ) : current.error ? (
-          <p className="text-muted-foreground">{current.error}</p>
-        ) : image ? (
-          <img src={current.contents ?? ''} alt={path} className="max-w-full rounded-md" />
-        ) : ext === 'md' || ext === 'markdown' || ext === 'mdx' ? (
+        </div>
+      ) : current.error ? (
+        <p className="p-4 text-sm text-muted-foreground">{current.error}</p>
+      ) : image ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
+          <img src={current.contents ?? ''} alt={name} className="max-h-full max-w-full rounded-md object-contain shadow-sm" />
+        </div>
+      ) : markdown && !source ? (
+        <div className="min-h-0 flex-1 overflow-auto px-5 py-4 text-sm">
           <MessageResponse>{current.contents ?? ''}</MessageResponse>
-        ) : (
-          <MessageResponse>{`\`\`\`\`${FENCE_LANG[ext] ?? ''}\n${current.contents ?? ''}\n\`\`\`\``}</MessageResponse>
-        )}
-        {current?.truncated && <p className="mt-2 text-xs text-faint">{t.truncated}</p>}
-      </div>
+        </div>
+      ) : (
+        <CodeView code={current.contents ?? ''} ext={ext} wrap={wrap} />
+      )}
+      {current?.truncated && <p className="shrink-0 border-t border-border/60 px-3 py-1.5 text-xs text-faint">{t.truncated}</p>}
     </div>
   );
 }
@@ -574,13 +740,79 @@ function AddressField({ initial, onGo }: { initial: string; onGo: (value: string
   );
 }
 
+/** The product of the CSS zooms on the element and above it. */
+function cssZoomAbove(el: Element): number {
+  let z = 1;
+  for (let e: Element | null = el; e; e = e.parentElement) {
+    const v = parseFloat(getComputedStyle(e).zoom);
+    if (Number.isFinite(v) && v > 0) z *= v;
+  }
+  return z;
+}
+
+/** The probe frame's width, in the box's CSS px. */
+const PROBE_WIDTH = 1000;
+
+/**
+ * The page, at the width and scale the fit and the zoom ask for
+ * (`previewGeometry.ts`), whatever the agent view's own zoom.
+ */
+function PreviewFrame({ src, title, fit, zoom }: { src: string; title: string; fit: PreviewFit; zoom: number }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const probeRef = useRef<HTMLIFrameElement>(null);
+  const [box, setBox] = useState<PreviewBox | null>(null);
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    const measure = () => {
+      const inner = probeRef.current?.contentWindow?.innerWidth;
+      setBox({
+        width: el.clientWidth,
+        height: el.clientHeight,
+        zoom: cssZoomAbove(el),
+        inherit: inner ? inner / PROBE_WIDTH : 1,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    const probe = probeRef.current;
+    probe?.addEventListener('load', measure);
+    return () => {
+      observer.disconnect();
+      probe?.removeEventListener('load', measure);
+    };
+  }, []);
+  const g = box && box.width > 0 ? previewGeometry(box, fit === 'pane' ? null : PREVIEW_WIDTHS[fit], zoom) : null;
+  return (
+    <div ref={boxRef} className={cn('relative min-h-0 flex-1', g && g.width * g.scale > box!.width + 0.5 ? 'overflow-x-auto overflow-y-hidden' : 'overflow-hidden', fit !== 'pane' && 'bg-muted/40')}>
+      <div aria-hidden className="pointer-events-none absolute top-0 left-0 h-0 w-0 overflow-hidden">
+        <iframe ref={probeRef} srcDoc="" tabIndex={-1} title="" style={{ width: PROBE_WIDTH, height: 10, border: 0, visibility: 'hidden' }} />
+      </div>
+      {g && (
+        <div style={{ width: Math.max(box!.width, g.width * g.scale), height: box!.height, position: 'relative' }}>
+          <iframe
+            src={src}
+            title={title}
+            className={cn('absolute top-0 border-0 bg-white', fit !== 'pane' && 'shadow-pop')}
+            style={{ left: g.left, width: g.width, height: g.height, transform: `scale(${g.scale})`, transformOrigin: '0 0' }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+const FIT_ICONS: Record<PreviewFit, typeof Monitor> = { pane: Expand, desktop: Monitor, tablet: Tablet, mobile: Smartphone };
+
 export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: readonly AgentMessage[] }) {
   const t = useT().agentPanels.panes.preview;
   const side = usePaneSide(paneKey);
   const found = useMemo(() => localUrls(messages), [messages]);
   const url = side.url ?? found[0] ?? null;
   const [reload, setReload] = useState(0);
-  const frameRef = useRef<HTMLIFrameElement>(null);
+  const fit = useWorkspaceView((v) => v.fit);
+  const zoom = useWorkspaceView((v) => v.zoom);
 
   const go = (value: string) => {
     const v = value.trim();
@@ -588,27 +820,65 @@ export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: 
     setSideUrl(paneKey, /^https?:\/\//.test(v) ? v : `http://${v}`);
     setReload((n) => n + 1);
   };
+  const iconButton = 'grid size-7 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1.5 border-b border-border/60 px-2 py-1.5">
         <AddressField key={url ?? ''} initial={url ?? ''} onGo={go} />
-        <button
-          type="button"
-          onClick={() => setReload((n) => n + 1)}
-          disabled={!url}
-          className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
-          title={t.reload}
-        >
+        <button type="button" onClick={() => setReload((n) => n + 1)} disabled={!url} className={iconButton} title={t.reload}>
           <RefreshCw className="size-3.5" />
+        </button>
+        <button type="button" onClick={() => url && void openExternal(url)} disabled={!url} className={iconButton} title={t.openInBrowser}>
+          <ExternalLink className="size-3.5" />
+        </button>
+      </div>
+      <div className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1">
+        <div className="flex shrink-0 items-center gap-0.5" role="radiogroup" aria-label={t.fit}>
+          {PREVIEW_FITS.map((f) => {
+            const Icon = FIT_ICONS[f];
+            const label = f === 'pane' ? t.fits.pane : t.fits[f](PREVIEW_WIDTHS[f]);
+            return (
+              <button
+                key={f}
+                type="button"
+                role="radio"
+                aria-checked={fit === f}
+                onClick={() => setPreviewFit(f)}
+                title={label}
+                aria-label={label}
+                className={cn(
+                  'grid size-7 place-items-center rounded-sm transition-colors hover:bg-accent hover:text-foreground',
+                  fit === f ? 'bg-accent text-foreground' : 'text-muted-foreground',
+                )}
+              >
+                <Icon className="size-3.5" />
+              </button>
+            );
+          })}
+        </div>
+        <span className="min-w-0 flex-1 truncate px-1 text-[11px] text-faint">
+          {fit === 'pane' ? t.fits.pane : t.fits[fit](PREVIEW_WIDTHS[fit])}
+        </span>
+        <button type="button" onClick={() => zoomPreview(-1)} disabled={zoom <= PREVIEW_ZOOMS[0]} className={iconButton} title={t.zoomOut} aria-label={t.zoomOut}>
+          <Minus className="size-3.5" />
         </button>
         <button
           type="button"
-          onClick={() => url && void openExternal(url)}
-          disabled={!url}
-          className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-accent disabled:opacity-50"
-          title={t.openInBrowser}
+          onClick={() => zoomPreview(0)}
+          className="h-7 min-w-12 shrink-0 rounded-sm px-1 font-mono text-[11px] text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground"
+          title={t.zoomReset}
         >
-          <ExternalLink className="size-3.5" />
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={() => zoomPreview(1)}
+          disabled={zoom >= PREVIEW_ZOOMS[PREVIEW_ZOOMS.length - 1]}
+          className={iconButton}
+          title={t.zoomIn}
+          aria-label={t.zoomIn}
+        >
+          <Plus className="size-3.5" />
         </button>
       </div>
       {found.length > 0 && (
@@ -629,7 +899,7 @@ export function PreviewPane({ paneKey, messages }: { paneKey: string; messages: 
         </div>
       )}
       {url ? (
-        <iframe key={`${url}#${reload}`} ref={frameRef} src={url} title={t.title} className="min-h-0 w-full flex-1 bg-white" />
+        <PreviewFrame key={`${url}#${reload}`} src={url} title={t.title} fit={fit} zoom={zoom} />
       ) : (
         <p className="p-4 text-sm text-muted-foreground">{t.none}</p>
       )}

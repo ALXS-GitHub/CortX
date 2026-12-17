@@ -2,8 +2,14 @@
 
 ## Non publiée
 
+### Ajouts
+
+- **L’Aperçu de l’espace de travail a une largeur et un zoom** : **Ajuster au panneau**, **Bureau** (1280 px, réduit au panneau), **Tablette** ou **Téléphone**, et **−** / **+** pour zoomer ou dézoomer la page.
+- **L’onglet Fichiers lit le code comme un éditeur** : numéros de ligne, couleurs du langage (`.mjs`, `.cjs` et d’autres compris), **Retour à la ligne**, tout le panneau plutôt qu’un petit bloc ; le Markdown **Rendu** ou en **Source** ; une barre pour copier le contenu ou le chemin, afficher le fichier dans son dossier ou l’ouvrir dans l’éditeur.
+
 ### Corrections
 
+- **L’Aperçu de l’espace de travail débordait du panneau** quand la vue agent était zoomée : la page était mise en page plus étroite que le panneau, au zoom de la vue. Elle s’affiche désormais à 100 % et tient dans le panneau.
 - **Une page web cliquée dans le terminal ou une vue agent (`.html`, `.svg`) s’ouvrait dans l’éditeur** quand les fichiers `.html` sont réglés pour s’ouvrir dans celui-ci : elle s’ouvre désormais toujours dans le navigateur par défaut. **Code**, dans son panneau de lien, ouvre toujours sa source.
 
 ## 1.0.29 — 2026-12-16
