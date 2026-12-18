@@ -10,6 +10,7 @@
 
 ### Corrections
 
+- **`Ctrl` + flèche (`⌥` + flèche sur Mac) bloquait sur une image collée** dans la zone de saisie de la vue agent et l'invite `Ctrl+G` : le saut de mot qui tombait dans le marqueur d'une image était renvoyé à son point de départ. Il passe maintenant l'image, comme une simple flèche.
 - **Le survol d'un chemin ou d'un lien s'attardait** après que le pointeur l'avait quitté, et plus longtemps encore tant que le pointeur bougeait : le soulignement et la puce de fichier allumée partent dès que le pointeur quitte le lien, et le panneau du lien n'attend qu'un instant, une seule fois — plus tant que le pointeur bouge.
 - **Coller plusieurs lignes dans l'éditeur de saisie universel n'en gardait que la première** quand **Rendre au shell les touches inconnues** était désactivé : les lignes vont maintenant au shell (par le collage de PSReadLine dans PowerShell), comme avec l'option activée. Un collage alors que la grille du terminal a encore le focus arrive aussi dans l'éditeur.
 - **L’Aperçu de l’espace de travail débordait du panneau** quand la vue agent était zoomée : la page était mise en page plus étroite que le panneau, au zoom de la vue. Elle s’affiche désormais à 100 % et tient dans le panneau.

@@ -198,6 +198,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const [sending, setSending] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const recall = useRef(-1);
+  const snapToward = useRef<'start' | 'end' | undefined>(undefined);
 
   const setDraft = useCallback(
     (next: AgentDraft | ((d: AgentDraft) => AgentDraft)) => {
@@ -480,6 +481,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const mentionOpen = mention !== null && mentionList.length > 0;
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // The way the arrow keys go, for the caret's snap out of a marker: a word
+    // jump (Ctrl / ⌥ + arrow) that lands inside one goes on to its far edge,
+    // instead of being put back where it started.
+    snapToward.current = e.key === 'ArrowLeft' ? 'start' : e.key === 'ArrowRight' ? 'end' : undefined;
     // Tab on an empty field takes Claude Code's suggested prompt.
     if (e.key === 'Tab' && !e.shiftKey && suggestion && !draft.text && draft.attachments.length === 0 && !working) {
       e.preventDefault();
@@ -1289,9 +1294,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             const field = e.currentTarget;
             // A click inside a marker puts the caret at its edge.
             if (spans.length > 0 && field.selectionStart === field.selectionEnd) {
-              const snapped = snapCaret(spans, field.selectionStart);
+              const snapped = snapCaret(spans, field.selectionStart, snapToward.current);
               if (snapped !== field.selectionStart) field.setSelectionRange(snapped, snapped);
             }
+            snapToward.current = undefined;
             trackMention(field);
           }}
           // The caret moved by you while dictating (a click, an arrow key —
@@ -1319,6 +1325,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
           }}
           onMouseLeave={() => setHovered(null)}
           onMouseDown={(e) => {
+            snapToward.current = undefined;
             const hit = spans.length > 0 ? markerAt(e.clientX, e.clientY) : null;
             const image = hit && draft.attachments.find((a) => a.image && a.n === hit.n);
             if (!image) return;

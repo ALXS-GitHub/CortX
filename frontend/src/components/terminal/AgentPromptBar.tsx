@@ -126,6 +126,7 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const recall = useRef(-1);
+  const snapToward = useRef<'start' | 'end' | undefined>(undefined);
 
   const setDraft = useCallback(
     (next: AgentDraft | ((d: AgentDraft) => AgentDraft)) => {
@@ -360,6 +361,10 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
       hide();
       return;
     }
+    // The way the arrow keys go, for the caret's snap out of a marker: a word
+    // jump (Ctrl / ⌥ + arrow) that lands inside one goes on to its far edge,
+    // instead of being put back where it started.
+    snapToward.current = e.key === 'ArrowLeft' ? 'start' : e.key === 'ArrowRight' ? 'end' : undefined;
     // An image marker is one character to the keyboard: erased whole, and
     // stepped over by ← / →.
     {
@@ -580,12 +585,15 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
                   setDraft((d) => ({ ...d, text: e.target.value }));
                 }}
                 onKeyDown={onKeyDown}
+                onMouseDown={() => (snapToward.current = undefined)}
                 onPaste={(e) => void onPaste(e)}
                 onSelect={(e) => {
                   // A click inside a marker puts the caret at its edge.
                   const field = e.currentTarget;
+                  const toward = snapToward.current;
+                  snapToward.current = undefined;
                   if (field.selectionStart !== field.selectionEnd) return;
-                  const snapped = snapCaret(spans, field.selectionStart);
+                  const snapped = snapCaret(spans, field.selectionStart, toward);
                   if (snapped !== field.selectionStart) field.setSelectionRange(snapped, snapped);
                 }}
                 onScroll={(e) => {

@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **`Ctrl` + arrow (`⌥` + arrow on a Mac) stopped at a pasted image** in the agent view's composer and the `Ctrl+G` prompt: the word jump that landed inside an image's marker was put back where it started. It now goes over the image, as a plain arrow does.
 - **The hover on a path or a link lingered** after the pointer had left it, longer still while the pointer kept moving: the underline and the lit file chip now go as soon as the pointer leaves the link, and the link panel waits a moment only once — no longer for as long as the pointer moves.
 - **Pasting several lines in the universal input editor kept only the first one** when **Hand unknown keys back to the shell** was off: the lines now go to the shell (through PSReadLine's own paste in PowerShell), as with the option on. A paste while the terminal grid still has the focus reaches the editor too.
 - **The workspace's Preview spilled past the pane** when the agent view was zoomed: the page was laid out narrower than the pane at the view's zoom. It now shows at 100 % and fits the pane.
