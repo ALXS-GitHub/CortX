@@ -696,6 +696,8 @@ class LinkHover {
   private lastCol = -1;
   private lastRow = -1;
   private currentKey = '';
+  /** Where the panel's link sits on its row: a move inside it keeps the panel. */
+  private currentSpan: { row: number; startX: number; endX: number } | null = null;
   private downCell: { col: number; row: number } | null = null;
   private hoverTimer = 0;
   private closeTimer = 0;
@@ -836,8 +838,16 @@ class LinkHover {
     if (cell.col === this.lastCol && cell.row === this.lastRow) return;
     this.lastCol = cell.col;
     this.lastRow = cell.row;
-    window.clearTimeout(this.closeTimer);
     window.clearTimeout(this.hoverTimer);
+    const span = this.currentSpan;
+    if (span && cell.row === span.row && cell.col >= span.startX && cell.col <= span.endX) {
+      this.cancelClose();
+      return;
+    }
+    // Off the link: the grace period starts now and is not pushed back by the
+    // next cells the pointer crosses — the panel goes once it runs out, unless
+    // the pointer reaches it or another link first.
+    if (this.currentKey) this.scheduleClose();
     const generation = ++this.generation;
     this.hoverTimer = window.setTimeout(() => {
       void this.present(cell.col, cell.row, cell.cellW, cell.cellH, generation);
@@ -909,14 +919,19 @@ class LinkHover {
         : '';
     const key = `${resolved.kind}\u0000${resolved.target}${position}\u0000${resolved.row}\u0000${resolved.startX}`;
     // Sweeping along the same link must not re-open (and re-animate) the panel.
-    if (key === this.currentKey && panelInstance?.isOwnedBy(this)) return;
+    if (key === this.currentKey && panelInstance?.isOwnedBy(this)) {
+      this.cancelClose();
+      return;
+    }
 
     const screen = this.screen();
     if (!screen) return;
     const rect = screen.getBoundingClientRect();
     const viewportRow = resolved.row - this.term.buffer.active.viewportY;
     const top = rect.top + viewportRow * cellH;
+    this.cancelClose();
     this.currentKey = key;
+    this.currentSpan = { row: resolved.row, startX: resolved.startX, endX: resolved.endX };
     panel().show(this, {
       target: resolved.target,
       position,
@@ -932,7 +947,7 @@ class LinkHover {
         // `present` for the cell it left, a grace period from the `mouseleave`
         // that firing this very handler implies — must not outlive the arrival.
         window.clearTimeout(this.hoverTimer);
-        window.clearTimeout(this.closeTimer);
+        this.cancelClose();
         this.lastCol = -1;
         this.lastRow = -1;
       },
@@ -987,22 +1002,30 @@ class LinkHover {
     return panelInstance !== null && panelInstance.isOwnedBy(this) && panelInstance.isPointerInside;
   }
 
+  /** Arm the grace period, once: an armed one keeps its deadline. */
   private scheduleClose(): void {
     window.clearTimeout(this.hoverTimer);
-    window.clearTimeout(this.closeTimer);
+    if (this.closeTimer) return;
     this.closeTimer = window.setTimeout(() => {
+      this.closeTimer = 0;
       if (panelInstance?.isPointerInside) return;
       this.close();
     }, HOVER_CLOSE_MS);
   }
 
+  private cancelClose(): void {
+    window.clearTimeout(this.closeTimer);
+    this.closeTimer = 0;
+  }
+
   private close(): void {
     window.clearTimeout(this.hoverTimer);
-    window.clearTimeout(this.closeTimer);
+    this.cancelClose();
     this.generation++;
     this.lastCol = -1;
     this.lastRow = -1;
     this.currentKey = '';
+    this.currentSpan = null;
     panelInstance?.hide(this);
   }
 }

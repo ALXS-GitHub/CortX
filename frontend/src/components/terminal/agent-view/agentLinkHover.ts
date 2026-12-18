@@ -379,19 +379,40 @@ export function attachLinkHover(
     } else reg.delete(HIGHLIGHT);
   };
 
+  /** The hovered look (underline, lit chip, hand): on the link only, never lingering. */
+  const light = (on: boolean) => {
+    if (on) {
+      current?.chip?.setAttribute('data-link-hot', '');
+      root.setAttribute('data-link-hot', '');
+      underline(current?.range ?? null);
+    } else {
+      current?.chip?.removeAttribute('data-link-hot');
+      root.removeAttribute('data-link-hot');
+      underline(null);
+    }
+  };
+  const cancelClose = () => {
+    window.clearTimeout(closeTimer);
+    closeTimer = 0;
+  };
   const close = () => {
     window.clearTimeout(timer);
-    window.clearTimeout(closeTimer);
+    cancelClose();
     generation++;
-    current?.chip?.removeAttribute('data-link-hot');
+    light(false);
     current = null;
-    root.removeAttribute('data-link-hot');
-    underline(null);
     hidePageLinkPanel(owner);
   };
+  /**
+   * The panel's grace period, armed once: the pointer moving on does not push
+   * it back. The link's own look goes at once; only the panel waits, for the
+   * pointer to reach it.
+   */
   const scheduleClose = () => {
-    window.clearTimeout(closeTimer);
+    light(false);
+    if (closeTimer) return;
     closeTimer = window.setTimeout(() => {
+      closeTimer = 0;
       if (pageLinkPanelHasPointer(owner)) return;
       close();
     }, CLOSE_DELAY_MS);
@@ -402,20 +423,18 @@ export function attachLinkHover(
     const found = await findAt(x, y, target, cwd(), lookup);
     if (gen !== generation || pageLinkPanelHasPointer(owner)) return;
     if (!found || found.rects.length === 0) return scheduleClose();
-    window.clearTimeout(closeTimer);
-    if (current?.key === found.key) return;
-    current?.chip?.removeAttribute('data-link-hot');
+    cancelClose();
+    if (current?.key === found.key) return light(true);
+    light(false);
     current = found;
-    found.chip?.setAttribute('data-link-hot', '');
-    root.setAttribute('data-link-hot', '');
-    underline(found.range);
+    light(true);
     if (!linkTooltipEnabled()) return;
     const rect = found.rects.find((r) => contains([r], x, y)) ?? found.rects[0];
     showPageLinkPanel(
       owner,
       found.link,
       { left: rect.left, top: rect.top, bottom: rect.bottom },
-      { onEnter: () => window.clearTimeout(closeTimer), onLeave: scheduleClose, extra: extra(found.link) }
+      { onEnter: cancelClose, onLeave: scheduleClose, extra: extra(found.link) }
     );
   };
 
@@ -423,7 +442,8 @@ export function attachLinkHover(
     if (e.buttons !== 0) return; // a selection being dragged
     if (pageLinkPanelHasPointer(owner)) return;
     if (current && contains(current.rects, e.clientX, e.clientY)) {
-      window.clearTimeout(closeTimer);
+      cancelClose();
+      light(true);
       return;
     }
     if (current) scheduleClose();
