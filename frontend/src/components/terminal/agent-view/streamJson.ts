@@ -469,6 +469,8 @@ export interface QueuedPrompt {
   images: AgentImage[];
   /** What was sent, to send it again (Send now). */
   content: OutgoingContent[];
+  /** What the conversation shows for it once read, when not just its text and images (a Remote Control message's files). */
+  parts?: AgentPart[];
 }
 
 export interface Usage {
@@ -650,9 +652,11 @@ export function consumeQueued(state: GuiAgentState, uuids: readonly string[], no
   if (read.length === 0) return state;
   const messages = [...state.messages];
   for (const q of read) {
-    const parts: AgentPart[] = [];
-    if (q.text.trim()) parts.push({ type: 'text', text: q.text });
-    for (const image of q.images) parts.push({ type: 'image', ...image });
+    const parts: AgentPart[] = q.parts ? [...q.parts] : [];
+    if (!q.parts) {
+      if (q.text.trim()) parts.push({ type: 'text', text: q.text });
+      for (const image of q.images) parts.push({ type: 'image', ...image });
+    }
     messages.push({ id: `${LOCAL_PROMPT}${q.uuid}`, role: 'user', timestamp: new Date(now).toISOString(), parts, isSidechain: false, uuid: q.uuid });
   }
   return { ...state, messages, queue: state.queue.filter((q) => !uuids.includes(q.uuid)) };
@@ -664,6 +668,39 @@ function fastOf(message: Json, known: GuiAgentState['fast']): GuiAgentState['fas
   const state = str(message.fast_mode_state);
   if (!state) return known;
   return { ...known, state, reason: str(message.fast_mode_disabled_reason) };
+}
+
+/** History Claude Code replays when it resumes a session: a local command and its output, shown from the transcript already. */
+const REPLAYED_COMMAND = /^\s*<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat)>/;
+
+/**
+ * The files a Remote Control client attached to its message
+ * (`file_attachments`), as parts: an image the message does not carry itself
+ * (as an image block, or named in its text) shows as an attached image.
+ */
+function remoteAttachments(message: Json, parts: AgentPart[]): AgentPart[] {
+  const files = Array.isArray(message.file_attachments) ? message.file_attachments : [];
+  if (files.length === 0 || parts.some((p) => p.type === 'image')) return [];
+  const text = parts.map((p) => (p.type === 'text' ? p.text : '')).join('\n');
+  const out: AgentPart[] = [];
+  for (const f of files) {
+    const file = obj(f);
+    const name = str(file?.file_name);
+    if (!file || !name || text.includes(name)) continue;
+    const image = file.is_image === true || /\.(png|jpe?g|gif|webp|bmp|heic|svg)$/i.test(name);
+    out.push(image ? { type: 'attachment', description: name } : { type: 'text', text: `📎 ${name}` });
+  }
+  return out;
+}
+
+/** An API message's content, to be sent again (Send now on a queued message the agent view did not send). */
+function outgoingOf(content: unknown): OutgoingContent[] {
+  if (typeof content === 'string') return content.trim() ? [{ type: 'text', text: content }] : [];
+  if (!Array.isArray(content)) return [];
+  return content.filter((b): b is OutgoingContent => {
+    const o = obj(b);
+    return !!o && (o.type === 'text' || o.type === 'image');
+  });
 }
 
 export function reduce(state: GuiAgentState, message: Json, now: number = Date.now()): GuiAgentState {
@@ -849,7 +886,21 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         if (pending) {
           return { ...state, messages: state.messages.map((m) => (m === pending ? { ...m, uuid } : m)) };
         }
-        if (message.isReplay === true) return state;
+        // A replayed prompt that is none of ours: a message someone sent from
+        // elsewhere — a Remote Control client (the phone, claude.ai) — which
+        // Claude Code reports as it reports ours. It is shown as yours, with
+        // the files it came with; only a resumed session's replayed local
+        // commands (already shown from its transcript) are left out.
+        if (message.isReplay === true) {
+          if (parts.every((p) => p.type === 'text' && REPLAYED_COMMAND.test(p.text))) return state;
+          parts = [...parts, ...remoteAttachments(message, parts)];
+          // Read while a turn runs: it waits in the queue, as one of ours would.
+          if (state.busy && uuid) {
+            const text = parts.map((p) => (p.type === 'text' ? p.text : '')).filter(Boolean).join('\n');
+            const images = parts.flatMap((p) => (p.type === 'image' ? [{ mediaType: p.mediaType, data: p.data }] : []));
+            return withQueuedPrompt(state, { uuid, text, images, content: outgoingOf(msg.content), parts });
+          }
+        }
       }
       const id = uuid ?? `user-${now}-${state.messages.length}`;
       return {

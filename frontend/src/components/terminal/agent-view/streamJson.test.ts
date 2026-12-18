@@ -199,6 +199,50 @@ test('a prompt echoed back gets its uuid, and is not shown twice; assistant mess
   assert.equal(s.messages.map((m) => [m.role, m.uuid]), [['user', 'u-1'], ['assistant', 'a-2'], ['user', 'r-1']]);
 });
 
+test('a message sent from a Remote Control client shows, with its images and files', () => {
+  let s = initialState();
+  // Idle: it joins the conversation at once.
+  s = fold(s, {
+    type: 'user',
+    isReplay: true,
+    uuid: 'r1',
+    message: { role: 'user', content: [{ type: 'text', text: 'from my phone' }, { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA' } }] },
+  });
+  assert.equal(s.messages.map((m) => [m.uuid, m.parts.map((p) => p.type)]), [['r1', ['text', 'image']]]);
+  // Its echo again: not twice.
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'r1', message: { role: 'user', content: 'from my phone' } });
+  assert.equal(s.messages.length, 1);
+  // Files it names by reference: an image it does not carry shows as attached.
+  s = fold(s, {
+    type: 'user',
+    isReplay: true,
+    uuid: 'r2',
+    message: { role: 'user', content: 'look' },
+    file_attachments: [{ file_uuid: 'f', file_name: 'shot.png', is_image: true }, { file_uuid: 'g', file_name: 'notes.pdf' }],
+  });
+  assert.equal(s.messages[1].parts, [
+    { type: 'text', text: 'look' },
+    { type: 'attachment', description: 'shot.png' },
+    { type: 'text', text: '📎 notes.pdf' },
+  ]);
+  // While a turn runs: queued, then read.
+  s = { ...s, busy: true };
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'r3', message: { role: 'user', content: 'and also' } });
+  assert.equal([s.messages.length, s.queue.map((q) => [q.uuid, q.text])], [2, [['r3', 'and also']]]);
+  s = fold(s, { type: 'command_lifecycle', command_uuid: 'r3', state: 'started' });
+  assert.equal([s.messages.map((m) => m.uuid), s.queue], [['r1', 'r2', 'r3'], []]);
+});
+
+test('replayed local commands of a resumed session are not shown again', () => {
+  const s = fold(initialState(), {
+    type: 'user',
+    isReplay: true,
+    uuid: 'c1',
+    message: { role: 'user', content: '<command-name>/model</command-name>' },
+  });
+  assert.equal(s.messages.length, 0);
+});
+
 test('initialize: commands with what they do, models with their efforts, agents, the mode', () => {
   let s = withPendingControl(initialState(), 'c1', 'initialize');
   s = fold(s, {
