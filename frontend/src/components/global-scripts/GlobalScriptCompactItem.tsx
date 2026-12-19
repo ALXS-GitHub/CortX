@@ -6,6 +6,7 @@ import { FileCode } from 'lucide-react';
 import { formatCommandDisplay } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { ScriptMenu, ScriptRunBadge, ScriptRunButton, type GlobalScriptCardProps } from './GlobalScriptCard';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 /** One-line row; rendered inside a bordered list container by the scripts view. */
 export function GlobalScriptCompactItem({
@@ -28,7 +29,7 @@ export function GlobalScriptCompactItem({
       onClick={onClick}
     >
       <StatusDot status={status} size={7} className="shrink-0" />
-      <FileCode className="size-3.5 shrink-0" style={{ color: script.color || 'var(--text-faint)' }} />
+      <EntityIcon icon={script.icon} size={18} fallback={<FileCode className="size-3.5 shrink-0" style={{ color: script.color || 'var(--text-faint)' }} />} />
 
       <TruncatedText className="min-w-0 text-sm font-medium">{script.name}</TruncatedText>
 

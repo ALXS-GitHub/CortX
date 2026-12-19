@@ -18,6 +18,7 @@ import { Plus, Trash2, FolderSearch } from 'lucide-react';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
+import { IconField } from '@/components/ui/EntityIcon';
 import type { App, TagDefinition, StatusDefinition, CreateAppInput, UpdateAppInput, ToolConfigPath } from '@/types';
 
 const APP_COLORS = [
@@ -43,6 +44,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
   const sh = t.tools.shared;
   const m = t.tools.apps.form;
   const [name, setName] = useState('');
+  const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -94,6 +96,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
     if (open) {
       if (app) {
         setName(app.name);
+        setIcon(app.icon || '');
         setDescription(app.description || '');
         setStatus(app.status || '');
         setTags([...app.tags]);
@@ -108,6 +111,7 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
         setColor(app.color || APP_COLORS[0]);
       } else {
         setName('');
+        setIcon('');
         setDescription('');
         setStatus('');
         setTags([]);
@@ -230,6 +234,8 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
 
       const data: CreateAppInput | UpdateAppInput = {
         name: name.trim(),
+        // Sent empty when editing: that clears it.
+        icon: icon || (isEditing ? '' : undefined),
         description: description.trim() || undefined,
         tags: tags.length > 0 ? tags : undefined,
         // Sent even when empty: an empty status is how the backend is told to clear it.
@@ -269,14 +275,17 @@ export function AppForm({ open, onOpenChange, app, apps, tagDefinitions, statusD
             <div className="space-y-5">
               {/* Main */}
               <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="app-name" className={labelClass}>{sh.nameLabel}</Label>
-                  <Input
-                    id="app-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={m.namePlaceholder}
-                  />
+                <div className="flex items-end gap-3">
+                  <IconField value={icon} onChange={setIcon} size={36} />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label htmlFor="app-name" className={labelClass}>{sh.nameLabel}</Label>
+                    <Input
+                      id="app-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={m.namePlaceholder}
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">

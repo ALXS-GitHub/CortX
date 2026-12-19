@@ -200,7 +200,7 @@ export function AppDetail() {
       eyebrow={m.title}
       title={
         <span className="inline-flex items-center gap-2">
-          <AppIcon color={app.color} size="sm" />
+          <AppIcon color={app.color} icon={app.icon} size="sm" />
           {app.name}
           <StatusBadge status={app.status} />
         </span>

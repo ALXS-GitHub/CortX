@@ -71,6 +71,7 @@ pub fn create_project(state: State<AppState>, input: CreateProjectInput) -> Resu
     let mut project = Project::new(input.name, input.root_path);
     project.description = input.description;
     project.image_path = input.image_path;
+    project.icon = opt_text(input.icon);
     project.tags = input.tags;
     project.status = opt_text(input.status);
     project.toolbox_url = input.toolbox_url;
@@ -108,6 +109,9 @@ pub fn update_project(
             }
             if input.image_path.is_some() {
                 project.image_path = input.image_path;
+            }
+            if let Some(icon) = opt_text_patch(input.icon) {
+                project.icon = icon;
             }
             if let Some(tags) = input.tags {
                 project.tags = tags;
@@ -1604,6 +1608,7 @@ pub fn create_global_script(
     script.parameter_presets = input.parameter_presets.unwrap_or_default();
     script.env_vars = input.env_vars;
     script.status = opt_text(input.status);
+    script.icon = opt_text(input.icon);
 
     // Set order to be last
     let all = state.storage.get_all_global_scripts();
@@ -1626,6 +1631,9 @@ pub fn update_global_script(
         .update_global_script(&id, |script| {
             if let Some(name) = input.name {
                 script.name = name;
+            }
+            if let Some(icon) = opt_text_patch(input.icon) {
+                script.icon = icon;
             }
             // An empty text clears the field (the form sends one for a field
             // you emptied); left out, it stays as it is.
@@ -2020,6 +2028,7 @@ pub fn create_tool(
     tool.toolbox_url = input.toolbox_url;
     tool.notes = input.notes;
     tool.color = input.color;
+    tool.icon = opt_text(input.icon);
 
     // Set order to be last
     let all = state.storage.get_all_tools();
@@ -2042,6 +2051,9 @@ pub fn update_tool(
         .update_tool(&id, |tool| {
             if let Some(name) = input.name {
                 tool.name = name;
+            }
+            if let Some(icon) = opt_text_patch(input.icon) {
+                tool.icon = icon;
             }
             if input.description.is_some() {
                 tool.description = input.description;
@@ -2481,6 +2493,7 @@ pub fn create_app(state: State<AppState>, input: CreateAppInput) -> Result<App, 
     app.toolbox_url = input.toolbox_url;
     app.notes = input.notes;
     app.color = input.color;
+    app.icon = opt_text(input.icon);
 
     let count = state.storage.get_all_apps().len() as u32;
     app.order = count;
@@ -2497,6 +2510,9 @@ pub fn update_app(
     state
         .storage
         .update_app(&id, |app| {
+            if let Some(icon) = opt_text_patch(input.icon) {
+                app.icon = icon;
+            }
             if let Some(name) = input.name {
                 app.name = name;
             }
@@ -3851,4 +3867,62 @@ pub fn set_terminal_window_effect(
         apply_terminal_window_effect(&window, effect, opacity, tint.as_deref(), dark.unwrap_or(true))?;
     }
     Ok(())
+}
+
+// ============================================================================
+// Icons of projects, scripts, tools and apps (`cortx_core::icons`)
+// ============================================================================
+
+/// Copy a picture into the data folder as an icon; returns the icon (`image:<file>`).
+#[tauri::command]
+pub async fn import_icon(state: State<'_, AppState>, path: String) -> Result<String, String> {
+    let dir = state.storage.images_dir();
+    tokio::task::spawn_blocking(move || cortx_core::icons::import_file(&dir, Path::new(&path)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Store a pasted or dropped picture (base64) as an icon.
+#[tauri::command]
+pub async fn import_icon_data(state: State<'_, AppState>, data: String, mime: String) -> Result<String, String> {
+    let dir = state.storage.images_dir();
+    tokio::task::spawn_blocking(move || cortx_core::icons::import_data(&dir, &data, &mime))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// An `image:` icon's picture as a `data:` URL.
+#[tauri::command]
+pub async fn read_icon(state: State<'_, AppState>, icon: String) -> Result<String, String> {
+    let dir = state.storage.images_dir();
+    tokio::task::spawn_blocking(move || cortx_core::icons::read(&dir, &icon))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// A project's folder: the pictures that look like its logo, each with its
+/// preview (`data:` URL), for the icon picker to offer.
+#[tauri::command]
+pub async fn icon_candidates(root: String) -> Result<Vec<(String, String)>, String> {
+    tokio::task::spawn_blocking(move || {
+        cortx_core::icons::candidates(Path::new(&root), 6)
+            .into_iter()
+            .filter_map(|p| {
+                let url = cortx_core::icons::data_url(&p).ok()?;
+                Some((p.to_string_lossy().into_owned(), url))
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// Delete the stored icon pictures that nothing uses any more (at start).
+pub fn prune_icons(storage: &Storage) -> usize {
+    let mut in_use: Vec<String> = Vec::new();
+    in_use.extend(storage.get_all_projects().into_iter().filter_map(|p| p.icon));
+    in_use.extend(storage.get_all_global_scripts().into_iter().filter_map(|s| s.icon));
+    in_use.extend(storage.get_all_tools().into_iter().filter_map(|t| t.icon));
+    in_use.extend(storage.get_all_apps().into_iter().filter_map(|a| a.icon));
+    cortx_core::icons::prune(&storage.images_dir(), in_use.iter().map(String::as_str))
 }

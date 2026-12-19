@@ -36,7 +36,7 @@ export function GlobalScriptCardView({
       onClick={onClick}
     >
       <div className="flex items-start gap-3 px-4">
-        <ScriptGlyph color={script.color} status={status} />
+        <ScriptGlyph color={script.color} icon={script.icon} status={status} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="truncate font-display text-[15px] font-semibold tracking-tight">{script.name}</h3>

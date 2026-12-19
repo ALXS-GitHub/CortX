@@ -28,6 +28,7 @@ import type { Messages } from '@/i18n';
 
 import { SHORTCUTS } from './shortcuts';
 import type { CommandEntity, EntityAction } from './types';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 type Store = ReturnType<typeof useAppStore.getState>;
 
@@ -131,7 +132,7 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
       category: 'Apps',
       label: app.name,
       subtitle: tp.app,
-      icon: createElement(AppWindow, { className: iconSize }),
+      icon: createElement(EntityIcon, { icon: app.icon, size: 16, fallback: createElement(AppWindow, { className: iconSize }) }),
       keywords: kw(`app launch ${app.tags.join(' ')} ${actionLabels(actions)}`, tp.keywords.app),
       actions,
     });
@@ -206,7 +207,7 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
       category: 'Scripts',
       label: script.name,
       subtitle: tp.globalScript,
-      icon: createElement(ScrollText, { className: iconSize }),
+      icon: createElement(EntityIcon, { icon: script.icon, size: 16, fallback: createElement(ScrollText, { className: iconSize }) }),
       keywords: kw(`script run ${script.tags.join(' ')} ${script.command} ${actionLabels(actions)}`, tp.keywords.script),
       actions,
     });
@@ -258,7 +259,7 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
       category: 'Projects',
       label: project.name,
       subtitle: project.rootPath,
-      icon: createElement(FolderKanban, { className: iconSize }),
+      icon: createElement(EntityIcon, { icon: project.icon, size: 16, fallback: createElement(FolderKanban, { className: iconSize }) }),
       keywords: kw(`project ${project.tags.join(' ')} ${actionLabels(actions)}`, tp.keywords.project),
       actions,
     });
@@ -310,7 +311,7 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
       category: 'Tools',
       label: tool.name,
       subtitle: tool.description ?? tp.tool,
-      icon: createElement(Wrench, { className: iconSize }),
+      icon: createElement(EntityIcon, { icon: tool.icon, size: 16, fallback: createElement(Wrench, { className: iconSize }) }),
       keywords: kw(`tool ${tool.tags.join(' ')} ${actionLabels(actions)}`, tp.keywords.tool),
       actions,
     });

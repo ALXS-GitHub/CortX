@@ -27,7 +27,7 @@ export function AppCardView({ app, tagDefinitions, onEdit, onDelete, onClick, on
   return (
     <Card interactive size="sm" className="group h-full gap-3" onClick={onClick}>
       <div className="flex items-start gap-3 px-4">
-        <AppIcon color={app.color} />
+        <AppIcon color={app.color} icon={app.icon} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="truncate font-display text-[15px] font-semibold tracking-tight">{app.name}</h3>

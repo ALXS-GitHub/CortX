@@ -66,6 +66,7 @@ import { openInExplorer, openInVscode, openToolUrl } from '@/lib/tauri';
 import type { Service, CreateServiceInput, UpdateServiceInput, UpdateProjectInput } from '@/types';
 import { toast } from 'sonner';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 export function ProjectView() {
   const t = useT();
@@ -335,6 +336,7 @@ export function ProjectView() {
       title={
         <span className="inline-flex items-center gap-2">
           {running > 0 && <StatusDot tone="running" size={8} />}
+          <EntityIcon icon={project.icon} size={24} />
           {project.name}
           <StatusBadge status={project.status} />
         </span>

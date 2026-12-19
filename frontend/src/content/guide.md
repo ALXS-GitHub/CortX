@@ -71,6 +71,8 @@ Each part of CortX has a **size** (a setting, kept) and a **zoom** (a quick adju
 
 A **project** is a folder on disk with what you run in it: **services** (long-running commands), **scripts** (one-shot commands), **environment files**, and the **agent sessions** that ran there.
 
+**Icons**: projects, scripts, tools and apps can have an icon. Click the square next to the name in the form, then pick a picture (from a file, pasted with Ctrl+V or dropped on the square), an emoji, or one of the logos found in the project's folder. **Remove the icon** goes back to the default look.
+
 ### The project list
 
 **Projects** in the sidebar shows every project as a card, a list row or a compact row (the view toggle at the top right). The toolbar has:

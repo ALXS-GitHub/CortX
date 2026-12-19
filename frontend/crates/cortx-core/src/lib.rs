@@ -3,6 +3,7 @@ pub mod command_builder;
 pub mod error;
 pub mod file_watcher;
 pub mod help_parser;
+pub mod icons;
 pub mod models;
 pub mod port_detector;
 pub mod process_manager;

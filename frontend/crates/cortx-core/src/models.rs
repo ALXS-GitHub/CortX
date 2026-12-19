@@ -156,6 +156,9 @@ impl Script {
 pub struct Project {
     pub id: String,
     pub name: String,
+    /// An emoji, or `image:<file>` for a picture in the data folder (`icons.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     pub root_path: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
@@ -189,6 +192,7 @@ impl Project {
         Self {
             id: Uuid::new_v4().to_string(),
             name,
+            icon: None,
             root_path,
             description: None,
             image_path: None,
@@ -1998,6 +2002,7 @@ pub struct CreateProjectInput {
     pub tags: Vec<String>,
     pub status: Option<String>,
     pub toolbox_url: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2011,6 +2016,7 @@ pub struct UpdateProjectInput {
     pub status: Option<String>,
     pub toolbox_url: Option<String>,
     pub favorite: Option<bool>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2256,6 +2262,9 @@ pub struct ParameterPreset {
 pub struct GlobalScript {
     pub id: String,
     pub name: String,
+    /// An emoji, or `image:<file>` for a picture in the data folder (`icons.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub command: String,
@@ -2293,6 +2302,7 @@ impl GlobalScript {
         Self {
             id: Uuid::new_v4().to_string(),
             name,
+            icon: None,
             description: None,
             command,
             script_path: None,
@@ -2487,6 +2497,7 @@ pub struct CreateGlobalScriptInput {
     pub parameter_presets: Option<Vec<ParameterPreset>>,
     pub env_vars: Option<HashMap<String, String>>,
     pub status: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2505,6 +2516,7 @@ pub struct UpdateGlobalScriptInput {
     pub env_vars: Option<HashMap<String, String>>,
     pub status: Option<String>,
     pub favorite: Option<bool>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2741,6 +2753,9 @@ pub struct ToolConfigPath {
 pub struct Tool {
     pub id: String,
     pub name: String,
+    /// An emoji, or `image:<file>` for a picture in the data folder (`icons.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default)]
@@ -2778,6 +2793,7 @@ impl Tool {
         Self {
             id: Uuid::new_v4().to_string(),
             name,
+            icon: None,
             description: None,
             tags: Vec::new(),
             status,
@@ -2814,6 +2830,7 @@ pub struct CreateToolInput {
     pub toolbox_url: Option<String>,
     pub notes: Option<String>,
     pub color: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2833,6 +2850,7 @@ pub struct UpdateToolInput {
     pub notes: Option<String>,
     pub color: Option<String>,
     pub favorite: Option<bool>,
+    pub icon: Option<String>,
 }
 
 // ============================================================================
@@ -2874,6 +2892,9 @@ pub struct UpdateStatusDefinitionInput {
 pub struct App {
     pub id: String,
     pub name: String,
+    /// An emoji, or `image:<file>` for a picture in the data folder (`icons.rs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default)]
@@ -2910,6 +2931,7 @@ impl App {
         Self {
             id: Uuid::new_v4().to_string(),
             name,
+            icon: None,
             description: None,
             tags: Vec::new(),
             status: None,
@@ -2944,6 +2966,7 @@ pub struct CreateAppInput {
     pub toolbox_url: Option<String>,
     pub notes: Option<String>,
     pub color: Option<String>,
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -2962,6 +2985,7 @@ pub struct UpdateAppInput {
     pub notes: Option<String>,
     pub color: Option<String>,
     pub favorite: Option<bool>,
+    pub icon: Option<String>,
 }
 
 #[cfg(test)]

@@ -16,6 +16,11 @@ import generated from './fixtures.generated.json';
 import { AGENT_SESSIONS, ALIASES, APPS, GLOBAL_SCRIPTS, PROJECTS, STATUSES, TAGS, TOOLS } from './fixtures';
 import { handleScene, SCENE } from './scenes';
 
+/** The demo's one picture icon: a sun over a horizon, for the made-up photo journal. */
+const DEMO_ICON = `data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#f43f5e"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><circle cx="32" cy="34" r="12" fill="#fff7ed"/><rect y="40" width="64" height="24" fill="#7c3aed" opacity=".85"/></svg>'
+)}`;
+
 /** Local dictation's catalog, as the app reports it (Settings > Agents > Voice). */
 const MB = 1_048_576;
 const VOICE_CATALOG = {
@@ -148,6 +153,14 @@ mockIPC(
         return null;
       case 'get_all_projects':
         return PROJECTS;
+      // Item icons: the one demo picture, drawn here (the emoji need nothing).
+      case 'read_icon':
+        return DEMO_ICON;
+      case 'import_icon':
+      case 'import_icon_data':
+        return 'image:lumen.svg';
+      case 'icon_candidates':
+        return [[`/Users/demo/dev/lumen/public/logo.svg`, DEMO_ICON]];
       case 'get_all_global_scripts':
         return GLOBAL_SCRIPTS;
       case 'get_all_tag_definitions':

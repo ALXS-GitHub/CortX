@@ -31,6 +31,7 @@ import { toast } from 'sonner';
 import type { ScriptStatus, UpdateGlobalScriptInput } from '@/types';
 import { formatCommandDisplay } from '@/lib/utils';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 export function GlobalScriptDetail() {
   const t = useT();
@@ -116,12 +117,18 @@ export function GlobalScriptDetail() {
       title={
         <span className="inline-flex items-center gap-2">
           {isRunning && <StatusDot tone="running" size={8} />}
-          <span
-            className="grid size-5 shrink-0 place-items-center rounded-[6px]"
-            style={{ backgroundColor: `color-mix(in srgb, ${script.color || 'var(--text-faint)'} 16%, transparent)`, color: script.color || 'var(--text-faint)' }}
-          >
-            <FileCode className="size-3" />
-          </span>
+          <EntityIcon
+            icon={script.icon}
+            size={24}
+            fallback={
+              <span
+                className="grid size-5 shrink-0 place-items-center rounded-[6px]"
+                style={{ backgroundColor: `color-mix(in srgb, ${script.color || 'var(--text-faint)'} 16%, transparent)`, color: script.color || 'var(--text-faint)' }}
+              >
+                <FileCode className="size-3" />
+              </span>
+            }
+          />
           {script.name}
           <ScriptRunBadge status={status} />
           <StatusBadge status={script.status} />

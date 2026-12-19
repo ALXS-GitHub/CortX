@@ -25,6 +25,7 @@ import { Plus, Trash2, FolderSearch } from 'lucide-react';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
+import { IconField } from '@/components/ui/EntityIcon';
 import type { Tool, TagDefinition, StatusDefinition, CreateToolInput, UpdateToolInput, ToolConfigPath } from '@/types';
 
 const TOOL_COLORS = [
@@ -50,6 +51,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
   const sh = t.tools.shared;
   const m = t.tools.tools.form;
   const [name, setName] = useState('');
+  const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState('');
   const [replacedBy, setReplacedBy] = useState('');
@@ -102,6 +104,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
     if (open) {
       if (tool) {
         setName(tool.name);
+        setIcon(tool.icon || '');
         setDescription(tool.description || '');
         setStatus(tool.status || '');
         setReplacedBy(tool.replacedBy || '');
@@ -117,6 +120,7 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
         setColor(tool.color || TOOL_COLORS[0]);
       } else {
         setName('');
+        setIcon('');
         setDescription('');
         setStatus('');
         setReplacedBy('');
@@ -233,6 +237,8 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
 
       const data: CreateToolInput | UpdateToolInput = {
         name: name.trim(),
+        // Sent empty when editing: that clears it.
+        icon: icon || (isEditing ? '' : undefined),
         description: description.trim() || undefined,
         tags: tags.length > 0 ? tags : undefined,
         // Sent even when empty: an empty status is how the backend is told to clear it.
@@ -273,14 +279,17 @@ export function ToolForm({ open, onOpenChange, tool, tools, tagDefinitions, stat
             <div className="space-y-5">
               {/* Main */}
               <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="tool-name" className={labelClass}>{sh.nameLabel}</Label>
-                  <Input
-                    id="tool-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={m.namePlaceholder}
-                  />
+                <div className="flex items-end gap-3">
+                  <IconField value={icon} onChange={setIcon} size={36} />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label htmlFor="tool-name" className={labelClass}>{sh.nameLabel}</Label>
+                    <Input
+                      id="tool-name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder={m.namePlaceholder}
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">

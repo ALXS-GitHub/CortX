@@ -411,6 +411,9 @@ pub fn run() {
         &storage.app_dir().join("runtime"),
     ));
 
+    // Icon pictures no project, script, tool or app uses any more (a form
+    // closed without saving, an icon replaced).
+    commands::prune_icons(&storage);
     let terminal_dir = storage.terminal_dir();
     let app_state = AppState {
         storage: Arc::new(storage),
@@ -959,6 +962,10 @@ pub fn run() {
             commands::get_app,
             commands::create_app,
             commands::update_app,
+            commands::import_icon,
+            commands::import_icon_data,
+            commands::read_icon,
+            commands::icon_candidates,
             commands::delete_app,
             commands::reorder_apps,
             commands::launch_app,

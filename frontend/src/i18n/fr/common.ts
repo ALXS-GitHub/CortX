@@ -42,4 +42,19 @@ export const common: typeof en = {
   showLess: 'Afficher moins',
   noMatch: (query: string) => (query ? `Aucun résultat pour «\u00a0${query}\u00a0».` : 'Rien ici.'),
   language: 'Langue',
+  /** The icon of a project, script, tool or app (`EntityIcon.tsx`, `IconField`). */
+  icon: {
+    label: 'Icône',
+    choose: 'Choisir une icône',
+    change: 'Changer l’icône',
+    image: 'Choisir une image…',
+    pasteHint: 'Ou collez une image (Ctrl+V), ou déposez-la sur l’icône.',
+    emoji: 'Emoji',
+    emojiPlaceholder: 'Tapez ou collez un emoji',
+    fromFolder: 'Dans le dossier du projet',
+    remove: 'Retirer l’icône',
+    pickTitle: 'Choisir une image pour l’icône',
+    images: 'Images',
+    failed: 'L’icône n’a pas pu être enregistrée',
+  },
 };

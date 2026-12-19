@@ -245,7 +245,7 @@ export function ToolDetail() {
       eyebrow={m.title}
       title={
         <span className="inline-flex items-center gap-2">
-          <ToolIcon color={tool.color} size="sm" />
+          <ToolIcon color={tool.color} icon={tool.icon} size="sm" />
           {tool.name}
           <StatusBadge status={tool.status} />
         </span>

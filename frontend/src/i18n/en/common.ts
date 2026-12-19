@@ -40,4 +40,19 @@ export const common = {
   showLess: 'Show less',
   noMatch: (query: string) => (query ? `Nothing matches “${query}”.` : 'Nothing here.'),
   language: 'Language',
+  /** The icon of a project, script, tool or app (`EntityIcon.tsx`, `IconField`). */
+  icon: {
+    label: 'Icon',
+    choose: 'Choose an icon',
+    change: 'Change the icon',
+    image: 'Pick an image…',
+    pasteHint: 'Or paste an image (Ctrl+V), or drop one on the icon.',
+    emoji: 'Emoji',
+    emojiPlaceholder: 'Type or paste an emoji',
+    fromFolder: 'In the project folder',
+    remove: 'Remove the icon',
+    pickTitle: 'Choose an image for the icon',
+    images: 'Images',
+    failed: 'The icon could not be saved',
+  },
 };

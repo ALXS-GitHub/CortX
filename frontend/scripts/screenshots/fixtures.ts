@@ -48,7 +48,7 @@ export const PROJECTS = [
       service('Database', 'docker compose up postgres', { port: 5432, color: '#a78bfa' }),
     ],
     [script('Migrate', 'go run ./cmd/migrate up', 'Apply the database migrations'), script('Seed', 'go run ./cmd/seed', 'Demo photos and users'), script('E2E', 'bun run test:e2e')],
-    { favorite: true }
+    { favorite: true, icon: 'image:lumen.svg' }
   ),
   project(
     'Orbit',
@@ -58,7 +58,7 @@ export const PROJECTS = [
     'Active',
     [service('Docs', 'mdbook serve', { port: 3000, color: '#f472b6' })],
     [script('Test', 'cargo test'), script('Release build', 'cargo build --release'), script('Bench', 'cargo bench')],
-    { favorite: true }
+    { favorite: true, icon: '🛰️' }
   ),
   project(
     'Tidepool',
@@ -67,7 +67,8 @@ export const PROJECTS = [
     ['python', 'data'],
     'Active',
     [service('Notebook', 'uv run jupyter lab', { port: 8888, color: '#fb923c' }), service('Ingest', 'uv run tidepool ingest --watch', { color: '#22d3ee' })],
-    [script('Nightly report', 'uv run tidepool report --since 24h')]
+    [script('Nightly report', 'uv run tidepool report --since 24h')],
+    { icon: '🌊' }
   ),
   project(
     'Pixel Garden',
@@ -76,7 +77,8 @@ export const PROJECTS = [
     ['game'],
     'Paused',
     [service('Editor', 'godot --editor', { color: '#4ade80' })],
-    [script('Export web', 'godot --export-release Web build/web')]
+    [script('Export web', 'godot --export-release Web build/web')],
+    { icon: '🌱' }
   ),
   project(
     'Atlas Docs',
@@ -139,6 +141,7 @@ export const GLOBAL_SCRIPTS = [
   globalScript('Resize photos', 'python resize.py', 'Shrink a folder of photos for the web', ['python'], {
     scriptPath: `${ROOT}/scripts/resize.py`,
     favorite: true,
+    icon: '🖼️',
     parameters: [
       { name: 'folder', paramType: 'string', required: true, enumValues: [], description: 'Where the photos are' },
       { name: 'width', paramType: 'number', longFlag: '--width', defaultValue: '1600', required: false, enumValues: [] },
@@ -146,7 +149,7 @@ export const GLOBAL_SCRIPTS = [
     ],
   }),
   globalScript('Clean node_modules', 'npx npkill', 'Free disk space from old projects', ['web']),
-  globalScript('Weather', 'curl wttr.in/?format=3', "Today's weather in one line", ['cli'], { favorite: true }),
+  globalScript('Weather', 'curl wttr.in/?format=3', "Today's weather in one line", ['cli'], { favorite: true, icon: '⛅' }),
   globalScript('Git: prune merged', 'git branch --merged | grep -v main | xargs git branch -d', 'Delete local branches already merged', ['cli']),
   globalScript('Backup dotfiles', 'bash backup-dotfiles.sh', 'Copy the dotfiles to the backup drive', ['infra'], { scriptPath: `${ROOT}/scripts/backup-dotfiles.sh` }),
 ];
@@ -159,7 +162,7 @@ export const TOOLS = [
   tool('fzf', 'Fuzzy finder for anything', ['cli'], '0.56.3', { installMethod: 'brew' }),
   tool('uv', 'Python packages and environments', ['python'], '0.5.11', { installMethod: 'curl' }),
   tool('Bun', 'JavaScript runtime and package manager', ['web'], '1.2.4', { installMethod: 'curl', favorite: true }),
-  tool('Docker', 'Containers', ['infra'], '27.4.0', { installMethod: 'Docker Desktop' }),
+  tool('Docker', 'Containers', ['infra'], '27.4.0', { installMethod: 'Docker Desktop', icon: '🐳' }),
   tool('Starship', 'The shell prompt', ['cli'], '1.21.1', { installMethod: 'brew' }),
 ];
 
@@ -169,7 +172,7 @@ function app(name: string, description: string, tags: string[], extra: Record<st
 export const APPS = [
   app('VS Code', 'Editor', ['dev'], { version: '1.96', favorite: true }),
   app('Figma', 'Design', ['design']),
-  app('Obsidian', 'Notes', ['notes'], { favorite: true }),
+  app('Obsidian', 'Notes', ['notes'], { favorite: true, icon: '📝' }),
   app('Insomnia', 'API client', ['dev']),
 ];
 

@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import type { GlobalScript, CreateGlobalScriptInput, UpdateGlobalScriptInput } from '@/types';
 import { useT } from '@/i18n';
+import { IconField } from '@/components/ui/EntityIcon';
 
 const SCRIPT_COLORS = [
   '#8b5cf6', '#06b6d4', '#f97316', '#22c55e',
@@ -38,6 +39,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
   const { tagDefinitions, statusDefinitions } = useAppStore();
 
   const [name, setName] = useState('');
+  const [icon, setIcon] = useState('');
   const [description, setDescription] = useState('');
   const [command, setCommand] = useState('');
   const [scriptPath, setScriptPath] = useState('');
@@ -87,6 +89,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
     if (open) {
       if (script) {
         setName(script.name);
+        setIcon(script.icon || '');
         setDescription(script.description || '');
         setCommand(script.command);
         setScriptPath(script.scriptPath || '');
@@ -97,6 +100,7 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
         setTags([...script.tags]);
       } else {
         setName('');
+        setIcon('');
         setDescription('');
         setCommand('');
         setScriptPath('');
@@ -176,6 +180,8 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
       const blank = isEditing ? '' : undefined;
       const data: CreateGlobalScriptInput | UpdateGlobalScriptInput = {
         name: name.trim(),
+        // Sent empty when editing: that clears it.
+        icon: icon || (isEditing ? '' : undefined),
         description: description.trim() || blank,
         command: command.trim(),
         scriptPath: scriptPath.trim() || blank,
@@ -209,14 +215,17 @@ export function GlobalScriptForm({ open, onOpenChange, script, onSubmit }: Globa
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
-            <div className="space-y-2">
-              <Label htmlFor="gs-name">{tf.name}</Label>
-              <Input
-                id="gs-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={tf.namePlaceholder}
-              />
+            <div className="flex items-end gap-3">
+              <IconField value={icon} onChange={setIcon} size={36} />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Label htmlFor="gs-name">{tf.name}</Label>
+                <Input
+                  id="gs-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={tf.namePlaceholder}
+                />
+              </div>
             </div>
 
             <div className="space-y-2">

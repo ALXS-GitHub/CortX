@@ -14,15 +14,18 @@ import { AGENTS_SCOPE, isAgentsScope, projectIdOfWorkspace } from '@/lib/termina
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
 import { projectColor, useAgentTabCount } from './model';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
-function ProjectDot({ projectId, className }: { projectId: string; className?: string }) {
-  return (
+/** The project's icon when it has one, else its colour dot. */
+function ProjectDot({ projectId, icon, className }: { projectId: string; icon?: string; className?: string }) {
+  const dot = (
     <span
       className={cn('size-1.5 shrink-0 rounded-full', className)}
       style={{ backgroundColor: projectColor(projectId) }}
       aria-hidden
     />
   );
+  return <EntityIcon icon={icon} size={14} className={className} fallback={dot} />;
 }
 
 /**
@@ -189,7 +192,7 @@ export function ScopeSwitcher() {
               title={p.rootPath}
               tabIndex={hiddenIds.includes(p.id) ? -1 : undefined}
             >
-              <ProjectDot projectId={p.id} />
+              <ProjectDot projectId={p.id} icon={p.icon} />
               <span className="truncate">{p.name}</span>
             </button>
           ))}
@@ -268,7 +271,7 @@ export function ScopeSwitcher() {
               <DropdownMenuLabel>{tsc.active}</DropdownMenuLabel>
               {activeShown.map((p) => (
                 <DropdownMenuItem key={`active-${p.id}`} onClick={() => setScope({ projectId: p.id })} title={p.rootPath}>
-                  <ProjectDot projectId={p.id} className="ml-1 mr-1" />
+                  <ProjectDot projectId={p.id} icon={p.icon} className="ml-1 mr-1" />
                   <span className="truncate">{p.name}</span>
                   <span className="ml-auto flex items-center gap-2">
                     <span className="text-xs tabular-nums opacity-70">{tabCounts.get(p.id) ?? 0}</span>
@@ -284,7 +287,7 @@ export function ScopeSwitcher() {
               <DropdownMenuLabel>{active.length > 0 ? tsc.otherProjects : tsc.projects}</DropdownMenuLabel>
               {othersShown.map((p) => (
                 <DropdownMenuItem key={p.id} onClick={() => setScope({ projectId: p.id })} title={p.rootPath}>
-                  <ProjectDot projectId={p.id} className="ml-1 mr-1" />
+                  <ProjectDot projectId={p.id} icon={p.icon} className="ml-1 mr-1" />
                   <span className="truncate">{p.name}</span>
                   {currentId === p.id && <Check className="ml-auto size-3.5 text-primary" />}
                 </DropdownMenuItem>

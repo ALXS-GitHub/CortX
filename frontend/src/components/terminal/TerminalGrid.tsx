@@ -45,6 +45,7 @@ import {
   useTabDisplay,
   type ItemMap,
 } from './model';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 /**
  * The grid of agent mode (ticket #55): every tab of the window's scope as a
@@ -455,7 +456,11 @@ function GridTile({
         <span className={cn('truncate', current && 'font-medium')}>{title}</span>
         {project && (
           <span className="flex shrink-0 items-center gap-1 text-xs text-faint">
-            <span className="size-1.5 rounded-full" style={{ backgroundColor: projectColor(project.id) }} aria-hidden />
+            <EntityIcon
+              icon={project.icon}
+              size={14}
+              fallback={<span className="size-1.5 rounded-full" style={{ backgroundColor: projectColor(project.id) }} aria-hidden />}
+            />
             {project.name}
           </span>
         )}

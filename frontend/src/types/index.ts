@@ -33,6 +33,8 @@ export interface Script {
 export interface Project {
   id: string;
   name: string;
+  /** An emoji, or `image:<file>` for a picture CortX keeps (see `components/ui/EntityIcon.tsx`). */
+  icon?: string;
   rootPath: string;
   description?: string;
   imagePath?: string;
@@ -948,6 +950,8 @@ export interface CreateProjectInput {
   tags?: string[];
   status?: string;
   toolboxUrl?: string;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export interface UpdateProjectInput {
@@ -960,6 +964,8 @@ export interface UpdateProjectInput {
   status?: string;
   toolboxUrl?: string;
   favorite?: boolean;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export interface CreateServiceInput {
@@ -1072,6 +1078,8 @@ export interface PreparedRun {
 export interface GlobalScript {
   id: string;
   name: string;
+  /** An emoji, or `image:<file>` for a picture CortX keeps (see `components/ui/EntityIcon.tsx`). */
+  icon?: string;
   description?: string;
   command: string;
   scriptPath?: string;
@@ -1143,6 +1151,8 @@ export interface ToolConfigPath {
 export interface Tool {
   id: string;
   name: string;
+  /** An emoji, or `image:<file>` for a picture CortX keeps (see `components/ui/EntityIcon.tsx`). */
+  icon?: string;
   description?: string;
   tags: string[];
   status: string;
@@ -1176,6 +1186,8 @@ export interface CreateToolInput {
   toolboxUrl?: string;
   notes?: string;
   color?: string;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export interface UpdateToolInput {
@@ -1194,6 +1206,8 @@ export interface UpdateToolInput {
   toolboxUrl?: string;
   notes?: string;
   color?: string;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 // Input types for global script commands
@@ -1210,6 +1224,8 @@ export interface CreateGlobalScriptInput {
   parameterPresets?: ParameterPreset[];
   envVars?: Record<string, string>;
   status?: string;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export interface UpdateGlobalScriptInput {
@@ -1227,6 +1243,8 @@ export interface UpdateGlobalScriptInput {
   /** Empty string clears the status; omit the field to leave it untouched. */
   status?: string;
   favorite?: boolean;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export interface CreateTagDefinitionInput {
@@ -1303,6 +1321,8 @@ export interface UpdateStatusDefinitionInput {
 export interface App {
   id: string;
   name: string;
+  /** An emoji, or `image:<file>` for a picture CortX keeps (see `components/ui/EntityIcon.tsx`). */
+  icon?: string;
   description?: string;
   tags: string[];
   status?: string;
@@ -1334,6 +1354,8 @@ export interface CreateAppInput {
   toolboxUrl?: string;
   notes?: string;
   color?: string;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export interface UpdateAppInput {
@@ -1351,6 +1373,8 @@ export interface UpdateAppInput {
   toolboxUrl?: string;
   notes?: string;
   color?: string;
+  /** An emoji or `image:<file>`; an empty string clears it (update). */
+  icon?: string;
 }
 
 export type ListViewMode = 'card' | 'list' | 'compact';

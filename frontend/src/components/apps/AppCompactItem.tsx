@@ -7,6 +7,7 @@ import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { AppMenu } from './AppCard';
 import { useLaunchApp } from './useLaunchApp';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 import type { App, TagDefinition } from '@/types';
 
 interface AppCompactItemProps {
@@ -29,7 +30,7 @@ export function AppCompactItem({ app, tagDefinitions, onEdit, onDelete, onClick,
       className="group flex h-10 cursor-pointer items-center gap-2 border-b border-border px-3 transition-colors last:border-b-0 hover:bg-accent/50"
       onClick={onClick}
     >
-      <AppWindow className="size-3.5 shrink-0" style={{ color: app.color || 'var(--text-faint)' }} />
+      <EntityIcon icon={app.icon} size={18} fallback={<AppWindow className="size-3.5 shrink-0" style={{ color: app.color || 'var(--text-faint)' }} />} />
 
       <TruncatedText className="min-w-0 text-sm font-medium">{app.name}</TruncatedText>
 

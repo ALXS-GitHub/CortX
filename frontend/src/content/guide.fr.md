@@ -71,6 +71,8 @@ Chaque partie de CortX a une **taille** (un réglage, conservé) et un **zoom** 
 
 Un **projet** est un dossier sur le disque, avec ce que vous y lancez : des **services** (commandes qui tournent en continu), des **scripts** (commandes ponctuelles), des **fichiers d’environnement**, et les **sessions d’agents** qui y ont tourné.
 
+**Icônes** : les projets, scripts, outils et apps peuvent avoir une icône. Cliquez sur le carré à côté du nom dans le formulaire, puis choisissez une image (un fichier, collée avec Ctrl+V ou déposée sur le carré), un emoji, ou l’un des logos trouvés dans le dossier du projet. **Retirer l’icône** revient à l’aspect par défaut.
+
 ### La liste des projets
 
 **Projets**, dans la barre latérale, affiche chaque projet sous forme de carte, de ligne de liste ou de ligne compacte (le sélecteur de vue en haut à droite). La barre d’outils propose :

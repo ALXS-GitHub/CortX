@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useProjectActions } from './useProjectActions';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 interface ProjectCardProps {
   project: Project;
@@ -83,6 +84,7 @@ export function ProjectCard({ project, onEdit, onDelete, onToggleFavorite }: Pro
       onClick={() => selectProject(project.id)}
     >
       <div className="flex items-start gap-2 px-4">
+        <EntityIcon icon={project.icon} size={36} className="mr-1" />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             {runningCount > 0 && <StatusDot tone="running" size={8} title={t.main.projects.running(runningCount)} />}

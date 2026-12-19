@@ -5,6 +5,7 @@ import { TruncatedText } from '@/components/ui/TruncatedText';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { ToolMenu, hoverMenuClass } from './ToolCard';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 import type { Tool, TagDefinition } from '@/types';
 
 interface ToolCardProps {
@@ -26,7 +27,7 @@ export function ToolCompactItem({ tool, tagDefinitions, onEdit, onDelete, onClic
       className="group flex h-10 cursor-pointer items-center gap-2 border-b border-border px-3 transition-colors last:border-b-0 hover:bg-accent/50"
       onClick={onClick}
     >
-      <Wrench className="size-3.5 shrink-0" style={{ color: tool.color || 'var(--text-faint)' }} />
+      <EntityIcon icon={tool.icon} size={18} fallback={<Wrench className="size-3.5 shrink-0" style={{ color: tool.color || 'var(--text-faint)' }} />} />
 
       <TruncatedText className="min-w-0 text-sm font-medium">{tool.name}</TruncatedText>
 

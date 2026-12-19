@@ -585,6 +585,7 @@ mod tests {
         GlobalScript {
             id: "test".to_string(),
             name: "test".to_string(),
+            icon: None,
             description: None,
             command: command.to_string(),
             script_path: script_path.map(|s| s.to_string()),

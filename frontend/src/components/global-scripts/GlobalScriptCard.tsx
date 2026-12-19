@@ -17,6 +17,7 @@ import { cn, formatCommandDisplay } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import type { GlobalScript, ScriptStatus } from '@/types';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 export interface GlobalScriptCardProps {
   script: GlobalScript;
@@ -47,11 +48,14 @@ export function ScriptRunBadge({ status, className }: { status: ScriptStatus; cl
 /** Colour tile with the script glyph and its live state, shared by the three list items. */
 export function ScriptGlyph({
   color,
+  icon,
   status,
   size = 'md',
   className,
 }: {
   color?: string | null;
+  /** The icon the user chose: in the tile's place, with the same live state. */
+  icon?: string | null;
   status: ScriptStatus;
   size?: 'sm' | 'md';
   className?: string;
@@ -59,12 +63,16 @@ export function ScriptGlyph({
   const c = color || 'var(--text-faint)';
   return (
     <div className={cn('relative shrink-0', className)}>
-      <span
-        className={cn('grid place-items-center rounded-[var(--rad-sm)]', size === 'sm' ? 'size-7 rounded-[var(--rad-xs)]' : 'size-9')}
-        style={{ backgroundColor: `color-mix(in srgb, ${c} 16%, transparent)`, color: c }}
-      >
-        <FileCode className={size === 'sm' ? 'size-3.5' : 'size-4'} />
-      </span>
+      {icon ? (
+        <EntityIcon icon={icon} size={size === 'sm' ? 28 : 36} />
+      ) : (
+        <span
+          className={cn('grid place-items-center rounded-[var(--rad-sm)]', size === 'sm' ? 'size-7 rounded-[var(--rad-xs)]' : 'size-9')}
+          style={{ backgroundColor: `color-mix(in srgb, ${c} 16%, transparent)`, color: c }}
+        >
+          <FileCode className={size === 'sm' ? 'size-3.5' : 'size-4'} />
+        </span>
+      )}
       <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full bg-card">
         <StatusDot status={status} size={size === 'sm' ? 8 : 9} />
       </span>
@@ -169,7 +177,7 @@ export function GlobalScriptCard({
       onClick={onClick}
     >
       <div className="flex items-center gap-4 px-4">
-        <ScriptGlyph color={script.color} status={status} />
+        <ScriptGlyph color={script.color} icon={script.icon} status={status} />
 
         {/* Left: name + description + tags */}
         <div className="w-60 min-w-0 shrink-0">

@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Ajouts
+
+- **Des icônes pour les projets, scripts, outils et apps** : à côté du nom dans chaque formulaire, choisissez une image (un fichier, ou collez-la avec Ctrl+V, ou déposez-la sur l’icône), un emoji, ou un logo trouvé dans le dossier du projet. L’icône apparaît sur les cartes, les listes, les fiches, la palette de commandes, et les pastilles de projet et d’onglet du terminal.
+
 ## 1.0.30 — 2026-12-18
 
 ### Ajouts

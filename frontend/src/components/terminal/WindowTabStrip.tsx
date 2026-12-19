@@ -44,6 +44,7 @@ import { PaneGroupChips } from './PaneTabs';
 import { groupCardClass, groupHeadline, usePaneEntries, useSelectPane } from './paneModel';
 import { useTabContextMenu, useTabRename } from './useTabMenu';
 import type { Project } from '@/types';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 interface WindowTabProps {
   tab: TerminalTab;
@@ -212,7 +213,11 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
       )}
       {showProject && project && (
         <span className="pointer-events-none flex h-5 min-w-0 shrink items-center gap-1 rounded-xs bg-surface-muted px-1.5 text-[11px] text-muted-foreground">
-          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: projectColor(project.id) }} aria-hidden />
+          <EntityIcon
+            icon={project.icon}
+            size={12}
+            fallback={<span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: projectColor(project.id) }} aria-hidden />}
+          />
           <span className="truncate">{project.name}</span>
         </span>
       )}

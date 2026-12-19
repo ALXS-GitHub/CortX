@@ -1334,3 +1334,25 @@ export const agentGitPush = (root: string) => invoke<string>('agent_git_push', {
 
 /** The tray menu in the app's language. */
 export const setTrayLabels = (show: string, palette: string, quit: string) => invoke<void>('set_tray_labels', { show, palette, quit });
+
+// Icons of projects, scripts, tools and apps (`cortx_core::icons`)
+
+/** Copy a picture into CortX's data folder as an icon: returns `image:<file>`. */
+export async function importIcon(path: string): Promise<string> {
+  return invoke('import_icon', { path });
+}
+
+/** Store a pasted picture (base64, without the `data:` prefix) as an icon. */
+export async function importIconData(data: string, mime: string): Promise<string> {
+  return invoke('import_icon_data', { data, mime });
+}
+
+/** An `image:` icon's picture, as a `data:` URL. */
+export async function readIcon(icon: string): Promise<string> {
+  return invoke('read_icon', { icon });
+}
+
+/** The pictures in a project folder that look like its logo: `[path, data URL]`. */
+export async function iconCandidates(root: string): Promise<[string, string][]> {
+  return invoke('icon_candidates', { root });
+}

@@ -24,7 +24,7 @@ export function ToolCardView({ tool, tagDefinitions, onEdit, onDelete, onClick, 
   return (
     <Card interactive size="sm" className="group h-full gap-3" onClick={onClick}>
       <div className="flex items-start gap-3 px-4">
-        <ToolIcon color={tool.color} />
+        <ToolIcon color={tool.color} icon={tool.icon} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h3 className="truncate font-display text-[15px] font-semibold tracking-tight">{tool.name}</h3>

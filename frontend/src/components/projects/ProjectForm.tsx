@@ -18,6 +18,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { ComboboxInput } from '@/components/ui/combobox-input';
 import { FolderOpen } from 'lucide-react';
 import { useT } from '@/i18n';
+import { IconField } from '@/components/ui/EntityIcon';
 
 interface ProjectFormProps {
   open: boolean;
@@ -33,6 +34,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
   const { tagDefinitions, statusDefinitions } = useAppStore();
 
   const [name, setName] = useState(project?.name || '');
+  const [icon, setIcon] = useState(project?.icon || '');
   const [rootPath, setRootPath] = useState(project?.rootPath || '');
   const [description, setDescription] = useState(project?.description || '');
   const [status, setStatus] = useState(project?.status || '');
@@ -49,6 +51,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
   useEffect(() => {
     if (isOpen) {
       setName(project?.name || '');
+      setIcon(project?.icon || '');
       setRootPath(project?.rootPath || '');
       setDescription(project?.description || '');
       setStatus(project?.status || '');
@@ -136,6 +139,8 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
       const data: CreateProjectInput | UpdateProjectInput = isEditing
         ? {
             name: name.trim(),
+            // Sent even when empty: that clears it.
+            icon,
             description: description.trim() || undefined,
             tags,
             // Sent even when empty: an empty status is how the backend is told to clear it.
@@ -144,6 +149,7 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
           }
         : {
             name: name.trim(),
+            icon: icon || undefined,
             rootPath: rootPath.trim(),
             description: description.trim() || undefined,
             tags,
@@ -178,14 +184,17 @@ export function ProjectForm({ open: isOpen, onOpenChange, project, onSubmit }: P
           </DialogHeader>
 
           <div className="-mx-6 min-h-0 flex-1 space-y-4 overflow-y-auto px-6">
-            <div className="grid gap-2">
-              <Label htmlFor="name" className={LABEL}>{t.main.projects.form.name}</Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t.main.projects.form.namePlaceholder}
-              />
+            <div className="flex items-end gap-3">
+              <IconField value={icon} onChange={setIcon} folder={project?.rootPath || rootPath || undefined} size={36} />
+              <div className="min-w-0 flex-1 grid gap-2">
+                <Label htmlFor="name" className={LABEL}>{t.main.projects.form.name}</Label>
+                <Input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder={t.main.projects.form.namePlaceholder}
+                />
+              </div>
             </div>
 
             {!isEditing && (

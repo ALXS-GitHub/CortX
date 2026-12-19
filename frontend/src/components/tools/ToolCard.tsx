@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { TagBadge } from '@/components/ui/TagBadge';
 import { FavoriteButton } from '@/components/ui/FavoriteButton';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 import type { Tool, TagDefinition } from '@/types';
 
 interface ToolCardProps {
@@ -27,17 +28,19 @@ interface ToolCardProps {
 }
 
 /** Tinted tile with the tool icon, coloured with the tool's colour. Shared by the list shapes and the detail header. */
-export function ToolIcon({ color, size = 'md', className }: { color?: string | null; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+export function ToolIcon({ color, icon, size = 'md', className }: { color?: string | null; icon?: string | null; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  // The icon the user chose, at the tile's size, in its place.
+  if (icon) return <EntityIcon icon={icon} size={size === 'sm' ? 24 : size === 'lg' ? 40 : 36} className={className} />;
   const c = color || 'var(--text-faint)';
   const box = size === 'sm' ? 'size-6 rounded-[var(--rad-xs)]' : size === 'lg' ? 'size-10 rounded-[var(--rad-sm)]' : 'size-9 rounded-[var(--rad-sm)]';
-  const icon = size === 'sm' ? 'size-3.5' : size === 'lg' ? 'size-5' : 'size-4';
+  const glyph = size === 'sm' ? 'size-3.5' : size === 'lg' ? 'size-5' : 'size-4';
   return (
     <span
       className={cn('grid shrink-0 place-items-center', box, className)}
       style={{ color: c, backgroundColor: `color-mix(in srgb, ${c} 14%, transparent)` } as CSSProperties}
       aria-hidden
     >
-      <Wrench className={icon} />
+      <Wrench className={glyph} />
     </span>
   );
 }
@@ -78,7 +81,7 @@ export function ToolCard({ tool, tagDefinitions, onEdit, onDelete, onClick, onTo
   return (
     <Card interactive size="sm" className="group py-3" onClick={onClick}>
       <div className="flex items-center gap-4 px-4">
-        <ToolIcon color={tool.color} />
+        <ToolIcon color={tool.color} icon={tool.icon} />
 
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">

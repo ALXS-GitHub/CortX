@@ -9,6 +9,7 @@ import { Play, Square } from 'lucide-react';
 import { ProjectMenu } from './ProjectCard';
 import { useProjectActions } from './useProjectActions';
 import { useT } from '@/i18n';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 interface ProjectCardProps {
   project: Project;
@@ -32,6 +33,7 @@ export function ProjectCompactItem({ project, onEdit, onDelete, onToggleFavorite
     >
       <StatusDot tone={runningCount > 0 ? 'running' : 'idle'} size={7} className="shrink-0" />
 
+      <EntityIcon icon={project.icon} size={18} />
       <TruncatedText className="min-w-0 text-sm font-medium">{project.name}</TruncatedText>
 
       {project.tags.length > 0 && (
