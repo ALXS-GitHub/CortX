@@ -6,6 +6,10 @@
 
 - **Icons for projects, scripts, tools and apps**: next to the name in each form, pick a picture (a file, or paste one with Ctrl+V, or drop it on the icon), an emoji, or a logo found in the project's folder. The icon shows on the cards, the lists, the details, the command palette, and the terminal's project pills and tab chips.
 
+### Fixed
+
+- **Windows: Open on a folder ending in `/` opened Documents**: a folder path clicked with a trailing slash, in a path holding a space, now opens that folder in the Explorer rather than the Documents folder.
+
 ## 1.0.30 — 2026-12-18
 
 ### Added

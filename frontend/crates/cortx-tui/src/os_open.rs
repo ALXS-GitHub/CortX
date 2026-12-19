@@ -21,8 +21,10 @@ fn detach(mut cmd: Command, what: &str) -> Result<(), String> {
 pub fn open_path(path: &str) -> Result<(), String> {
     #[cfg(windows)]
     let cmd = {
+        use std::os::windows::process::CommandExt;
         let mut c = Command::new("explorer");
-        c.arg(path);
+        // explorer reads its command line raw: see `explorer_arg`.
+        c.raw_arg(cortx_core::terminal::open_path::explorer_arg(path));
         c
     };
     #[cfg(target_os = "macos")]

@@ -68,6 +68,22 @@ pub fn native_path(path: &str) -> String {
     }
 }
 
+/// The path as one argument for `explorer.exe`, quotes included, to pass
+/// with `raw_arg`. explorer reads its command line itself rather than by the
+/// C runtime's rules: `Command::arg` quotes a path with a space and doubles a
+/// trailing `\` before the closing quote (`"C:\My Docs\assets\\"`), which
+/// explorer does not understand, so it shows the Documents folder. The
+/// trailing separators go (but a drive root keeps its `\`), and the
+/// separators are made `\`. A Windows path cannot contain `"`.
+pub fn explorer_arg(path: &str) -> String {
+    let native = path.replace('/', "\\");
+    let mut trimmed = native.trim_end_matches('\\').to_string();
+    if trimmed.is_empty() || trimmed.ends_with(':') {
+        trimmed.push('\\');
+    }
+    format!("\"{trimmed}\"")
+}
+
 /// No NUL byte and valid UTF-8 (a multi-byte character cut by the end of the
 /// sample is fine). UTF-16 text counts as binary, which only means it opens
 /// in Notepad rather than VS Code.
@@ -115,6 +131,17 @@ pub fn open_action(path: &Path, has_position: bool) -> OpenAction {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn explorer_arg_drops_the_trailing_separator() {
+        assert_eq!(
+            super::explorer_arg(r"C:\My Projects\demo/assets/"),
+            r#""C:\My Projects\demo\assets""#
+        );
+        assert_eq!(super::explorer_arg(r"C:\tools"), r#""C:\tools""#);
+        assert_eq!(super::explorer_arg("C:/"), r#""C:\""#);
+        assert_eq!(super::explorer_arg(r"\\server\share\"), r#""\\server\share""#);
+    }
+
     use super::*;
 
     fn temp_file(name: &str, bytes: &[u8]) -> std::path::PathBuf {

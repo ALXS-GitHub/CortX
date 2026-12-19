@@ -853,10 +853,11 @@ pub fn quit_app(app: tauri::AppHandle) -> Result<(), String> {
 pub fn open_in_explorer(path: String) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        // explorer.exe does not understand `/`: handed a mixed path it
-        // opens the Documents folder instead.
+        // explorer.exe does not understand `/`, nor a quoted path ending in
+        // `\`: either way it opens the Documents folder instead.
+        use std::os::windows::process::CommandExt;
         std::process::Command::new("explorer")
-            .arg(cortx_core::terminal::open_path::native_path(&path))
+            .raw_arg(cortx_core::terminal::open_path::explorer_arg(&path))
             .spawn()
             .map_err(|e| e.to_string())?;
     }
@@ -888,10 +889,10 @@ pub fn reveal_in_file_manager(path: String) -> Result<(), String> {
         use std::os::windows::process::CommandExt;
         // `/select,` must reach explorer as one token with the path quoted
         // inside it; `arg` would quote the whole thing and explorer would
-        // ignore it. A Windows path cannot contain `"`, so this is safe.
-        let native = cortx_core::terminal::open_path::native_path(&path);
+        // ignore it.
+        let target = cortx_core::terminal::open_path::explorer_arg(&path);
         std::process::Command::new("explorer")
-            .raw_arg(format!("/select,\"{native}\""))
+            .raw_arg(format!("/select,{target}"))
             .spawn()
             .map_err(|e| e.to_string())?;
     }
@@ -954,8 +955,9 @@ fn open_with_default_app(path: &str) -> Result<(), String> {
         // explorer.exe opens a file with its associated program, and unlike
         // `cmd /C start` it takes the path as a plain argument, so a folder
         // named `R&D` cannot be read as a second command.
+        use std::os::windows::process::CommandExt;
         std::process::Command::new("explorer")
-            .arg(path)
+            .raw_arg(cortx_core::terminal::open_path::explorer_arg(path))
             .spawn()
             .map_err(|e| e.to_string())?;
     }
@@ -2654,8 +2656,9 @@ pub fn open_app_config(state: State<AppState>, app_id: String, config_index: usi
     #[cfg(target_os = "windows")]
     {
         if config.is_directory {
+            use std::os::windows::process::CommandExt;
             std::process::Command::new("explorer")
-                .arg(path)
+                .raw_arg(cortx_core::terminal::open_path::explorer_arg(path))
                 .spawn()
                 .map_err(|e| e.to_string())?;
         } else {
