@@ -153,11 +153,78 @@ pub fn is_pid_alive(pid: u32) -> bool {
     sys.process(pid).is_some()
 }
 
+/// The file where the CortX app notes its PID and executable name while it
+/// runs, so the CLI can hand it what it should run itself.
+const APP_INSTANCE_FILE: &str = "app-instance.txt";
+
+/// Note that this process is the CortX app (`runtime/app-instance.txt`).
+pub fn record_app_instance(runtime_dir: &Path) -> std::io::Result<()> {
+    let name = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    fs::create_dir_all(runtime_dir)?;
+    fs::write(runtime_dir.join(APP_INSTANCE_FILE), format!("{}\n{}\n", std::process::id(), name))
+}
+
+/// Forget it, when the app quits.
+pub fn clear_app_instance(runtime_dir: &Path) {
+    let _ = fs::remove_file(runtime_dir.join(APP_INSTANCE_FILE));
+}
+
+/// The PID of the CortX app running now, if one is: the noted PID is alive
+/// and still that executable (a PID can be reused after a crash).
+pub fn running_app_instance(runtime_dir: &Path) -> Option<u32> {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let text = fs::read_to_string(runtime_dir.join(APP_INSTANCE_FILE)).ok()?;
+    let mut lines = text.lines();
+    let pid: u32 = lines.next()?.trim().parse().ok()?;
+    let name = lines.next().unwrap_or("").trim();
+    let mut sys = System::new();
+    let spid = Pid::from(pid as usize);
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&[spid]),
+        false,
+        ProcessRefreshKind::new().with_exe(UpdateKind::OnlyIfNotSet),
+    );
+    let process = sys.process(spid)?;
+    if name.is_empty() {
+        return Some(pid);
+    }
+    let same = match process.exe().and_then(|p| p.file_name()) {
+        Some(exe) => exe.to_string_lossy().eq_ignore_ascii_case(name),
+        // No executable path to read: the name, which Linux cuts to 15 bytes.
+        None => {
+            let short = process.name().to_string_lossy().to_ascii_lowercase();
+            !short.is_empty() && name.to_ascii_lowercase().starts_with(&short)
+        }
+    };
+    same.then_some(pid)
+}
+
+/// Why the app could not run what the CLI handed it (`<id>.cli-error`).
+fn cli_failure_path(runtime_dir: &Path, id: &str) -> PathBuf {
+    runtime_dir.join(format!("{id}.cli-error"))
+}
+
+/// The app notes why a service the CLI handed it did not start.
+pub fn record_cli_failure(runtime_dir: &Path, id: &str, message: &str) {
+    let _ = fs::write(cli_failure_path(runtime_dir, id), message);
+}
+
+/// Read and forget that note (`None`: there is none).
+pub fn take_cli_failure(runtime_dir: &Path, id: &str) -> Option<String> {
+    let path = cli_failure_path(runtime_dir, id);
+    let text = fs::read_to_string(&path).ok()?;
+    let _ = fs::remove_file(path);
+    Some(text)
+}
+
 /// Spawn `program args...` detached from the caller.
 ///
 /// stdin is `/dev/null` (or the Windows equivalent); stdout and stderr are
-/// appended to `log_path`. On Windows the child gets DETACHED_PROCESS +
-/// CREATE_NEW_PROCESS_GROUP + CREATE_NO_WINDOW. On Unix the child calls
+/// appended to `log_path`. On Windows the child gets CREATE_NEW_PROCESS_GROUP
+/// + CREATE_NO_WINDOW. On Unix the child calls
 /// `setsid()` in `pre_exec`, becoming a session leader with no controlling
 /// terminal — so a parent terminal hang-up will not SIGHUP it.
 ///
@@ -206,10 +273,12 @@ pub fn spawn_detached(
 #[cfg(target_os = "windows")]
 fn apply_detached_flags(cmd: &mut Command) {
     use std::os::windows::process::CommandExt;
-    // DETACHED_PROCESS (0x00000008) — child has no console
     // CREATE_NEW_PROCESS_GROUP (0x00000200) — own process group
-    // CREATE_NO_WINDOW (0x08000000) — no console window flash
-    cmd.creation_flags(0x00000008 | 0x00000200 | 0x08000000);
+    // CREATE_NO_WINDOW (0x08000000) — a console of its own, never shown,
+    // that the programs it starts share. Not DETACHED_PROCESS: with no
+    // console at all, each console program the command starts (node,
+    // PowerShell…) got a new console, and so a window of its own.
+    cmd.creation_flags(0x00000200 | 0x08000000);
 }
 
 #[cfg(unix)]
@@ -298,6 +367,20 @@ pub fn kill_pid_tree(pid: u32) -> Result<(), String> {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn app_instance_is_this_process_until_cleared() {
+        let dir = TempDir::new().unwrap();
+        assert_eq!(running_app_instance(dir.path()), None);
+        record_app_instance(dir.path()).unwrap();
+        assert_eq!(running_app_instance(dir.path()), Some(std::process::id()));
+        // Another executable under the noted PID is not the app.
+        fs::write(dir.path().join(APP_INSTANCE_FILE), format!("{}\nnot-cortx.exe\n", std::process::id())).unwrap();
+        assert_eq!(running_app_instance(dir.path()), None);
+        record_app_instance(dir.path()).unwrap();
+        clear_app_instance(dir.path());
+        assert_eq!(running_app_instance(dir.path()), None);
+    }
 
     fn sample_entry(id: &str, pid: u32) -> RuntimeEntry {
         RuntimeEntry {

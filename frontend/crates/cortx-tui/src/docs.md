@@ -141,7 +141,7 @@ Scripts can have CLI parameters (e.g. `--input`, `-n 5`) and named presets of pa
 | `service add <project> <name> <dir> <command>` | `[--mode name=cmd...] [--default-mode X] [--extra-args X] [--arg-preset name=args...] [--default-arg-preset X] [--port N] [--color X] [--env KEY=VALUE...]` |
 | `service update <id>` | Same flags as add + `[--name X] [--command X] [--dir X]` — takes service ID only (see `cortx project get <p> --json`). `--mode`, `--arg-preset`, `--env` replace all. |
 | `service delete <id>` | `[--yes]` |
-| `service start <project> <service>` | `[--mode X] [--arg-preset X]` — detached, returns the PID. `service stop/status/logs <project> <service>` control it. |
+| `service start <project> <service>` | `[--mode X] [--arg-preset X]` — with CortX open, the app runs it in its terminal (as its Start button); otherwise detached. Returns the PID. `service stop/status/logs <project> <service>` control it. |
 
 The `--mode` flag is repeatable: `--mode dev="npm run dev" --mode prod="npm start"`, paired with `--default-mode dev`. **A mode's command replaces the base command** (as in the app); then come the extra args, then the argument preset (`--arg-preset name=args`, `--default-arg-preset`). A service runs in its folder under the project root. An unknown mode or preset is an error. The app, the TUI, the CLI and the MCP server start a service the same way (`run_prep::service_launch`).
 

@@ -945,7 +945,7 @@ CortX ships a `cortx` command that reads and writes the same data as the app; ch
 | `cortx run <name> [-P name=value…] [--preset P] [--last] [--here \| --in DIR] [--dry-run] [-d] [-- args]` | Runs a global script as the app and the TUI do: its defaults and default preset (or the preset, the values, or its last run), in its own folder (or here, or a folder); its output on stdout, and cortx ends with its exit code. `--dry-run` shows the command and the folder; `-d` runs it in the background |
 | `cortx <name> [args]` | Shortcut for `cortx run <name>` |
 | `cortx stop <name>`, `cortx logs <name>`, `cortx ps` | Stop a script, follow its log, list everything CortX runs now (whoever started it) |
-| `cortx service start <project> <service> [--mode M] [--arg-preset A]` | Starts a service in the background, as the app does (a mode's command in place of the base one) |
+| `cortx service start <project> <service> [--mode M] [--arg-preset A]` | Starts a service as the app does (a mode's command in place of the base one). With CortX open, the app runs it in its terminal, as its **Start** button would; otherwise in the background |
 | `cortx terminal [--project <name>] [--layout <name>]` | Opens the Terminal window (starting CortX if needed), scoped to a project or running a launch configuration |
 | `cortx init <shell>` | Prints the shell init script (aliases and setup) for `powershell`, `bash`, `zsh` or `fish`; meant for your profile |
 | `cortx shim list \| sync \| path \| install` | Lists shims, re-syncs them, shows the shim directory, adds it to your PATH |

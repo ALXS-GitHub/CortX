@@ -244,9 +244,44 @@ fn arg_value(args: &[String], flag: &str) -> Option<String> {
     args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1)).cloned()
 }
 
+/// `cortx service start` / `stop` while the app runs: the service runs here,
+/// in its terminal, as from its Start button — not apart, in a console of
+/// its own. The CLI reads the outcome from the runtime store.
+fn handle_service_args(app: &AppHandle, args: &[String]) -> bool {
+    let state = app.state::<AppState>();
+    if let Some(id) = arg_value(args, "--service-start") {
+        let result = commands::start_integrated_service(
+            app.clone(),
+            state,
+            id.clone(),
+            arg_value(args, "--mode"),
+            arg_value(args, "--arg-preset"),
+        );
+        if let Err(e) = result {
+            log::error!("Could not start service {} for the CLI: {}", id, e);
+            cortx_core::runtime_state::record_cli_failure(app_runtime_dir(app).as_path(), &id, &e);
+        }
+        return true;
+    }
+    if let Some(id) = arg_value(args, "--service-stop") {
+        if let Err(e) = commands::stop_integrated_service(app.clone(), state, id.clone()) {
+            log::error!("Could not stop service {} for the CLI: {}", id, e);
+        }
+        return true;
+    }
+    false
+}
+
+fn app_runtime_dir(app: &AppHandle) -> std::path::PathBuf {
+    app.state::<AppState>().process_manager.runtime_store().dir().to_path_buf()
+}
+
 /// `cortx-app --terminal [--project <id>] [--layout <name>]` — from a second
 /// launch (forwarded by the single-instance plugin) or the first one.
 fn handle_cli_args(app: &AppHandle, args: &[String]) {
+    if handle_service_args(app, args) {
+        return;
+    }
     let wants_terminal = args.iter().any(|a| a == "--terminal");
     let project = arg_value(args, "--project");
     let launch = arg_value(args, "--layout");
@@ -514,6 +549,14 @@ pub fn run() {
             // On Windows/Linux we don't want native chrome at all because we
             // ship a custom TitleBar component, so we drop decorations here
             // before showing the window.
+            // `cortx service start` hands its service to this app from now
+            // on (release only: a dev build gets no forwarded launch).
+            #[cfg(not(debug_assertions))]
+            {
+                if let Err(e) = cortx_core::runtime_state::record_app_instance(&app_runtime_dir(app.handle())) {
+                    log::warn!("Could not note the app instance for the CLI: {}", e);
+                }
+            }
             let launch_args: Vec<String> = std::env::args().skip(1).collect();
             let terminal_launch = launch_args.iter().any(|a| a == "--terminal");
             if let Some(main) = app.get_webview_window("main") {

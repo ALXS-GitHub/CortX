@@ -761,8 +761,9 @@ enum ServiceAction {
         #[arg(long)]
         yes: bool,
     },
-    /// Start a service detached. Returns the PID immediately; logs stream
-    /// to `<app_dir>/runtime/<service_id>.log`.
+    /// Start a service. With CortX open, the app runs it in its terminal (as
+    /// its Start button); otherwise detached. Returns the PID; logs stream to
+    /// `<app_dir>/runtime/<service_id>.log`.
     Start {
         /// Project name or ID
         project: String,
@@ -2667,8 +2668,25 @@ fn cmd_service_start(
     let launch = cortx_core::run_prep::service_launch(&project, &service, mode, arg_preset)
         .map_err(|e| CortxError::invalid_argument(e))?;
     let (command, active_mode, active_preset, working_dir) = (launch.command, launch.mode, launch.arg_preset, launch.working_dir);
-    let (program, args) = runtime_state::shell_wrap(&command);
     let log_path = store.log_path(&service.id);
+
+    // CortX open: the app runs it, in its terminal, as from its Start
+    // button — shown in CortX, stopped with it, not off in a console.
+    if let Some(entry) = start_in_app(&store, &service.id, mode, arg_preset)? {
+        if json {
+            println!("{}", serde_json::to_string_pretty(&entry)?);
+        } else {
+            println!(
+                "Started service '{}' in CortX (PID {}). Logs: {}",
+                service.name,
+                entry.pid,
+                log_path.display()
+            );
+        }
+        return Ok(());
+    }
+
+    let (program, args) = runtime_state::shell_wrap(&command);
 
     let pid = runtime_state::spawn_detached(
         &program,
@@ -2720,7 +2738,9 @@ fn cmd_service_stop(
         .get(&service.id)
         .ok_or_else(|| CortxError::not_running("service", &service.name))?;
 
-    if runtime_state::is_pid_alive(entry.pid) {
+    // Started by the app: the app stops it, as from its Stop button.
+    let stopped_by_app = stop_in_app(&store, &service.id);
+    if !stopped_by_app && runtime_state::is_pid_alive(entry.pid) {
         runtime_state::kill_pid_tree(entry.pid)
             .map_err(|e| anyhow::anyhow!("Failed to stop: {}", e))?;
     }
@@ -2739,6 +2759,91 @@ fn cmd_service_stop(
         println!("Stopped service '{}' (PID {}).", service.name, entry.pid);
     }
     Ok(())
+}
+
+/// How long the CLI waits for the app to start or stop a service it handed it.
+const APP_HANDOFF_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Hand `cortx-app --service-start <id>` to the running app (the
+/// single-instance plugin passes a second launch's arguments to it) and wait
+/// for the service to show in the runtime store. `None`: no app to hand it
+/// to, the CLI runs it itself.
+fn start_in_app(
+    store: &RuntimeStore,
+    service_id: &str,
+    mode: Option<&str>,
+    arg_preset: Option<&str>,
+) -> anyhow::Result<Option<RuntimeEntry>> {
+    let Some(exe) = app_to_hand_to(store) else { return Ok(None) };
+    let _ = runtime_state::take_cli_failure(store.dir(), service_id);
+    let mut cmd = std::process::Command::new(&exe);
+    cmd.arg("--service-start").arg(service_id);
+    if let Some(m) = mode {
+        cmd.arg("--mode").arg(m);
+    }
+    if let Some(p) = arg_preset {
+        cmd.arg("--arg-preset").arg(p);
+    }
+    if spawn_app(cmd).is_err() {
+        return Ok(None);
+    }
+    let deadline = std::time::Instant::now() + APP_HANDOFF_TIMEOUT;
+    while std::time::Instant::now() < deadline {
+        if let Some(entry) = store.get(service_id) {
+            if runtime_state::is_pid_alive(entry.pid) {
+                return Ok(Some(entry));
+            }
+        }
+        if let Some(why) = runtime_state::take_cli_failure(store.dir(), service_id) {
+            anyhow::bail!("CortX could not start the service: {}", why);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(150));
+    }
+    anyhow::bail!(
+        "CortX did not start the service within {} s. See it in the app, or try again.",
+        APP_HANDOFF_TIMEOUT.as_secs()
+    )
+}
+
+/// Ask the running app to stop a service; true once it is gone from the
+/// runtime store. False: no app, or it did not, and the CLI kills it itself.
+fn stop_in_app(store: &RuntimeStore, service_id: &str) -> bool {
+    let Some(exe) = app_to_hand_to(store) else { return false };
+    let mut cmd = std::process::Command::new(&exe);
+    cmd.arg("--service-stop").arg(service_id);
+    if spawn_app(cmd).is_err() {
+        return false;
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while std::time::Instant::now() < deadline {
+        match store.get(service_id) {
+            None => return true,
+            Some(entry) if !runtime_state::is_pid_alive(entry.pid) => return true,
+            _ => std::thread::sleep(std::time::Duration::from_millis(150)),
+        }
+    }
+    false
+}
+
+/// The app's executable, when the app runs now.
+fn app_to_hand_to(store: &RuntimeStore) -> Option<std::path::PathBuf> {
+    runtime_state::running_app_instance(store.dir())?;
+    find_gui_executable()
+}
+
+/// Launch the app's executable with no console and no tie to ours; it hands
+/// its arguments to the running app and exits.
+fn spawn_app(mut cmd: std::process::Command) -> std::io::Result<()> {
+    cmd.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP, as for `cortx terminal`.
+        cmd.creation_flags(0x0000_0008 | 0x0000_0200);
+    }
+    cmd.spawn().map(|_| ())
 }
 
 fn cmd_service_status(

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **`cortx service start` runs the service in CortX**: with the app open (an agent starting a service, for one), the service now runs in CortX, in its terminal, as its **Start** button would — shown as running, with its logs, stopped from the app — instead of off in a window of its own. `cortx service stop` stops it through the app too.
+- **Windows: no more console windows from the CLI**: a service or a script started in the background by the CLI (`cortx service start` with CortX closed, `cortx run -d`) no longer opens a PowerShell or console window for each program it starts.
+
 ## 1.0.31 — 2026-12-20
 
 ### Added
