@@ -674,6 +674,14 @@ function fastOf(message: Json, known: GuiAgentState['fast']): GuiAgentState['fas
 const REPLAYED_COMMAND = /^\s*<(command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat)>/;
 
 /**
+ * A notice Claude Code itself puts in the user's place, the whole message one
+ * tag (`<task-notification>…</task-notification>` when a background agent or
+ * command ends, `<system-reminder>`, a scheduled task's or a webhook's
+ * message): echoed back like a prompt, but nobody's message to show.
+ */
+const REPLAYED_NOTICE = /^\s*<([a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)(?:\s[^>]*)?>[\s\S]*<\/\1>\s*$/;
+
+/**
  * The files a Remote Control client attached to its message
  * (`file_attachments`), as parts: an image the message does not carry itself
  * (as an image block, or named in its text) shows as an attached image.
@@ -889,10 +897,11 @@ export function reduce(state: GuiAgentState, message: Json, now: number = Date.n
         // A replayed prompt that is none of ours: a message someone sent from
         // elsewhere — a Remote Control client (the phone, claude.ai) — which
         // Claude Code reports as it reports ours. It is shown as yours, with
-        // the files it came with; only a resumed session's replayed local
-        // commands (already shown from its transcript) are left out.
+        // the files it came with; a resumed session's replayed local commands
+        // (already shown from its transcript) and Claude Code's own notices
+        // are left out.
         if (message.isReplay === true) {
-          if (parts.every((p) => p.type === 'text' && REPLAYED_COMMAND.test(p.text))) return state;
+          if (parts.every((p) => p.type === 'text' && (REPLAYED_COMMAND.test(p.text) || REPLAYED_NOTICE.test(p.text)))) return state;
           parts = [...parts, ...remoteAttachments(message, parts)];
           // Read while a turn runs: it waits in the queue, as one of ours would.
           if (state.busy && uuid) {

@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **A background task's notice no longer lands in your queue**: when an agent or a command Claude started in the background ends, Claude Code's `<task-notification>` no longer shows as a message of yours waiting to be sent, nor in the conversation.
 - **Windows: Open on a folder ending in `/` opened Documents**: a folder path clicked with a trailing slash, in a path holding a space, now opens that folder in the Explorer rather than the Documents folder.
 
 ## 1.0.30 — 2026-12-18

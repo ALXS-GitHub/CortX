@@ -8,6 +8,7 @@
 
 ### Corrections
 
+- **L’avis d’une tâche en arrière-plan n’arrive plus dans votre file** : quand un agent ou une commande que Claude a lancé en arrière-plan se termine, le `<task-notification>` de Claude Code ne s’affiche plus comme un message à vous en attente d’envoi, ni dans la conversation.
 - **Windows : Ouvrir sur un dossier finissant par `/` ouvrait Documents** : un chemin de dossier cliqué avec une barre finale, dans un chemin qui contient un espace, ouvre maintenant ce dossier dans l’Explorateur plutôt que le dossier Documents.
 
 ## 1.0.30 — 2026-12-18

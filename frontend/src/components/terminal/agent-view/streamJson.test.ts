@@ -243,6 +243,17 @@ test('replayed local commands of a resumed session are not shown again', () => {
   assert.equal(s.messages.length, 0);
 });
 
+test('a background task notice echoed back is neither shown nor queued', () => {
+  let s = { ...initialState(), busy: true };
+  const notice = '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<result># Report\n\nAll done.</result>\n</task-notification>';
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'n1', message: { role: 'user', content: notice } });
+  s = fold(s, { type: 'user', isReplay: true, uuid: 'n2', message: { role: 'user', content: [{ type: 'text', text: '<system-reminder>x</system-reminder>' }] } });
+  assert.equal([s.messages.length, s.queue.length], [0, 0]);
+  // A message of yours that only starts with a tag still shows.
+  s = fold({ ...s, busy: false }, { type: 'user', isReplay: true, uuid: 'r1', message: { role: 'user', content: '<div> is not closed here' } });
+  assert.equal(s.messages.length, 1);
+});
+
 test('initialize: commands with what they do, models with their efforts, agents, the mode', () => {
   let s = withPendingControl(initialState(), 'c1', 'initialize');
   s = fold(s, {
