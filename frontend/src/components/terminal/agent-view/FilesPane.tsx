@@ -54,9 +54,13 @@ export function FilesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: string
     remembered(paneKey).tree = showTree;
   }, [paneKey, expanded, showTree]);
 
-  // Read again when asked, and when a turn ends (Claude may have written files).
+  const current = list?.cwd === cwd ? list : null;
+  // Read once the tab shows, even while Claude works (else the tree said
+  // "Reading the folder…" until the turn ended); again when asked, and when a
+  // turn ends (Claude may have written files).
+  const firstRead = busy && !current;
   useEffect(() => {
-    if (!cwd || busy) return;
+    if (!cwd || (busy && !firstRead)) return;
     let alive = true;
     agentProjectFiles(cwd)
       .then((files) => alive && setList({ cwd, files, error: null }))
@@ -64,9 +68,8 @@ export function FilesPane({ paneKey, cwd, busy }: { paneKey: string; cwd: string
     return () => {
       alive = false;
     };
-  }, [cwd, busy, reload]);
-
-  const current = list?.cwd === cwd ? list : null;
+    // During a turn, only the first read: none again until the turn ends.
+  }, [cwd, busy, reload, firstRead]);
   const files = current?.files;
   const tree = useMemo(() => buildTree(files?.files ?? []), [files]);
   const rows = useMemo(() => visibleRows(tree, expanded), [tree, expanded]);

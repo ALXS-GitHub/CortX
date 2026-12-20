@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Show in Files works while Claude is working**: the Files tab read the session folder only once a turn ended, so a folder shown from the conversation during a turn stayed on "Reading the folder…". It now reads it as soon as it opens, and the folder opens in the tree.
 - **`cortx service start` runs the service in CortX**: with the app open (an agent starting a service, for one), the service now runs in CortX, in its terminal, as its **Start** button would — shown as running, with its logs, stopped from the app — instead of off in a window of its own. `cortx service stop` stops it through the app too.
 - **Windows: no more console windows from the CLI**: a service or a script started in the background by the CLI (`cortx service start` with CortX closed, `cortx run -d`) no longer opens a PowerShell or console window for each program it starts.
 

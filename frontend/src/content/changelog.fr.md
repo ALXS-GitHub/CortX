@@ -4,6 +4,7 @@
 
 ### Corrections
 
+- **Afficher dans Fichiers fonctionne pendant que Claude travaille** : l’onglet Fichiers ne lisait le dossier de la session qu’à la fin d’un tour, si bien qu’un dossier affiché depuis la conversation pendant un tour restait sur « Lecture du dossier… ». Il le lit maintenant dès son ouverture, et le dossier s’ouvre dans l’arborescence.
 - **`cortx service start` lance le service dans CortX** : l’app ouverte (un agent qui démarre un service, par exemple), le service tourne maintenant dans CortX, dans son terminal, comme avec son bouton **Démarrer** — affiché comme lancé, avec ses logs, arrêtable depuis l’app — au lieu de partir dans une fenêtre à part. `cortx service stop` l’arrête aussi par l’app.
 - **Windows : plus de fenêtres de console depuis le CLI** : un service ou un script lancé en arrière-plan par le CLI (`cortx service start` CortX fermé, `cortx run -d`) n’ouvre plus de fenêtre PowerShell ou de console pour chaque programme qu’il démarre.
 
