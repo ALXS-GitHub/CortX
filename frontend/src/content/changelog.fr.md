@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **↑ rappelle un prompt avec ses images** : parcourir les prompts déjà envoyés avec ↑ / ↓ (dans le compositeur de la vue agent et la bulle de prompt du terminal) ramène maintenant leurs images collées, à leur place, et leurs fichiers joints — pas seulement le texte.
+
 ## 1.0.32 — 2026-12-20
 
 ### Corrections

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **↑ brings a prompt back with its images**: walking the prompts already sent with ↑ / ↓ (in the agent view's composer and the terminal's prompt bubble) now brings back their pasted images, in their place, and their attached files — not the text alone.
+
 ## 1.0.32 — 2026-12-20
 
 ### Fixed

@@ -63,7 +63,8 @@ const drafts = new Map<string, AgentDraft>();
 const lastSent = new Map<string, { draft: AgentDraft; at: number; escForwarded: boolean }>();
 /** A sent prompt can sit in Claude Code's queue for as long as a turn lasts. */
 const SENT_TTL = 30 * 60_000;
-const history = new Map<string, string[]>();
+/** Prompts sent, with their images and files (↑ brings them back whole). */
+const history = new Map<string, AgentDraft[]>();
 const openEditors = new Set<string>();
 const HISTORY_LIMIT = 50;
 
@@ -76,8 +77,8 @@ export function saveDraft(terminalId: string, draft: AgentDraft) {
   else drafts.set(terminalId, draft);
 }
 
-/** Prompts sent to this terminal's agent, most recent last. */
-export function promptHistory(terminalId: string): readonly string[] {
+/** Prompts sent to this terminal's agent, most recent last, with their images and files. */
+export function promptHistory(terminalId: string): readonly AgentDraft[] {
   return history.get(terminalId) ?? [];
 }
 
@@ -115,9 +116,15 @@ export async function sendAgentPrompt(terminalId: string, draft: AgentDraft): Pr
   }
   await writeTerminal(terminalId, '\r');
   lastSent.set(terminalId, { draft, at: Date.now(), escForwarded: false });
-  if (draft.text.trim()) {
+  if (draft.text.trim() || draft.attachments.length > 0) {
     const list = history.get(terminalId) ?? [];
-    if (list[list.length - 1] !== draft.text) list.push(draft.text);
+    const last = list[list.length - 1];
+    const same =
+      last &&
+      last.text === draft.text &&
+      last.attachments.length === draft.attachments.length &&
+      last.attachments.every((a, i) => a.path === draft.attachments[i].path && a.n === draft.attachments[i].n);
+    if (!same) list.push({ text: draft.text, attachments: draft.attachments });
     if (list.length > HISTORY_LIMIT) list.splice(0, list.length - HISTORY_LIMIT);
     history.set(terminalId, list);
   }

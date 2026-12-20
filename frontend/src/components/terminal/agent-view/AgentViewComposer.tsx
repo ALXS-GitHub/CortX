@@ -81,8 +81,21 @@ interface AgentViewComposerProps {
   suggestion?: string | null;
 }
 
-/** Prompts sent from this composer, per pane, most recent last (↑ walks them). */
-const sentHistory = new Map<string, string[]>();
+/** Prompts sent from this composer, per pane, most recent last (↑ walks them), with their images and files. */
+const sentHistory = new Map<string, AgentDraft[]>();
+
+/** Keep `entry` as the last one sent from this pane (once, the last 50). */
+function remember(terminalId: string, entry: AgentDraft) {
+  const list = sentHistory.get(terminalId) ?? [];
+  const last = list[list.length - 1];
+  const same =
+    last &&
+    last.text === entry.text &&
+    last.attachments.length === entry.attachments.length &&
+    last.attachments.every((a, i) => a.path === entry.attachments[i].path && a.n === entry.attachments[i].n);
+  if (!same) list.push(entry);
+  sentHistory.set(terminalId, list.slice(-50));
+}
 
 /**
  * The composer at the bottom of the agent view, the way the Claude desktop
@@ -351,9 +364,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       setSending(true);
       try {
         const run = runPaneShell(terminalId, line.slice(1));
-        const list = sentHistory.get(terminalId) ?? [];
-        if (list[list.length - 1] !== line) list.push(line);
-        sentHistory.set(terminalId, list.slice(-50));
+        remember(terminalId, { text: line, attachments: [] });
         recall.current = -1;
         setDraft({ text: '', attachments: [] });
         await run;
@@ -384,13 +395,9 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
         { now },
       );
       if (!ok) return;
-      // Recalled with ↑ later, a marker would come back without its image.
-      const recalled = text.replace(/\[Image #\d+\]\s?/g, '').trim();
-      if (recalled) {
-        const list = sentHistory.get(terminalId) ?? [];
-        if (list[list.length - 1] !== recalled) list.push(recalled);
-        sentHistory.set(terminalId, list.slice(-50));
-      }
+      // Recalled with ↑ later, with its images and files: a pasted image's
+      // marker comes back with its image.
+      remember(terminalId, { text, attachments: value.attachments });
       recall.current = -1;
       setDraft({ text: '', attachments: [] });
     } finally {
@@ -584,18 +591,24 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const list = sentHistory.get(terminalId) ?? [];
     const field = e.currentTarget;
     const atStart = field.selectionStart === 0 && field.selectionEnd === 0;
-    const recalled = recall.current >= 0 && draft.text === untagDictated(list[list.length - 1 - recall.current]).text;
-    if (e.key === 'ArrowUp' && list.length > 0 && (draft.text === '' || (recalled && atStart))) {
+    const recalled = recall.current >= 0 && draft.text === untagDictated(list[list.length - 1 - recall.current].text).text;
+    // A prompt from the history, its images and files back with its text.
+    const recallEntry = (entry: AgentDraft | undefined, caret: 'start' | 'end') => {
+      const next = entry ? takeTagged(entry.text) : '';
+      editField(next, caret === 'start' ? 0 : next.length);
+      setDraft((d) => ({ ...d, attachments: entry ? entry.attachments : [] }));
+    };
+    const empty = draft.text === '' && draft.attachments.length === 0;
+    if (e.key === 'ArrowUp' && list.length > 0 && (empty || (recalled && atStart))) {
       e.preventDefault();
       recall.current = Math.min(list.length - 1, recall.current + 1);
-      editField(takeTagged(list[list.length - 1 - recall.current]), 0);
+      recallEntry(list[list.length - 1 - recall.current], 'start');
       return;
     }
     if (e.key === 'ArrowDown' && recalled && field.selectionStart === draft.text.length) {
       e.preventDefault();
       recall.current -= 1;
-      const next = recall.current >= 0 ? takeTagged(list[list.length - 1 - recall.current]) : '';
-      editField(next, next.length);
+      recallEntry(recall.current >= 0 ? list[list.length - 1 - recall.current] : undefined, 'end');
     }
   };
 

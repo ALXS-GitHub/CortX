@@ -397,17 +397,21 @@ function AgentPromptBarInner({ terminalId, agent }: { terminalId: string; agent:
     const list = promptHistory(terminalId);
     const field = e.currentTarget;
     const atStart = field.selectionStart === 0 && field.selectionEnd === 0;
-    const recalled = recall.current >= 0 && draft.text === list[list.length - 1 - recall.current];
-    if (e.key === 'ArrowUp' && list.length > 0 && (draft.text === '' || (recalled && atStart))) {
+    const recalled = recall.current >= 0 && draft.text === list[list.length - 1 - recall.current].text;
+    const empty = draft.text === '' && draft.attachments.length === 0;
+    // A prompt from the history comes back with its images and files.
+    if (e.key === 'ArrowUp' && list.length > 0 && (empty || (recalled && atStart))) {
       e.preventDefault();
       recall.current = Math.min(list.length - 1, recall.current + 1);
-      setDraft((d) => ({ ...d, text: list[list.length - 1 - recall.current] }));
+      const entry = list[list.length - 1 - recall.current];
+      setDraft({ text: entry.text, attachments: entry.attachments });
       return;
     }
     if (e.key === 'ArrowDown' && recalled && field.selectionStart === draft.text.length) {
       e.preventDefault();
       recall.current -= 1;
-      setDraft((d) => ({ ...d, text: recall.current >= 0 ? list[list.length - 1 - recall.current] : '' }));
+      const entry = recall.current >= 0 ? list[list.length - 1 - recall.current] : null;
+      setDraft(entry ? { text: entry.text, attachments: entry.attachments } : { text: '', attachments: [] });
     }
   };
 
