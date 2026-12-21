@@ -57,6 +57,10 @@ export const settings = {
         title: 'Sources',
         keywords: 'claude code codex sessions directory config home recent days running threshold',
       },
+      keepAwake: {
+        title: 'While an agent works',
+        keywords: 'keep awake sleep standby screen display power idle caffeinate sub-agent',
+      },
     },
     data: {
       title: 'Data',
@@ -161,6 +165,17 @@ export const settings = {
     recent: 'Finished sessions shown',
     recentHint: 'From the last days. Running and waiting sessions are always listed; “Show all” in the Agents filters overrides it.',
     days: 'days',
+    keepAwake: {
+      description:
+        'For long tasks you leave running: the computer does not go to sleep while Claude works, as during a video.',
+      label: 'Keep awake',
+      hint: 'While an agent works — its turn, or sub-agents still running after it. Not while it waits for you, nor for a command left running in the background. The computer can still be put to sleep by hand.',
+      modes: {
+        off: 'Off',
+        system: 'The computer (the screen may turn off)',
+        display: 'The computer and the screen',
+      },
+    },
   },
 
   data: {

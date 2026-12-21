@@ -68,6 +68,10 @@ export const settings: typeof en = {
         keywords:
           'claude code codex sessions directory config home recent days running threshold dossier configuration récentes jours en cours seuil',
       },
+      keepAwake: {
+        title: 'Pendant qu’un agent travaille',
+        keywords: 'veille mise en veille éveillé écran affichage énergie inactivité sous-agent keep awake sleep screen',
+      },
     },
     data: {
       title: 'Données',
@@ -176,6 +180,17 @@ export const settings: typeof en = {
     recentHint:
       'Celles des derniers jours. Les sessions en cours et en attente sont toujours listées\u00a0; «\u00a0Tout afficher\u00a0» dans les filtres des Agents passe outre.',
     days: 'jours',
+    keepAwake: {
+      description:
+        'Pour les longues tâches que vous laissez tourner\u00a0: l’ordinateur ne se met pas en veille tant que Claude travaille, comme pendant une vidéo.',
+      label: 'Empêcher la veille',
+      hint: 'Tant qu’un agent travaille — son tour, ou des sous-agents encore en cours après lui. Pas pendant qu’il vous attend, ni pour une commande laissée tourner en arrière-plan. Vous pouvez toujours mettre l’ordinateur en veille vous-même.',
+      modes: {
+        off: 'Désactivé',
+        system: 'L’ordinateur (l’écran peut s’éteindre)',
+        display: 'L’ordinateur et l’écran',
+      },
+    },
   },
 
   data: {

@@ -1574,7 +1574,11 @@ export interface AgentsSettings {
   codexEnabled: boolean;           // default true
   codexLiveThresholdMinutes: number; // default 5 — Codex thread updated within N min => 'running' (best effort), else 'stopped'
   recentDays: number;              // default 7 — UI default filter for finished sessions
+  /** Keep the computer awake while an agent (or a sub-agent) works: 'off' (default), 'system', or 'display' (the screen too). */
+  keepAwake?: KeepAwakeMode;
 }
+
+export type KeepAwakeMode = 'off' | 'system' | 'display';
 
 export interface ListAgentSessionsOptions {
   sinceDays?: number | null;   // null/undefined => all. Running/waiting sessions are ALWAYS included regardless of age

@@ -2,6 +2,7 @@ mod agent_files;
 mod agent_gui;
 mod agent_git;
 mod commands;
+mod keep_awake;
 mod models;
 mod process_manager;
 mod storage;
@@ -70,6 +71,12 @@ pub fn refresh_terminal_agents(app: &AppHandle) {
         return;
     };
     let current = commands::compute_terminal_agents(&state);
+    // Settings › Agents › Keep the computer awake: a turn in progress that is
+    // not stopped on you, or sub-agents still at work after it.
+    let working = current.iter().any(|a| {
+        (a.state == cortx_core::agents::AgentState::Running && a.needs_input.is_none()) || a.details.background_work
+    }) || agent_gui::agents_work_in_background();
+    keep_awake::set_working(working);
     let Ok(mut previous) = last_terminal_agents().lock() else {
         return;
     };
@@ -441,6 +448,7 @@ pub fn run() {
     let process_manager = ProcessManager::new(runtime_store);
     // Agents section (DEV-11): index of Claude Code / Codex sessions. The
     // first scan runs in a background thread from `setup` so the UI never waits.
+    keep_awake::set_mode(storage.get_settings().agents.keep_awake);
     let agent_index = Arc::new(AgentIndex::new(
         storage.get_settings().agents,
         &storage.app_dir().join("runtime"),

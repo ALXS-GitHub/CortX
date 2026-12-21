@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Ajouts
+
+- **Empêcher la mise en veille pendant qu’un agent travaille** (Paramètres > Agents > Pendant qu’un agent travaille, désactivé par défaut) : l’ordinateur ne se met pas en veille tant que Claude travaille — son tour, ou des sous-agents encore en cours après lui — comme pendant une vidéo. Au choix, l’ordinateur seul (l’écran peut s’éteindre) ou l’écran aussi. Rien n’est retenu pendant que Claude vous attend, ni pour une commande laissée tourner en arrière-plan.
+
 ## 1.0.34 — 2026-12-21
 
 ### Ajouts

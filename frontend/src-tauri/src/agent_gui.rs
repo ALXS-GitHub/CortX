@@ -79,7 +79,14 @@ struct GuiLive {
     last_prompt: Option<String>,
     last_reply: Option<String>,
     last_activity: Option<i64>,
+    /// Sub-agents and workflows still at work, by task id — those sent to
+    /// the background go on after the turn's `result`. They keep the
+    /// computer awake (`keep_awake`); a background shell or monitor does not.
+    agent_tasks: std::collections::HashSet<String>,
 }
+
+/// Task types that are an agent at work (a sub-agent, a workflow).
+const AGENT_TASKS: &[&str] = &["local_agent", "remote_agent", "local_workflow"];
 
 #[derive(Debug, Clone)]
 struct PendingRequest {
@@ -120,6 +127,52 @@ fn str_field(value: &serde_json::Value, key: &str) -> Option<String> {
 }
 
 impl GuiLive {
+    /// Claude Code's `task_*` and `background_tasks_changed` messages: which
+    /// sub-agents still work. Returns whether that changed.
+    fn observe_task(&mut self, message: &serde_json::Value) -> bool {
+        let is_agent = |t: &serde_json::Value| {
+            t.get("task_type").and_then(|v| v.as_str()).is_some_and(|k| AGENT_TASKS.contains(&k))
+                && t.get("ambient").and_then(|v| v.as_bool()) != Some(true)
+                && t.get("skip_transcript").and_then(|v| v.as_bool()) != Some(true)
+        };
+        let before = self.agent_tasks.clone();
+        match message.get("subtype").and_then(|t| t.as_str()).unwrap_or("") {
+            // The full set of live background tasks: what it no longer names
+            // has ended (a task in the foreground ends with the turn anyway).
+            "background_tasks_changed" => {
+                let live = message.get("tasks").and_then(|t| t.as_array()).cloned().unwrap_or_default();
+                let known = std::mem::take(&mut self.agent_tasks);
+                for task in &live {
+                    if let Some(id) = str_field(task, "task_id") {
+                        if known.contains(&id) || is_agent(task) {
+                            self.agent_tasks.insert(id);
+                        }
+                    }
+                }
+            }
+            "task_started" => {
+                if let Some(id) = str_field(message, "task_id").filter(|_| is_agent(message)) {
+                    self.agent_tasks.insert(id);
+                }
+            }
+            "task_updated" => {
+                let status = message.get("patch").and_then(|p| p.get("status")).and_then(|s| s.as_str());
+                if status.is_some_and(|s| !matches!(s, "running" | "pending" | "paused")) {
+                    if let Some(id) = str_field(message, "task_id") {
+                        self.agent_tasks.remove(&id);
+                    }
+                }
+            }
+            "task_notification" => {
+                if let Some(id) = str_field(message, "task_id") {
+                    self.agent_tasks.remove(&id);
+                }
+            }
+            _ => {}
+        }
+        before != self.agent_tasks
+    }
+
     /// A message the agent wrote. Returns whether anything the rest of the
     /// app shows changed (stream deltas, many a second, change nothing).
     fn observe_out(&mut self, message: &serde_json::Value) -> bool {
@@ -148,10 +201,19 @@ impl GuiLive {
                 if message.get("state").and_then(|t| t.as_str()) != Some("idle") {
                     return false;
                 }
-                let changed = self.busy || !self.pending.is_empty();
+                let changed = self.busy || !self.pending.is_empty() || !self.agent_tasks.is_empty();
                 self.busy = false;
                 self.pending.clear();
+                self.agent_tasks.clear();
                 changed
+            }
+            "system"
+                if message
+                    .get("subtype")
+                    .and_then(|t| t.as_str())
+                    .is_some_and(|s| s.starts_with("task_") || s == "background_tasks_changed") =>
+            {
+                self.observe_task(message)
             }
             // A sub-agent's message (`parent_tool_use_id`) is not the
             // conversation's: a background one goes on long after the turn's
@@ -292,6 +354,17 @@ pub fn terminal_agents() -> Vec<TerminalAgent> {
         procs.iter().filter(|(key, _)| !key.contains("::")).map(|(key, p)| p.live.agent(key, p.pid)).collect();
     out.sort_by(|a, b| a.terminal_id.cmp(&b.terminal_id));
     out
+}
+
+/// Agents of panes in GUI mode at work where `terminal_agents` does not
+/// say: sub-agents still running after the turn, a side chat's turn.
+pub fn agents_work_in_background() -> bool {
+    let Ok(procs) = processes().lock() else {
+        return false;
+    };
+    procs
+        .iter()
+        .any(|(key, p)| !p.live.agent_tasks.is_empty() || (key.contains("::") && p.live.busy && p.live.pending.is_empty()))
 }
 
 /// The panes whose agent is running, for the quit prompt: closing them
@@ -1342,6 +1415,28 @@ mod tests {
         assert!(live.observe_in(&answer("r1")));
         assert_eq!(live.agent("k", 1).needs_input, None);
         assert!(!live.observe_in(&answer("unknown")));
+    }
+
+    #[test]
+    fn background_subagents_count_as_work_until_they_end_but_shells_do_not() {
+        let mut live = GuiLive::default();
+        let sys = |subtype: &str, extra: serde_json::Value| {
+            let mut m = serde_json::json!({"type": "system", "subtype": subtype});
+            m.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            m
+        };
+        assert!(live.observe_out(&sys("task_started", serde_json::json!({"task_id": "a1", "task_type": "local_agent", "is_backgrounded": true}))));
+        assert!(!live.observe_out(&sys("task_started", serde_json::json!({"task_id": "b1", "task_type": "local_bash"}))));
+        assert!(!live.observe_out(&sys("task_started", serde_json::json!({"task_id": "m1", "task_type": "local_agent", "ambient": true}))));
+        assert_eq!(live.agent_tasks.len(), 1);
+        // Still listed: still at work.
+        assert!(!live.observe_out(&sys("background_tasks_changed", serde_json::json!({"tasks": [{"task_id": "a1"}, {"task_id": "b1"}]}))));
+        assert!(live.observe_out(&sys("task_notification", serde_json::json!({"task_id": "a1", "status": "completed"}))));
+        assert!(live.agent_tasks.is_empty());
+        // One whose end was missed: no longer listed, it has ended.
+        live.observe_out(&sys("task_started", serde_json::json!({"task_id": "a2", "task_type": "local_workflow"})));
+        assert!(live.observe_out(&sys("background_tasks_changed", serde_json::json!({"tasks": []}))));
+        assert!(live.agent_tasks.is_empty());
     }
 
     #[test]

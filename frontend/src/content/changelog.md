@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Keep the computer awake while an agent works** (Settings > Agents > While an agent works, off by default): the computer does not go to sleep while Claude works — its turn, or sub-agents still running after it — as during a video. Choose the computer alone (the screen may turn off) or the screen too. It does not hold while Claude waits for you, nor for a command left running in the background.
+
 ## 1.0.34 — 2026-12-21
 
 ### Added

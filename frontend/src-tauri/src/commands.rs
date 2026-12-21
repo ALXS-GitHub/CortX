@@ -813,6 +813,7 @@ pub fn get_settings(state: State<AppState>) -> AppSettings {
 
 #[tauri::command]
 pub fn update_settings(state: State<AppState>, settings: AppSettings) -> Result<(), String> {
+    crate::keep_awake::set_mode(settings.agents.keep_awake);
     state.agents.set_settings(settings.agents.clone());
     sync_terminal_budgets(&state, &settings);
     state

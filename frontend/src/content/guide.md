@@ -826,6 +826,7 @@ The Terminal window has its own settings panel (`Ctrl+,`, or the sliders button)
 ### Agents
 
 - **Sources**: **Claude Code** (on/off and its **Config directory**, `~/.claude` by default), **Codex** (on/off, **Codex home**, `~/.codex` by default, and its **Running threshold**: Codex has no live registry, so a thread updated within this many minutes shows as running), **Finished sessions shown** (from the last N days).
+- **While an agent works**: **Keep awake** (off by default) stops the computer from going to sleep while Claude works — its turn, or sub-agents still running after it — as during a video: the computer alone (the screen may turn off), or the screen too. It does not hold while Claude waits for you (a question, a permission), nor for a command left running in the background; you can still put the computer to sleep yourself.
 - Then the agent settings described in *Settings of the GUI mode*.
 
 ### Notifications

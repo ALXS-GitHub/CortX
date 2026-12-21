@@ -49,6 +49,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Chip } from '@/components/ui/Chip';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Segmented } from '@/components/ui/Segmented';
 import { ColorField } from '@/components/ui/ColorField';
@@ -80,7 +81,7 @@ import { useThemeStore, applyThemeMode, accentForeground, DEFAULT_COLORS, type T
 import { ACCENT_PRESETS as ZINC_ACCENTS, NEUTRALS as ZINC_NEUTRALS, type NeutralId } from '@zinc/ui/theme';
 import { cn } from '@/lib/utils';
 import { useT, type Messages } from '@/i18n';
-import type { AppSettings, AgentsSettings, ExportSummary, ImportOptions, ShimStatus } from '@/types';
+import type { AppSettings, AgentsSettings, ExportSummary, ImportOptions, KeepAwakeMode, ShimStatus } from '@/types';
 
 const DEFAULT_GLOBAL_HOTKEY = 'CmdOrCtrl+Shift+Space';
 
@@ -91,6 +92,7 @@ const DEFAULT_AGENTS_SETTINGS: AgentsSettings = {
   claudeEnabled: true,
   codexEnabled: true,
   codexLiveThresholdMinutes: 5,
+  keepAwake: 'off',
   recentDays: 7,
 };
 
@@ -165,6 +167,7 @@ function buildPages(t: Messages): SettingsPageDef[] {
       beta: true,
       sections: [
         { id: 'agent-sources', title: p.agents.sources.title, keywords: p.agents.sources.keywords },
+        { id: 'agent-keep-awake', title: p.agents.keepAwake.title, keywords: p.agents.keepAwake.keywords },
         ...agentTerminalSections(t),
       ],
     },
@@ -285,6 +288,7 @@ export function Settings() {
   const [agentsCodexEnabled, setAgentsCodexEnabled] = useState(true);
   const [agentsCodexLiveMinutes, setAgentsCodexLiveMinutes] = useState('5');
   const [agentsRecentDays, setAgentsRecentDays] = useState('7');
+  const [agentsKeepAwake, setAgentsKeepAwake] = useState<KeepAwakeMode>('off');
   const [newExtension, setNewExtension] = useState('');
   const [hasChanges, setHasChangesState] = useState(false);
   // Every edit bumps the version: the live-apply effect debounces on it.
@@ -322,6 +326,7 @@ export function Settings() {
       setAgentsCodexEnabled(agents.codexEnabled);
       setAgentsCodexLiveMinutes(String(agents.codexLiveThresholdMinutes));
       setAgentsRecentDays(String(agents.recentDays));
+      setAgentsKeepAwake(agents.keepAwake ?? 'off');
       setHasChanges(false);
     }
   }, [settings]);
@@ -474,6 +479,7 @@ export function Settings() {
         codexEnabled: agentsCodexEnabled,
         codexLiveThresholdMinutes: clampInt(agentsCodexLiveMinutes, DEFAULT_AGENTS_SETTINGS.codexLiveThresholdMinutes, 1, 1440),
         recentDays: clampInt(agentsRecentDays, DEFAULT_AGENTS_SETTINGS.recentDays, 1, 3650),
+        keepAwake: agentsKeepAwake,
       },
     };
 
@@ -793,6 +799,22 @@ export function Settings() {
                   className="w-24 tabular-nums"
                 />
                 <span className="w-6 text-xs text-muted-foreground">{s.agents.days}</span>
+              </SettingRow>
+            </Section>
+            <Section id="agent-keep-awake" title={s.pages.agents.keepAwake.title} description={s.agents.keepAwake.description}>
+              <SettingRow label={s.agents.keepAwake.label} htmlFor="agents-keep-awake" hint={s.agents.keepAwake.hint}>
+                <Select value={agentsKeepAwake} onValueChange={(v) => edit(setAgentsKeepAwake)(v as KeepAwakeMode)}>
+                  <SelectTrigger id="agents-keep-awake" className="w-72">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['off', 'system', 'display'] as const).map((mode) => (
+                      <SelectItem key={mode} value={mode}>
+                        {s.agents.keepAwake.modes[mode]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </SettingRow>
             </Section>
             <TerminalSettingsPage page="agents" />

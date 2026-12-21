@@ -372,6 +372,23 @@ pub struct AgentsSettings {
     /// UI default filter for finished sessions.
     #[serde(default = "default_recent_days")]
     pub recent_days: u32,
+    /// Keep the computer awake while an agent (or one of its sub-agents)
+    /// works. Off by default.
+    #[serde(default)]
+    pub keep_awake: KeepAwakeMode,
+}
+
+/// What CortX keeps from sleeping while an agent works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeepAwakeMode {
+    /// The computer sleeps as it always does.
+    #[default]
+    Off,
+    /// The computer stays awake; the screen may still turn off.
+    System,
+    /// The computer and the screen stay on, as during a video.
+    Display,
 }
 
 impl Default for AgentsSettings {
@@ -383,6 +400,7 @@ impl Default for AgentsSettings {
             codex_enabled: true,
             codex_live_threshold_minutes: default_threshold(),
             recent_days: default_recent_days(),
+            keep_awake: KeepAwakeMode::Off,
         }
     }
 }

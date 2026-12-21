@@ -826,6 +826,7 @@ La fenêtre Terminal a son propre panneau de réglages (`Ctrl+,`, ou le bouton �
 ### Agents
 
 - **Sources** : **Claude Code** (activé/désactivé et son **Dossier de configuration**, `~/.claude` par défaut), **Codex** (activé/désactivé, **Dossier de Codex**, `~/.codex` par défaut, et son **Seuil « en cours »** : Codex n’a pas de registre en direct, si bien qu’un fil mis à jour depuis moins de ce nombre de minutes apparaît comme en cours), **Sessions terminées affichées** (des N derniers jours).
+- **Pendant qu’un agent travaille** : **Empêcher la veille** (désactivé par défaut) empêche l’ordinateur de se mettre en veille tant que Claude travaille — son tour, ou des sous-agents encore en cours après lui — comme pendant une vidéo : l’ordinateur seul (l’écran peut s’éteindre), ou l’écran aussi. Rien n’est retenu pendant que Claude vous attend (une question, une permission), ni pour une commande laissée tourner en arrière-plan ; vous pouvez toujours mettre l’ordinateur en veille vous-même.
 - Viennent ensuite les réglages d’agent décrits dans *Réglages du mode GUI*.
 
 ### Notifications
