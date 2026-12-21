@@ -585,6 +585,9 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
  * A prompt's text with its quotes (`> …`, a passage quoted with "Reply") set
  * apart as a block, above the words that answer them.
  */
+/** A quote with Markdown blocks in it (a table, code, a list, a heading). */
+const RICH_QUOTE = /^\s*(?:\|.*\||```|~~~|[-*+] |\d+[.)] |#{1,6} |>|\$\$)/m;
+
 function QuotedText({ text, piece }: { text: string; piece: (text: string) => ReactNode }) {
   const parts = splitQuotes(text);
   if (parts.length === 1 && !parts[0].quote) return <DictatedText text={text} piece={piece} />;
@@ -596,7 +599,22 @@ function QuotedText({ text, piece }: { text: string; piece: (text: string) => Re
             key={i}
             className="my-1 border-l-2 border-accent-text/50 pl-2.5 text-[13px] text-muted-foreground first:mt-0 last:mb-0"
           >
-            {piece(p.text)}
+            {RICH_QUOTE.test(p.text) ? (
+              // A quoted table, code block or list is shown as it was in the answer.
+              <div className="whitespace-normal">
+                <MessageResponse
+                  components={MARKDOWN_COMPONENTS}
+                  plugins={MARKDOWN_PLUGINS}
+                  rehypePlugins={AGENT_REHYPE_PLUGINS}
+                  urlTransform={keepLocalUrl}
+                  linkSafety={NO_LINK_SAFETY}
+                >
+                  {p.text}
+                </MessageResponse>
+              </div>
+            ) : (
+              piece(p.text)
+            )}
           </blockquote>
         ) : (
           <div key={i}>

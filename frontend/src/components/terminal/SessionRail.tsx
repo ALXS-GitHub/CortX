@@ -67,6 +67,7 @@ import { PaneGroupBranch } from './PaneTabs';
 import { groupCardClass, groupHeadline, paneCountLabel, usePaneEntries, useSelectPane } from './paneModel';
 import { useTabContextMenu, useTabRename } from './useTabMenu';
 import { useDetachDrag } from './useDetachDrag';
+import { EntityIcon } from '@/components/ui/EntityIcon';
 
 /**
  * Which project sections this rail keeps folded (ticket #40).
@@ -584,9 +585,16 @@ function SessionGroupHeader({
           className={cn('tt-caret size-3 shrink-0 text-faint', !folded && 'rotate-90')}
           aria-hidden
         />
-        {group.color && (
-          <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} aria-hidden />
-        )}
+        {/* The project's icon when it has one (as in the title bar), else its dot. */}
+        <EntityIcon
+          icon={group.icon}
+          size={14}
+          fallback={
+            group.color ? (
+              <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: group.color }} aria-hidden />
+            ) : null
+          }
+        />
         <span className="truncate">{group.name}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {/* Folded, the rows that were shouting are gone; the loudest one
@@ -911,7 +919,14 @@ export function SessionRail() {
           // the sections in the saved order — `groups` carries it.
           groups.map((g) => (
             <div key={g.workspaceId} className="mb-2">
-              <div className="mx-auto mb-1.5 h-px w-5 bg-border first:hidden" />
+              {g.icon ? (
+                // A project with an icon heads its run of icons with it.
+                <div className="mb-1.5 flex justify-center opacity-80" title={g.name}>
+                  <EntityIcon icon={g.icon} size={14} />
+                </div>
+              ) : (
+                <div className="mx-auto mb-1.5 h-px w-5 bg-border first:hidden" />
+              )}
               <div className="flex flex-col items-center gap-1">
                 {g.tabs.map((tab) => (
                   <SessionIcon

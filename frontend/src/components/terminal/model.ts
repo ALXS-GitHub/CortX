@@ -322,6 +322,8 @@ export interface WorkspaceGroup {
   workspaceId: string;
   name: string;
   color: string | null;
+  /** The project's icon (`EntityIcon`), shown in place of its dot. */
+  icon?: string;
   tabs: TerminalTab[];
 }
 
@@ -352,6 +354,7 @@ export function groupTabsByWorkspace(
       workspaceId,
       name: workspaceId === FREE_WORKSPACE_ID ? noProjectGroupName() : project?.name ?? msg().terminal.model.unknownProject,
       color: projectId ? projectColor(projectId) : null,
+      icon: project?.icon,
       tabs: sortTabs(tabs),
     });
   }

@@ -2,12 +2,13 @@
  * "Reply" over a passage selected in the conversation — Claude's answers and
  * your own messages alike — as the Claude apps have it: a click puts the
  * passage, in full, as a block quote where the composer's caret is
- * (`quotes.ts`).
+ * (`quotes.ts`), written as Markdown (`selectionMarkdown.ts`).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { TextQuote } from 'lucide-react';
 import { useT } from '@/i18n';
+import { selectionMarkdown } from './selectionMarkdown';
 
 interface Place {
   text: string;
@@ -97,7 +98,12 @@ export function QuoteSelection({ scrollerRef, onQuote }: { scrollerRef: RefObjec
       // The selection stays while the button is pressed.
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
-        onQuote(place.text);
+        // Tables, code blocks and inline code are quoted as Markdown, not as
+        // their bare text (cells joined by tabs, code without its fences).
+        const sel = window.getSelection();
+        const scroller = scrollerRef.current;
+        const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+        onQuote((range && scroller && selectionMarkdown(range, scroller)) || place.text);
         window.getSelection()?.removeAllRanges();
         setPlace(null);
       }}
