@@ -46,6 +46,7 @@ import {
 import { CLAUDE_CODE_CHANGELOG, CLAUDE_CODE_ISSUES, copyIndex, isAbsoluteDir, lastAnswer } from './viewCommands';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
 import {
+  quoteImageInComposer,
   quoteInComposer,
   RunningTasksContext,
   setComposerText,
@@ -79,7 +80,7 @@ import { projectIndex } from './projectIndex';
 import { pathExists, resolveCandidate } from '@/lib/terminalLinks';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { ImageLightbox } from './AgentImages';
-import { AgentCwdContext } from './agentImageStore';
+import { AgentCwdContext, QuoteImageContext } from './agentImageStore';
 import { McpAppsContext } from './turnActions';
 import { AgentSideArea } from './AgentSideArea';
 import { openAgentTab, openSideChatTab, openWork, toggleInfo, toggleWork, usePaneSide, useSideAreaStore } from './sideArea';
@@ -721,6 +722,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
 
   return (
     <AgentCwdContext.Provider value={workDir}>
+      <QuoteImageContext.Provider value={(image) => quoteImageInComposer(terminalId, image.src)}>
       <SubagentOpenerContext.Provider value={openSubagent}>
         <div
           ref={rootRef}
@@ -1059,6 +1061,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           <ImageLightbox />
         </div>
       </SubagentOpenerContext.Provider>
+      </QuoteImageContext.Provider>
     </AgentCwdContext.Provider>
   );
 }

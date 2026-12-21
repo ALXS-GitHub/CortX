@@ -38,6 +38,11 @@ export function quoteInComposer(terminalId: string, text: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text, quote: true } }));
 }
 
+/** "Reply" on an image (`src`: a data or blob URL): attached to the message, quoted at the caret. */
+export function quoteImageInComposer(terminalId: string, src: string) {
+  window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, quoteImage: src } }));
+}
+
 /** Type this text at the composer's caret (a file mention from the workspace's tree). */
 export function insertComposerText(terminalId: string, text: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text, insert: true } }));

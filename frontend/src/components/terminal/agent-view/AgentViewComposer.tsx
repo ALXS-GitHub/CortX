@@ -289,9 +289,28 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   // dictated passages kept: `takeTagged`, defined further down).
   const takeTaggedRef = useRef<(tagged: string) => string>((t) => t);
   useEffect(() => {
+    const quoteImage = async (src: string) => {
+      try {
+        const saved = await saveClipboardImage(await fetch(src).then((r) => r.blob()));
+        const n = nextImageNumber(draftRef.current.attachments);
+        setDraft((d) => ({ ...d, attachments: [...d.attachments, { ...saved, image: true, n }] }));
+        const field = focusAtCaret();
+        const insert = field ? quoteInsertion(field.value.slice(0, field.selectionStart), imageMarker(n)) : '';
+        if (insert) typeAtCaret(insert);
+      } catch (error) {
+        toast.error(msg().agent.composer.imageNotAttached, { description: String(error) });
+      }
+    };
     const onDraft = (e: Event) => {
       const detail = (e as CustomEvent).detail;
-      if (detail?.terminalId !== terminalId || typeof detail.text !== 'string') return;
+      if (detail?.terminalId !== terminalId) return;
+      // An image of the conversation quoted: attached as a pasted one is,
+      // its `[Image #N]` in a quote line at the caret.
+      if (typeof detail.quoteImage === 'string') {
+        void quoteImage(detail.quoteImage);
+        return;
+      }
+      if (typeof detail.text !== 'string') return;
       // A mention from the workspace's file tree: typed at the caret.
       if (detail.insert) return typeAtCaret(detail.text);
       // A passage of the conversation quoted ("Reply"): in full, at the caret.

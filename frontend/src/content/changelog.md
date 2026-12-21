@@ -5,6 +5,7 @@
 ### Added
 
 - **Reply to a passage of the conversation**: select words — in Claude's answer or in one of your own messages — and click **Reply** over them. The passage goes into the composer in full, as a quote (`> …`, tinted and marked) where your caret is, so you see exactly what you answer; quote several passages to answer each in turn. Your message then shows the quote set apart above your words. A table, a code block or inline code is quoted as Markdown, not as bare text: a row or a few cells come with the table's header row, a code block keeps its fences and language, and your message shows them as they were in the answer. Selecting still copies, as before.
+- **Reply to an image**: an image of the conversation — one you sent, one Claude read or made — has a **Reply** button on its thumbnail and in the viewer. It is attached to your message and quoted where your caret is (`> [Image #N]`), so Claude sees which image you mean.
 - **Project icons in the Terminal's sidebar**: a project's icon now heads its section of sessions (its dot when it has none), and the collapsed sidebar shows it above the project's sessions.
 
 ## 1.0.33 — 2026-12-20

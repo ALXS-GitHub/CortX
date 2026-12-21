@@ -1,9 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, ImageOff, Maximize, Minus, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ImageOff, Maximize, Minus, Plus, TextQuote, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
-import { AgentCwdContext, imageFileUrl, useImageRefresh, useLightbox, type ViewerImage } from './agentImageStore';
+import { AgentCwdContext, QuoteImageContext, imageFileUrl, useImageRefresh, useLightbox, type ViewerImage } from './agentImageStore';
 import { imagePathsIn } from './imagePaths';
 
 /**
@@ -17,15 +17,16 @@ import { imagePathsIn } from './imagePaths';
 export function Thumbnails({ images, className, badges }: { images: ViewerImage[]; className?: string; badges?: (string | undefined)[] }) {
   const t = useT();
   const open = useLightbox((s) => s.open);
+  const quote = useContext(QuoteImageContext);
   if (images.length === 0) return null;
   return (
     <div className={cn('flex flex-wrap gap-2', className)}>
       {images.map((img, i) => (
+        <div key={i} className="group/thumb relative">
         <button
-          key={i}
           type="button"
-          onClick={() => open(images, i)}
-          className="group/thumb relative overflow-hidden rounded-md border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
+          onClick={() => open(images, i, quote)}
+          className="relative block overflow-hidden rounded-md border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
           title={img.alt || t.agent.images.open}
         >
           <img src={img.src} alt={img.alt ?? ''} className="block max-h-40 max-w-[16rem] object-contain" loading="lazy" draggable={false} />
@@ -38,6 +39,19 @@ export function Thumbnails({ images, className, badges }: { images: ViewerImage[
             <Maximize className="size-3.5" />
           </span>
         </button>
+        {quote && (
+          // "Reply" on the image: quoted in your message, sent with it.
+          <button
+            type="button"
+            onClick={() => quote(img)}
+            title={t.agent.view.quote.imageTitle}
+            aria-label={t.agent.view.quote.imageTitle}
+            className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm bg-popover text-foreground opacity-0 transition-opacity group-hover/thumb:opacity-100 hover:bg-accent focus-visible:opacity-100"
+          >
+            <TextQuote className="size-3.5" />
+          </button>
+        )}
+        </div>
       ))}
     </div>
   );
@@ -51,6 +65,7 @@ export function Thumbnails({ images, className, badges }: { images: ViewerImage[
 export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerImage[]; max?: number; className?: string }) {
   const t = useT();
   const open = useLightbox((s) => s.open);
+  const quote = useContext(QuoteImageContext);
   if (images.length === 0) return null;
   const shown = images.slice(0, max);
   const more = images.length - shown.length;
@@ -60,7 +75,7 @@ export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerI
         <button
           key={i}
           type="button"
-          onClick={() => open(images, i)}
+          onClick={() => open(images, i, quote)}
           className="overflow-hidden rounded-sm border border-border bg-surface-muted transition-colors hover:border-border-strong focus-visible:ring-2 focus-visible:ring-accent-text/60 focus-visible:outline-none"
           title={img.alt || t.agent.images.open}
         >
@@ -70,7 +85,7 @@ export function ThumbnailStrip({ images, max = 4, className }: { images: ViewerI
       {more > 0 && (
         <button
           type="button"
-          onClick={() => open(images, max)}
+          onClick={() => open(images, max, quote)}
           className="grid h-7 min-w-7 place-items-center rounded-sm border border-border px-1 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
           title={t.agent.images.more(more)}
         >
@@ -283,12 +298,20 @@ const MAX_ZOOM = 8;
 
 /** Mounted once per view; draws over everything while an image is open. */
 export function ImageLightbox() {
-  const { images, index, close, step } = useLightbox();
+  const { images, index, onQuote, close, step } = useLightbox();
   const image = images[index];
   if (!image) return null;
   // Keyed by the image: a new one starts fitted, not at the last one's zoom.
   return createPortal(
-    <Stage key={`${index}:${image.src.length}`} image={image} index={index} count={images.length} close={close} step={step} />,
+    <Stage
+      key={`${index}:${image.src.length}`}
+      image={image}
+      index={index}
+      count={images.length}
+      close={close}
+      step={step}
+      onQuote={onQuote}
+    />,
     document.body
   );
 }
@@ -302,14 +325,17 @@ function Stage({
   count,
   close,
   step,
+  onQuote,
 }: {
   image: ViewerImage;
   index: number;
   count: number;
   close: () => void;
   step: (delta: number) => void;
+  onQuote: ((image: ViewerImage) => void) | null;
 }) {
-  const v = useT().agent.images.viewer;
+  const t = useT();
+  const v = t.agent.images.viewer;
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -374,6 +400,20 @@ function Stage({
             </span>
           )}
         </span>
+        {onQuote && (
+          <button
+            type="button"
+            onClick={() => {
+              onQuote(image);
+              close();
+            }}
+            className="mr-1 flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium hover:bg-white/10"
+            title={t.agent.view.quote.imageTitle}
+          >
+            <TextQuote className="size-4" />
+            {t.agent.view.quote.label}
+          </button>
+        )}
         <ViewerButton label={v.zoomOut} onClick={() => setZoom((z) => Math.max(MIN_ZOOM, z / 1.25))}>
           <Minus className="size-4" />
         </ViewerButton>

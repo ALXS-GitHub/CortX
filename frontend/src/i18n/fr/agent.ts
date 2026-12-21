@@ -169,7 +169,11 @@ export const agent: typeof en = {
     startAgain: 'Relancer',
     scrollLatest: 'Aller au dernier message',
     ctrlCAgain: { before: 'Appuyez de nouveau sur ', after: ' pour revenir au terminal' },
-    quote: { label: 'Répondre', title: 'Citer ce passage dans votre message, à l’endroit du curseur' },
+    quote: {
+      label: 'Répondre',
+      title: 'Citer ce passage dans votre message, à l’endroit du curseur',
+      imageTitle: 'Répondre à cette image\u00a0: citée dans votre message, à l’endroit du curseur, et envoyée avec lui',
+    },
     options: {
       title: 'Options d’affichage',
       zoom: 'Zoom',

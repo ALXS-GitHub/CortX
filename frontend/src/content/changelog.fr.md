@@ -5,6 +5,7 @@
 ### Ajouts
 
 - **Répondre à un passage de la conversation** : sélectionnez des mots — dans une réponse de Claude ou dans un de vos propres messages — et cliquez sur **Répondre** au-dessus. Le passage arrive en entier dans la zone de saisie, en citation (`> …`, teintée et marquée) à l’endroit de votre curseur, pour voir exactement à quoi vous répondez ; citez plusieurs passages pour répondre à chacun à son tour. Votre message affiche ensuite la citation à part, au-dessus de vos mots. Un tableau, un bloc de code ou du code en ligne est cité en Markdown, pas en texte brut : une ligne ou quelques cellules viennent avec la ligne d’en-tête du tableau, un bloc de code garde ses délimiteurs et son langage, et votre message les affiche comme dans la réponse. Sélectionner copie toujours, comme avant.
+- **Répondre à une image** : une image de la conversation — envoyée par vous, lue ou créée par Claude — a un bouton **Répondre** sur sa vignette et dans la visionneuse. Elle est jointe à votre message et citée à l’endroit de votre curseur (`> [Image #N]`), pour que Claude sache de quelle image vous parlez.
 - **Icônes des projets dans la barre latérale du Terminal** : l’icône d’un projet est maintenant en tête de sa section de sessions (sa pastille quand il n’en a pas), et la barre latérale repliée l’affiche au-dessus des sessions du projet.
 
 ## 1.0.33 — 2026-12-20

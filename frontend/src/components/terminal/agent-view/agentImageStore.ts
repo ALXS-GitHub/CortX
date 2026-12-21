@@ -15,7 +15,9 @@ export interface ViewerImage {
 interface LightboxState {
   images: ViewerImage[];
   index: number;
-  open: (images: ViewerImage[], index: number) => void;
+  /** Quotes the image shown in the composer of the view it was opened from ("Reply"). */
+  onQuote: ((image: ViewerImage) => void) | null;
+  open: (images: ViewerImage[], index: number, onQuote?: ((image: ViewerImage) => void) | null) => void;
   close: () => void;
   step: (delta: number) => void;
 }
@@ -23,14 +25,22 @@ interface LightboxState {
 export const useLightbox = create<LightboxState>()((set) => ({
   images: [],
   index: 0,
-  open: (images, index) => set({ images, index }),
-  close: () => set({ images: [], index: 0 }),
+  onQuote: null,
+  open: (images, index, onQuote) => set({ images, index, onQuote: onQuote ?? null }),
+  close: () => set({ images: [], index: 0, onQuote: null }),
   step: (delta) => set((s) => (s.images.length ? { index: (s.index + delta + s.images.length) % s.images.length } : s)),
 }));
 
 export function dataUrl(image: AgentImage): string {
   return `data:${image.mediaType};base64,${image.data}`;
 }
+
+/**
+ * "Reply" on an image of the conversation (one you sent, one Claude read or
+ * made): the agent view puts it in its composer, quoted. Unset outside an
+ * agent view: no Reply button.
+ */
+export const QuoteImageContext = createContext<((image: ViewerImage) => void) | null>(null);
 
 /** The directory relative image paths are read from (the agent's cwd). */
 export const AgentCwdContext = createContext<string>('');
