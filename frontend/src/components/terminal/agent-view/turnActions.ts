@@ -33,6 +33,11 @@ export function setComposerText(terminalId: string, text: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text } }));
 }
 
+/** Quote this passage at the composer's caret, on lines of its own (`quotes.ts`). */
+export function quoteInComposer(terminalId: string, text: string) {
+  window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text, quote: true } }));
+}
+
 /** Type this text at the composer's caret (a file mention from the workspace's tree). */
 export function insertComposerText(terminalId: string, text: string) {
   window.dispatchEvent(new CustomEvent(AGENT_VIEW_DRAFT_EVENT, { detail: { terminalId, text, insert: true } }));

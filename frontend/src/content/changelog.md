@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Reply to a passage of the conversation**: select words — in Claude's answer or in one of your own messages — and click **Reply** over them. The passage goes into the composer in full, as a quote (`> …`, tinted and marked) where your caret is, so you see exactly what you answer; quote several passages to answer each in turn. Your message then shows the quote set apart above your words.
+
 ## 1.0.33 — 2026-12-20
 
 ### Fixed

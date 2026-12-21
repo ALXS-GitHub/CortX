@@ -33,6 +33,7 @@ import {
   type MarkerSpan,
 } from '../agentPromptParts';
 import { AGENT_VIEW_DRAFT_EVENT } from './turnActions';
+import { quoteInsertion, quoteRanges } from './quotes';
 import { ImageChip, MarkerPreview } from './AgentImages';
 import { imageFileUrl, useLightbox } from './agentImageStore';
 import { matchCommands, type NativePanel, type SlashItem, type ViewCommand } from './slashCommands';
@@ -126,6 +127,7 @@ function textWithPills(
   spans: readonly MarkerSpan[],
   preview?: { start: number; end: number } | null,
   dictated?: DictatedMarks,
+  quotes: readonly { start: number; end: number }[] = [],
 ): React.ReactNode[] {
   const out: React.ReactNode[] = [];
   const ranges = dictated?.ranges ?? [];
@@ -137,7 +139,7 @@ function textWithPills(
       cut(preview.start);
       cut(preview.end);
     }
-    for (const r of ranges) {
+    for (const r of [...ranges, ...quotes]) {
       cut(r.start);
       cut(r.end);
     }
@@ -146,7 +148,9 @@ function textWithPills(
       const [a, b] = [points[i], points[i + 1]];
       const dim = !!preview && a >= preview.start && b <= preview.end;
       const said = ranges.find((r) => a >= r.start && b <= r.end);
-      if (!dim && !said) {
+      // A quoted passage (`> …`): set apart, so you see what you answer.
+      const quoted = quotes.some((r) => a >= r.start && b <= r.end);
+      if (!dim && !said && !quoted) {
         out.push(text.slice(a, b));
         continue;
       }
@@ -156,6 +160,7 @@ function textWithPills(
           data-dictated={said?.id}
           data-dictation-preview={dim || undefined}
           className={cn(
+            quoted && 'bg-accent-text/10 box-decoration-clone text-muted-foreground shadow-[inset_2px_0_0_color-mix(in_srgb,var(--accent-text)_60%,transparent)]',
             dim && 'text-muted-foreground underline decoration-dotted decoration-muted-foreground/70 underline-offset-4',
             said && said.id === dictated?.hot && 'rounded-[2px] bg-accent-text/12',
           )}
@@ -289,12 +294,19 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       if (detail?.terminalId !== terminalId || typeof detail.text !== 'string') return;
       // A mention from the workspace's file tree: typed at the caret.
       if (detail.insert) return typeAtCaret(detail.text);
+      // A passage of the conversation quoted ("Reply"): in full, at the caret.
+      if (detail.quote) {
+        const field = focusAtCaret();
+        const insert = field ? quoteInsertion(field.value.slice(0, field.selectionStart), detail.text) : '';
+        if (insert) typeAtCaret(insert);
+        return;
+      }
       setDraft({ text: takeTaggedRef.current(detail.text), attachments: [] });
       fieldRef.current?.focus();
     };
     window.addEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
     return () => window.removeEventListener(AGENT_VIEW_DRAFT_EVENT, onDraft);
-  }, [terminalId, setDraft, typeAtCaret]);
+  }, [terminalId, setDraft, typeAtCaret, focusAtCaret]);
 
   // Files dropped on the view (`pasteDroppedPaths` sends them to the prompt
   // of the terminal; in the agent view, that is this field).
@@ -1106,7 +1118,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   const tidyingRange = tidying !== null ? dictated.find((r) => r.id === tidying && r.base === draft.text) : undefined;
   const dimmed = tidyingRange ? { start: tidyingRange.start, end: tidyingRange.end } : previewRange && previewRange.end > previewRange.start ? previewRange : null;
   const dictatedMarks: DictatedMarks | undefined = offered.length > 0 ? { ranges: offered, hot: shownVersions ? shownVersions.id : null } : undefined;
-  const backdropOn = spans.length > 0 || !!dimmed || !!dictatedMarks;
+  const quoted = useMemo(() => quoteRanges(draft.text), [draft.text]);
+  const backdropOn = spans.length > 0 || !!dimmed || !!dictatedMarks || quoted.length > 0;
   // The text drawn under the field (the field is then transparent) is
   // scrolled with it — and not only when the field scrolls: drawn anew (a
   // dictated passage tagged, a preview dimmed, a passage being tidied), it
@@ -1270,7 +1283,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
               shellMode ? 'pt-1 font-mono' : 'pt-3',
             )}
           >
-            {textWithPills(draft.text, spans, dimmed, dictatedMarks)}
+            {textWithPills(draft.text, spans, dimmed, dictatedMarks, quoted)}
           </div>
         )}
         <textarea

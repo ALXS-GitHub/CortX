@@ -595,6 +595,8 @@ Il utilise le même programme `claude` que le terminal, connecté avec votre com
 
 **Export** : les options d’affichage (le bouton à curseurs de l’en-tête) proposent **Copier en Markdown** ou **Enregistrer en Markdown…** la conversation — vos prompts et les réponses en entier, chaque étape sur une ligne.
 
+**Répondre à un passage** : sélectionnez des mots dans la conversation — une réponse de Claude ou un de vos propres messages — et cliquez sur **Répondre** au-dessus. Le passage arrive dans la zone de saisie, en entier, en citation (lignes `> …`, teintées) à l’endroit de votre curseur ; ce que vous tapez en dessous y répond. Citez plusieurs passages dans un même message pour répondre à chacun à son tour. Claude lit la citation avec votre message, et votre bulle l’affiche à part, au-dessus de vos mots.
+
 **Rechercher** (`Ctrl+F`, comme dans un terminal) : une barre par-dessus la conversation surligne chaque résultat et le résultat courant ; `Enter` / `Shift+Enter` les parcourent, `Esc` ferme.
 
 **Les chemins et les liens** fonctionnent comme dans le terminal : ils s’affichent dans la couleur de lien du thème (un chemin, une fois trouvé sur le disque) ; survolez un chemin de fichier qui existe (dans une réponse, du code en ligne, un bloc de code, une étape), une URL ou un lien Markdown, et un panneau affiche sa cible avec **Ouvrir** et **Ouvrir le dossier** (un chemin ; une page web s’ouvre dans votre navigateur, et **Code** ouvre sa source), ou **Ouvrir** et **Copier** (une URL). **`Ctrl+clic`** l’ouvre, **`Ctrl+Alt+clic`** affiche un fichier dans son dossier ; un simple clic sur un lien Markdown vers un fichier l’ouvre aussi. Les chemins relatifs sont lus depuis le dossier de l’agent, et `file.ts:42` ouvre l’éditeur à cette ligne.

@@ -46,6 +46,7 @@ import {
 import { CLAUDE_CODE_CHANGELOG, CLAUDE_CODE_ISSUES, copyIndex, isAbsoluteDir, lastAnswer } from './viewCommands';
 import { open as openExternal } from '@tauri-apps/plugin-shell';
 import {
+  quoteInComposer,
   RunningTasksContext,
   setComposerText,
   SubagentOpenerContext,
@@ -55,6 +56,7 @@ import {
   type TurnActions,
 } from './turnActions';
 import { AgentWorkspace } from './AgentWorkspace';
+import { QuoteSelection } from './QuoteSelection';
 import { allCommands, viewCommand, type NativePanel, type ViewCommand } from './slashCommands';
 import { NativePanelView } from './NativePanels';
 import { StatusBar } from './StatusBar';
@@ -846,6 +848,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
           </div>
 
           <div className="relative flex min-h-0 flex-1" style={zoom !== 1 ? { zoom } : undefined}>
+            <QuoteSelection scrollerRef={scrollRef} onQuote={(text) => quoteInComposer(terminalId, text)} />
             {finding && (
               <ConversationFind
                 scrollerRef={scrollRef}

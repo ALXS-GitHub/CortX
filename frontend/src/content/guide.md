@@ -595,6 +595,8 @@ It uses the same `claude` program as the terminal, signed in with your account: 
 
 **Export**: the view options (the sliders button of the header) **Copy as Markdown** or **Save as Markdown…** the conversation — your prompts and the answers in full, each step in one line.
 
+**Reply to a passage**: select words in the conversation — Claude's answer or one of your own messages — and click **Reply** over them. The passage goes into the composer, in full, as a quote (`> …` lines, tinted) where your caret is; what you type below answers it. Quote several passages in one message to answer each in turn. Claude reads the quote as part of your message, and your bubble shows it set apart above your words.
+
 **Find** (`Ctrl+F`, as in a terminal): a bar over the conversation highlights every match and the current one; `Enter` / `Shift+Enter` go through them, `Esc` closes.
 
 **Paths and links** work as in the terminal: they show in the theme's link colour (a path once it is found on disk); hover a file path that exists (in an answer, inline code, a code block, a step), a URL or a markdown link, and a panel shows its target with **Open** and **Open folder** (a path; a web page opens in your browser, and **Code** opens its source), or **Open** and **Copy** (a URL). **`Ctrl+click`** opens it, **`Ctrl+Alt+click`** reveals a file in its folder; a plain click on a markdown link to a file opens it too. Relative paths are read from the agent's folder, and `file.ts:42` opens the editor at that line.

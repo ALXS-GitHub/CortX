@@ -178,6 +178,8 @@ export const agent = {
     scrollLatest: 'Scroll to the latest message',
     /** "Press Ctrl+C again to return to the terminal", around the keys. */
     ctrlCAgain: { before: 'Press ', after: ' again to return to the terminal' },
+    /** On a passage selected in the conversation: quote it in your message. */
+    quote: { label: 'Reply', title: 'Quote this passage in your message, where the caret is' },
     options: {
       title: 'View options',
       zoom: 'Zoom',

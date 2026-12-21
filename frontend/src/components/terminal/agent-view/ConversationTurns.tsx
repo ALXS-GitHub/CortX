@@ -79,6 +79,7 @@ import { McpAppFrame } from './McpAppFrame';
 import { BrowserGroup } from './BrowserGroup';
 import type { McpApp } from './mcpApps';
 import { useAgentGuiStore } from './agentGuiStore';
+import { splitQuotes } from './quotes';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -565,7 +566,7 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
               {tr.images(turn.images)}
             </span>
           )}
-          <DictatedText text={turn.text} piece={withPills} />
+          <QuotedText text={turn.text} piece={withPills} />
         </div>
       )}
       {turn.text && <PathImages text={turn.text} className="max-w-[85%] justify-end" />}
@@ -577,6 +578,33 @@ function UserTurn({ turn }: { turn: Extract<Turn, { kind: 'user' }> }) {
         </time>
       )}
     </div>
+  );
+}
+
+/**
+ * A prompt's text with its quotes (`> …`, a passage quoted with "Reply") set
+ * apart as a block, above the words that answer them.
+ */
+function QuotedText({ text, piece }: { text: string; piece: (text: string) => ReactNode }) {
+  const parts = splitQuotes(text);
+  if (parts.length === 1 && !parts[0].quote) return <DictatedText text={text} piece={piece} />;
+  return (
+    <>
+      {parts.map((p, i) =>
+        p.quote ? (
+          <blockquote
+            key={i}
+            className="my-1 border-l-2 border-accent-text/50 pl-2.5 text-[13px] text-muted-foreground first:mt-0 last:mb-0"
+          >
+            {piece(p.text)}
+          </blockquote>
+        ) : (
+          <div key={i}>
+            <DictatedText text={p.text} piece={piece} />
+          </div>
+        ),
+      )}
+    </>
   );
 }
 

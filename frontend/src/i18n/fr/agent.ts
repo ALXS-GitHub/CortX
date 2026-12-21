@@ -169,6 +169,7 @@ export const agent: typeof en = {
     startAgain: 'Relancer',
     scrollLatest: 'Aller au dernier message',
     ctrlCAgain: { before: 'Appuyez de nouveau sur ', after: ' pour revenir au terminal' },
+    quote: { label: 'Répondre', title: 'Citer ce passage dans votre message, à l’endroit du curseur' },
     options: {
       title: 'Options d’affichage',
       zoom: 'Zoom',

@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Ajouts
+
+- **Répondre à un passage de la conversation** : sélectionnez des mots — dans une réponse de Claude ou dans un de vos propres messages — et cliquez sur **Répondre** au-dessus. Le passage arrive en entier dans la zone de saisie, en citation (`> …`, teintée et marquée) à l’endroit de votre curseur, pour voir exactement à quoi vous répondez ; citez plusieurs passages pour répondre à chacun à son tour. Votre message affiche ensuite la citation à part, au-dessus de vos mots.
+
 ## 1.0.33 — 2026-12-20
 
 ### Corrections
