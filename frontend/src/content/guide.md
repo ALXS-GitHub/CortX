@@ -685,6 +685,8 @@ After a turn, Claude Code may guess what you will ask next: it shows greyed in t
 
 Paste an image into the composer and it goes in as **`[Image #1]`** where the cursor is, as in Claude Code's terminal: Claude gets the image at that place in your message, so you can write around it ("compare [Image #1] with [Image #2]"). It shows in the text as a pill, **Image #1**, which goes as one piece (`Backspace` erases it whole, the arrows step over it); erasing it drops the image. Hover the pill to see the picture larger, click it to open it in the viewer. Images you drop or pick with the paperclip go after your text. Once sent, your message shows the pill where the image was, the same way (hover, click), and the thumbnails above it carry their numbers; images dropped or picked are thumbnails only.
 
+Typing or pasting in the view while no field has the focus (after a click in the conversation, say) goes into the composer, at its caret: text, and images too, as above.
+
 ### Long tables and code
 
 A table taller than about 300 px, or a code block taller than 400 px, scrolls inside its box. When an answer has one, a **Show in full** button under it shows them whole; **Collapse** puts the boxes back. The full-screen button of a table (or a diagram) still opens it over the whole window.

@@ -45,6 +45,8 @@ export interface AgentViewComposerHandle {
   focus: () => void;
   /** A key typed in the view outside the field: focus it and type it there. */
   typeText: (text: string) => void;
+  /** A paste in the view outside the field: text or images, at its caret. */
+  paste: (data: DataTransfer) => void;
   /** Nothing typed and nothing attached (the keys may go to the agent's menu). */
   isEmpty: () => boolean;
 }
@@ -235,6 +237,8 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
   }, [draft]);
   // The caret after a pasted image's marker, set once the text is in.
   const pendingCaret = useRef<number | null>(null);
+  // `pasteImages`, defined further down (a paste made outside the field).
+  const pasteImagesRef = useRef<(data: DataTransfer, field: HTMLTextAreaElement) => boolean>(() => false);
   // Focus the field, the caret back where it was in this pane (else at the end).
   const focusAtCaret = useCallback(() => {
     const field = fieldRef.current;
@@ -268,6 +272,12 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     () => ({
       focus: () => void focusAtCaret(),
       typeText: typeAtCaret,
+      paste: (data: DataTransfer) => {
+        const field = focusAtCaret();
+        if (!field || pasteImagesRef.current(data, field)) return;
+        const text = data.getData('text/plain');
+        if (text) typeAtCaret(text);
+      },
       isEmpty: () => !draftRef.current.text.trim() && draftRef.current.attachments.length === 0,
     }),
     [focusAtCaret, typeAtCaret],
@@ -699,36 +709,42 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     field.setSelectionRange(caret, caret);
   }, [draft.text]);
 
-  const onPaste = async (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
-    const images = [...e.clipboardData.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/'));
-    if (images.length === 0) return;
-    e.preventDefault();
-    try {
-      const field = e.currentTarget;
-      const from = field.selectionStart;
-      const to = field.selectionEnd;
-      const saved: AgentAttachment[] = [];
-      for (const item of images) {
-        const blob = item.getAsFile();
-        if (blob) saved.push(await saveClipboardImage(blob));
+  // Images pasted: saved, then `[Image #N]` where the caret is, as Claude
+  // Code's terminal does (the image goes there in the message). False when
+  // the clipboard holds none (the text pastes as usual then).
+  const pasteImages = (data: DataTransfer, field: HTMLTextAreaElement) => {
+    const images = [...data.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/'));
+    if (images.length === 0) return false;
+    const blobs = images.map((i) => i.getAsFile()).filter((b): b is File => !!b);
+    const from = field.selectionStart;
+    const to = field.selectionEnd;
+    void (async () => {
+      try {
+        const saved: AgentAttachment[] = [];
+        for (const blob of blobs) saved.push(await saveClipboardImage(blob));
+        if (saved.length === 0) return;
+        setDraft((d) => {
+          let n = nextImageNumber(d.attachments);
+          const added = saved.map((a) => ({ ...a, image: true, n: n++ }));
+          const markers = added.map((a) => imageMarker(a.n)).join(' ');
+          const before = d.text.slice(0, Math.min(from, d.text.length));
+          const after = d.text.slice(Math.min(to, d.text.length));
+          const head = `${before}${before && !/\s$/.test(before) ? ' ' : ''}${markers}${!/^\s/.test(after) ? ' ' : ''}`;
+          pendingCaret.current = head.length;
+          return { text: head + after, attachments: [...d.attachments, ...added] };
+        });
+      } catch (error) {
+        toast.error(msg().agent.composer.imageNotAttached, { description: String(error) });
       }
-      if (saved.length === 0) return;
-      // `[Image #N]` where the caret is, as Claude Code's terminal does: the
-      // image goes there in the message.
-      setDraft((d) => {
-        let n = nextImageNumber(d.attachments);
-        const added = saved.map((a) => ({ ...a, image: true, n: n++ }));
-        const markers = added.map((a) => imageMarker(a.n)).join(' ');
-        const before = d.text.slice(0, Math.min(from, d.text.length));
-        const after = d.text.slice(Math.min(to, d.text.length));
-        const head = `${before}${before && !/\s$/.test(before) ? ' ' : ''}${markers}${!/^\s/.test(after) ? ' ' : ''}`;
-        pendingCaret.current = head.length;
-        return { text: head + after, attachments: [...d.attachments, ...added] };
-      });
-    } catch (error) {
-      toast.error(msg().agent.composer.imageNotAttached, { description: String(error) });
-    }
+    })();
+    return true;
   };
+  const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    if (pasteImages(e.clipboardData, e.currentTarget)) e.preventDefault();
+  };
+  useEffect(() => {
+    pasteImagesRef.current = pasteImages;
+  });
 
   const pickFiles = async () => {
     try {
@@ -1387,7 +1403,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             if (versionsAt && !versionsOpen) setVersionsAt(null);
             onKeyDown(e);
           }}
-          onPaste={(e) => void onPaste(e)}
+          onPaste={onPaste}
           spellCheck={!shellMode}
           // Off unless asked: macOS's autocorrect replaced words on a space.
           autoCorrect={autocorrect ? 'on' : 'off'}

@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Corrections
+
+- **Coller dans la vue agent** va dans le composeur, comme la frappe le faisait déjà : après un clic dans la conversation, `Ctrl+V` (`Cmd+V` sur Mac) colle le texte ou les images au curseur du composeur.
+
 ## 1.0.35 — 2026-12-21
 
 ### Ajouts

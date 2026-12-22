@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **Pasting into the agent view** goes into the composer, as typing already did: after a click in the conversation, `Ctrl+V` (`Cmd+V` on a Mac) pastes text or images at the composer's caret.
+
 ## 1.0.35 — 2026-12-21
 
 ### Added

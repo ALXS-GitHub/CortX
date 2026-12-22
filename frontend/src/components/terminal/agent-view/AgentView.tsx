@@ -431,23 +431,44 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
 
   // Typing in the active pane's view while no field has the focus (after a
   // click in the conversation, say) writes into its composer, at its caret.
+  // Pasting too, text or images: Ctrl+V (⌘V) gives the field the focus
+  // before the browser pastes, so the paste lands in it as if made there; a
+  // paste that still reaches the page (the Edit menu) is passed to it.
   useEffect(() => {
     if (!active) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    // The view takes the keys or the paste: no field focused, the focus in
+    // this view or on nothing, and no dialog or menu open over the window.
+    const ours = () => {
       const el = document.activeElement as HTMLElement | null;
       const editable = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
-      if (editable) return;
-      // Only from this view, or from nothing focused at all.
+      if (editable) return false;
       const root = rootRef.current;
-      if (!root || (el && el !== document.body && !root.contains(el))) return;
-      // A dialog or a menu open over the window keeps its keys.
-      if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]')) return;
+      if (!root || (el && el !== document.body && !root.contains(el))) return false;
+      return !document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"]');
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.altKey) return;
+      const paste = (e.ctrlKey || e.metaKey) && (e.code === 'KeyV' || e.key.toLowerCase() === 'v');
+      if (!paste && (e.ctrlKey || e.metaKey || e.key.length !== 1)) return;
+      if (!ours()) return;
+      if (paste) {
+        composerRef.current?.focus();
+        return;
+      }
       e.preventDefault();
       composerRef.current?.typeText(e.key);
     };
+    const onPaste = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || !e.clipboardData || !ours()) return;
+      e.preventDefault();
+      composerRef.current?.paste(e.clipboardData);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('paste', onPaste);
+    };
   }, [active]);
 
   // Stick to the bottom while the answer is written, unless you scrolled up.

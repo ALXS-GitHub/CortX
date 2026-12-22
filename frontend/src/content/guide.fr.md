@@ -685,6 +685,8 @@ Après un tour, Claude Code peut deviner ce que vous allez demander ensuite : l
 
 Collez une image dans la zone de saisie et elle s’insère sous la forme **`[Image #1]`** à l’emplacement du curseur, comme dans le terminal de Claude Code : Claude reçoit l’image à cet endroit de votre message, si bien que vous pouvez écrire autour (« compare [Image #1] avec [Image #2] »). Elle apparaît dans le texte sous forme de pastille, **Image #1**, qui se manipule d’un seul bloc (`Backspace` l’efface entièrement, les flèches passent par-dessus) ; l’effacer retire l’image. Survolez la pastille pour voir l’image en plus grand, cliquez dessus pour l’ouvrir dans la visionneuse. Les images déposées ou choisies avec le trombone se placent après votre texte. Une fois envoyé, votre message affiche la pastille là où se trouvait l’image, de la même façon (survol, clic), et les miniatures au-dessus portent leur numéro ; les images déposées ou choisies ne sont que des miniatures.
 
+Ce que vous tapez ou collez dans la vue alors qu’aucun champ n’a le focus (après un clic dans la conversation, par exemple) va dans le composeur, à son curseur : le texte, et les images aussi, comme ci-dessus.
+
 ### Tableaux et code longs
 
 Un tableau de plus de 300 px de haut environ, ou un bloc de code de plus de 400 px, défile à l’intérieur de son cadre. Quand une réponse en contient, un bouton **Tout afficher** en dessous les affiche en entier ; **Réduire** remet les cadres. Le bouton plein écran d’un tableau (ou d’un diagramme) l’ouvre toujours par-dessus toute la fenêtre.
