@@ -23,8 +23,6 @@
     {
       "identifier": "shell:allow-execute",
       "allow": [
-        { "name": "ffmpeg", "cmd": "ffmpeg", "args": true },
-        { "name": "ffprobe", "cmd": "ffprobe", "args": true },
         { "name": "gs", "cmd": "gs", "args": true },
         { "name": "gswin64c", "cmd": "gswin64c", "args": true },
         { "name": "gswin32c", "cmd": "gswin32c", "args": true },

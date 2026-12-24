@@ -71,6 +71,11 @@ export interface UtilityFiles {
   basename(path: string): Promise<string>;
   extname(path: string): Promise<string>;
   join(...parts: string[]): Promise<string>;
+  /**
+   * A URL the webview can load the file from (a `<video>` preview). The file
+   * must also be allowed on the asset protocol by a Rust command first.
+   */
+  url(path: string): string;
 }
 
 /**
@@ -83,6 +88,8 @@ export interface UtilityContext {
   files: UtilityFiles;
   /** Run an external CLI (ffmpeg, ghostscript…). Never a shell string. */
   run(program: string, args: string[], options?: RunOptions): Promise<RunResult>;
+  invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+  listen<T>(event: string, handler: (payload: T) => void): Promise<() => void>;
 }
 
 export interface UtilityPanelProps {
