@@ -858,7 +858,8 @@ export interface AppSettings {
   screenTools?: ScreenToolsSettings;
 }
 
-/** A screen tool's shortcut: absent = its default, '' = none. */
+/** A screen tool's shortcut: absent = its default, '' = none. `frozen`, per
+ *  tool id: on a still of the screen or over the live one (absent = default). */
 export interface ScreenToolsSettings {
   drawHotkey?: string;
   pickerHotkey?: string;
@@ -866,6 +867,7 @@ export interface ScreenToolsSettings {
   captureHotkey?: string;
   textHotkey?: string;
   zoomHotkey?: string;
+  frozen?: Partial<Record<'draw' | 'picker' | 'ruler' | 'capture' | 'text' | 'zoom', boolean>>;
 }
 
 export type ServiceStatus = 'stopped' | 'starting' | 'running' | 'error';

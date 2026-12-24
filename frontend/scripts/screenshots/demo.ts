@@ -127,7 +127,20 @@ mockIPC(
     if (scene !== undefined) return scene;
     switch (cmd) {
       case 'screen_tool_session':
-        return { tool: screenTool, nonce: 1, x: 0, y: 0, width: innerWidth, height: innerHeight, scale: 1, frameWidth: innerWidth, frameHeight: innerHeight, error: null };
+        return { tool: screenTool, nonce: 1, x: 0, y: 0, width: innerWidth, height: innerHeight, scale: 1, frozen: params.get('live') !== '1', canLive: true, frameWidth: innerWidth, frameHeight: innerHeight, error: null };
+      case 'screen_tool_sample': {
+        desktop ??= demoDesktop();
+        const w = Math.min(args.width, desktop.width - args.x);
+        const h = Math.min(args.height, desktop.height - args.y);
+        const pixels = desktop.getContext('2d')!.getImageData(args.x, args.y, w, h).data;
+        const out = new Uint8Array(16 + pixels.length);
+        [args.x, args.y, w, h].forEach((n, i) => new DataView(out.buffer).setUint32(i * 4, n, true));
+        out.set(pixels, 16);
+        return out.buffer;
+      }
+      case 'screen_tool_set_frozen':
+        if (!args.frozen) return new ArrayBuffer(0);
+      // falls through
       case 'screen_tool_frame':
       case 'screen_tool_capture_below': {
         desktop ??= demoDesktop();

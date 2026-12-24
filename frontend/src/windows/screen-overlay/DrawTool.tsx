@@ -30,8 +30,11 @@ import { useT } from '@/i18n';
 import { captureBelow, copyPngToClipboard, notifyMain, readScreenPrefs, setPassthrough, writeScreenPrefs } from '@/lib/screenTools';
 
 import { constrain, fontFor, hits, isFreehand, laserAlpha, paint, widthFor, type InkTool, type Point, type Shape } from './ink';
-import { canvasToPng, frameCanvas, mod, saveCapture, typing } from './overlayUtils';
+import { FrozenCanvas } from './FrozenScreen';
+import { canvasToPng, frameCanvas, mod, saveCapture, typing, VEIL } from './overlayUtils';
+import { FreezeButton } from './ScreenButtons';
 import type { ToolProps } from './ScreenOverlay';
+import { useFrozenScreen } from './useFrozenScreen';
 
 type Mode = InkTool | 'mouse' | 'eraser';
 type Board = 'none' | 'white' | 'black';
@@ -79,10 +82,12 @@ function newId(): number {
 /**
  * The screen pen (Epic Pen style): draw over any app, then switch to the
  * mouse — the clicks go through to the apps, the drawing stays — and back
- * with the shortcut or the toolbar.
+ * with the shortcut or the toolbar. The screen stays live under the ink,
+ * unless frozen (F); the mouse mode always gives it back live.
  */
-export function DrawTool({ onClose }: ToolProps) {
+export function DrawTool({ session, onClose }: ToolProps) {
   const t = useT().screen.draw;
+  const { canvasRef: stillRef, frame, live, canLive, freeze, thaw } = useFrozenScreen(session);
   const [prefs] = useState(() => readScreenPrefs('draw'));
   const [mode, setMode] = useState<Mode>('pen');
   const lastInk = useRef<Mode>('pen');
@@ -238,6 +243,15 @@ export function DrawTool({ onClose }: ToolProps) {
 
   useEffect(() => () => void setPassthrough(false, []), []);
 
+  // A still would hide what the clicks do.
+  const thawRef = useRef(thaw);
+  useEffect(() => {
+    thawRef.current = thaw;
+  });
+  useEffect(() => {
+    if (mode === 'mouse' && !live) void thawRef.current();
+  }, [mode, live]);
+
   // ---------------------------------------------------------------- text
 
   const commitText = useCallback(() => {
@@ -354,7 +368,7 @@ export function DrawTool({ onClose }: ToolProps) {
     const ink = canvasRef.current;
     if (!ink) return null;
     setBusy(true);
-    const below = board === 'none' ? await captureBelow().catch(() => null) : null;
+    const below = board !== 'none' ? null : live ? await captureBelow().catch(() => null) : frame;
     const w = below?.width ?? ink.width;
     const h = below?.height ?? ink.height;
     const out = below ? frameCanvas(below) : document.createElement('canvas');
@@ -400,6 +414,14 @@ export function DrawTool({ onClose }: ToolProps) {
     } catch {
       showFlash(t.failed);
     }
+  };
+
+  const toggleLive = () => {
+    if (!live) return void thaw();
+    if (mode === 'mouse') choose(lastInk.current === 'mouse' ? 'pen' : lastInk.current);
+    void freeze().then((f) => {
+      if (!f) showFlash(t.failed);
+    });
   };
 
   const close = () => {
@@ -449,6 +471,7 @@ export function DrawTool({ onClose }: ToolProps) {
       if (key === 'delete' || key === 'backspace') return clear();
       if (key === 'w') return setBoard((b) => (b === 'white' ? 'none' : 'white'));
       if (key === 'k') return setBoard((b) => (b === 'black' ? 'none' : 'black'));
+      if (key === 'f') return toggleLive();
       if (key === '[') return pickSize(size - 1);
       if (key === ']') return pickSize(size + 1);
       if (/^[1-8]$/.test(key)) return pickColor(COLORS[Number(key) - 1]);
@@ -496,18 +519,18 @@ export function DrawTool({ onClose }: ToolProps) {
 
   return (
     <div className="fixed inset-0" style={{ pointerEvents: mode === 'mouse' ? 'none' : 'auto' }}>
+      <FrozenCanvas canvasRef={stillRef} />
       {board !== 'none' && (
         <div className="absolute inset-0" style={{ background: board === 'white' ? '#ffffff' : '#1c1c1f' }} />
       )}
-      {/* A hair of colour so the window takes the clicks (a fully clear
-          pixel lets them through on some systems); none in the mouse mode. */}
+      {/* `VEIL` so the window takes the clicks; none in the mouse mode. */}
       <canvas
         ref={canvasRef}
         className="absolute inset-0 size-full touch-none"
         style={{
           cursor: cursorFor(mode, color, width),
           visibility: hidden ? 'hidden' : 'visible',
-          background: mode === 'mouse' || board !== 'none' ? 'transparent' : 'rgba(0,0,0,0.004)',
+          background: mode === 'mouse' || board !== 'none' ? 'transparent' : VEIL,
           pointerEvents: mode === 'mouse' ? 'none' : 'auto',
         }}
         onPointerDown={onPointerDown}
@@ -638,6 +661,7 @@ export function DrawTool({ onClose }: ToolProps) {
               onClick={() => setBoard((b) => (b === 'none' ? 'white' : b === 'white' ? 'black' : 'none'))}
               pressed={board !== 'none'}
             />
+            <FreezeButton live={live} canLive={canLive} onToggle={toggleLive} />
             <ActionButton label={hidden ? t.show : t.hide} icon={hidden ? EyeOff : Eye} onClick={() => setHidden((h) => !h)} pressed={hidden} />
             <ActionButton label={`${t.copy} (Ctrl+C)`} icon={Copy} onClick={() => void copyScreen()} disabled={busy} />
             <ActionButton label={`${t.save} (Ctrl+S)`} icon={Download} onClick={() => void saveScreen()} disabled={busy} />

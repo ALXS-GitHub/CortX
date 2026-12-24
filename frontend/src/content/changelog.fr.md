@@ -1,5 +1,17 @@
 # Nouveautés
 
+## Non publiée
+
+### Ajouts
+
+- **Outils d’écran, en direct ou figés** : chaque outil peut maintenant travailler sur l’écran en direct, où vidéos et applications continuent, ou sur une image figée. Le stylo, la pipette et la règle sont en direct par défaut ; la capture, l’extraction de texte et le zoom figent l’écran. Changez-le sur la page de l’outil, ou appuyez sur `F` pendant qu’il est ouvert pour basculer cette fois-là.
+- **Mode souris pour la règle et le zoom** (`M`) : vos clics vont aux applications derrière, et les mesures gardées, ou l’écran agrandi, restent.
+
+### Corrections
+
+- **Stylo d’écran sous Windows** : une vidéo dans Chrome, Edge ou une autre application basée sur eux ne devrait plus se figer pendant que vous dessinez par-dessus. Ces applications prenaient la fenêtre du stylo pour une fenêtre qui les cachait, et arrêtaient de s’afficher.
+- **Flèches du stylo d’écran** : le trait ne dépasse plus de la pointe, et la tête est plus nette et s’adapte à la longueur des petites flèches.
+
 ## 1.0.36 — 2026-12-24
 
 ### Ajouts

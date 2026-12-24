@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Screen tools, live or frozen**: each tool can now work over the live screen, where videos and apps go on, or on a frozen image of it. The pen, the picker and the ruler are live by default; the capture, the text extractor and the zoom freeze the screen. Change it on the tool's page, or press `F` while the tool is open to switch for this time.
+- **Mouse mode for the ruler and the zoom** (`M`): your clicks go to the apps below while the kept measures, or the magnified screen, stay.
+
+### Fixed
+
+- **Screen Pen on Windows**: a video in Chrome, Edge or another app built on them should no longer stop while you draw over it. Those apps took the pen's window for one that hid them, and stopped painting.
+- **Screen Pen arrows**: the line no longer sticks out of the arrow's point, and the head is cleaner and follows the length of short arrows.
+
 ## 1.0.36 — 2026-12-24
 
 ### Added

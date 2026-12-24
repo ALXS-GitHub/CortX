@@ -44,6 +44,14 @@ export const screen: typeof en = {
         ? 'Cet écran ne peut pas être lu\u00a0: sous Linux, les outils d’écran ont besoin d’une session X11 (Wayland n’est pas encore pris en charge).'
         : `Raison\u00a0: ${reason}`,
   },
+  // Sur une image figée de l’écran, ou par-dessus l’écran en direct.
+  live: {
+    live: 'En direct',
+    frozen: 'Figé',
+    freeze: 'Figer l’écran',
+    thaw: 'Revenir à l’écran en direct',
+    mouse: 'Souris — utilisez les applications derrière',
+  },
   draw: {
     tools: {
       mouse: 'Souris — utilisez vos applications, le dessin reste',
@@ -88,6 +96,7 @@ export const screen: typeof en = {
     modes: { spacing: 'Espacement', horizontal: 'Horizontal', vertical: 'Vertical', bounds: 'Cadre' },
     hint: 'Mesure entre les bords autour du pointeur · Clic\u00a0: garder et copier · Retour arrière\u00a0: retirer la dernière · Échap\u00a0: fermer',
     hintBounds: 'Tracez un cadre pour le mesurer · Retour arrière\u00a0: retirer la dernière · Échap\u00a0: fermer',
+    mouseHint: 'Mode souris\u00a0: vos clics vont aux applications, les mesures gardées restent. Le raccourci ou un mode de la barre reprend la mesure.',
     copied: (value: string) => `${value} copié`,
   },
   capture: {
@@ -114,6 +123,7 @@ export const screen: typeof en = {
   zoom: {
     hint: 'Molette\u00a0: zoom · Clic\u00a0: figer et dessiner · Échap\u00a0: fermer',
     hintHeld: 'Glisser\u00a0: dessiner · R Y G B\u00a0: couleur · Espace\u00a0: suivre à nouveau le pointeur',
+    hintMouse: 'Mode souris\u00a0: vos clics vont aux applications · Le raccourci ou la flèche y met fin',
     hold: 'Figer pour dessiner',
     follow: 'Suivre le pointeur',
   },
@@ -128,6 +138,12 @@ export const screen: typeof en = {
     shortcutOff: 'Pas de raccourci\u00a0: ouvrez-le d’ici ou depuis la palette de commandes',
     shortcutTaken: (error: string) =>
       `Indisponible — une autre application l’utilise peut-être déjà (${error}). Choisissez-en un autre.`,
+    screen: 'L’écran pendant que l’outil est ouvert',
+    screenLive: 'En direct — vidéos et applications continuent',
+    screenFrozen: 'Figé — une image prise à l’ouverture',
+    screenHint: 'F passe de l’un à l’autre pour cette fois seulement, quand l’outil est ouvert.',
+    screenLinux: 'Sous Linux, cet outil travaille toujours sur une image figée.',
+    screenShare: 'En direct sous Windows, l’outil lui-même n’apparaît pas dans les partages et enregistrements d’écran.',
     keys: 'Touches',
     options: 'Options',
     openFailed: (error: string) => `Impossible d’ouvrir l’outil\u00a0: ${error}`,
@@ -161,7 +177,7 @@ export const screen: typeof en = {
       laserFade: 'L’encre du laser dure',
       seconds: (s: number) => `${s}\u00a0s`,
       resetToolbar: 'Remettre la barre d’outils en haut',
-      tips: 'Le stylo couvre l’écran sous le pointeur. En mode souris, vos clics atteignent les applications et le dessin reste\u00a0; le raccourci du stylo passe de l’un à l’autre.',
+      tips: 'Le stylo dessine directement sur l’écran en direct\u00a0: une vidéo continue de tourner sous votre encre. En mode souris, vos clics atteignent les applications et le dessin reste\u00a0; le raccourci du stylo passe de l’un à l’autre.',
     },
     text: {
       keepLines: 'Retours à la ligne',
@@ -181,7 +197,7 @@ export const screen: typeof en = {
     zoom: {
       start: 'Zoom à l’ouverture',
       color: 'Couleur de l’encre',
-      tips: 'Le zoom travaille sur une image figée de l’écran, prise à l’ouverture\u00a0: ce qui bouge derrière ne change pas tant que vous ne le rouvrez pas.',
+      tips: 'En direct, l’écran agrandi continue de bouger, et en mode souris (M) vos clics atteignent les applications. Figé, c’est l’image prise à l’ouverture du zoom.',
     },
     keyRows: {
       draw: [
@@ -193,6 +209,7 @@ export const screen: typeof en = {
         ['[  ]', 'Plus fin, plus épais'],
         ['Ctrl+Z  Ctrl+Y', 'Annuler, rétablir'],
         ['W  K', 'Tableau blanc, tableau noir'],
+        ['F', 'Figer l’écran, ou le laisser en direct'],
         ['Ctrl+C  Ctrl+S', 'Copier, enregistrer l’écran avec le dessin'],
         ['Échap', 'Mode souris (ou fermer s’il n’y a rien de dessiné)'],
       ],
@@ -202,6 +219,7 @@ export const screen: typeof en = {
         ['Flèches', 'Avancer d’un pixel (Maj\u00a0: 10)'],
         ['Molette', 'Zoomer la loupe'],
         ['Tab', 'Changer de format'],
+        ['F', 'Figer l’écran, ou le laisser en direct'],
         ['Échap', 'Fermer'],
       ],
       ruler: [
@@ -209,6 +227,8 @@ export const screen: typeof en = {
         ['Clic', 'Garder la mesure et la copier'],
         ['Ctrl+C', 'Copier la mesure en cours'],
         ['Retour arrière', 'Retirer la dernière mesure'],
+        ['M', 'Souris (les clics passent au travers)'],
+        ['F', 'Figer l’écran, ou le laisser en direct'],
         ['Échap', 'Fermer'],
       ],
       capture: [
@@ -216,11 +236,13 @@ export const screen: typeof en = {
         ['Entrée', 'Votre choix ci-dessous (tout l’écran si rien n’est choisi)'],
         ['Ctrl+C  Ctrl+S', 'Copier, enregistrer'],
         ['Flèches', 'Déplacer la zone (Maj\u00a0: 10\u00a0px)'],
+        ['F', 'Figer l’écran, ou le laisser en direct'],
         ['Échap', 'Recommencer, ou fermer'],
       ],
       text: [
         ['Glisser', 'Lire le texte d’une zone (copié aussitôt)'],
         ['Entrée', 'Copier le texte corrigé et fermer'],
+        ['F', 'Figer l’écran, ou le laisser en direct'],
         ['Échap', 'Recommencer, ou fermer'],
       ],
       zoom: [
@@ -230,6 +252,8 @@ export const screen: typeof en = {
         ['R Y G B W K', 'Couleurs de l’encre'],
         ['Ctrl+Z  E', 'Annuler, tout effacer'],
         ['H', 'Masquer la barre'],
+        ['M', 'Souris (les clics passent au travers)'],
+        ['F', 'Figer l’écran, ou le laisser en direct'],
         ['Échap', 'Fermer'],
       ],
     },

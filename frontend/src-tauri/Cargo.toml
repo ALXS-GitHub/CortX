@@ -104,6 +104,9 @@ x11rb = "0.13"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+# What is below the screen tools' overlay (`src/screen_tools.rs`).
+objc2-core-foundation = { version = "0.3", features = ["CFCGTypes", "CFData"] }
+objc2-core-graphics = { version = "0.3", features = ["CGDataProvider", "CGImage", "CGWindow"] }
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "ort-coreml"] }
 parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic", "coreml"] }
 
@@ -113,7 +116,7 @@ transcribe-cpp = { version = "=0.5.2", default-features = false, features = ["me
 
 [target.'cfg(windows)'.dependencies]
 # Media_Ocr…: the text extractor (`src/screen_tools.rs`), Windows' own OCR.
-windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections"] }
+windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections"] }
 # A toast with a click handler (the notification plugin's has none on Windows).
 tauri-winrt-notification = "0.7"
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "ort-directml"] }

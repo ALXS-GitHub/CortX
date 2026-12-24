@@ -42,6 +42,14 @@ export const screen = {
         ? 'This screen cannot be read: on Linux the screen tools need an X11 session (Wayland is not supported yet).'
         : `Reason: ${reason}`,
   },
+  // On a frozen image of the screen, or over the live one.
+  live: {
+    live: 'Live',
+    frozen: 'Frozen',
+    freeze: 'Freeze the screen',
+    thaw: 'Back to the live screen',
+    mouse: 'Mouse — use the apps below',
+  },
   draw: {
     tools: {
       mouse: 'Mouse — use your apps, the drawing stays',
@@ -86,6 +94,7 @@ export const screen = {
     modes: { spacing: 'Spacing', horizontal: 'Horizontal', vertical: 'Vertical', bounds: 'Box' },
     hint: 'Measures between the edges around the pointer · Click: keep and copy · Backspace: remove the last · Esc: close',
     hintBounds: 'Drag a box to measure it · Backspace: remove the last · Esc: close',
+    mouseHint: 'Mouse mode: your clicks go to the apps, the kept measures stay. The shortcut or a mode of the bar measures again.',
     copied: (value: string) => `Copied ${value}`,
   },
   capture: {
@@ -112,6 +121,7 @@ export const screen = {
   zoom: {
     hint: 'Scroll: zoom · Click: hold still and draw · Esc: close',
     hintHeld: 'Drag: draw · R Y G B: color · Space: follow the pointer again',
+    hintMouse: 'Mouse mode: your clicks go to the apps · The shortcut or the arrow ends it',
     hold: 'Hold still to draw',
     follow: 'Follow the pointer',
   },
@@ -126,6 +136,12 @@ export const screen = {
     shortcutActive: 'Active everywhere',
     shortcutOff: 'No shortcut: open it from here or the command palette',
     shortcutTaken: (error: string) => `Not available — another app may already use it (${error}). Choose another one.`,
+    screen: 'The screen while the tool is open',
+    screenLive: 'Live — videos and apps go on',
+    screenFrozen: 'Frozen — an image taken as it opens',
+    screenHint: 'F switches for this time only, while the tool is open.',
+    screenLinux: 'On Linux, this tool always works on a frozen image.',
+    screenShare: 'Live on Windows, the tool itself does not show in screen shares and recordings.',
     keys: 'Keys',
     options: 'Options',
     openFailed: (error: string) => `Could not open the tool: ${error}`,
@@ -158,7 +174,7 @@ export const screen = {
       laserFade: 'Laser ink lasts',
       seconds: (s: number) => `${s} s`,
       resetToolbar: 'Put the toolbar back at the top',
-      tips: 'The pen covers the screen under the pointer. In mouse mode your clicks reach the apps while the drawing stays; the pen’s shortcut switches between the two.',
+      tips: 'The pen draws right over the live screen: a video goes on playing under your ink. In mouse mode your clicks reach the apps while the drawing stays; the pen’s shortcut switches between the two.',
     },
     text: {
       keepLines: 'Line breaks',
@@ -178,7 +194,7 @@ export const screen = {
     zoom: {
       start: 'Zoom when it opens',
       color: 'Ink color',
-      tips: 'The zoom works on a still of the screen, taken when it opens: what moves behind it does not change until you open it again.',
+      tips: 'Live, the magnified screen goes on moving, and in mouse mode (M) your clicks reach the apps. Frozen, it is the image taken as the zoom opened.',
     },
     keyRows: {
       draw: [
@@ -190,6 +206,7 @@ export const screen = {
         ['[  ]', 'Thinner, thicker'],
         ['Ctrl+Z  Ctrl+Y', 'Undo, redo'],
         ['W  K', 'Whiteboard, blackboard'],
+        ['F', 'Freeze the screen, or let it live'],
         ['Ctrl+C  Ctrl+S', 'Copy, save the screen with the drawing'],
         ['Esc', 'Mouse mode (or close when nothing is drawn)'],
       ],
@@ -199,6 +216,7 @@ export const screen = {
         ['Arrows', 'Move by one pixel (Shift: 10)'],
         ['Scroll', 'Zoom the magnifier'],
         ['Tab', 'Change the format'],
+        ['F', 'Freeze the screen, or let it live'],
         ['Esc', 'Close'],
       ],
       ruler: [
@@ -206,6 +224,8 @@ export const screen = {
         ['Click', 'Keep the measure and copy it'],
         ['Ctrl+C', 'Copy the current measure'],
         ['Backspace', 'Remove the last measure'],
+        ['M', 'Mouse (clicks go through)'],
+        ['F', 'Freeze the screen, or let it live'],
         ['Esc', 'Close'],
       ],
       capture: [
@@ -213,11 +233,13 @@ export const screen = {
         ['Enter', 'Your choice below (the whole screen when nothing is selected)'],
         ['Ctrl+C  Ctrl+S', 'Copy, save'],
         ['Arrows', 'Move the area (Shift: 10 px)'],
+        ['F', 'Freeze the screen, or let it live'],
         ['Esc', 'Start over, or close'],
       ],
       text: [
         ['Drag', 'Read the text in an area (copied at once)'],
         ['Enter', 'Copy the edited text and close'],
+        ['F', 'Freeze the screen, or let it live'],
         ['Esc', 'Start over, or close'],
       ],
       zoom: [
@@ -227,6 +249,8 @@ export const screen = {
         ['R Y G B W K', 'Ink colors'],
         ['Ctrl+Z  E', 'Undo, erase all'],
         ['H', 'Hide the bar'],
+        ['M', 'Mouse (clicks go through)'],
+        ['F', 'Freeze the screen, or let it live'],
         ['Esc', 'Close'],
       ],
     },

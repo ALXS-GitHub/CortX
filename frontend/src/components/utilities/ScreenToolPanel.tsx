@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useT } from '@/i18n';
 import {
+  DEFAULT_FROZEN,
   DEFAULT_SCREEN_HOTKEYS,
   openScreenTool,
   screenToolHotkeys,
@@ -14,12 +15,18 @@ import {
   type ScreenToolId,
 } from '@/lib/screenTools';
 import { useAppStore } from '@/stores/appStore';
+import { SelectField } from './fields';
 import { SETTING, useScreenHotkey } from './screenHotkey';
+
+const WINDOWS = /Win/.test(navigator.platform);
+const LINUX = /Linux/.test(navigator.platform);
+/** Live, they read the screen under them; X11 cannot leave them out of it. */
+const READS_LIVE: ScreenToolId[] = ['picker', 'ruler', 'zoom'];
 
 /**
  * The page of a screen tool in Utilities: open it now, its global shortcut
  * (registered at once, and whether another app holds it), the keys it
- * answers to, then the tool's own options.
+ * answers to, whether the screen freezes under it, then its own options.
  *
  * Part of the socle, not a module: it touches the app's settings, which a
  * module may not (`types.ts`).
@@ -51,6 +58,14 @@ export function ScreenToolPanel({ tool, children }: { tool: ScreenToolId; childr
       .then(() => screenToolHotkeys(true))
       .then((list) => setStatus(list.find((s) => s.tool === tool) ?? null))
       .catch((error: unknown) => toast.error(String(error)));
+  };
+
+  const frozen = settings?.screenTools?.frozen?.[tool] ?? DEFAULT_FROZEN[tool];
+  const reads = READS_LIVE.includes(tool);
+  const changeFrozen = (next: boolean) => {
+    if (!settings) return;
+    const screenTools = { ...settings.screenTools, frozen: { ...settings.screenTools?.frozen, [tool]: next } };
+    updateSettings({ ...settings, screenTools }).catch((error: unknown) => toast.error(String(error)));
   };
 
   const open = () => {
@@ -89,6 +104,25 @@ export function ScreenToolPanel({ tool, children }: { tool: ScreenToolId; childr
                 </p>
               )}
             </div>
+            {LINUX && reads ? (
+              <p className="text-xs text-faint">{t.screenLinux}</p>
+            ) : (
+              <div className="space-y-1.5">
+                <SelectField
+                  label={t.screen}
+                  value={frozen ? 'frozen' : 'live'}
+                  onChange={(v) => changeFrozen(v === 'frozen')}
+                  options={[
+                    { value: 'live', label: t.screenLive },
+                    { value: 'frozen', label: t.screenFrozen },
+                  ]}
+                />
+                <p className="text-xs text-faint">
+                  {t.screenHint}
+                  {WINDOWS && reads && !frozen && ` ${t.screenShare}`}
+                </p>
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card size="sm">

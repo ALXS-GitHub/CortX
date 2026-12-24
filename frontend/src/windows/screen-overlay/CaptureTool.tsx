@@ -5,9 +5,10 @@ import { useT } from '@/i18n';
 import { copyPngToClipboard, notifyMain, readScreenPrefs } from '@/lib/screenTools';
 
 import { sizeLabel } from './measure';
-import { canvasToPng, mod, saveCapture } from './overlayUtils';
+import { canvasToPng, frameCanvas, mod, saveCapture, VEIL } from './overlayUtils';
 import type { ToolProps } from './ScreenOverlay';
 import { CaptureFailed, FrozenCanvas } from './FrozenScreen';
+import { FreezeButton } from './ScreenButtons';
 import { useFrozenScreen } from './useFrozenScreen';
 
 interface Rect {
@@ -28,12 +29,13 @@ const norm = (a: { x: number; y: number }, b: { x: number; y: number }): Rect =>
 });
 
 /**
- * The region capture: drag a box over the frozen screen, adjust it, then
- * copy it as an image or save it as a PNG (Pictures/CortX by default).
+ * The region capture: drag a box over the screen, adjust it, then copy it
+ * as an image or save it as a PNG (Pictures/CortX by default). Live, the
+ * image is the screen at that last moment, not as the tool opened.
  */
 export function CaptureTool({ session, onClose }: ToolProps) {
   const t = useT().screen;
-  const { canvasRef, frame, failed } = useFrozenScreen(session);
+  const { canvasRef, frame, live, canLive, failed, freeze, thaw } = useFrozenScreen(session);
   const [sel, setSel] = useState<Rect | null>(null);
   const [drag, setDrag] = useState<
     { kind: 'new'; from: { x: number; y: number } } | { kind: 'move'; from: { x: number; y: number }; start: Rect } | { kind: Handle; start: Rect } | null
@@ -46,15 +48,11 @@ export function CaptureTool({ session, onClose }: ToolProps) {
   const H = window.innerHeight;
 
   const crop = async (r: Rect): Promise<Uint8Array | null> => {
-    const source = canvasRef.current;
-    if (!source || !frame) return null;
-    const sx = frame.width / W;
-    const sy = frame.height / H;
-    const out = document.createElement('canvas');
-    out.width = Math.max(1, Math.round(r.w * sx));
-    out.height = Math.max(1, Math.round(r.h * sy));
-    out.getContext('2d')?.drawImage(source, Math.round(r.x * sx), Math.round(r.y * sy), out.width, out.height, 0, 0, out.width, out.height);
-    return canvasToPng(out);
+    const shot = live ? await freeze() : frame;
+    if (!shot) return null;
+    const sx = shot.width / W;
+    const sy = shot.height / H;
+    return canvasToPng(frameCanvas(shot, { x: r.x * sx, y: r.y * sy, w: r.w * sx, h: r.h * sy }));
   };
 
   const fail = (e: unknown) => {
@@ -81,6 +79,8 @@ export function CaptureTool({ session, onClose }: ToolProps) {
     window.setTimeout(onClose, 450);
   };
 
+  const toggleLive = () => void (live ? freeze() : thaw());
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const step = e.shiftKey ? 10 : 1;
@@ -88,6 +88,7 @@ export function CaptureTool({ session, onClose }: ToolProps) {
         if (sel) setSel(null);
         else onClose();
       } else if (e.key === 'Enter') void finish(readScreenPrefs('capture').action);
+      else if (!mod(e) && e.key.toLowerCase() === 'f' && canLive) toggleLive();
       else if (mod(e) && e.key.toLowerCase() === 'c') void finish('copy');
       else if (mod(e) && e.key.toLowerCase() === 's') void finish('save');
       else if (sel && e.key.startsWith('Arrow')) {
@@ -150,14 +151,14 @@ export function CaptureTool({ session, onClose }: ToolProps) {
     setDrag(null);
   };
 
-  const sx = frame ? frame.width / W : 1;
-  const sy = frame ? frame.height / H : 1;
+  const sx = (frame?.width ?? session.width) / W;
+  const sy = (frame?.height ?? session.height) / H;
   const barBelow = sel ? sel.y + sel.h + 52 < H : true;
 
   return (
     <div
       className="fixed inset-0"
-      style={{ cursor: drag?.kind === 'move' ? 'grabbing' : 'crosshair' }}
+      style={{ cursor: drag?.kind === 'move' ? 'grabbing' : 'crosshair', background: VEIL }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -245,6 +246,7 @@ export function CaptureTool({ session, onClose }: ToolProps) {
             <Maximize size={14} />
             {t.capture.fullScreen}
           </button>
+          <FreezeButton live={live} canLive={canLive} onToggle={toggleLive} label />
           <button type="button" className="screen-btn !h-7 !w-7" title={`${t.close} (Esc)`} aria-label={t.close} onClick={onClose}>
             <X size={14} />
           </button>

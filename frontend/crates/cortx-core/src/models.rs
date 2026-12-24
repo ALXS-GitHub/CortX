@@ -2010,6 +2010,10 @@ pub struct ScreenToolsSettings {
     pub text_hotkey: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zoom_hotkey: Option<String>,
+    /// Per tool id: work on a frozen image of the screen (true) or over the
+    /// live one (false). Absent: the tool's own default.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub frozen: std::collections::BTreeMap<String, bool>,
 }
 
 // Input types for commands

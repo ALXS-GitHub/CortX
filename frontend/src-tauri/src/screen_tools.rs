@@ -7,12 +7,21 @@
 //! first time a tool opens and only hidden afterwards, so the next one opens
 //! at once.
 //!
-//! The picker, the ruler and the capture work on a frozen image of the
-//! screen, taken before the window shows (so it is not in it); the webview
-//! fetches it as raw RGBA (`screen_tool_frame`). The pen draws over the live
-//! screen. In its mouse mode the clicks go through to the apps below,
-//! except over its toolbar: a thread watches the pointer and lets the
-//! window take it there again (`screen_tool_passthrough`).
+//! Each tool works on the live screen or on a frozen image of it: the
+//! user's choice per tool (`ScreenToolsSettings::frozen`), changed on the
+//! spot from the tool (`screen_tool_set_frozen`).
+//!
+//! - Frozen: one image, taken before the window shows (so it is not in it),
+//!   fetched as raw RGBA (`screen_tool_frame`).
+//! - Live: the window is transparent and the apps go on below. The picker,
+//!   the ruler and the zoom read the pixels under it as they need them
+//!   (`screen_tool_sample`), which takes a capture without the overlay in
+//!   it: below its window on macOS, with the window excluded from captures
+//!   on Windows. X11 has neither, so those three are always frozen there.
+//!
+//! In the mouse mode the clicks go through to the apps below, except over
+//! the tool's bar: a thread watches the pointer and lets the window take it
+//! there again (`screen_tool_passthrough`).
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -48,9 +57,32 @@ impl ScreenTool {
         ScreenTool::Zoom,
     ];
 
-    /// Works on a still image of the screen.
-    fn frozen(self) -> bool {
-        !matches!(self, ScreenTool::Draw)
+    /// The id the settings and the frontend use.
+    fn id(self) -> &'static str {
+        match self {
+            ScreenTool::Draw => "draw",
+            ScreenTool::Picker => "picker",
+            ScreenTool::Ruler => "ruler",
+            ScreenTool::Capture => "capture",
+            ScreenTool::Text => "text",
+            ScreenTool::Zoom => "zoom",
+        }
+    }
+
+    /// Frozen unless told otherwise: what one selects, reads or presents
+    /// holds still; the pen, the picker and the ruler leave the apps alive.
+    fn frozen_by_default(self) -> bool {
+        matches!(self, ScreenTool::Capture | ScreenTool::Text | ScreenTool::Zoom)
+    }
+
+    /// Live, it reads the pixels under the overlay all along.
+    fn samples(self) -> bool {
+        matches!(self, ScreenTool::Picker | ScreenTool::Ruler | ScreenTool::Zoom)
+    }
+
+    /// Whether it can work on the live screen on this system.
+    fn can_live(self) -> bool {
+        !self.samples() || cfg!(any(target_os = "windows", target_os = "macos"))
     }
 
     pub fn default_hotkey(self) -> &'static str {
@@ -79,6 +111,10 @@ pub struct Session {
     pub width: u32,
     pub height: u32,
     pub scale: f64,
+    /// On a frozen image, or over the live screen.
+    pub frozen: bool,
+    /// Whether the tool can go live on this system.
+    pub can_live: bool,
     /// The frozen image, when the tool has one.
     pub frame_width: u32,
     pub frame_height: u32,
@@ -130,6 +166,100 @@ fn capture_impl(x: i32, y: i32, width: u32, height: u32, scale: f64) -> Result<F
     let image = monitor.capture_image().map_err(|e| e.to_string())?;
     let (w, h) = (image.width(), image.height());
     Ok(Frame { width: w, height: h, rgba: image.into_raw() })
+}
+
+/// Part of the monitor without the overlay in it, in the monitor's physical
+/// pixels; the result says where it starts (macOS works in points, so it
+/// can begin a pixel before). The overlay must be excluded on Windows
+/// (`win_window::exclude`).
+#[cfg(target_os = "windows")]
+fn capture_region(s: &Session, x: u32, y: u32, width: u32, height: u32) -> Result<(u32, u32, Frame), String> {
+    let monitor = xcap::Monitor::from_point(s.x + s.width as i32 / 2, s.y + s.height as i32 / 2).map_err(|e| e.to_string())?;
+    let image = monitor.capture_region(x, y, width, height).map_err(|e| e.to_string())?;
+    let (w, h) = (image.width(), image.height());
+    Ok((x, y, Frame { width: w, height: h, rgba: image.into_raw() }))
+}
+
+#[cfg(target_os = "macos")]
+fn capture_region(s: &Session, x: u32, y: u32, width: u32, height: u32) -> Result<(u32, u32, Frame), String> {
+    use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+    use objc2_core_graphics::{CGDataProvider, CGImage, CGWindowImageOption, CGWindowListCreateImage, CGWindowListOption};
+
+    let id = mac_window::number();
+    if id == 0 {
+        return Err("the overlay is not ready".into());
+    }
+    // Whole points, so no pixel is a blend of two.
+    let (px, py) = ((x as f64 / s.scale).floor(), (y as f64 / s.scale).floor());
+    let pw = ((x + width) as f64 / s.scale).ceil() - px;
+    let ph = ((y + height) as f64 / s.scale).ceil() - py;
+    let rect = CGRect {
+        origin: CGPoint { x: s.x as f64 / s.scale + px, y: s.y as f64 / s.scale + py },
+        size: CGSize { width: pw, height: ph },
+    };
+    #[allow(deprecated)]
+    let image = CGWindowListCreateImage(rect, CGWindowListOption::OptionOnScreenBelowWindow, id, CGWindowImageOption::Default);
+    let (w, h) = (CGImage::width(image.as_deref()), CGImage::height(image.as_deref()));
+    let stride = CGImage::bytes_per_row(image.as_deref());
+    let provider = CGImage::data_provider(image.as_deref());
+    let data = CGDataProvider::data(provider.as_deref()).ok_or("the screen could not be read")?.to_vec();
+    if w == 0 || h == 0 || stride < w * 4 || data.len() < stride * (h - 1) + w * 4 {
+        return Err("the screen could not be read".into());
+    }
+    let mut rgba = Vec::with_capacity(w * h * 4);
+    for row in data.chunks(stride).take(h) {
+        rgba.extend_from_slice(&row[..w * 4]);
+    }
+    for px in rgba.chunks_exact_mut(4) {
+        px.swap(0, 2);
+        px[3] = 255;
+    }
+    Ok(((px * s.scale).round() as u32, (py * s.scale).round() as u32, Frame { width: w as u32, height: h as u32, rgba }))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
+fn capture_region(_: &Session, _: u32, _: u32, _: u32, _: u32) -> Result<(u32, u32, Frame), String> {
+    Err("unsupported".into())
+}
+
+/// The whole monitor under the open overlay, without it: excluded from the
+/// capture where the system can, else hidden for a moment.
+fn capture_under(app: &AppHandle, s: &Session) -> Result<Frame, String> {
+    let window = app.get_webview_window(OVERLAY_LABEL).ok_or("no overlay")?;
+    #[cfg(target_os = "macos")]
+    {
+        let _ = &window;
+        if !mac_permission::granted() {
+            mac_permission::request();
+            return Err("permission".into());
+        }
+        capture_region(s, 0, 0, s.width, s.height).map(|(_, _, f)| f)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        #[cfg(target_os = "windows")]
+        {
+            let already = win_window::excluded();
+            if already || win_window::exclude(&window, true) {
+                if !already {
+                    // The next composed frame is without it.
+                    std::thread::sleep(Duration::from_millis(60));
+                }
+                let result = capture(s.x, s.y, s.width, s.height, s.scale);
+                if !already {
+                    win_window::exclude(&window, false);
+                }
+                return result;
+            }
+        }
+        let _ = window.hide();
+        std::thread::sleep(Duration::from_millis(160));
+        let result = capture(s.x, s.y, s.width, s.height, s.scale);
+        let _ = window.show();
+        set_click_through(&window, false);
+        let _ = window.set_focus();
+        result
+    }
 }
 
 /// X11 through the core protocol (`GetImage` on the root window). A pure
@@ -206,16 +336,97 @@ fn overlay(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     builder.build().map_err(|e| e.to_string())
 }
 
+/// Whether the clicks go through the window. On Windows this also says the
+/// window is see-through, and has to come after anything that touches its
+/// styles (showing it does).
+fn set_click_through(window: &tauri::WebviewWindow, on: bool) {
+    #[cfg(target_os = "windows")]
+    win_window::prepare(window, on);
+    #[cfg(not(target_os = "windows"))]
+    let _ = window.set_ignore_cursor_events(on);
+}
+
+#[cfg(target_os = "windows")]
+mod win_window {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use windows::Win32::Foundation::COLORREF;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, SetLayeredWindowAttributes, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, LWA_ALPHA,
+        WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WS_EX_LAYERED, WS_EX_TRANSPARENT,
+    };
+
+    /// Tell Windows the overlay is see-through. A Tauri transparent window
+    /// says nothing of it, so Chrome, Edge and every Chromium app below took
+    /// it for an opaque window over them, thought they were hidden and
+    /// stopped painting: their videos froze behind the pen. They look for a
+    /// layered window whose alpha is under 255; 254 cannot be told apart.
+    ///
+    /// The click-through is set here too rather than by Tauri, which writes
+    /// the styles anew and would drop this one.
+    pub fn prepare(window: &tauri::WebviewWindow, click_through: bool) {
+        let w = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            let Ok(hwnd) = w.hwnd() else { return };
+            unsafe {
+                let mut style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED.0 as isize;
+                if click_through {
+                    style |= WS_EX_TRANSPARENT.0 as isize;
+                } else {
+                    style &= !(WS_EX_TRANSPARENT.0 as isize);
+                }
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+                let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 254, LWA_ALPHA);
+            }
+        });
+    }
+
+    static EXCLUDED: AtomicBool = AtomicBool::new(false);
+
+    pub fn excluded() -> bool {
+        EXCLUDED.load(Ordering::SeqCst)
+    }
+
+    /// Leave the overlay out of screen captures, ours and screen shares.
+    /// False when Windows cannot (before Windows 10 2004).
+    pub fn exclude(window: &tauri::WebviewWindow, on: bool) -> bool {
+        let Ok(hwnd) = window.hwnd() else { return false };
+        let ok = unsafe { SetWindowDisplayAffinity(hwnd, if on { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE }) }.is_ok();
+        if ok {
+            EXCLUDED.store(on, Ordering::SeqCst);
+        }
+        ok
+    }
+}
+
+/// Keep the overlay out of the captures while a live tool reads the screen.
+/// False when the system cannot.
+fn exclude_overlay(window: &tauri::WebviewWindow, on: bool) -> bool {
+    #[cfg(target_os = "windows")]
+    return win_window::exclude(window, on);
+    #[cfg(not(target_os = "windows"))]
+    {
+        // macOS captures below the window; X11 cannot.
+        let _ = (window, on);
+        cfg!(target_os = "macos")
+    }
+}
+
 /// macOS: the overlay's place among the windows, and the app to give the
 /// focus back to. AppKit wants all of this on the main thread.
 #[cfg(target_os = "macos")]
 mod mac_window {
     use objc2::runtime::{AnyObject, Bool};
     use objc2::{class, msg_send};
-    use std::sync::atomic::{AtomicI32, Ordering};
+    use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
 
     /// The app that was in front when a tool opened (0: CortX itself).
     static PREVIOUS: AtomicI32 = AtomicI32::new(0);
+    /// The overlay's window number, to capture what is below it.
+    static NUMBER: AtomicU32 = AtomicU32::new(0);
+
+    pub fn number() -> u32 {
+        NUMBER.load(Ordering::SeqCst)
+    }
 
     /// Over the menu bar and the Dock (a floating window stays under them),
     /// on every Space, and over an app in full screen too.
@@ -232,6 +443,16 @@ mod mac_window {
                 let _: () = msg_send![&*ns, setLevel: level];
                 let _: () = msg_send![&*ns, setCollectionBehavior: behavior];
             }
+        });
+    }
+
+    /// Once the window is on screen: before, it may have no number yet.
+    pub fn note_number(window: &tauri::WebviewWindow) {
+        let w = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            let Ok(ns) = w.ns_window() else { return };
+            let number: isize = unsafe { msg_send![&*(ns as *mut AnyObject), windowNumber] };
+            NUMBER.store(number.max(0) as u32, Ordering::SeqCst);
         });
     }
 
@@ -275,18 +496,24 @@ fn monitor_under_cursor(app: &AppHandle) -> Option<tauri::Monitor> {
 }
 
 /// Open a tool on the monitor under the cursor. The pen's shortcut, again
-/// while the pen is up, switches between drawing and the mouse instead.
+/// while the pen is up, switches between drawing and the mouse instead; the
+/// other tools' brings them back from their mouse mode.
 pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
     let existing = app.get_webview_window(OVERLAY_LABEL);
     let visible = existing.as_ref().map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
     let current = session().lock().unwrap().as_ref().map(|s| s.tool);
-    if visible && current == Some(tool) && tool == ScreenTool::Draw {
+    let through = passthrough().lock().unwrap().is_some();
+    if visible && current == Some(tool) && (tool == ScreenTool::Draw || through) {
+        if let (true, Some(w)) = (through, &existing) {
+            // The keys come back with it.
+            let _ = w.set_focus();
+        }
         return app.emit_to(OVERLAY_LABEL, "screen-tool-toggle", ()).map_err(|e| e.to_string());
     }
     if visible {
         // Not in the next capture.
         if let Some(w) = &existing {
-            set_passthrough(app, false, Vec::new());
+            set_passthrough(app, false, Vec::new(), false);
             let _ = w.hide();
             std::thread::sleep(Duration::from_millis(120));
         }
@@ -295,10 +522,20 @@ pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
     let monitor = monitor_under_cursor(app).ok_or("no monitor")?;
     let (pos, size, scale) = (*monitor.position(), *monitor.size(), monitor.scale_factor());
 
+    let window = overlay(app)?;
+    let stored = app
+        .try_state::<crate::commands::AppState>()
+        .and_then(|s| s.storage.get_settings().screen_tools.frozen.get(tool.id()).copied());
+    let can_live = tool.can_live();
+    let mut frozen = stored.unwrap_or_else(|| tool.frozen_by_default()) || !can_live;
+    if !exclude_overlay(&window, !frozen && tool.samples()) && tool.samples() {
+        frozen = true;
+    }
+
     let mut error = None;
     let (mut fw, mut fh) = (0, 0);
     *frame().lock().unwrap() = None;
-    if tool.frozen() {
+    if frozen {
         match capture(pos.x, pos.y, size.width, size.height, scale) {
             Ok(f) => {
                 fw = f.width;
@@ -311,6 +548,12 @@ pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
             }
         }
     }
+    // The same permission to read the live screen.
+    #[cfg(target_os = "macos")]
+    if !frozen && tool.samples() && !mac_permission::granted() {
+        mac_permission::request();
+        error = Some("permission".into());
+    }
 
     let s = Session {
         tool,
@@ -320,14 +563,14 @@ pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
         width: size.width,
         height: size.height,
         scale,
+        frozen,
+        can_live,
         frame_width: fw,
         frame_height: fh,
         error,
     };
     *session().lock().unwrap() = Some(s.clone());
 
-    let window = overlay(app)?;
-    let _ = window.set_ignore_cursor_events(false);
     let _ = window.set_position(PhysicalPosition::new(pos.x, pos.y));
     let _ = window.set_size(PhysicalSize::new(size.width, size.height));
     #[cfg(target_os = "macos")]
@@ -340,15 +583,18 @@ pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
     }
     let _ = window.emit_to(OVERLAY_LABEL, "screen-tool-session", s);
     let _ = window.show();
+    #[cfg(target_os = "macos")]
+    mac_window::note_number(&window);
+    set_click_through(&window, false);
     let _ = window.set_focus();
     Ok(())
 }
 
 pub fn close(app: &AppHandle) {
-    set_passthrough(app, false, Vec::new());
+    set_passthrough(app, false, Vec::new(), false);
     if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
-        let _ = w.set_ignore_cursor_events(false);
         let _ = w.hide();
+        exclude_overlay(&w, false);
     }
     #[cfg(target_os = "macos")]
     mac_window::give_back(app);
@@ -373,19 +619,27 @@ struct Passthrough {
     rects: Arc<Mutex<Vec<Rect>>>,
 }
 
+/// Where the pointer is while the clicks go through (the webview gets no
+/// pointer event then), in the window's CSS pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+struct Cursor {
+    x: f64,
+    y: f64,
+}
+
 fn passthrough() -> &'static Mutex<Option<Passthrough>> {
     static P: OnceLock<Mutex<Option<Passthrough>>> = OnceLock::new();
     P.get_or_init(|| Mutex::new(None))
 }
 
-fn set_passthrough(app: &AppHandle, on: bool, rects: Vec<Rect>) {
+fn set_passthrough(app: &AppHandle, on: bool, rects: Vec<Rect>, follow: bool) {
     let mut slot = passthrough().lock().unwrap();
     if !on {
         if let Some(p) = slot.take() {
             p.stop.store(true, Ordering::SeqCst);
-        }
-        if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
-            let _ = w.set_ignore_cursor_events(false);
+            if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
+                set_click_through(&w, false);
+            }
         }
         return;
     }
@@ -401,6 +655,7 @@ fn set_passthrough(app: &AppHandle, on: bool, rects: Vec<Rect>) {
         .name("screen-passthrough".into())
         .spawn(move || {
             let mut ignoring: Option<bool> = None;
+            let mut last: Option<Cursor> = None;
             while !stop.load(Ordering::SeqCst) {
                 let Some(w) = app.get_webview_window(OVERLAY_LABEL) else { break };
                 if let (Ok(cursor), Ok(origin), Ok(scale)) =
@@ -414,11 +669,22 @@ fn set_passthrough(app: &AppHandle, on: bool, rects: Vec<Rect>) {
                         .any(|r| lx >= r.x && lx <= r.x + r.width && ly >= r.y && ly <= r.y + r.height);
                     let ignore = !over;
                     if ignoring != Some(ignore) {
-                        let _ = w.set_ignore_cursor_events(ignore);
+                        // Held so that leaving the mouse mode comes wholly
+                        // before or after: its own setting must be the last.
+                        let _slot = passthrough().lock().unwrap();
+                        if stop.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        set_click_through(&w, ignore);
                         ignoring = Some(ignore);
                     }
+                    let at = Cursor { x: lx, y: ly };
+                    if follow && last != Some(at) {
+                        last = Some(at);
+                        let _ = app.emit_to(OVERLAY_LABEL, "screen-tool-cursor", at);
+                    }
                 }
-                std::thread::sleep(Duration::from_millis(30));
+                std::thread::sleep(Duration::from_millis(if follow { 16 } else { 30 }));
             }
         })
         .ok();
@@ -478,8 +744,6 @@ pub async fn open_screen_tool(app: AppHandle, tool: ScreenTool) -> Result<(), St
         .map_err(|e| e.to_string())?
 }
 
-/// The screen tools' shortcuts in force; `reload` registers them again from
-/// the settings first (after they were changed).
 /// When the main window came up only for the command palette (its global
 /// shortcut or the tray, over another app): a screen tool launched from it
 /// soon after then puts CortX away first, as if the palette had been all.
@@ -522,6 +786,8 @@ pub async fn open_screen_tool_from_palette(app: AppHandle, tool: ScreenTool) -> 
         .map_err(|e| e.to_string())?
 }
 
+/// The screen tools' shortcuts in force; `reload` registers them again from
+/// the settings first (after they were changed).
 #[tauri::command]
 pub fn screen_tool_hotkeys(app: AppHandle, reload: bool) -> Vec<HotkeyStatus> {
     if reload {
@@ -551,16 +817,75 @@ pub fn screen_tool_frame() -> tauri::ipc::Response {
     let Some(f) = guard.as_ref() else {
         return tauri::ipc::Response::new(Vec::new());
     };
+    tauri::ipc::Response::new(frame_bytes(f))
+}
+
+#[tauri::command]
+pub fn screen_tool_passthrough(app: AppHandle, enabled: bool, rects: Vec<Rect>, follow: Option<bool>) {
+    set_passthrough(&app, enabled, rects, follow.unwrap_or(false));
+}
+
+/// Width and height as little-endian u32, then the pixels as RGBA.
+fn frame_bytes(f: &Frame) -> Vec<u8> {
     let mut out = Vec::with_capacity(8 + f.rgba.len());
     out.extend_from_slice(&f.width.to_le_bytes());
     out.extend_from_slice(&f.height.to_le_bytes());
     out.extend_from_slice(&f.rgba);
-    tauri::ipc::Response::new(out)
+    out
 }
 
+/// Freeze the screen as it is now (the answer is its image, laid out as
+/// `screen_tool_frame`'s) or let it live again (an empty answer).
 #[tauri::command]
-pub fn screen_tool_passthrough(app: AppHandle, enabled: bool, rects: Vec<Rect>) {
-    set_passthrough(&app, enabled, rects);
+pub async fn screen_tool_set_frozen(app: AppHandle, frozen: bool) -> Result<tauri::ipc::Response, String> {
+    let s = session().lock().unwrap().clone().ok_or("no session")?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let window = app.get_webview_window(OVERLAY_LABEL).ok_or("no overlay")?;
+        let bytes = if frozen {
+            let f = capture_under(&app, &s)?;
+            let bytes = frame_bytes(&f);
+            *frame().lock().unwrap() = Some(f);
+            exclude_overlay(&window, false);
+            bytes
+        } else {
+            if !s.can_live || !exclude_overlay(&window, s.tool.samples()) && s.tool.samples() {
+                return Err("unsupported".to_string());
+            }
+            *frame().lock().unwrap() = None;
+            Vec::new()
+        };
+        if let Some(current) = session().lock().unwrap().as_mut() {
+            if current.nonce == s.nonce {
+                current.frozen = frozen;
+            }
+        }
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Pixels of the live screen under the overlay (a live tool reads what it
+/// needs, over and over): x, y, width, height as little-endian u32, in the
+/// monitor's physical pixels, then RGBA.
+#[tauri::command]
+pub async fn screen_tool_sample(x: u32, y: u32, width: u32, height: u32) -> Result<tauri::ipc::Response, String> {
+    let s = session().lock().unwrap().clone().ok_or("no session")?;
+    let x = x.min(s.width.saturating_sub(1));
+    let y = y.min(s.height.saturating_sub(1));
+    let w = width.clamp(1, s.width - x);
+    let h = height.clamp(1, s.height - y);
+    tauri::async_runtime::spawn_blocking(move || {
+        let (x, y, f) = capture_region(&s, x, y, w, h)?;
+        let mut out = Vec::with_capacity(16 + f.rgba.len());
+        for n in [x, y, f.width, f.height] {
+            out.extend_from_slice(&n.to_le_bytes());
+        }
+        out.extend_from_slice(&f.rgba);
+        Ok(tauri::ipc::Response::new(out))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// PNG bytes (made by the webview: a region, or the pen's drawing over the
@@ -591,25 +916,14 @@ pub fn screen_tool_default_folder(app: AppHandle) -> Result<String, String> {
     Ok(base.join("CortX").to_string_lossy().into_owned())
 }
 
-/// The live screen under the overlay (hidden for a moment), for the pen's
-/// "copy the screen with the drawing": the same layout as `screen_tool_frame`.
+/// The live screen under the overlay, for the pen's "copy the screen with
+/// the drawing": the same layout as `screen_tool_frame`.
 #[tauri::command]
 pub async fn screen_tool_capture_below(app: AppHandle) -> Result<tauri::ipc::Response, String> {
-    let window = app.get_webview_window(OVERLAY_LABEL).ok_or("no overlay")?;
     let s = session().lock().unwrap().clone().ok_or("no session")?;
-    let _ = window.hide();
-    tokio::time::sleep(Duration::from_millis(160)).await;
-    let result = tauri::async_runtime::spawn_blocking(move || capture(s.x, s.y, s.width, s.height, s.scale))
+    tauri::async_runtime::spawn_blocking(move || capture_under(&app, &s).map(|f| tauri::ipc::Response::new(frame_bytes(&f))))
         .await
-        .map_err(|e| e.to_string())?;
-    let _ = window.show();
-    let _ = window.set_focus();
-    let f = result?;
-    let mut out = Vec::with_capacity(8 + f.rgba.len());
-    out.extend_from_slice(&f.width.to_le_bytes());
-    out.extend_from_slice(&f.height.to_le_bytes());
-    out.extend_from_slice(&f.rgba);
-    Ok(tauri::ipc::Response::new(out))
+        .map_err(|e| e.to_string())?
 }
 
 /// Tell the main window (colour history, last capture…).
@@ -798,6 +1112,15 @@ mod tests {
         assert_eq!((w, h), (2, 2));
         assert_eq!(out.chunks(4).map(|p| p[0]).collect::<Vec<_>>(), vec![1, 2, 4, 5]);
         assert!(crop(&f, 2, 1, 5, 5).is_none());
+    }
+
+    #[test]
+    fn a_tool_id_is_the_one_the_frontend_sends() {
+        for t in ScreenTool::ALL {
+            assert_eq!(serde_json::to_value(t).unwrap(), t.id());
+        }
+        assert!(!ScreenTool::Draw.frozen_by_default());
+        assert!(ScreenTool::Capture.frozen_by_default());
     }
 
     #[test]

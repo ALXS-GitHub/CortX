@@ -38,6 +38,10 @@ export async function saveCapture(png: Uint8Array): Promise<string> {
   return path;
 }
 
+/** A hair of colour: a fully clear pixel lets the clicks through on some
+ *  systems, and nothing shows of this one. */
+export const VEIL = 'rgba(0,0,0,0.004)';
+
 /** Is a text field being typed in (its keys are its own)? */
 export const typing = (e: KeyboardEvent) =>
   e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;

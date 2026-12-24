@@ -83,6 +83,37 @@ function fillOutline(ctx: CanvasRenderingContext2D, points: number[][]) {
 const FONT = '600 {size}px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 export const fontFor = (size: number) => FONT.replace('{size}', String(Math.round(size)));
 
+/** Half the angle at the tip of an arrow's head. */
+const HEAD_ANGLE = (27 * Math.PI) / 180;
+
+/**
+ * An arrow from `a` that points exactly at `b`: a solid head, and a shaft
+ * that stops inside it (drawn to the tip, its round end stuck out of the
+ * point). A short arrow is a smaller one, shaft and all, so it still reads
+ * as an arrow.
+ */
+export function arrowGeometry(a: { x: number; y: number }, b: { x: number; y: number }, width: number) {
+  const length = Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y));
+  const u = { x: (b.x - a.x) / length, y: (b.y - a.y) / length };
+  const head = Math.min(length * 0.65, 10 + width * 3.2);
+  const shaft = Math.min(width, head * 0.3);
+  // The outline that rounds the head goes this far out of it: at the tip,
+  // all of it along the arrow.
+  const round = Math.min(width * 0.6, head * 0.15);
+  const back = (d: number, side = 0) => ({ x: b.x - u.x * d - u.y * side, y: b.y - u.y * d + u.x * side });
+  const inset = round / 2;
+  const base = head - inset;
+  const half = Math.max(0, (base - inset) * Math.tan(HEAD_ANGLE));
+  return {
+    tip: back(inset),
+    left: back(base, half),
+    right: back(base, -half),
+    round,
+    shaft,
+    shaftEnd: back(head * 0.75),
+  };
+}
+
 /** Paint one shape. `alpha` fades the laser. */
 export function paint(ctx: CanvasRenderingContext2D, shape: Shape, alpha = 1) {
   const pts = shape.points;
@@ -113,21 +144,27 @@ export function paint(ctx: CanvasRenderingContext2D, shape: Shape, alpha = 1) {
       }
       break;
     case 'line':
-    case 'arrow': {
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
-      if (shape.tool === 'arrow' && Math.hypot(b.x - a.x, b.y - a.y) > 2) {
-        const angle = Math.atan2(b.y - a.y, b.x - a.x);
-        const head = Math.max(12, shape.width * 3.2);
-        ctx.beginPath();
-        ctx.moveTo(b.x, b.y);
-        ctx.lineTo(b.x - head * Math.cos(angle - Math.PI / 7), b.y - head * Math.sin(angle - Math.PI / 7));
-        ctx.lineTo(b.x - head * Math.cos(angle + Math.PI / 7), b.y - head * Math.sin(angle + Math.PI / 7));
-        ctx.closePath();
-        ctx.fill();
-      }
+      break;
+    case 'arrow': {
+      const g = arrowGeometry(a, b, shape.width);
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(g.shaftEnd.x, g.shaftEnd.y);
+      ctx.lineWidth = g.shaft;
+      ctx.stroke();
+      // Filled and outlined: the outline rounds its corners.
+      ctx.beginPath();
+      ctx.moveTo(g.tip.x, g.tip.y);
+      ctx.lineTo(g.left.x, g.left.y);
+      ctx.lineTo(g.right.x, g.right.y);
+      ctx.closePath();
+      ctx.lineWidth = g.round;
+      ctx.fill();
+      ctx.stroke();
       break;
     }
     case 'rect':

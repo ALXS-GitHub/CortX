@@ -7,7 +7,8 @@ import { joinLines } from '@/lib/ocrText';
 import { notifyMain, readScreenPrefs, recognizeText, rememberText, writeScreenPrefs } from '@/lib/screenTools';
 
 import { CaptureFailed, FrozenCanvas } from './FrozenScreen';
-import { mod } from './overlayUtils';
+import { mod, VEIL } from './overlayUtils';
+import { FreezeButton } from './ScreenButtons';
 import type { ToolProps } from './ScreenOverlay';
 import { useFrozenScreen } from './useFrozenScreen';
 
@@ -28,13 +29,15 @@ const norm = (a: { x: number; y: number }, b: { x: number; y: number }): Rect =>
 type Read = { state: 'reading' } | { state: 'done'; raw: string } | { state: 'failed'; reason: string };
 
 /**
- * The text extractor: drag a box over the frozen screen, the system's OCR
+ * The text extractor: drag a box over the screen, the system's OCR
  * reads it and the text goes to the clipboard. The card shows it, to fix
  * a word or join the lines before copying again.
  */
 export function TextTool({ session, onClose }: ToolProps) {
   const t = useT().screen;
-  const { canvasRef, frame, failed, toFrame } = useFrozenScreen(session);
+  const { canvasRef, frame, live, canLive, failed, toFrame, freeze, thaw } = useFrozenScreen(session);
+  // Frozen by a reading, not by choice: live again for the next one.
+  const [resume, setResume] = useState(false);
   const [sel, setSel] = useState<Rect | null>(null);
   const [from, setFrom] = useState<{ x: number; y: number } | null>(null);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
@@ -55,10 +58,15 @@ export function TextTool({ session, onClose }: ToolProps) {
       (e: unknown) => setRead({ state: 'failed', reason: String(e) }),
     );
 
-  const recognize = (r: Rect) => {
+  const recognize = async (r: Rect) => {
+    setRead({ state: 'reading' });
+    if (live) {
+      // The words are read where they are now.
+      if (!(await freeze())) return;
+      setResume(true);
+    }
     const a = toFrame(r.x, r.y);
     const b = toFrame(r.x + r.w, r.y + r.h);
-    setRead({ state: 'reading' });
     recognizeText({ x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y }).then(
       (raw) => {
         const value = keepLines ? raw.trim() : joinLines(raw);
@@ -88,6 +96,14 @@ export function TextTool({ session, onClose }: ToolProps) {
     setSel(null);
     setRead(null);
     setText('');
+    if (resume) {
+      setResume(false);
+      void thaw();
+    }
+  };
+  const toggleLive = () => {
+    setResume(false);
+    void (live ? freeze() : thaw());
   };
 
   useEffect(() => {
@@ -99,7 +115,8 @@ export function TextTool({ session, onClose }: ToolProps) {
         else onClose();
       } else if (e.key === 'Enter' && read?.state === 'done' && (!inCard || mod(e))) {
         void copy(text).then(() => window.setTimeout(onClose, 250));
-      } else return;
+      } else if (!inCard && !mod(e) && e.key.toLowerCase() === 'f' && canLive) toggleLive();
+      else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
@@ -114,7 +131,7 @@ export function TextTool({ session, onClose }: ToolProps) {
       else onClose();
       return;
     }
-    if (e.button !== 0 || !frame) return;
+    if (e.button !== 0 || (!frame && !live)) return;
     const p = { x: e.clientX, y: e.clientY };
     e.currentTarget.setPointerCapture(e.pointerId);
     setRead(null);
@@ -136,7 +153,7 @@ export function TextTool({ session, onClose }: ToolProps) {
       setSel(null);
       return;
     }
-    recognize(sel);
+    void recognize(sel);
   };
 
   const cardW = 380;
@@ -146,7 +163,7 @@ export function TextTool({ session, onClose }: ToolProps) {
   return (
     <div
       className="fixed inset-0"
-      style={{ cursor: read?.state === 'reading' ? 'progress' : 'crosshair' }}
+      style={{ cursor: read?.state === 'reading' ? 'progress' : 'crosshair', background: VEIL }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -246,6 +263,7 @@ export function TextTool({ session, onClose }: ToolProps) {
           onPointerDown={(e) => e.stopPropagation()}
         >
           <span>{t.text.dragHint}</span>
+          <FreezeButton live={live} canLive={canLive} onToggle={toggleLive} label />
           <button type="button" className="screen-btn !h-7 !w-7" title={`${t.close} (Esc)`} aria-label={t.close} onClick={onClose}>
             <X size={14} />
           </button>

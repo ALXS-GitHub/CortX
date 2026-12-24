@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { MoveHorizontal, MoveVertical, Plus, SquareDashed, X, type LucideIcon } from 'lucide-react';
 
@@ -6,9 +6,13 @@ import { useT } from '@/i18n';
 import { readScreenPrefs, writeScreenPrefs, type RulerPrefs } from '@/lib/screenTools';
 
 import { sizeLabel, spanAt } from './measure';
+import { mod, VEIL } from './overlayUtils';
+import { FreezeButton, MouseButton } from './ScreenButtons';
 import type { ToolProps } from './ScreenOverlay';
 import { CaptureFailed, FrozenCanvas } from './FrozenScreen';
 import { useFrozenScreen } from './useFrozenScreen';
+import { useLiveSamples } from './useLiveSamples';
+import { useMouseMode } from './useMouseMode';
 
 type Mode = RulerPrefs['mode'];
 
@@ -35,15 +39,18 @@ function label(m: Measure): string {
 }
 
 /**
- * The screen ruler (PowerToys style): over the frozen screen, measure in
- * pixels how far a colour goes from the pointer — between the edges around
+ * The screen ruler (PowerToys style): over the screen, measure in pixels
+ * how far a colour goes from the pointer — between the edges around
  * it — or the size of a box you drag. A click keeps the measure on screen
- * and copies it.
+ * and copies it. Live, the mouse mode gives the clicks back to the apps
+ * while the kept measures stay.
  */
 export function RulerTool({ session, onClose }: ToolProps) {
   const t = useT().screen.ruler;
   const close = useT().screen.close;
-  const { canvasRef, frame, failed, toFrame } = useFrozenScreen(session);
+  const { canvasRef, frame, live: alive, canLive, failed, toFrame, freeze, thaw } = useFrozenScreen(session);
+  const barRef = useRef<HTMLDivElement>(null);
+  const [mouse, setMouse] = useMouseMode(barRef);
   const [prefs, setPrefs] = useState(() => readScreenPrefs('ruler'));
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
@@ -53,8 +60,24 @@ export function RulerTool({ session, onClose }: ToolProps) {
   const mode = prefs.mode;
   const setMode = (m: Mode) => setPrefs(writeScreenPrefs('ruler', { mode: m }));
 
+  // Live, only the line and the column through the pointer are read.
+  const at = pointer ? toFrame(pointer.x, pointer.y) : null;
+  const cross = at ? { x: Math.max(0, Math.round(at.x - 0.5)), y: Math.max(0, Math.round(at.y - 0.5)) } : null;
+  const samples = useLiveSamples(
+    alive && !mouse && !failed && mode !== 'bounds',
+    cross && {
+      ...cross,
+      regions: [
+        { x: 0, y: cross.y, width: session.width, height: 1 },
+        { x: cross.x, y: 0, width: 1, height: session.height },
+      ],
+    },
+    40,
+    () => void freeze(),
+  );
+
   const live: Measure | null = (() => {
-    if (!frame || !pointer) return null;
+    if (!pointer || mouse) return null;
     const p = toFrame(pointer.x, pointer.y);
     if (mode === 'bounds') {
       if (!drag) return null;
@@ -69,8 +92,13 @@ export function RulerTool({ session, onClose }: ToolProps) {
         y: 0,
       };
     }
-    const s = spanAt(frame, p.x - 0.5, p.y - 0.5, prefs.tolerance);
-    return { mode, ...s };
+    if (alive) {
+      if (!samples) return null;
+      const [row, col] = samples.patches;
+      return { mode, ...spanAt(row, col, samples.asked.x, samples.asked.y, prefs.tolerance) };
+    }
+    if (!frame) return null;
+    return { mode, ...spanAt(frame, frame, p.x - 0.5, p.y - 0.5, prefs.tolerance) };
   })();
 
   const keep = async (m: Measure) => {
@@ -85,9 +113,22 @@ export function RulerTool({ session, onClose }: ToolProps) {
     }
   };
 
+  const toggleLive = () => {
+    setMouse(false);
+    void (alive ? freeze() : thaw());
+  };
+  const toggleMouse = () => {
+    if (mouse) return setMouse(false);
+    // A still would hide what the clicks do.
+    if (!alive) void thaw();
+    setMouse(true);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      else if (!mod(e) && e.key.toLowerCase() === 'f' && canLive) toggleLive();
+      else if (!mod(e) && e.key.toLowerCase() === 'm' && canLive) toggleMouse();
       else if (e.key === '1') setMode('spacing');
       else if (e.key === '2') setMode('horizontal');
       else if (e.key === '3') setMode('vertical');
@@ -103,8 +144,7 @@ export function RulerTool({ session, onClose }: ToolProps) {
 
   if (failed) return <CaptureFailed reason={failed} onClose={onClose} />;
 
-  const sx = frame ? frame.width / window.innerWidth : 1;
-  const sy = frame ? frame.height / window.innerHeight : 1;
+  const { sx, sy } = toFrame(0, 0);
 
   const draw = (m: Measure, key: string, faded = false) => {
     const L = m.left / sx;
@@ -159,9 +199,12 @@ export function RulerTool({ session, onClose }: ToolProps) {
       type="button"
       className="screen-btn !w-auto gap-1.5 px-2.5 text-xs"
       style={{ display: 'flex' }}
-      aria-pressed={mode === m}
+      aria-pressed={!mouse && mode === m}
       title={`${t.modes[m]} (${key})`}
-      onClick={() => setMode(m)}
+      onClick={() => {
+        setMouse(false);
+        setMode(m);
+      }}
     >
       <Icon size={15} />
       {t.modes[m]}
@@ -171,7 +214,7 @@ export function RulerTool({ session, onClose }: ToolProps) {
   return (
     <div
       className="fixed inset-0"
-      style={{ cursor: 'crosshair' }}
+      style={{ cursor: 'crosshair', background: mouse ? 'transparent' : VEIL }}
       onPointerMove={(e) => setPointer({ x: e.clientX, y: e.clientY })}
       onPointerDown={(e) => {
         if (e.button === 2) return onClose();
@@ -196,6 +239,7 @@ export function RulerTool({ session, onClose }: ToolProps) {
       </svg>
 
       <div
+        ref={barRef}
         className="screen-glass absolute top-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-2xl p-1.5"
         onPointerDown={(e) => e.stopPropagation()}
       >
@@ -204,13 +248,15 @@ export function RulerTool({ session, onClose }: ToolProps) {
         {modeButton('vertical', MoveVertical, '3')}
         {modeButton('bounds', SquareDashed, '4')}
         <span className="screen-sep" />
+        {canLive && <MouseButton mouse={mouse} onToggle={toggleMouse} />}
+        <FreezeButton live={alive} canLive={canLive} onToggle={toggleLive} />
         <button type="button" className="screen-btn" title={`${close} (Esc)`} aria-label={close} onClick={onClose}>
           <X size={17} />
         </button>
       </div>
 
       <div className="screen-glass pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 rounded-xl px-3 py-2 text-xs text-zinc-300">
-        {copied ? t.copied(copied) : mode === 'bounds' ? t.hintBounds : t.hint}
+        {mouse ? t.mouseHint : copied ? t.copied(copied) : mode === 'bounds' ? t.hintBounds : t.hint}
       </div>
     </div>
   );

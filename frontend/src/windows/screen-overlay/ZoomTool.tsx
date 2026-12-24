@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getStroke } from 'perfect-freehand';
 import { Eraser, Lock, LockOpen, Undo2, X } from 'lucide-react';
 
@@ -6,9 +6,12 @@ import { useT } from '@/i18n';
 import { readScreenPrefs, writeScreenPrefs } from '@/lib/screenTools';
 
 import { CaptureFailed, FrozenCanvas } from './FrozenScreen';
-import { mod, typing } from './overlayUtils';
+import { mod, typing, VEIL } from './overlayUtils';
+import { FreezeButton, MouseButton } from './ScreenButtons';
 import type { ToolProps } from './ScreenOverlay';
 import { useFrozenScreen } from './useFrozenScreen';
+import { useLiveSamples } from './useLiveSamples';
+import { useMouseMode } from './useMouseMode';
 
 const MIN = 1;
 const MAX = 12;
@@ -51,13 +54,17 @@ function strokePath(s: Stroke): string {
 }
 
 /**
- * The presentation zoom (as ZoomIt): a still of the screen, magnified
- * around the pointer and following it. The wheel zooms in and out; a click
- * (or Space) holds the view still to draw on it, and again lets it follow.
+ * The presentation zoom (as ZoomIt): the screen, a still of it or live,
+ * magnified around the pointer and following it. The wheel zooms in and
+ * out; a click (or Space) holds the view to draw on it, and again lets it
+ * follow. Live, the mouse mode gives the clicks to the apps: the point
+ * under the pointer is where it really is, so they land where they show.
  */
 export function ZoomTool({ session, onClose }: ToolProps) {
   const t = useT().screen;
-  const { canvasRef, frame, failed } = useFrozenScreen(session);
+  const { canvasRef, frame, live, canLive, failed, toFrame, freeze, thaw } = useFrozenScreen(session);
+  const liveRef = useRef<HTMLCanvasElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
   const W = window.innerWidth;
   const H = window.innerHeight;
   const [prefs] = useState(() => readScreenPrefs('zoom'));
@@ -68,6 +75,33 @@ export function ZoomTool({ session, onClose }: ToolProps) {
   const [drawing, setDrawing] = useState<Stroke | null>(null);
   const [pointer, setPointer] = useState({ x: W / 2, y: H / 2 });
   const [bar, setBar] = useState(true);
+
+  const [mouse, setMouse] = useMouseMode(barRef, (p) => {
+    setPointer(p);
+    setView((v) => followView(v.z, p));
+  });
+
+  // Live, the part of the screen in view is read again and again, and shown
+  // with the view it was read for: never an edge still to come.
+  const { sx, sy } = toFrame(0, 0);
+  const samples = useLiveSamples(
+    live && !failed,
+    view.z > 1
+      ? { view, regions: [{ x: view.ox * sx, y: view.oy * sy, width: (W / view.z) * sx + 1, height: (H / view.z) * sy + 1 }] }
+      : null,
+    16,
+    () => void freeze(),
+  );
+  const magnified = live && view.z > 1 && samples !== null;
+  const patch = magnified ? samples.patches[0] : null;
+  const shown = magnified ? samples.asked.view : view;
+  useLayoutEffect(() => {
+    const canvas = liveRef.current;
+    if (!canvas || !patch) return;
+    if (canvas.width !== patch.width) canvas.width = patch.width;
+    if (canvas.height !== patch.height) canvas.height = patch.height;
+    canvas.getContext('2d')?.putImageData(new ImageData(patch.data, patch.width, patch.height), 0, 0);
+  }, [patch]);
 
   const toContent = (s: { x: number; y: number }, v = view) => ({ x: s.x / v.z + v.ox, y: s.y / v.z + v.oy });
 
@@ -88,7 +122,20 @@ export function ZoomTool({ session, onClose }: ToolProps) {
     writeScreenPrefs('zoom', { color: c });
   };
 
+  const toggleLive = () => {
+    setMouse(false);
+    void (live ? freeze() : thaw());
+  };
+  const toggleMouse = () => {
+    if (mouse) return setMouse(false);
+    if (!live) void thaw();
+    setLocked(false);
+    setView(followView(view.z, pointer));
+    setMouse(true);
+  };
+
   const toggleLock = () => {
+    setMouse(false);
     if (locked) setView(followView(view.z, pointer));
     setLocked(!locked);
   };
@@ -98,6 +145,8 @@ export function ZoomTool({ session, onClose }: ToolProps) {
       if (typing(e)) return;
       const k = e.key.toLowerCase();
       if (e.key === 'Escape') onClose();
+      else if (!mod(e) && k === 'f' && canLive) toggleLive();
+      else if (!mod(e) && k === 'm' && canLive) toggleMouse();
       else if (e.key === ' ') toggleLock();
       else if (e.key === '+' || e.key === '=') zoomBy(1.25);
       else if (e.key === '-' || e.key === '_') zoomBy(0.8);
@@ -161,12 +210,12 @@ export function ZoomTool({ session, onClose }: ToolProps) {
     setDrawing(null);
   };
 
-  const shown = drawing ? [...strokes, drawing] : strokes;
+  const ink = drawing ? [...strokes, drawing] : strokes;
 
   return (
     <div
-      className="fixed inset-0 overflow-hidden bg-black"
-      style={{ cursor: locked ? 'crosshair' : 'default' }}
+      className="fixed inset-0 overflow-hidden"
+      style={{ cursor: locked ? 'crosshair' : 'default', background: live && !magnified ? VEIL : '#000' }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -178,21 +227,29 @@ export function ZoomTool({ session, onClose }: ToolProps) {
           width: W,
           height: H,
           transformOrigin: '0 0',
-          transform: `translate(${-view.ox * view.z}px, ${-view.oy * view.z}px) scale(${view.z})`,
-          transition: drawing ? undefined : 'transform 70ms ease-out',
-          visibility: frame ? 'visible' : 'hidden',
+          transform: `translate(${-shown.ox * shown.z}px, ${-shown.oy * shown.z}px) scale(${shown.z})`,
+          transition: drawing || live ? undefined : 'transform 70ms ease-out',
+          visibility: frame || live ? 'visible' : 'hidden',
         }}
       >
         <FrozenCanvas canvasRef={canvasRef} smooth />
+        {patch && (
+          <canvas
+            ref={liveRef}
+            className="pointer-events-none absolute max-w-none"
+            style={{ left: patch.x / sx, top: patch.y / sy, width: patch.width / sx, height: patch.height / sy }}
+          />
+        )}
         <svg className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`}>
-          {shown.map((s, i) => (
+          {ink.map((s, i) => (
             <path key={i} d={strokePath(s)} fill={s.color} />
           ))}
         </svg>
       </div>
 
-      {bar && (
+      {(bar || mouse) && (
         <div
+          ref={barRef}
           className="screen-glass absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-xl p-1 text-xs text-zinc-300"
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -207,6 +264,8 @@ export function ZoomTool({ session, onClose }: ToolProps) {
           >
             {locked ? <Lock size={15} /> : <LockOpen size={15} />}
           </button>
+          {canLive && <MouseButton mouse={mouse} onToggle={toggleMouse} />}
+          <FreezeButton live={live} canLive={canLive} onToggle={toggleLive} />
           <span className="screen-sep" />
           {COLORS.map((c) => (
             <button
@@ -227,7 +286,7 @@ export function ZoomTool({ session, onClose }: ToolProps) {
           <button type="button" className="screen-btn" title={`${t.draw.clear} (E)`} aria-label={t.draw.clear} disabled={!strokes.length} onClick={() => setStrokes([])}>
             <Eraser size={15} />
           </button>
-          <span className="max-w-[28rem] truncate px-2">{locked ? t.zoom.hintHeld : t.zoom.hint}</span>
+          <span className="max-w-[34rem] truncate px-2">{mouse ? t.zoom.hintMouse : locked ? t.zoom.hintHeld : t.zoom.hint}</span>
           <button type="button" className="screen-btn" title={`${t.close} (Esc)`} aria-label={t.close} onClick={onClose}>
             <X size={16} />
           </button>

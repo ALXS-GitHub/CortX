@@ -22,6 +22,20 @@ export const DEFAULT_SCREEN_HOTKEYS: Record<ScreenToolId, string> = {
   zoom: 'CmdOrCtrl+Alt+Shift+Z',
 };
 
+/**
+ * Whether a tool works on a frozen image of the screen or over the live one,
+ * unless changed on its page (the Rust side has the same): what one selects,
+ * reads or presents holds still, the others leave the apps alive.
+ */
+export const DEFAULT_FROZEN: Record<ScreenToolId, boolean> = {
+  draw: false,
+  picker: false,
+  ruler: false,
+  capture: true,
+  text: true,
+  zoom: true,
+};
+
 export interface ScreenSession {
   tool: ScreenToolId;
   nonce: number;
@@ -31,6 +45,10 @@ export interface ScreenSession {
   width: number;
   height: number;
   scale: number;
+  /** On a frozen image, or over the live screen. */
+  frozen: boolean;
+  /** Whether the tool can go live on this system. */
+  canLive: boolean;
   frameWidth: number;
   frameHeight: number;
   /** `permission` (macOS Screen Recording), or what failed. */
@@ -41,6 +59,20 @@ export interface ScreenFrame {
   width: number;
   height: number;
   data: Uint8ClampedArray<ArrayBuffer>;
+}
+
+/** A region of the screen, in the monitor's physical pixels. */
+export interface ScreenRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The pixels of a region: `x`/`y` say where they start. */
+export interface ScreenPatch extends ScreenFrame {
+  x: number;
+  y: number;
 }
 
 export interface HotkeyStatus {
@@ -55,8 +87,9 @@ export const openScreenToolFromPalette = (tool: ScreenToolId) => invoke<void>('o
 export const closeScreenTool = () => invoke<void>('close_screen_tool');
 export const screenToolSession = () => invoke<ScreenSession | null>('screen_tool_session');
 export const screenToolHotkeys = (reload: boolean) => invoke<HotkeyStatus[]>('screen_tool_hotkeys', { reload });
-export const setPassthrough = (enabled: boolean, rects: { x: number; y: number; width: number; height: number }[]) =>
-  invoke<void>('screen_tool_passthrough', { enabled, rects });
+/** `follow`: the pointer's place comes as `screen-tool-cursor` events meanwhile. */
+export const setPassthrough = (enabled: boolean, rects: ScreenRegion[], follow = false) =>
+  invoke<void>('screen_tool_passthrough', { enabled, rects, follow });
 export const notifyMain = (kind: 'color' | 'capture' | 'measure' | 'text', value: string) =>
   invoke<void>('screen_tool_notify', { kind, value });
 export const defaultCaptureFolder = () => invoke<string>('screen_tool_default_folder');
@@ -86,7 +119,25 @@ export async function fetchFrame(): Promise<ScreenFrame | null> {
   return toFrame(await invoke<ArrayBuffer>('screen_tool_frame'));
 }
 
-/** The live screen under the overlay (hidden for a moment). */
+/** Freeze the screen as it is now (its image), or let it live again (null). */
+export async function setScreenFrozen(frozen: boolean): Promise<ScreenFrame | null> {
+  return toFrame(await invoke<ArrayBuffer>('screen_tool_set_frozen', { frozen }));
+}
+
+/** Pixels of the live screen, without the overlay. */
+export async function sampleScreen(region: ScreenRegion): Promise<ScreenPatch> {
+  const buffer = await invoke<ArrayBuffer>('screen_tool_sample', {
+    x: Math.max(0, Math.floor(region.x)),
+    y: Math.max(0, Math.floor(region.y)),
+    width: Math.max(1, Math.ceil(region.width)),
+    height: Math.max(1, Math.ceil(region.height)),
+  });
+  const head = new DataView(buffer, 0, 16);
+  const [x, y, width, height] = [0, 4, 8, 12].map((at) => head.getUint32(at, true));
+  return { x, y, width, height, data: new Uint8ClampedArray(buffer, 16, width * height * 4) };
+}
+
+/** The live screen under the overlay. */
 export async function captureBelow(): Promise<ScreenFrame | null> {
   return toFrame(await invoke<ArrayBuffer>('screen_tool_capture_below'));
 }

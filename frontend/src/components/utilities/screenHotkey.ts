@@ -2,7 +2,7 @@ import { DEFAULT_SCREEN_HOTKEYS, type ScreenToolId } from '@/lib/screenTools';
 import { useAppStore } from '@/stores/appStore';
 import type { ScreenToolsSettings } from '@/types';
 
-export const SETTING: Record<ScreenToolId, keyof ScreenToolsSettings> = {
+export const SETTING: Record<ScreenToolId, Exclude<keyof ScreenToolsSettings, 'frozen'>> = {
   draw: 'drawHotkey',
   picker: 'pickerHotkey',
   ruler: 'rulerHotkey',

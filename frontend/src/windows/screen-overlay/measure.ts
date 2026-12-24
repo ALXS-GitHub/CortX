@@ -1,9 +1,13 @@
 /**
- * The screen ruler and the colour picker read the frozen screen: a pixel's
- * colour, and how far the same colour goes from a point (the edges the
- * ruler snaps to). Pure, in the screen's pixels.
+ * The screen ruler and the colour picker read the screen (a frozen image of
+ * it, or patches of the live one): a pixel's colour, and how far the same
+ * colour goes from a point (the edges the ruler snaps to). Pure, in the
+ * screen's pixels.
  */
 import type { ScreenFrame } from '@/lib/screenTools';
+
+/** A whole frame, or a part of the screen that starts at `x`, `y`. */
+export type Pixels = ScreenFrame & { x?: number; y?: number };
 
 export interface Rgb8 {
   r: number;
@@ -11,9 +15,10 @@ export interface Rgb8 {
   b: number;
 }
 
-export function pixelAt(frame: ScreenFrame, x: number, y: number): Rgb8 {
-  const cx = Math.max(0, Math.min(frame.width - 1, Math.round(x)));
-  const cy = Math.max(0, Math.min(frame.height - 1, Math.round(y)));
+/** The pixel at a point of the screen (the nearest one it has). */
+export function pixelAt(frame: Pixels, x: number, y: number): Rgb8 {
+  const cx = Math.max(0, Math.min(frame.width - 1, Math.round(x) - (frame.x ?? 0)));
+  const cy = Math.max(0, Math.min(frame.height - 1, Math.round(y) - (frame.y ?? 0)));
   const i = (cy * frame.width + cx) * 4;
   return { r: frame.data[i], g: frame.data[i + 1], b: frame.data[i + 2] };
 }
@@ -24,20 +29,24 @@ const differs = (a: Rgb8, b: Rgb8, tolerance: number) =>
 /**
  * From `(x, y)`, how many pixels the colour there goes on each side before
  * one differs by more than `tolerance`: the left, right, top and bottom
- * edges (inclusive pixel coordinates of the last matching pixel).
+ * edges (inclusive pixel coordinates of the last matching pixel). `row`
+ * holds the line through the point and `col` the column: the same frame
+ * twice when frozen, two thin patches when live.
  */
-export function spanAt(frame: ScreenFrame, x: number, y: number, tolerance: number) {
-  const px = Math.max(0, Math.min(frame.width - 1, Math.round(x)));
-  const py = Math.max(0, Math.min(frame.height - 1, Math.round(y)));
-  const base = pixelAt(frame, px, py);
+export function spanAt(row: Pixels, col: Pixels, x: number, y: number, tolerance: number) {
+  const x0 = row.x ?? 0;
+  const y0 = col.y ?? 0;
+  const px = Math.max(x0, Math.min(x0 + row.width - 1, Math.round(x)));
+  const py = Math.max(y0, Math.min(y0 + col.height - 1, Math.round(y)));
+  const base = pixelAt(row, px, py);
   let left = px;
-  while (left > 0 && !differs(pixelAt(frame, left - 1, py), base, tolerance)) left -= 1;
+  while (left > x0 && !differs(pixelAt(row, left - 1, py), base, tolerance)) left -= 1;
   let right = px;
-  while (right < frame.width - 1 && !differs(pixelAt(frame, right + 1, py), base, tolerance)) right += 1;
+  while (right < x0 + row.width - 1 && !differs(pixelAt(row, right + 1, py), base, tolerance)) right += 1;
   let top = py;
-  while (top > 0 && !differs(pixelAt(frame, px, top - 1), base, tolerance)) top -= 1;
+  while (top > y0 && !differs(pixelAt(col, px, top - 1), base, tolerance)) top -= 1;
   let bottom = py;
-  while (bottom < frame.height - 1 && !differs(pixelAt(frame, px, bottom + 1), base, tolerance)) bottom += 1;
+  while (bottom < y0 + col.height - 1 && !differs(pixelAt(col, px, bottom + 1), base, tolerance)) bottom += 1;
   return { left, right, top, bottom, x: px, y: py };
 }
 
