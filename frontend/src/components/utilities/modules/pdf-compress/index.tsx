@@ -109,13 +109,6 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <JobInputs
-            files={ctx.files}
-            job={job}
-            pickOptions={{ title: m.pickPdf, filters: PDF_FILTERS }}
-            dropLabel={m.dropPdf}
-          />
-
           <Row label={m.level}>
             <div role="radiogroup" aria-label={m.level} className="space-y-2">
               {PRESETS.map((preset) => {
@@ -207,7 +200,14 @@ export default function PdfCompressPanel({ ctx }: UtilityPanelProps) {
       }
       output={
         <>
-          <Button onClick={compress} disabled={job.running || job.inputs.length === 0}>
+          <JobInputs
+            files={ctx.files}
+            job={job}
+            pickOptions={{ title: m.pickPdf, filters: PDF_FILTERS }}
+            dropLabel={m.dropPdf}
+          />
+
+          <Button size="lg" className="min-w-48" onClick={compress} disabled={job.running || job.inputs.length === 0}>
             {job.running ? <Loader2 className="animate-spin" /> : <Play />}
             {job.inputs.length > 1 ? m.compressMany(job.inputs.length) : m.compress}
           </Button>

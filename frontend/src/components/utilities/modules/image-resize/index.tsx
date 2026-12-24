@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
-import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
+import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle, Advanced } from '../../fields';
 import { useFileJob } from '../../job';
 import {
   blobToBytes,
@@ -93,12 +93,6 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <JobInputs
-            files={ctx.files}
-            job={job}
-            pickOptions={{ title: m.pickImages, filters: imageFilters(t) }}
-            dropLabel={m.dropImages}
-          />
 
           <SelectField
             label={m.size}
@@ -174,19 +168,21 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
             />
           )}
 
-          <TextField
-            label={m.background}
-            hint={m.backgroundHint}
-            mono
-            value={options.background}
-            onChange={(background) => update({ background })}
-          />
+          <Advanced active={options.background !== DEFAULT_OPTIONS.background || !options.smoothing}>
+            <TextField
+              label={m.background}
+              hint={m.backgroundHint}
+              mono
+              value={options.background}
+              onChange={(background) => update({ background })}
+            />
 
-          <Toggle
-            label={m.smoothing}
-            checked={options.smoothing}
-            onChange={(smoothing) => update({ smoothing })}
-          />
+            <Toggle
+              label={m.smoothing}
+              checked={options.smoothing}
+              onChange={(smoothing) => update({ smoothing })}
+            />
+          </Advanced>
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
@@ -195,15 +191,23 @@ export default function ImageResizePanel({ ctx }: UtilityPanelProps) {
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel={m.resize}>
-          {job.inputs.length === 0 && (
-            <Row>
-              <p className="text-sm text-muted-foreground">
-                {m.emptyHint}
-              </p>
-            </Row>
-          )}
-        </JobResults>
+        <>
+          <JobInputs
+            files={ctx.files}
+            job={job}
+            pickOptions={{ title: m.pickImages, filters: imageFilters(t) }}
+            dropLabel={m.dropImages}
+          />
+          <JobResults job={job} onRun={process} actionLabel={m.resize}>
+            {job.inputs.length === 0 && (
+              <Row>
+                <p className="text-sm text-muted-foreground">
+                  {m.emptyHint}
+                </p>
+              </Row>
+            )}
+          </JobResults>
+        </>
       }
     />
   );

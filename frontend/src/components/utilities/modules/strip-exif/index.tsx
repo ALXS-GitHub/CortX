@@ -45,12 +45,6 @@ export default function StripExifPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <JobInputs
-            files={ctx.files}
-            job={job}
-            pickOptions={{ title: m.pickImages, filters: [{ name: t.tools.utilities.image.filterName, extensions: EXTENSIONS }] }}
-            dropLabel={m.dropImages}
-          />
 
           <Toggle
             label={m.keepColorProfile}
@@ -70,25 +64,33 @@ export default function StripExifPanel({ ctx }: UtilityPanelProps) {
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel={m.strip}>
-          {job.inputs.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {m.emptyHint}
-            </p>
-          ) : (
-            removed.length > 0 && (
-              <Row label={m.removed}>
-                <div className="flex flex-wrap gap-1.5">
-                  {removed.map((entry) => (
-                    <Badge key={entry} variant="outline">
-                      {entry}
-                    </Badge>
-                  ))}
-                </div>
-              </Row>
-            )
-          )}
-        </JobResults>
+        <>
+          <JobInputs
+            files={ctx.files}
+            job={job}
+            pickOptions={{ title: m.pickImages, filters: [{ name: t.tools.utilities.image.filterName, extensions: EXTENSIONS }] }}
+            dropLabel={m.dropImages}
+          />
+          <JobResults job={job} onRun={process} actionLabel={m.strip}>
+            {job.inputs.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {m.emptyHint}
+              </p>
+            ) : (
+              removed.length > 0 && (
+                <Row label={m.removed}>
+                  <div className="flex flex-wrap gap-1.5">
+                    {removed.map((entry) => (
+                      <Badge key={entry} variant="outline">
+                        {entry}
+                      </Badge>
+                    ))}
+                  </div>
+                </Row>
+              )
+            )}
+          </JobResults>
+        </>
       }
     />
   );

@@ -423,6 +423,7 @@ export const tools = {
     copyFailed: 'Could not copy to clipboard',
     clickToCopy: 'Click to copy',
     resetDefaults: 'Reset to defaults',
+    advanced: 'Advanced',
     showInFolder: 'Show in folder',
     show: 'Show',
     files: {
@@ -679,7 +680,7 @@ export const tools = {
       backgroundHint: 'Transparent by default. Use a solid colour for iOS icons.',
       generate: 'Generate',
       emptyHint: (n: number, ico: boolean) =>
-        `Drop one image on the left. It produces ${n} PNG${ico ? ' plus a multi-size .ico' : ''}, written next to the source unless you point the output folder elsewhere.`,
+        `Drop one image above. It produces ${n} PNG${ico ? ' plus a multi-size .ico' : ''}, written next to the source unless you point the output folder elsewhere.`,
     },
 
     idGenerator: {
@@ -758,7 +759,7 @@ export const tools = {
       noTransparency: 'JPEG has no transparency.',
       keepLarger: 'Write the result even if it is bigger',
       compress: 'Compress',
-      emptyHint: 'Drop images on the left. Metadata is dropped by re-encoding, so results are also stripped of EXIF.',
+      emptyHint: 'Drop images above. Metadata is dropped by re-encoding, so results are also stripped of EXIF.',
     },
 
     imageCrop: {
@@ -812,7 +813,7 @@ export const tools = {
       backgroundHint: 'Painted behind transparency. JPEG falls back to white.',
       smoothing: 'Smooth scaling (off = pixel art)',
       resize: 'Resize',
-      emptyHint: 'Drop one or more images on the left. AVIF, GIF and BMP can be read; output is PNG, JPEG or WebP.',
+      emptyHint: 'Drop one or more images above. AVIF, GIF and BMP can be read; output is PNG, JPEG or WebP.',
     },
 
     palette: {
@@ -881,7 +882,7 @@ export const tools = {
       compress: 'Compress',
       compressMany: (n: number) => `Compress ${n} PDFs`,
       emptyHint:
-        'Drop PDFs on the left, choose a level, then Compress. Nothing to install, and your original is kept: the result is saved next to it, with “-compressed” in its name.',
+        'Drop PDFs above, choose a level, then Compress. Nothing to install, and your original is kept: the result is saved next to it, with “-compressed” in its name.',
       saved: (percent: number) => `${percent}% smaller`,
       images: (n: number) => `${n} image${n > 1 ? 's' : ''} reduced`,
       nothingGained: 'Already well optimised: nothing could be gained, so the copy is identical to the original.',

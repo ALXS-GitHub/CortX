@@ -309,9 +309,15 @@ export function JobResults({
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={onRun} disabled={disabled || job.running || job.inputs.length === 0}>
+        <Button
+          size="lg"
+          className="min-w-48"
+          onClick={onRun}
+          disabled={disabled || job.running || job.inputs.length === 0}
+        >
           {job.running ? <Loader2 className="animate-spin" /> : <Play />}
           {actionLabel ?? t.common.run}
+          {job.inputs.length > 1 && <span className="tabular-nums opacity-80">· {job.inputs.length}</span>}
         </Button>
         {succeeded.length > 0 && !job.running && (
           <Button variant="outline" onClick={job.revealOutput}>

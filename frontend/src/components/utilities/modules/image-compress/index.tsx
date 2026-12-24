@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
-import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle } from '../../fields';
+import { NumberField, PanelLayout, Row, SelectField, TextField, Toggle, Advanced } from '../../fields';
 import { useFileJob } from '../../job';
 import {
   blobToBytes,
@@ -89,12 +89,6 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <JobInputs
-            files={ctx.files}
-            job={job}
-            pickOptions={{ title: m.pickImages, filters: imageFilters(t) }}
-            dropLabel={m.dropImages}
-          />
 
           <SelectField
             label={m.mode}
@@ -131,31 +125,33 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
             options={imageFormatOptions(t)}
           />
 
-          <NumberField
-            label={m.maxWidth}
-            hint={m.neverDownscale}
-            min={0}
-            max={20000}
-            suffix="px"
-            value={options.maxWidth}
-            onChange={(maxWidth) => update({ maxWidth })}
-          />
-
-          {options.format === 'jpeg' && (
-            <TextField
-              label={m.background}
-              hint={m.noTransparency}
-              mono
-              value={options.background}
-              onChange={(background) => update({ background })}
+          <Advanced active={options.maxWidth > 0 || options.keepLarger}>
+            <NumberField
+              label={m.maxWidth}
+              hint={m.neverDownscale}
+              min={0}
+              max={20000}
+              suffix="px"
+              value={options.maxWidth}
+              onChange={(maxWidth) => update({ maxWidth })}
             />
-          )}
 
-          <Toggle
-            label={m.keepLarger}
-            checked={options.keepLarger}
-            onChange={(keepLarger) => update({ keepLarger })}
-          />
+            {options.format === 'jpeg' && (
+              <TextField
+                label={m.background}
+                hint={m.noTransparency}
+                mono
+                value={options.background}
+                onChange={(background) => update({ background })}
+              />
+            )}
+
+            <Toggle
+              label={m.keepLarger}
+              checked={options.keepLarger}
+              onChange={(keepLarger) => update({ keepLarger })}
+            />
+          </Advanced>
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
@@ -164,15 +160,23 @@ export default function ImageCompressPanel({ ctx }: UtilityPanelProps) {
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel={m.compress}>
-          {job.inputs.length === 0 && (
-            <Row>
-              <p className="text-sm text-muted-foreground">
-                {m.emptyHint}
-              </p>
-            </Row>
-          )}
-        </JobResults>
+        <>
+          <JobInputs
+            files={ctx.files}
+            job={job}
+            pickOptions={{ title: m.pickImages, filters: imageFilters(t) }}
+            dropLabel={m.dropImages}
+          />
+          <JobResults job={job} onRun={process} actionLabel={m.compress}>
+            {job.inputs.length === 0 && (
+              <Row>
+                <p className="text-sm text-muted-foreground">
+                  {m.emptyHint}
+                </p>
+              </Row>
+            )}
+          </JobResults>
+        </>
       }
     />
   );

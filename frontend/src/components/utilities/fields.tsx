@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -11,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { msg } from '@/i18n';
 import { cn } from '@/lib/utils';
 
 /**
@@ -173,11 +176,30 @@ export function SelectField<T extends string>({
  */
 export function PanelLayout({ options, output }: { options: ReactNode; output: ReactNode }) {
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+    <div className="grid gap-5 lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)]">
       <Card size="sm" className="self-start">
         <CardContent className="space-y-4">{options}</CardContent>
       </Card>
       <div className="min-w-0 space-y-3">{output}</div>
     </div>
+  );
+}
+
+/**
+ * The options most people never touch, folded away under one line so the
+ * panel shows only what matters. Opens by itself when `active` says one of
+ * them is not at its default.
+ */
+export function Advanced({ children, active = false, label }: { children: ReactNode; active?: boolean; label?: string }) {
+  const [open, setOpen] = useState(active);
+  return (
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <CollapsibleTrigger className="flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60">
+        <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} />
+        {label ?? msg().tools.utilities.advanced}
+        {active && !open && <span className="size-1.5 rounded-full bg-primary" />}
+      </CollapsibleTrigger>
+      <CollapsibleContent className="space-y-4 pt-3">{children}</CollapsibleContent>
+    </Collapsible>
   );
 }

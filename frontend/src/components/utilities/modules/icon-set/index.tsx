@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useT } from '@/i18n';
 
 import { JobInputs, JobResults } from '../../FileFields';
-import { NumberField, PanelLayout, Row, TextField, Toggle } from '../../fields';
+import { NumberField, PanelLayout, Row, TextField, Toggle, Advanced } from '../../fields';
 import { useFileJob, type Processed } from '../../job';
 import { blobToBytes, imageFilters, loadBitmap, renderBitmap } from '../../lib/image';
 import { usePanelOptions } from '../../options';
@@ -100,12 +100,6 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
     <PanelLayout
       options={
         <>
-          <JobInputs
-            files={ctx.files}
-            job={job}
-            pickOptions={{ title: m.pickSource, filters: imageFilters(t), multiple: false }}
-            dropLabel={m.dropSource}
-          />
 
           <Row label={m.presetsLabel}>
             <div className="flex flex-wrap gap-1.5">
@@ -152,29 +146,31 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
             />
           )}
 
-          <TextField
-            label={m.prefix}
-            value={options.prefix}
-            onChange={(prefix) => update({ prefix })}
-          />
+          <Advanced active={options.prefix !== DEFAULT_OPTIONS.prefix || options.padding !== DEFAULT_OPTIONS.padding || options.background !== DEFAULT_OPTIONS.background}>
+            <TextField
+              label={m.prefix}
+              value={options.prefix}
+              onChange={(prefix) => update({ prefix })}
+            />
 
-          <NumberField
-            label={m.padding}
-            hint={m.paddingHint}
-            min={0}
-            max={45}
-            suffix="%"
-            value={options.padding}
-            onChange={(padding) => update({ padding })}
-          />
+            <NumberField
+              label={m.padding}
+              hint={m.paddingHint}
+              min={0}
+              max={45}
+              suffix="%"
+              value={options.padding}
+              onChange={(padding) => update({ padding })}
+            />
 
-          <TextField
-            label={m.background}
-            hint={m.backgroundHint}
-            mono
-            value={options.background}
-            onChange={(background) => update({ background })}
-          />
+            <TextField
+              label={m.background}
+              hint={m.backgroundHint}
+              mono
+              value={options.background}
+              onChange={(background) => update({ background })}
+            />
+          </Advanced>
 
           <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={reset}>
             <RotateCcw className="size-3.5" />
@@ -183,13 +179,21 @@ export default function IconSetPanel({ ctx }: UtilityPanelProps) {
         </>
       }
       output={
-        <JobResults job={job} onRun={process} actionLabel={m.generate}>
-          {job.inputs.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              {m.emptyHint(sizes.length, options.makeIco)}
-            </p>
-          )}
-        </JobResults>
+        <>
+          <JobInputs
+            files={ctx.files}
+            job={job}
+            pickOptions={{ title: m.pickSource, filters: imageFilters(t), multiple: false }}
+            dropLabel={m.dropSource}
+          />
+          <JobResults job={job} onRun={process} actionLabel={m.generate}>
+            {job.inputs.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                {m.emptyHint(sizes.length, options.makeIco)}
+              </p>
+            )}
+          </JobResults>
+        </>
       }
     />
   );

@@ -425,6 +425,7 @@ export const tools: typeof en = {
     copyFailed: 'Impossible de copier dans le presse-papiers',
     clickToCopy: 'Cliquer pour copier',
     resetDefaults: 'Rétablir les valeurs par défaut',
+    advanced: 'Avancé',
     showInFolder: 'Afficher dans le dossier',
     show: 'Afficher',
     files: {
@@ -681,7 +682,7 @@ export const tools: typeof en = {
       backgroundHint: 'Transparent par défaut. Utilisez une couleur unie pour les icônes iOS.',
       generate: 'Générer',
       emptyHint: (n, ico) =>
-        `Déposez une image à gauche. Elle produit ${n} PNG${ico ? ' et un .ico multi-tailles' : ''}, écrits à côté de la source, sauf si vous choisissez un autre dossier de sortie.`,
+        `Déposez une image ci-dessus. Elle produit ${n} PNG${ico ? ' et un .ico multi-tailles' : ''}, écrits à côté de la source, sauf si vous choisissez un autre dossier de sortie.`,
     },
 
     idGenerator: {
@@ -761,7 +762,7 @@ export const tools: typeof en = {
       keepLarger: 'Écrire le résultat même s’il est plus lourd',
       compress: 'Compresser',
       emptyHint:
-        'Déposez des images à gauche. Le réencodage supprime les métadonnées\u00a0: les résultats sont aussi débarrassés de leurs EXIF.',
+        'Déposez des images ci-dessus. Le réencodage supprime les métadonnées\u00a0: les résultats sont aussi débarrassés de leurs EXIF.',
     },
 
     imageCrop: {
@@ -815,7 +816,7 @@ export const tools: typeof en = {
       smoothing: 'Mise à l’échelle lissée (désactivée = pixel art)',
       resize: 'Redimensionner',
       emptyHint:
-        'Déposez une ou plusieurs images à gauche. AVIF, GIF et BMP peuvent être lus\u00a0; la sortie est en PNG, JPEG ou WebP.',
+        'Déposez une ou plusieurs images ci-dessus. AVIF, GIF et BMP peuvent être lus\u00a0; la sortie est en PNG, JPEG ou WebP.',
     },
 
     palette: {
@@ -884,7 +885,7 @@ export const tools: typeof en = {
       compress: 'Compresser',
       compressMany: (n) => `Compresser ${n}\u00a0PDF`,
       emptyHint:
-        'Déposez des PDF à gauche, choisissez un niveau, puis cliquez sur Compresser. Rien à installer, et votre original est conservé\u00a0: le résultat est enregistré à côté, avec «\u00a0-compressed\u00a0» dans son nom.',
+        'Déposez des PDF ci-dessus, choisissez un niveau, puis cliquez sur Compresser. Rien à installer, et votre original est conservé\u00a0: le résultat est enregistré à côté, avec «\u00a0-compressed\u00a0» dans son nom.',
       saved: (percent) => `${percent}\u00a0% plus léger`,
       images: (n) => `${n}\u00a0image${n > 1 ? 's' : ''} réduite${n > 1 ? 's' : ''}`,
       nothingGained: 'Déjà bien optimisé\u00a0: rien à gagner, la copie est identique à l’original.',
