@@ -2,6 +2,7 @@ mod agent_files;
 mod agent_gui;
 mod agent_git;
 mod commands;
+mod ffmpeg_manager;
 mod keep_awake;
 mod screen_tools;
 mod models;
@@ -890,6 +891,7 @@ pub fn run() {
         .manage(app_state)
         .manage(voice_local::VoiceLocal::default())
         .manage(theme_video::ThemeVideoState::default())
+        .manage(ffmpeg_manager::FfmpegState::default())
         .invoke_handler(tauri::generate_handler![
             // Project commands
             commands::get_all_projects,
@@ -968,6 +970,16 @@ pub fn run() {
             theme_video::theme_video_source,
             theme_video::youtube_thumbnail,
             theme_video::theme_video_path,
+            // ffmpeg for the Video utility: the system's, or CortX's own copy
+            ffmpeg_manager::ffmpeg_status,
+            ffmpeg_manager::ffmpeg_download_size,
+            ffmpeg_manager::ffmpeg_install,
+            ffmpeg_manager::ffmpeg_install_cancel,
+            ffmpeg_manager::ffmpeg_remove,
+            ffmpeg_manager::ffmpeg_run,
+            ffmpeg_manager::ffmpeg_cancel,
+            ffmpeg_manager::ffprobe_json,
+            ffmpeg_manager::ffmpeg_allow_preview,
             commands::set_terminal_window_effect,
             commands::spawn_shell,
             commands::kill_shell,

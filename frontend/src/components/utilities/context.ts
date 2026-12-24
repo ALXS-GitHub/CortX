@@ -4,6 +4,8 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readDir, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import { Command } from '@tauri-apps/plugin-shell';
 import { basename, dirname, extname, join, tempDir } from '@tauri-apps/api/path';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { toast } from 'sonner';
 
 import { msg } from '@/i18n';
@@ -81,6 +83,7 @@ const files: UtilityFiles = {
   basename: (path) => basename(path),
   extname: (path) => extname(path),
   join: (...parts) => join(...parts),
+  url: (path) => convertFileSrc(path),
 };
 
 /**
@@ -127,6 +130,9 @@ export function useUtilityContext(moduleId: string): UtilityContext {
       },
       files,
       run,
+      invoke: <T,>(command: string, args?: Record<string, unknown>) => invoke<T>(command, args),
+      listen: <T,>(event: string, handler: (payload: T) => void) =>
+        listen<T>(event, (e) => handler(e.payload)),
     }),
     [moduleId],
   );
