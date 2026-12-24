@@ -67,6 +67,17 @@ regex = "1"
 # A local web page opens in the default browser, not with the program `.html`
 # is associated with (often an editor): `commands::open_in_browser`.
 webbrowser = "1"
+# Utilities › Archives (`src/archives.rs`): zip (AES-256, Zip64), 7z (AES),
+# tar.gz / tar.xz / tar.zst — all Rust, nothing to install. zstd builds its
+# vendored C sources with `cc`.
+zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "deflate-flate2"] }
+sevenz-rust2 = { version = "0.30.0", features = ["aes256"] }
+tar = "0.4.47"
+lzma-rust2 = "0.27.0"
+zstd = "0.14.6"
+
+[dev-dependencies]
+tempfile = "3"
 
 [features]
 # The GGML models (Whisper, Voxtral…) on the GPU through Vulkan (Windows): needs the Vulkan SDK to

@@ -3,6 +3,8 @@ import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readDir, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import { Command } from '@tauri-apps/plugin-shell';
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
+import { listen as tauriListen } from '@tauri-apps/api/event';
 import { basename, dirname, extname, join, tempDir } from '@tauri-apps/api/path';
 import { toast } from 'sonner';
 
@@ -113,6 +115,16 @@ async function run(program: string, args: string[], options: RunOptions = {}): P
   };
 }
 
+/** A backend command, through the context so no module imports `lib/tauri`. */
+function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  return tauriInvoke<T>(command, args);
+}
+
+/** Only the payload reaches the module: the event envelope is Tauri's business. */
+function listen<T>(event: string, handler: (payload: T) => void): Promise<() => void> {
+  return tauriListen<T>(event, (e) => handler(e.payload));
+}
+
 export function useUtilityContext(moduleId: string): UtilityContext {
   return useMemo<UtilityContext>(
     () => ({
@@ -127,6 +139,8 @@ export function useUtilityContext(moduleId: string): UtilityContext {
       },
       files,
       run,
+      invoke,
+      listen,
     }),
     [moduleId],
   );

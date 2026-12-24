@@ -1,6 +1,7 @@
 mod agent_files;
 mod agent_gui;
 mod agent_git;
+mod archives;
 mod commands;
 mod keep_awake;
 mod models;
@@ -1037,6 +1038,10 @@ pub fn run() {
             agent_gui::agent_gui_chrome_default,
             set_tray_labels,
             agent_files::agent_project_files,
+            archives::archive_create,
+            archives::archive_extract,
+            archives::archive_list,
+            archives::archive_cancel,
             agent_git::agent_git_changes,
             agent_git::agent_git_diff,
             agent_git::agent_git_commit,

@@ -200,5 +200,6 @@ export function formatBytes(size: number): string {
   const unit = msg().tools.utilities.bytes;
   if (size < 1024) return `${size} ${unit.b}`;
   if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} ${unit.kb}`;
-  return `${(size / (1024 * 1024)).toFixed(2)} ${unit.mb}`;
+  if (size < 1024 * 1024 * 1024) return `${(size / (1024 * 1024)).toFixed(2)} ${unit.mb}`;
+  return `${(size / (1024 * 1024 * 1024)).toFixed(2)} ${unit.gb}`;
 }
