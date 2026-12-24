@@ -69,12 +69,77 @@ const wallpaper = (key: string) => {
 
 const empty = (cmd: string) => /^(get_all_|list_|get_running|get_.*_history|get_.*s$)/.test(cmd);
 
+// The screen tools' window (`?window=screen-overlay&tool=draw|picker|ruler|capture`):
+// a made-up desktop for the frozen tools, also painted under the pen.
+function demoDesktop(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = innerWidth;
+  c.height = innerHeight;
+  const g = c.getContext('2d')!;
+  const bg = g.createLinearGradient(0, 0, c.width, c.height);
+  bg.addColorStop(0, '#1e3a5f');
+  bg.addColorStop(1, '#3b1f4f');
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  const win = (x: number, y: number, w: number, h: number, title: string) => {
+    g.fillStyle = '#f8fafc';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#e2e8f0';
+    g.fillRect(x, y, w, 36);
+    g.fillStyle = '#0f172a';
+    g.font = '600 14px system-ui';
+    g.fillText(title, x + 16, y + 23);
+  };
+  win(120, 90, 760, 520, 'Quarterly plan — Northwind Studio');
+  g.fillStyle = '#0f172a';
+  g.font = '700 28px system-ui';
+  g.fillText('Launch checklist', 160, 180);
+  g.font = '16px system-ui';
+  ['Design review on Tuesday', 'Beta build to testers', 'Write the release notes', 'Ship to the store'].forEach((line, i) => {
+    g.fillStyle = ['#22c55e', '#22c55e', '#f59e0b', '#94a3b8'][i];
+    g.fillRect(160, 220 + i * 44, 18, 18);
+    g.fillStyle = '#334155';
+    g.fillText(line, 192, 235 + i * 44);
+  });
+  ['#6366f1', '#ec4899', '#14b8a6', '#f97316'].forEach((col, i) => {
+    g.fillStyle = col;
+    g.fillRect(160 + i * 170, 420, 150, 140);
+  });
+  win(940, 160, 380, 300, 'Notes');
+  g.fillStyle = '#475569';
+  g.font = '15px system-ui';
+  ['Call the printer about the posters', 'Logo: try the darker teal', 'Book the room for Friday'].forEach((line, i) =>
+    g.fillText(line, 964, 230 + i * 34),
+  );
+  return c;
+}
+
+let desktop: HTMLCanvasElement | null = null;
+const screenTool = params.get('tool') ?? 'draw';
+if (label === 'screen-overlay') {
+  (window as any).__demoDesktop = () => (desktop ??= demoDesktop()).toDataURL();
+}
+
 const unknown = new Set<string>();
 mockIPC(
   (cmd, args: any) => {
     const scene = handleScene(cmd, args);
     if (scene !== undefined) return scene;
     switch (cmd) {
+      case 'screen_tool_session':
+        return { tool: screenTool, nonce: 1, x: 0, y: 0, width: innerWidth, height: innerHeight, scale: 1, frameWidth: innerWidth, frameHeight: innerHeight, error: null };
+      case 'screen_tool_frame':
+      case 'screen_tool_capture_below': {
+        desktop ??= demoDesktop();
+        const pixels = desktop.getContext('2d')!.getImageData(0, 0, desktop.width, desktop.height).data;
+        const out = new Uint8Array(8 + pixels.length);
+        new DataView(out.buffer).setUint32(0, desktop.width, true);
+        new DataView(out.buffer).setUint32(4, desktop.height, true);
+        out.set(pixels, 8);
+        return out.buffer;
+      }
+      case 'screen_tool_hotkeys':
+        return ['draw', 'picker', 'ruler', 'capture'].map((tool) => ({ tool, combo: '', error: null }));
       case 'plugin:app|version':
         return '1.0.14';
       case 'plugin:app|name':

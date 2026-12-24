@@ -27,7 +27,7 @@ export interface Shape {
 }
 
 /** The four widths, small to large, per kind. */
-export const WIDTHS = [2, 4, 8, 14];
+export const WIDTHS = [3, 5, 9, 15];
 export const widthFor = (tool: InkTool, size: number) => {
   const w = WIDTHS[Math.max(0, Math.min(WIDTHS.length - 1, size))];
   if (tool === 'highlighter') return w * 3.5;

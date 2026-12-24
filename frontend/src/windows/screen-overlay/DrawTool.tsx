@@ -283,6 +283,8 @@ export function DrawTool({ onClose }: ToolProps) {
       return;
     }
     if (mode === 'text') {
+      // Keeps the focus off the canvas: the text box takes it.
+      e.preventDefault();
       setEditing({ x: p.x, y: p.y - widthFor('text', size) * 0.15, value: '' });
       return;
     }
