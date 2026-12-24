@@ -66,3 +66,14 @@ html.screen-overlay body::after {
   font-size: 0.85em;
   text-align: center;
 }
+
+/* The text extractor's box while the OCR reads it. */
+.screen-scan {
+  stroke-dasharray: 6 5;
+  animation: screen-scan 0.6s linear infinite;
+}
+@keyframes screen-scan {
+  to {
+    stroke-dashoffset: -11;
+  }
+}

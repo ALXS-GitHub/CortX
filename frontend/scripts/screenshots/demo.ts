@@ -139,7 +139,12 @@ mockIPC(
         return out.buffer;
       }
       case 'screen_tool_hotkeys':
-        return ['draw', 'picker', 'ruler', 'capture'].map((tool) => ({ tool, combo: '', error: null }));
+        return ['draw', 'picker', 'ruler', 'capture', 'text', 'zoom'].map((tool) => ({ tool, combo: '', error: null }));
+      case 'screen_tool_ocr':
+        // What the fictional desktop's checklist says.
+        return new Promise((r) =>
+          setTimeout(() => r('Launch checklist\nDesign review on Tuesday\nBeta build to testers\nWrite the release notes\nShip to the store'), 500),
+        );
       case 'plugin:app|version':
         return '1.0.14';
       case 'plugin:app|name':

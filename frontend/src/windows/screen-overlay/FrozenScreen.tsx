@@ -1,8 +1,14 @@
 import { useT } from '@/i18n';
 
-/** The still screen, under the tool. */
-export function FrozenCanvas({ canvasRef }: { canvasRef: React.RefObject<HTMLCanvasElement | null> }) {
-  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 size-full" style={{ imageRendering: 'pixelated' }} />;
+/** The still screen, under the tool: exact pixels, or `smooth` when magnified for people to read. */
+export function FrozenCanvas({ canvasRef, smooth = false }: { canvasRef: React.RefObject<HTMLCanvasElement | null>; smooth?: boolean }) {
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none absolute inset-0 size-full"
+      style={{ imageRendering: smooth ? 'auto' : 'pixelated' }}
+    />
+  );
 }
 
 /** Why a tool cannot show the screen, with a way out. */

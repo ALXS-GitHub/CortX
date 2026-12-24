@@ -23,12 +23,22 @@ export const screen: typeof en = {
       description: 'Choisissez une zone de l’écran et copiez-la comme image ou enregistrez-la en PNG.',
       keywords: ['capture d’écran', 'capture', 'zone', 'presse-papiers', 'png', 'écran'],
     },
+    text: {
+      name: 'Extraction de texte',
+      description: 'Choisissez une zone de l’écran et copiez son texte — dans une image, une vidéo, un PDF scanné ou une application qui ne permet pas de le sélectionner.',
+      keywords: ['ocr', 'texte', 'extraire', 'lire', 'copier le texte', 'image en texte', 'reconnaissance', 'écran'],
+    },
+    zoom: {
+      name: 'Zoom de présentation',
+      description: 'Agrandissez l’écran autour du pointeur pendant une présentation, puis figez-le pour dessiner dessus.',
+      keywords: ['zoom', 'zoomit', 'agrandir', 'loupe', 'présentation', 'présenter', 'annoter', 'écran'],
+    },
   },
   close: 'Fermer',
   errors: {
     title: 'Impossible de capturer l’écran',
     permission:
-      'CortX a besoin de l’autorisation Enregistrement de l’écran\u00a0: Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran, activez CortX, puis rouvrez l’outil.',
+      'CortX a besoin de l’autorisation Enregistrement de l’écran\u00a0: Réglages Système › Confidentialité et sécurité › Enregistrement de l’écran, activez CortX, puis quittez CortX et relancez-le (macOS n’applique le changement qu’au redémarrage).',
     failed: (reason: string) =>
       reason === 'unsupported' || /wayland|connect/i.test(reason)
         ? 'Cet écran ne peut pas être lu\u00a0: sous Linux, les outils d’écran ont besoin d’une session X11 (Wayland n’est pas encore pris en charge).'
@@ -90,6 +100,24 @@ export const screen: typeof en = {
     saved: 'Enregistrée',
   },
 
+  text: {
+    dragHint: 'Faites glisser sur le texte pour le lire · Échap\u00a0: fermer',
+    reading: 'Lecture du texte…',
+    hint: 'Corrigez-le si besoin · Entrée\u00a0: copier et fermer',
+    copied: 'Copié dans le presse-papiers',
+    copy: 'Copier',
+    joinLines: 'Un seul paragraphe (joindre les lignes)',
+    nothing: 'Aucun texte trouvé dans cette zone. Essayez une zone plus grande, ou zoomez d’abord sur le texte.',
+    noEngine: 'Pas de reconnaissance de texte sur ce système. Sous Linux, installez Tesseract (par exemple\u00a0: sudo apt install tesseract-ocr tesseract-ocr-fra).',
+    noLanguage: 'Windows n’a pas de reconnaissance de texte pour vos langues\u00a0: Paramètres › Heure et langue › Langue, ajoutez une langue avec sa reconnaissance optique de caractères.',
+  },
+  zoom: {
+    hint: 'Molette\u00a0: zoom · Clic\u00a0: figer et dessiner · Échap\u00a0: fermer',
+    hintHeld: 'Glisser\u00a0: dessiner · R Y G B\u00a0: couleur · Espace\u00a0: suivre à nouveau le pointeur',
+    hold: 'Figer pour dessiner',
+    follow: 'Suivre le pointeur',
+  },
+
   panel: {
     section: 'Outils d’écran',
     sectionHint: 'Ils marchent par-dessus n’importe quelle application, avec un raccourci que vous pouvez changer.',
@@ -135,6 +163,26 @@ export const screen: typeof en = {
       resetToolbar: 'Remettre la barre d’outils en haut',
       tips: 'Le stylo couvre l’écran sous le pointeur. En mode souris, vos clics atteignent les applications et le dessin reste\u00a0; le raccourci du stylo passe de l’un à l’autre.',
     },
+    text: {
+      keepLines: 'Retours à la ligne',
+      keepLinesOn: 'Gardés comme à l’écran',
+      keepLinesOff: 'Joints en un seul paragraphe',
+      history: 'Textes récents',
+      historyEmpty: 'Les textes lus s’affichent ici.',
+      historyHint: 'Cliquez sur l’un d’eux pour le recopier.',
+      clearHistory: 'Effacer',
+      engine: 'Reconnaissance du texte',
+      engines: {
+        windows: 'L’OCR de Windows, dans les langues de votre profil Windows.',
+        mac: 'Vision d’Apple, sur ce Mac. Rien ne quitte votre ordinateur.',
+        linux: 'Tesseract, s’il est installé (sudo apt install tesseract-ocr, avec un pack de langue comme tesseract-ocr-fra).',
+      },
+    },
+    zoom: {
+      start: 'Zoom à l’ouverture',
+      color: 'Couleur de l’encre',
+      tips: 'Le zoom travaille sur une image figée de l’écran, prise à l’ouverture\u00a0: ce qui bouge derrière ne change pas tant que vous ne le rouvrez pas.',
+    },
     keyRows: {
       draw: [
         ['P H L', 'Stylo, surligneur, laser'],
@@ -170,11 +218,26 @@ export const screen: typeof en = {
         ['Flèches', 'Déplacer la zone (Maj\u00a0: 10\u00a0px)'],
         ['Échap', 'Recommencer, ou fermer'],
       ],
+      text: [
+        ['Glisser', 'Lire le texte d’une zone (copié aussitôt)'],
+        ['Entrée', 'Copier le texte corrigé et fermer'],
+        ['Échap', 'Recommencer, ou fermer'],
+      ],
+      zoom: [
+        ['Molette  + −', 'Zoomer, dézoomer'],
+        ['0', 'Revenir au zoom de départ'],
+        ['Clic  Espace', 'Figer pour dessiner, suivre à nouveau'],
+        ['R Y G B W K', 'Couleurs de l’encre'],
+        ['Ctrl+Z  E', 'Annuler, tout effacer'],
+        ['H', 'Masquer la barre'],
+        ['Échap', 'Fermer'],
+      ],
     },
   },
   results: {
     color: (hex: string) => `Couleur ${hex} copiée`,
     capture: 'Capture enregistrée',
+    text: 'Texte copié',
     show: 'Afficher',
   },
 };

@@ -1,6 +1,6 @@
 /**
  * The screen tools (screen pen, colour picker, screen ruler, region
- * capture): opened from Utilities or from their global shortcuts, shown in
+ * capture, text extractor, presentation zoom): opened from Utilities or from their global shortcuts, shown in
  * the `screen-overlay` window over every app (`src-tauri/src/screen_tools.rs`).
  *
  * Their preferences are in localStorage, under `cortx:screen:<tool>`: the
@@ -9,8 +9,8 @@
  */
 import { invoke } from '@tauri-apps/api/core';
 
-export type ScreenToolId = 'draw' | 'picker' | 'ruler' | 'capture';
-export const SCREEN_TOOLS: ScreenToolId[] = ['draw', 'picker', 'ruler', 'capture'];
+export type ScreenToolId = 'draw' | 'picker' | 'ruler' | 'capture' | 'text' | 'zoom';
+export const SCREEN_TOOLS: ScreenToolId[] = ['draw', 'picker', 'ruler', 'capture', 'text', 'zoom'];
 
 /** Default global shortcuts (the Rust side has the same). */
 export const DEFAULT_SCREEN_HOTKEYS: Record<ScreenToolId, string> = {
@@ -18,6 +18,8 @@ export const DEFAULT_SCREEN_HOTKEYS: Record<ScreenToolId, string> = {
   picker: 'CmdOrCtrl+Alt+Shift+C',
   ruler: 'CmdOrCtrl+Alt+Shift+M',
   capture: 'CmdOrCtrl+Alt+Shift+S',
+  text: 'CmdOrCtrl+Alt+Shift+T',
+  zoom: 'CmdOrCtrl+Alt+Shift+Z',
 };
 
 export interface ScreenSession {
@@ -53,9 +55,17 @@ export const screenToolSession = () => invoke<ScreenSession | null>('screen_tool
 export const screenToolHotkeys = (reload: boolean) => invoke<HotkeyStatus[]>('screen_tool_hotkeys', { reload });
 export const setPassthrough = (enabled: boolean, rects: { x: number; y: number; width: number; height: number }[]) =>
   invoke<void>('screen_tool_passthrough', { enabled, rects });
-export const notifyMain = (kind: 'color' | 'capture' | 'measure', value: string) =>
+export const notifyMain = (kind: 'color' | 'capture' | 'measure' | 'text', value: string) =>
   invoke<void>('screen_tool_notify', { kind, value });
 export const defaultCaptureFolder = () => invoke<string>('screen_tool_default_folder');
+/** The text in a region of the frozen screen (frame pixels), one line per line. */
+export const recognizeText = (region: { x: number; y: number; width: number; height: number }) =>
+  invoke<string>('screen_tool_ocr', {
+    x: Math.round(region.x),
+    y: Math.round(region.y),
+    width: Math.round(region.width),
+    height: Math.round(region.height),
+  });
 
 /** PNG bytes to the clipboard, as an image (the raw body: no JSON array). */
 export const copyPngToClipboard = (png: Uint8Array) => invoke<void>('screen_tool_copy_png', png);
@@ -113,11 +123,26 @@ export interface DrawPrefs {
   laserFade: number;
 }
 
+export interface TextPrefs {
+  /** Keep the line breaks as on screen, or join the lines into one paragraph. */
+  keepLines: boolean;
+  /** The last texts read, most recent first. */
+  history: string[];
+}
+
+export interface ZoomPrefs {
+  /** How much it zooms when it opens. */
+  start: number;
+  color: string;
+}
+
 export interface ScreenPrefs {
   picker: PickerPrefs;
   capture: CapturePrefs;
   ruler: RulerPrefs;
   draw: DrawPrefs;
+  text: TextPrefs;
+  zoom: ZoomPrefs;
 }
 
 export const DEFAULT_SCREEN_PREFS: ScreenPrefs = {
@@ -125,6 +150,8 @@ export const DEFAULT_SCREEN_PREFS: ScreenPrefs = {
   capture: { action: 'copy', folder: '' },
   ruler: { mode: 'spacing', tolerance: 24 },
   draw: { color: '#ef4444', size: 1, toolbar: null, laserFade: 1400 },
+  text: { keepLines: true, history: [] },
+  zoom: { start: 2, color: '#ef4444' },
 };
 
 const KEY = (tool: keyof ScreenPrefs) => `cortx:screen:${tool}`;
@@ -153,6 +180,12 @@ export function rememberColor(hex: string): string[] {
   const history = [hex, ...readScreenPrefs('picker').history.filter((h) => h !== hex)].slice(0, 24);
   writeScreenPrefs('picker', { history });
   return history;
+}
+
+/** A text just read goes first in the history (10 kept). */
+export function rememberText(text: string): void {
+  const history = [text, ...readScreenPrefs('text').history.filter((t) => t !== text)].slice(0, 10);
+  writeScreenPrefs('text', { history });
 }
 
 /** `CortX 2026-12-24 14.03.22.png` */

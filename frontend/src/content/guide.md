@@ -265,7 +265,7 @@ Each file utility has the same layout: the common options on the left (the rare 
 
 ### Screen tools
 
-Four tools work over any app, on the screen under the pointer. Open one from its page in **Utilities › Screen** (**Open now**), with its shortcut from anywhere, even when CortX is in the background, or from the command palette (`Enter` opens the tool, `Ctrl+Enter` its page):
+Six tools work over any app, on the screen under the pointer. Open one from its page in **Utilities › Screen** (**Open now**), with its shortcut from anywhere, even when CortX is in the background, or from the command palette (`Enter` opens the tool, `Ctrl+Enter` its page):
 
 | Tool | Default shortcut | What it does |
 | --- | --- | --- |
@@ -273,6 +273,8 @@ Four tools work over any app, on the screen under the pointer. Open one from its
 | **Color Picker** | `Ctrl+Alt+Shift+C` | Copy a color of the screen |
 | **Screen Ruler** | `Ctrl+Alt+Shift+M` | Measure in pixels |
 | **Region Capture** | `Ctrl+Alt+Shift+S` | Copy or save part of the screen |
+| **Text Extractor** | `Ctrl+Alt+Shift+T` | Copy the text of part of the screen |
+| **Presentation Zoom** | `Ctrl+Alt+Shift+Z` | Magnify the screen and draw on it |
 
 (`Cmd` instead of `Ctrl` on a Mac.) Change a shortcut on the tool's page: click the field and press the new keys, or clear it to have none. If another app already holds a combination, the page says so. Each page also lists the keys the tool answers to, and its options.
 
@@ -280,8 +282,10 @@ Four tools work over any app, on the screen under the pointer. Open one from its
 - **Color Picker**: a magnifier follows the pointer; click to copy the color (HEX, RGB, HSL, HSV or OKLCH, `Tab` to switch), `Shift`+click to copy and keep picking, the arrows move by one pixel, the wheel zooms. The page keeps your recent colors.
 - **Screen Ruler**: measures the space between the edges around the pointer (both ways, only horizontal or only vertical), or the size of a box you drag. A click keeps the measure and copies it (`300 × 140`).
 - **Region Capture**: drag an area, then move it or resize it by its handles; copy it, save it as a PNG, or both. `Enter` does what you chose on the page (the whole screen when nothing is selected). Captures are saved in `Pictures/CortX` unless you choose another folder.
+- **Text Extractor**: drag over text that cannot be selected (an image, a video, a scanned PDF, a dialog) and it is read and copied at once. The card shows the text so you can fix a word, or join the lines into one paragraph, then `Enter` copies it again and closes. It uses the system's own text recognition, on your computer: Windows' OCR (in the languages of your Windows profile), Apple's Vision on a Mac; on Linux, Tesseract if it is installed (`sudo apt install tesseract-ocr`, plus a language pack such as `tesseract-ocr-fra`). The page keeps your recent texts.
+- **Presentation Zoom**: the screen magnified around the pointer, following it, for a talk or a screen share. The wheel (or `+` and `-`) zooms from 1× to 12×; a click or `Space` holds the view still so you can draw on it (`R` `Y` `G` `B` `W` `K` pick the ink, `Ctrl+Z` undoes, `E` erases), and `Space` again follows the pointer. `H` hides its bar, `Esc` closes. The page sets the starting zoom and the ink color.
 
-The frozen tools (picker, ruler, capture) work on a still image of the screen taken as they open. On macOS they need the **Screen Recording** permission (System Settings › Privacy & Security); on Linux, an X11 session (Wayland is not supported yet).
+The frozen tools (picker, ruler, capture, text extractor, zoom) work on a still image of the screen taken as they open. On macOS they need the **Screen Recording** permission (System Settings › Privacy & Security): after turning it on, quit CortX and open it again, macOS only applies it then. The tools also show over an app in full screen, and when you close one, the app you were in gets the focus back. On Linux they need an X11 session (Wayland is not supported yet).
 
 ## The terminal dock
 

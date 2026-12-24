@@ -1,5 +1,6 @@
-//! Screen tools: the screen pen, the colour picker, the screen ruler and
-//! the region capture, usable over any app from a global shortcut.
+//! Screen tools: the screen pen, the colour picker, the screen ruler, the
+//! region capture, the text extractor (OCR) and the presentation zoom,
+//! usable over any app from a global shortcut.
 //!
 //! They all live in one window, `screen-overlay`: borderless, transparent,
 //! above everything, covering the monitor under the cursor. It is built the
@@ -31,10 +32,21 @@ pub enum ScreenTool {
     Picker,
     Ruler,
     Capture,
+    /// Text extractor: the text of a region, recognised by the system's OCR.
+    Text,
+    /// Presentation zoom (ZoomIt-like), on a still of the screen.
+    Zoom,
 }
 
 impl ScreenTool {
-    pub const ALL: [ScreenTool; 4] = [ScreenTool::Draw, ScreenTool::Picker, ScreenTool::Ruler, ScreenTool::Capture];
+    pub const ALL: [ScreenTool; 6] = [
+        ScreenTool::Draw,
+        ScreenTool::Picker,
+        ScreenTool::Ruler,
+        ScreenTool::Capture,
+        ScreenTool::Text,
+        ScreenTool::Zoom,
+    ];
 
     /// Works on a still image of the screen.
     fn frozen(self) -> bool {
@@ -47,6 +59,8 @@ impl ScreenTool {
             ScreenTool::Picker => "CmdOrCtrl+Alt+Shift+C",
             ScreenTool::Ruler => "CmdOrCtrl+Alt+Shift+M",
             ScreenTool::Capture => "CmdOrCtrl+Alt+Shift+S",
+            ScreenTool::Text => "CmdOrCtrl+Alt+Shift+T",
+            ScreenTool::Zoom => "CmdOrCtrl+Alt+Shift+Z",
         }
     }
 }
@@ -192,18 +206,62 @@ fn overlay(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
     builder.build().map_err(|e| e.to_string())
 }
 
-/// Over the menu bar and the Dock too: a floating window stays under them.
+/// macOS: the overlay's place among the windows, and the app to give the
+/// focus back to. AppKit wants all of this on the main thread.
 #[cfg(target_os = "macos")]
-fn raise_above_menu_bar(window: &tauri::WebviewWindow) {
-    use objc2::msg_send;
-    use objc2::runtime::AnyObject;
-    if let Ok(ns) = window.ns_window() {
-        // kCGScreenSaverWindowLevel
-        let level: isize = 1000;
+mod mac_window {
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{class, msg_send};
+    use std::sync::atomic::{AtomicI32, Ordering};
+
+    /// The app that was in front when a tool opened (0: CortX itself).
+    static PREVIOUS: AtomicI32 = AtomicI32::new(0);
+
+    /// Over the menu bar and the Dock (a floating window stays under them),
+    /// on every Space, and over an app in full screen too.
+    pub fn prepare(window: &tauri::WebviewWindow) {
+        let w = window.clone();
+        let _ = window.run_on_main_thread(move || {
+            let Ok(ns) = w.ns_window() else { return };
+            // kCGScreenSaverWindowLevel
+            let level: isize = 1000;
+            // CanJoinAllSpaces | Stationary | IgnoresCycle | FullScreenAuxiliary
+            let behavior: usize = 1 | (1 << 4) | (1 << 6) | (1 << 8);
+            unsafe {
+                let ns = ns as *mut AnyObject;
+                let _: () = msg_send![&*ns, setLevel: level];
+                let _: () = msg_send![&*ns, setCollectionBehavior: behavior];
+            }
+        });
+    }
+
+    /// Before a tool takes the focus: who had it.
+    pub fn remember_frontmost() {
         unsafe {
-            let ns = ns as *mut AnyObject;
-            let _: () = msg_send![&*ns, setLevel: level];
+            let ws: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+            let app: *mut AnyObject = msg_send![ws, frontmostApplication];
+            let pid: i32 = if app.is_null() { 0 } else { msg_send![app, processIdentifier] };
+            let own = std::process::id() as i32;
+            PREVIOUS.store(if pid == own { 0 } else { pid }, Ordering::SeqCst);
         }
+    }
+
+    /// Once the tool is gone: back to that app, not to CortX's own windows.
+    pub fn give_back(app: &tauri::AppHandle) {
+        let pid = PREVIOUS.swap(0, Ordering::SeqCst);
+        if pid == 0 {
+            return;
+        }
+        let _ = app.run_on_main_thread(move || unsafe {
+            let other: *mut AnyObject =
+                msg_send![class!(NSRunningApplication), runningApplicationWithProcessIdentifier: pid];
+            if !other.is_null() {
+                // NSApplicationActivateIgnoringOtherApps: we are in front, so
+                // we may hand it over.
+                let options: usize = 1 << 1;
+                let _: Bool = msg_send![other, activateWithOptions: options];
+            }
+        });
     }
 }
 
@@ -273,7 +331,13 @@ pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
     let _ = window.set_position(PhysicalPosition::new(pos.x, pos.y));
     let _ = window.set_size(PhysicalSize::new(size.width, size.height));
     #[cfg(target_os = "macos")]
-    raise_above_menu_bar(&window);
+    {
+        // Not again when a tool replaces another: CortX is in front by then.
+        if !visible {
+            mac_window::remember_frontmost();
+        }
+        mac_window::prepare(&window);
+    }
     let _ = window.emit_to(OVERLAY_LABEL, "screen-tool-session", s);
     let _ = window.show();
     let _ = window.set_focus();
@@ -286,6 +350,8 @@ pub fn close(app: &AppHandle) {
         let _ = w.set_ignore_cursor_events(false);
         let _ = w.hide();
     }
+    #[cfg(target_os = "macos")]
+    mac_window::give_back(app);
     *frame().lock().unwrap() = None;
     *session().lock().unwrap() = None;
 }
@@ -371,6 +437,8 @@ pub fn hotkeys(settings: &cortx_core::models::ScreenToolsSettings) -> Vec<(Scree
                 ScreenTool::Picker => &settings.picker_hotkey,
                 ScreenTool::Ruler => &settings.ruler_hotkey,
                 ScreenTool::Capture => &settings.capture_hotkey,
+                ScreenTool::Text => &settings.text_hotkey,
+                ScreenTool::Zoom => &settings.zoom_hotkey,
             };
             (t, stored.clone().unwrap_or_else(|| t.default_hotkey().to_string()))
         })
@@ -508,9 +576,187 @@ pub fn screen_tool_notify(app: AppHandle, kind: String, value: String) {
     let _ = app.emit("screen-tool-result", serde_json::json!({ "kind": kind, "value": value }));
 }
 
+// ---------------------------------------------------------------- OCR
+
+/// The text in a region of the frozen image (frame pixels), as lines.
+/// The system's own engine: Windows.Media.Ocr, Apple's Vision; on Linux,
+/// Tesseract when it is installed.
+#[tauri::command]
+pub async fn screen_tool_ocr(x: u32, y: u32, width: u32, height: u32) -> Result<String, String> {
+    let (w, h, rgba) = {
+        let guard = frame().lock().unwrap();
+        let f = guard.as_ref().ok_or("no frame")?;
+        crop(f, x, y, width, height).ok_or("empty region")?
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let (w, h, rgba) = upscale_small(w, h, rgba);
+        ocr_impl(w, h, &rgba)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn crop(f: &Frame, x: u32, y: u32, width: u32, height: u32) -> Option<(u32, u32, Vec<u8>)> {
+    let x = x.min(f.width);
+    let y = y.min(f.height);
+    let w = width.min(f.width - x);
+    let h = height.min(f.height - y);
+    if w < 2 || h < 2 {
+        return None;
+    }
+    let mut out = Vec::with_capacity((w * h * 4) as usize);
+    for row in y..y + h {
+        let start = ((row * f.width + x) * 4) as usize;
+        out.extend_from_slice(&f.rgba[start..start + (w * 4) as usize]);
+    }
+    Some((w, h, out))
+}
+
+/// Small text reads far better at twice its size; a big region is kept
+/// under the engines' limits (Windows refuses more than ~10 000 px a side).
+fn upscale_small(w: u32, h: u32, rgba: Vec<u8>) -> (u32, u32, Vec<u8>) {
+    let longest = w.max(h);
+    let factor = if longest < 1000 { 2.0 } else if longest > 4000 { 4000.0 / longest as f64 } else { 1.0 };
+    if factor == 1.0 {
+        return (w, h, rgba);
+    }
+    let Some(img) = image::RgbaImage::from_raw(w, h, rgba.clone()) else {
+        return (w, h, rgba);
+    };
+    let (nw, nh) = (((w as f64) * factor).round().max(1.0) as u32, ((h as f64) * factor).round().max(1.0) as u32);
+    let out = image::imageops::resize(&img, nw, nh, image::imageops::FilterType::CatmullRom);
+    (nw, nh, out.into_raw())
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Result<Vec<u8>, String> {
+    use image::ImageEncoder;
+    let mut out = Vec::new();
+    image::codecs::png::PngEncoder::new(&mut out)
+        .write_image(rgba, w, h, image::ExtendedColorType::Rgba8)
+        .map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+#[cfg(target_os = "windows")]
+fn ocr_impl(w: u32, h: u32, rgba: &[u8]) -> Result<String, String> {
+    use windows::Graphics::Imaging::{BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap};
+    use windows::Media::Ocr::OcrEngine;
+    use windows::Storage::Streams::DataWriter;
+    let err = |e: windows::core::Error| e.message().to_string();
+    // The languages of the user's profile (Settings › Time & language).
+    let engine = OcrEngine::TryCreateFromUserProfileLanguages().map_err(|_| "no-language".to_string())?;
+    let mut bgra = rgba.to_vec();
+    for px in bgra.chunks_exact_mut(4) {
+        px.swap(0, 2);
+    }
+    let writer = DataWriter::new().map_err(err)?;
+    writer.WriteBytes(&bgra).map_err(err)?;
+    let buffer = writer.DetachBuffer().map_err(err)?;
+    let bitmap = SoftwareBitmap::CreateCopyWithAlphaFromBuffer(
+        &buffer,
+        BitmapPixelFormat::Bgra8,
+        w as i32,
+        h as i32,
+        BitmapAlphaMode::Premultiplied,
+    )
+    .map_err(err)?;
+    let result = engine.RecognizeAsync(&bitmap).map_err(err)?.get().map_err(err)?;
+    let mut lines = Vec::new();
+    for line in result.Lines().map_err(err)? {
+        lines.push(line.Text().map_err(err)?.to_string());
+    }
+    Ok(lines.join("\n"))
+}
+
+#[cfg(target_os = "macos")]
+fn ocr_impl(w: u32, h: u32, rgba: &[u8]) -> Result<String, String> {
+    use objc2::runtime::{AnyObject, Bool};
+    use objc2::{class, msg_send, sel};
+    use std::ffi::{c_char, c_void, CStr};
+    #[link(name = "Vision", kind = "framework")]
+    extern "C" {}
+    let png = encode_png(w, h, rgba)?;
+    objc2::rc::autoreleasepool(|_| unsafe {
+        let data: *mut AnyObject =
+            msg_send![class!(NSData), dataWithBytes: png.as_ptr() as *const c_void, length: png.len()];
+        let options: *mut AnyObject = msg_send![class!(NSDictionary), dictionary];
+        let handler: *mut AnyObject = msg_send![class!(VNImageRequestHandler), alloc];
+        let handler: *mut AnyObject = msg_send![handler, initWithData: data, options: options];
+        let request: *mut AnyObject = msg_send![class!(VNRecognizeTextRequest), new];
+        // VNRequestTextRecognitionLevelAccurate
+        let _: () = msg_send![request, setRecognitionLevel: 0isize];
+        let _: () = msg_send![request, setUsesLanguageCorrection: Bool::YES];
+        // macOS 13+: any language it knows, not English alone.
+        let auto: Bool = msg_send![request, respondsToSelector: sel!(setAutomaticallyDetectsLanguage:)];
+        if auto.as_bool() {
+            let _: () = msg_send![request, setAutomaticallyDetectsLanguage: Bool::YES];
+        }
+        let requests: *mut AnyObject = msg_send![class!(NSArray), arrayWithObject: request];
+        let mut error: *mut AnyObject = std::ptr::null_mut();
+        let ok: Bool = msg_send![handler, performRequests: requests, error: &mut error];
+        let mut lines = Vec::new();
+        if ok.as_bool() {
+            let results: *mut AnyObject = msg_send![request, results];
+            let count: usize = if results.is_null() { 0 } else { msg_send![results, count] };
+            for i in 0..count {
+                let observation: *mut AnyObject = msg_send![results, objectAtIndex: i];
+                let candidates: *mut AnyObject = msg_send![observation, topCandidates: 1usize];
+                let first: *mut AnyObject = msg_send![candidates, firstObject];
+                if first.is_null() {
+                    continue;
+                }
+                let text: *mut AnyObject = msg_send![first, string];
+                let utf8: *const c_char = msg_send![text, UTF8String];
+                if !utf8.is_null() {
+                    lines.push(CStr::from_ptr(utf8).to_string_lossy().into_owned());
+                }
+            }
+        }
+        let _: () = msg_send![request, release];
+        let _: () = msg_send![handler, release];
+        if ok.as_bool() {
+            Ok(lines.join("\n"))
+        } else {
+            Err("Vision could not read the image".into())
+        }
+    })
+}
+
+/// Linux has no OCR of its own: Tesseract, when installed.
+#[cfg(target_os = "linux")]
+fn ocr_impl(w: u32, h: u32, rgba: &[u8]) -> Result<String, String> {
+    let png = encode_png(w, h, rgba)?;
+    let path = std::env::temp_dir().join(format!("cortx-ocr-{}.png", std::process::id()));
+    std::fs::write(&path, png).map_err(|e| e.to_string())?;
+    let output = std::process::Command::new("tesseract").arg(&path).arg("stdout").output();
+    let _ = std::fs::remove_file(&path);
+    match output {
+        Ok(o) if o.status.success() => Ok(String::from_utf8_lossy(&o.stdout).trim_end().to_string()),
+        Ok(o) => Err(String::from_utf8_lossy(&o.stderr).trim().to_string()),
+        Err(_) => Err("no-engine".into()),
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+fn ocr_impl(_w: u32, _h: u32, _rgba: &[u8]) -> Result<String, String> {
+    Err("no-engine".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crop_takes_the_rows_of_the_region() {
+        // 3×2, each pixel's red channel is its index.
+        let rgba: Vec<u8> = (0..6u8).flat_map(|i| [i, 0, 0, 255]).collect();
+        let f = Frame { width: 3, height: 2, rgba };
+        let (w, h, out) = crop(&f, 1, 0, 2, 2).unwrap();
+        assert_eq!((w, h), (2, 2));
+        assert_eq!(out.chunks(4).map(|p| p[0]).collect::<Vec<_>>(), vec![1, 2, 4, 5]);
+        assert!(crop(&f, 2, 1, 5, 5).is_none());
+    }
 
     #[test]
     fn every_tool_has_a_distinct_default_shortcut() {
@@ -527,6 +773,7 @@ mod tests {
             picker_hotkey: Some(String::new()),
             ruler_hotkey: None,
             capture_hotkey: None,
+            ..Default::default()
         };
         let h = hotkeys(&s);
         assert_eq!(h[0].1, "Alt+P");

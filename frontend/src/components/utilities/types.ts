@@ -30,7 +30,7 @@ export interface UtilityMeta {
   /** Extra search terms (the name and description are already indexed). */
   keywords?: string[];
   /** A screen tool (works over any app, has a global shortcut): its id. */
-  screenTool?: 'draw' | 'picker' | 'ruler' | 'capture';
+  screenTool?: 'draw' | 'picker' | 'ruler' | 'capture' | 'text' | 'zoom';
 }
 
 /** Namespaced key/value store so a module can remember its last settings. */

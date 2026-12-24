@@ -864,6 +864,8 @@ export interface ScreenToolsSettings {
   pickerHotkey?: string;
   rulerHotkey?: string;
   captureHotkey?: string;
+  textHotkey?: string;
+  zoomHotkey?: string;
 }
 
 export type ServiceStatus = 'stopped' | 'starting' | 'running' | 'error';

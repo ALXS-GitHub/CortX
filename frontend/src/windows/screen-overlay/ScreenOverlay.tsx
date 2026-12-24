@@ -9,6 +9,8 @@ import { CaptureTool } from './CaptureTool';
 import { DrawTool } from './DrawTool';
 import { PickerTool } from './PickerTool';
 import { RulerTool } from './RulerTool';
+import { TextTool } from './TextTool';
+import { ZoomTool } from './ZoomTool';
 import './screen-overlay.css';
 
 /**
@@ -50,6 +52,10 @@ export function ScreenOverlay() {
       return <RulerTool key={session.nonce} {...props} />;
     case 'capture':
       return <CaptureTool key={session.nonce} {...props} />;
+    case 'text':
+      return <TextTool key={session.nonce} {...props} />;
+    case 'zoom':
+      return <ZoomTool key={session.nonce} {...props} />;
   }
 }
 

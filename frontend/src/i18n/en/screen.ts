@@ -21,12 +21,22 @@ export const screen = {
       description: 'Select an area of the screen and copy it as an image or save it as a PNG.',
       keywords: ['screenshot', 'capture', 'snip', 'region', 'clipboard', 'png', 'screen'],
     },
+    text: {
+      name: 'Text Extractor',
+      description: 'Select an area of the screen and copy its text — from an image, a video, a scanned PDF or an app that will not let you select.',
+      keywords: ['ocr', 'text extractor', 'text', 'read', 'copy text', 'image to text', 'powertoys', 'screen'],
+    },
+    zoom: {
+      name: 'Presentation Zoom',
+      description: 'Magnify the screen around the pointer while you present, then hold it still and draw on it.',
+      keywords: ['zoom', 'zoomit', 'magnify', 'magnifier', 'presentation', 'present', 'annotate', 'screen'],
+    },
   },
   close: 'Close',
   errors: {
     title: 'The screen could not be captured',
     permission:
-      'CortX needs the Screen Recording permission: System Settings › Privacy & Security › Screen Recording, turn CortX on, then open the tool again.',
+      'CortX needs the Screen Recording permission: System Settings › Privacy & Security › Screen Recording, turn CortX on, then quit CortX and open it again (macOS only applies the change after a restart).',
     failed: (reason: string) =>
       reason === 'unsupported' || /wayland|connect/i.test(reason)
         ? 'This screen cannot be read: on Linux the screen tools need an X11 session (Wayland is not supported yet).'
@@ -88,6 +98,24 @@ export const screen = {
     saved: 'Saved',
   },
 
+  text: {
+    dragHint: 'Drag over the text to read it · Esc: close',
+    reading: 'Reading the text…',
+    hint: 'Edit it if needed · Enter: copy and close',
+    copied: 'Copied to the clipboard',
+    copy: 'Copy',
+    joinLines: 'One paragraph (join the lines)',
+    nothing: 'No text found in this area. Try a larger area, or zoom in on the text first.',
+    noEngine: 'No text recognition on this system. On Linux, install Tesseract (for example: sudo apt install tesseract-ocr).',
+    noLanguage: 'Windows has no text recognition for your languages: Settings › Time & language › Language, add a language with its optical character recognition.',
+  },
+  zoom: {
+    hint: 'Scroll: zoom · Click: hold still and draw · Esc: close',
+    hintHeld: 'Drag: draw · R Y G B: color · Space: follow the pointer again',
+    hold: 'Hold still to draw',
+    follow: 'Follow the pointer',
+  },
+
   // ---- Utilities panels
   panel: {
     section: 'Screen tools',
@@ -132,6 +160,26 @@ export const screen = {
       resetToolbar: 'Put the toolbar back at the top',
       tips: 'The pen covers the screen under the pointer. In mouse mode your clicks reach the apps while the drawing stays; the pen’s shortcut switches between the two.',
     },
+    text: {
+      keepLines: 'Line breaks',
+      keepLinesOn: 'Kept as on the screen',
+      keepLinesOff: 'Joined into one paragraph',
+      history: 'Recent texts',
+      historyEmpty: 'The texts you read show here.',
+      historyHint: 'Click one to copy it again.',
+      clearHistory: 'Clear',
+      engine: 'Text recognition',
+      engines: {
+        windows: 'Windows’ own OCR, in the languages of your Windows profile.',
+        mac: 'Apple’s Vision, on this Mac. Nothing leaves your computer.',
+        linux: 'Tesseract, when it is installed (sudo apt install tesseract-ocr, plus a language pack such as tesseract-ocr-fra).',
+      },
+    },
+    zoom: {
+      start: 'Zoom when it opens',
+      color: 'Ink color',
+      tips: 'The zoom works on a still of the screen, taken when it opens: what moves behind it does not change until you open it again.',
+    },
     keyRows: {
       draw: [
         ['P H L', 'Pen, highlighter, laser'],
@@ -167,11 +215,26 @@ export const screen = {
         ['Arrows', 'Move the area (Shift: 10 px)'],
         ['Esc', 'Start over, or close'],
       ],
+      text: [
+        ['Drag', 'Read the text in an area (copied at once)'],
+        ['Enter', 'Copy the edited text and close'],
+        ['Esc', 'Start over, or close'],
+      ],
+      zoom: [
+        ['Scroll  + −', 'Zoom in, out'],
+        ['0', 'Back to the starting zoom'],
+        ['Click  Space', 'Hold still to draw, follow again'],
+        ['R Y G B W K', 'Ink colors'],
+        ['Ctrl+Z  E', 'Undo, erase all'],
+        ['H', 'Hide the bar'],
+        ['Esc', 'Close'],
+      ],
     },
   },
   results: {
     color: (hex: string) => `Color ${hex} copied`,
     capture: 'Capture saved',
+    text: 'Text copied',
     show: 'Show',
   },
 };

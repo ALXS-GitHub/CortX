@@ -7,6 +7,8 @@ export const SETTING: Record<ScreenToolId, keyof ScreenToolsSettings> = {
   picker: 'pickerHotkey',
   ruler: 'rulerHotkey',
   capture: 'captureHotkey',
+  text: 'textHotkey',
+  zoom: 'zoomHotkey',
 };
 
 /** The shortcut in force for a tool (its default when none is stored). */

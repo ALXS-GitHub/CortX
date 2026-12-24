@@ -265,7 +265,7 @@ Chaque utilitaire de fichiers suit la même disposition : les options courantes
 
 ### Outils d’écran
 
-Quatre outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Utilitaires › Écran** (**Ouvrir maintenant**), avec son raccourci de n’importe où, même quand CortX est en arrière-plan, ou depuis la palette de commandes (`Entrée` ouvre l’outil, `Ctrl+Entrée` sa page) :
+Six outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Utilitaires › Écran** (**Ouvrir maintenant**), avec son raccourci de n’importe où, même quand CortX est en arrière-plan, ou depuis la palette de commandes (`Entrée` ouvre l’outil, `Ctrl+Entrée` sa page) :
 
 | Outil | Raccourci par défaut | Ce qu’il fait |
 | --- | --- | --- |
@@ -273,6 +273,8 @@ Quatre outils marchent par-dessus n’importe quelle application, sur l’écran
 | **Pipette de couleur** | `Ctrl+Alt+Maj+C` | Copier une couleur de l’écran |
 | **Règle d’écran** | `Ctrl+Alt+Maj+M` | Mesurer en pixels |
 | **Capture de zone** | `Ctrl+Alt+Maj+S` | Copier ou enregistrer une partie de l’écran |
+| **Extraction de texte** | `Ctrl+Alt+Maj+T` | Copier le texte d’une partie de l’écran |
+| **Zoom de présentation** | `Ctrl+Alt+Maj+Z` | Agrandir l’écran et dessiner dessus |
 
 (`Cmd` au lieu de `Ctrl` sur Mac.) Changez un raccourci sur la page de l’outil : cliquez dans le champ et appuyez sur les nouvelles touches, ou videz-le pour n’en avoir aucun. Si une autre application utilise déjà une combinaison, la page le signale. Chaque page liste aussi les touches de l’outil et ses options.
 
@@ -280,8 +282,10 @@ Quatre outils marchent par-dessus n’importe quelle application, sur l’écran
 - **Pipette de couleur** : une loupe suit le pointeur ; cliquez pour copier la couleur (HEX, RGB, HSL, HSV ou OKLCH, `Tab` pour changer), `Maj`+clic pour copier et continuer, les flèches avancent d’un pixel, la molette zoome. La page garde vos couleurs récentes.
 - **Règle d’écran** : mesure l’espace entre les bords autour du pointeur (dans les deux sens, à l’horizontale seulement ou à la verticale seulement), ou la taille d’un cadre que vous tracez. Un clic garde la mesure et la copie (`300 × 140`).
 - **Capture de zone** : tracez une zone, puis déplacez-la ou redimensionnez-la par ses poignées ; copiez-la, enregistrez-la en PNG, ou les deux. `Entrée` fait ce que vous avez choisi sur la page (tout l’écran si rien n’est choisi). Les captures sont enregistrées dans `Images/CortX`, sauf si vous choisissez un autre dossier.
+- **Extraction de texte** : tracez une zone sur un texte qu’on ne peut pas sélectionner (une image, une vidéo, un PDF scanné, une boîte de dialogue) ; il est lu et copié aussitôt. La carte affiche le texte pour corriger un mot, ou joindre les lignes en un seul paragraphe, puis `Entrée` le recopie et ferme. L’outil utilise la reconnaissance de texte du système, sur votre ordinateur : l’OCR de Windows (dans les langues de votre profil Windows), Vision d’Apple sur Mac ; sous Linux, Tesseract s’il est installé (`sudo apt install tesseract-ocr`, avec un pack de langue comme `tesseract-ocr-fra`). La page garde vos textes récents.
+- **Zoom de présentation** : l’écran agrandi autour du pointeur, qui le suit, pour une présentation ou un partage d’écran. La molette (ou `+` et `-`) zoome de 1× à 12× ; un clic ou `Espace` fige la vue pour dessiner dessus (`R` `Y` `G` `B` `W` `K` choisissent l’encre, `Ctrl+Z` annule, `E` efface), et `Espace` de nouveau suit le pointeur. `H` masque sa barre, `Échap` ferme. La page règle le zoom de départ et la couleur de l’encre.
 
-Les outils figés (pipette, règle, capture) travaillent sur une image fixe de l’écran prise à leur ouverture. Sur macOS, ils ont besoin de l’autorisation **Enregistrement de l’écran** (Réglages Système › Confidentialité et sécurité) ; sous Linux, d’une session X11 (Wayland n’est pas encore pris en charge).
+Les outils figés (pipette, règle, capture, extraction de texte, zoom) travaillent sur une image fixe de l’écran prise à leur ouverture. Sur macOS, ils ont besoin de l’autorisation **Enregistrement de l’écran** (Réglages Système › Confidentialité et sécurité) : après l’avoir activée, quittez CortX et relancez-le, macOS ne l’applique qu’à ce moment-là. Les outils s’affichent aussi par-dessus une application en plein écran, et quand vous en fermez un, l’application où vous étiez reprend la main. Sous Linux, ils ont besoin d’une session X11 (Wayland n’est pas encore pris en charge).
 
 ## Le dock des terminaux
 

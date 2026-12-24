@@ -1002,6 +1002,7 @@ pub fn run() {
             screen_tools::screen_tool_capture_below,
             screen_tools::screen_tool_notify,
             screen_tools::screen_tool_hotkeys,
+            screen_tools::screen_tool_ocr,
             commands::quit_app,
             // Utility commands
             commands::open_in_explorer,

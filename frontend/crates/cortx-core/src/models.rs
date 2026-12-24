@@ -2006,6 +2006,10 @@ pub struct ScreenToolsSettings {
     pub ruler_hotkey: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capture_hotkey: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_hotkey: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zoom_hotkey: Option<String>,
 }
 
 // Input types for commands
