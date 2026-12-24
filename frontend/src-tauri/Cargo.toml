@@ -69,6 +69,17 @@ regex = "1"
 webbrowser = "1"
 # Screen tools (`src/screen_tools.rs`): PNG in and out of the clipboard.
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Utilities › Archives (`src/archives.rs`): zip (AES-256, Zip64), 7z (AES),
+# tar.gz / tar.xz / tar.zst — all Rust, nothing to install. zstd builds its
+# vendored C sources with `cc`.
+zip = { version = "9.10.1", default-features = false, features = ["aes-crypto", "deflate-flate2"] }
+sevenz-rust2 = { version = "0.30.0", features = ["aes256"] }
+tar = "0.4.47"
+lzma-rust2 = "0.27.0"
+zstd = "0.14.6"
+
+[dev-dependencies]
+tempfile = "3"
 
 [features]
 # The GGML models (Whisper, Voxtral…) on the GPU through Vulkan (Windows): needs the Vulkan SDK to

@@ -90,7 +90,18 @@ export interface UtilityContext {
   files: UtilityFiles;
   /** Run an external CLI (ffmpeg, ghostscript…). Never a shell string. */
   run(program: string, args: string[], options?: RunOptions): Promise<RunResult>;
+  /**
+   * Call a command of the app's Rust side (a `#[tauri::command]` registered
+   * in `src-tauri/src/lib.rs`), for work the webview can't do well: native
+   * codecs, big files streamed from disk. Argument names are camelCase (Tauri
+   * maps them to the Rust snake_case ones). Rejects with the command's error
+   * string.
+   */
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+  /**
+   * Subscribe to an event the Rust side emits (a long command's progress).
+   * Resolves to the unsubscribe function: call it when the panel unmounts.
+   */
   listen<T>(event: string, handler: (payload: T) => void): Promise<() => void>;
 }
 

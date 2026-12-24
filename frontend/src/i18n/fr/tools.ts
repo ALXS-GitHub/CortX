@@ -448,7 +448,7 @@ export const tools: typeof en = {
       eachKeepsName: 'Chaque fichier garde son propre nom.',
       failed: (n) => `${n} fichier${n > 1 ? 's' : ''} en échec.`,
     },
-    bytes: { b: 'o', kb: 'ko', mb: 'Mo' },
+    bytes: { b: 'o', kb: 'ko', mb: 'Mo', gb: 'Go' },
     image: {
       formats: {
         png: 'PNG (sans perte, garde la transparence)',
@@ -469,8 +469,9 @@ export const tools: typeof en = {
     modules: {
       archives: {
         name: 'Archives',
-        description: 'Compressez fichiers et dossiers en zip ou extrayez une archive — en natif ou via 7-Zip.',
-        keywords: ['archive', 'compresser', 'décompresser', 'extraire', 'mot de passe', 'dossier'],
+        description:
+          'Regroupez fichiers et dossiers dans une archive ZIP, 7z ou TAR, avec mot de passe si besoin, ou extrayez-en une. Rien à installer.',
+        keywords: ['archive', 'compresser', 'décompresser', 'dézipper', 'extraire', 'mot de passe', 'dossier'],
       },
       'case-converter': {
         name: 'Casse et slug',
@@ -545,74 +546,85 @@ export const tools: typeof en = {
     },
 
     archives: {
-      backends: {
-        builtin: 'Intégré — ZIP, rien à installer',
-        sevenZip: '7-Zip — 7z/tar/gz, mots de passe, plus de formats',
-      },
-      formats: {
-        '7z': '7z — meilleure compression',
-        zip: 'zip — le plus portable',
-        tar: 'tar — sans compression, garde les permissions',
-        gzip: 'gzip — un seul fichier',
-      },
-      levels: {
-        '0': '0 — stockage, sans compression',
-        '1': '1 — le plus rapide',
-        '5': '5 — normal',
-        '7': '7 — maximum',
-        '9': '9 — ultra, lent et gourmand en mémoire',
-      },
-      whereToSave: 'Où enregistrer l’archive',
-      whereToExtract: 'Où extraire',
-      running: 'Exécution de 7-Zip…',
-      withWarnings: ' · terminé avec des avertissements',
-      reading: (name) => `Lecture de ${name}…`,
-      readingPath: (path) => `Lecture de ${path}`,
-      allExcluded: 'Tout a été exclu — rien à archiver',
-      compressing: (n) => `Compression de ${n} fichier${n > 1 ? 's' : ''}…`,
-      summary: (n, size) => `${n} fichier${n > 1 ? 's' : ''} · ${size}`,
-      extractedWithWarnings: 'Extrait, avec des avertissements',
-      extracted: 'Extrait',
-      unsafeEntry: (name) => `Extraction de «\u00a0${name}\u00a0» refusée\u00a0: elle pointe hors de la destination`,
-      filesExtracted: (n) => `${n} fichier${n > 1 ? 's' : ''} extrait${n > 1 ? 's' : ''}`,
-      backend: 'Moteur',
-      installHint:
-        'Installez-le (winget install 7zip.7zip, brew install sevenzip ou apt install p7zip-full) et vérifiez que la CLI est dans votre PATH.',
       create: 'Créer',
       extract: 'Extraire',
-      pickFiles: 'Choisir des fichiers',
-      dropFiles: 'Déposez des fichiers ou des dossiers ici',
-      archiveName: 'Nom de l’archive',
-      exclude: 'Exclure',
-      excludeHint: 'Noms ou jokers, séparés par des virgules.',
+      dropSources: 'Déposez des fichiers ou des dossiers ici',
+      pickFiles: 'Choisir les fichiers à archiver',
+      addFolder: 'Ajouter un dossier',
+      pickFolder: 'Choisir un dossier à archiver',
       format: 'Format',
-      level: 'Niveau de compression',
+      formats: {
+        zip: 'ZIP',
+        '7z': '7z',
+        'tar.gz': 'TAR.GZ',
+        'tar.xz': 'TAR.XZ',
+        'tar.zst': 'TAR.ZST',
+        tar: 'TAR',
+      },
+      formatHints: {
+        zip: 'S’ouvre partout, sans rien installer. Le choix sûr.',
+        '7z': 'Les fichiers les plus petits, mais tous les ordinateurs ne l’ouvrent pas sans une application comme 7-Zip.',
+        'tar.gz': 'Le classique sous Linux et macOS. Conserve les permissions des fichiers.',
+        'tar.xz': 'Comme TAR.GZ, plus petit mais plus lent.',
+        'tar.zst': 'Comme TAR.GZ, bien plus rapide et presque aussi petit.',
+        tar: 'Regroupe les fichiers sans les compresser.',
+      },
+      level: 'Compression',
+      levels: { fast: 'Rapide', normal: 'Normale', max: 'Maximale' },
+      levelHints: {
+        fast: 'La plus rapide, le fichier est un peu plus gros.',
+        normal: 'Un bon équilibre entre taille et vitesse.',
+        max: 'Le fichier le plus petit, et la plus lente.',
+      },
       password: 'Mot de passe',
-      passwordHint:
-        'Facultatif. Il est passé en argument de ligne de commande\u00a0: il est donc brièvement visible des autres processus de cette machine.',
-      encryptNames: 'Chiffrer aussi les noms de fichiers',
-      compress: 'Compresser (désactivé = stockage, bien plus rapide)',
-      keepStructure: 'Garder le nom du dossier dans l’archive',
+      passwordPlaceholder: 'Aucun',
+      showPassword: 'Afficher le mot de passe',
+      hidePassword: 'Masquer le mot de passe',
+      passwordZip:
+        'AES-256. Ouvrez-la avec 7-Zip, WinRAR ou Keka\u00a0: l’outil de décompression intégré à Windows ou à macOS peut la refuser.',
+      password7z: 'AES-256. Les noms des fichiers sont masqués eux aussi.',
+      passwordUnavailable: (format) =>
+        `Une archive ${format} ne peut pas avoir de mot de passe\u00a0: choisissez ZIP ou 7z pour cela.`,
+      advanced: 'Options avancées',
+      exclude: 'Laisser de côté',
+      excludeHint: 'Noms ou jokers, séparés par des virgules, ignorés dans tous les sous-dossiers.',
       createArchive: 'Créer l’archive',
-      createHint:
-        'Les dossiers sont parcourus récursivement. Le moteur intégré fonctionne entièrement en local avec le deflate de la plateforme — ZIP uniquement, sans mot de passe, et rien au-delà de 4 Go, qui demanderait Zip64. Passez à 7-Zip pour le 7z, le tar, le chiffrement et les archives plus volumineuses.',
+      createHint: 'Ajoutez des fichiers ou des dossiers à gauche. Un dossier est pris en entier, sous-dossiers compris.',
+      working: 'En cours…',
+      percent: (n) => `${n}\u00a0%`,
+      created: 'Archive créée',
+      createdSummary: (files, before, after) => `${files} fichier${files > 1 ? 's' : ''} · ${before} → ${after}`,
+      dropArchive: 'Déposez une archive ici',
       pickArchive: 'Choisir une archive',
       archivesFilter: 'Archives',
-      dropArchive: 'Déposez une archive ici',
-      dropZip: 'Déposez une archive .zip ici',
-      intoSubfolder: 'Extraire dans un sous-dossier portant le nom de l’archive',
-      extractPasswordHint: 'Seulement si l’archive est chiffrée.',
-      extractHintCli: '7-Zip lit bien plus que le ZIP\u00a0: 7z, tar, gz, bz2, xz, rar, iso, cab.',
-      extractHintBuiltin:
-        'Les entrées dont le chemin sortirait du dossier de destination sont refusées plutôt qu’écrites. Passez à 7-Zip pour ouvrir autre chose qu’un ZIP.',
-      zip: {
-        tooLarge: (name) => `«\u00a0${name}\u00a0» dépasse 4 Go, ce qui demande Zip64`,
-        notZip: 'Ce n’est pas une archive ZIP (aucun enregistrement de fin de répertoire central)',
-        zip64: 'Les archives Zip64 ne sont pas prises en charge',
-        encrypted: (name) =>
-          `«\u00a0${name}\u00a0» est chiffré — les archives protégées par mot de passe ne sont pas prises en charge`,
-        method: (name, method) =>
-          `«\u00a0${name}\u00a0» utilise la méthode de compression ${method}, qui n’est pas prise en charge`,
+      reading: 'Lecture de l’archive…',
+      contents: (files, dirs, size) =>
+        `${files} fichier${files > 1 ? 's' : ''}${dirs ? ` dans ${dirs} dossier${dirs > 1 ? 's' : ''}` : ''} · ${size}`,
+      moreEntries: (n) => `…et ${n} de plus`,
+      encrypted: 'Protégée par un mot de passe',
+      archivePassword: 'Mot de passe de l’archive',
+      open: 'Ouvrir',
+      intoSubfolder: 'Extraire dans un nouveau dossier portant le nom de l’archive',
+      destination: 'Extraire dans',
+      extractButton: 'Extraire',
+      extractHint:
+        'Ouvre les archives ZIP, 7z, TAR, TAR.GZ, TAR.XZ et TAR.ZST, ainsi que les fichiers .gz, .xz ou .zst seuls.',
+      extracted: 'Extraction terminée',
+      extractedSummary: (files, size) => `${files} fichier${files > 1 ? 's' : ''} · ${size}`,
+      skipped: (n) =>
+        n > 1
+          ? `${n} liens ou fichiers spéciaux laissés de côté (jamais recréés, par sécurité).`
+          : `${n} lien ou fichier spécial laissé de côté (jamais recréé, par sécurité).`,
+      cancelled: 'Annulé.',
+      errors: {
+        wrongPassword: 'Mot de passe incorrect. Vérifiez-le et réessayez.',
+        passwordRequired: `Cette archive est protégée par un mot de passe\u00a0: saisissez-le ci-dessus.`,
+        unsafeEntry: (name) =>
+          `Refusé\u00a0: «\u00a0${name}\u00a0» serait écrit hors du dossier de destination. L’archive est peut-être malveillante\u00a0; rien n’a été écrit.`,
+        unsupportedFormat: (ext) =>
+          `Ce format${ext ? ` (.${ext})` : ''} ne peut pas être ouvert ici. Formats pris en charge\u00a0: ZIP, 7z et TAR (simple, .gz, .xz, .zst)\u00a0; ni RAR ni ISO.`,
+        nothingToArchive: `Rien à archiver\u00a0: tout a été laissé de côté.`,
+        passwordUnsupported: 'Seules les archives ZIP et 7z peuvent avoir un mot de passe.',
       },
     },
 
