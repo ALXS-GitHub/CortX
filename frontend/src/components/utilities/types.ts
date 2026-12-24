@@ -46,18 +46,6 @@ export interface PickOptions {
   filters?: { name: string; extensions: string[] }[];
 }
 
-export interface RunResult {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-}
-
-export interface RunOptions {
-  /** Streamed as the process writes, for long-running conversions. */
-  onLog?: (line: string, stream: 'stdout' | 'stderr') => void;
-  cwd?: string;
-}
-
 /** Filesystem access, funnelled so no module ever imports a Tauri plugin. */
 export interface UtilityFiles {
   pick(options?: PickOptions): Promise<string[]>;
@@ -88,8 +76,6 @@ export interface UtilityContext {
   state: UtilityState;
   copy(text: string): Promise<void>;
   files: UtilityFiles;
-  /** Run an external CLI (ffmpeg, ghostscript…). Never a shell string. */
-  run(program: string, args: string[], options?: RunOptions): Promise<RunResult>;
   /**
    * Call a command of the app's Rust side (a `#[tauri::command]` registered
    * in `src-tauri/src/lib.rs`), for work the webview can't do well: native

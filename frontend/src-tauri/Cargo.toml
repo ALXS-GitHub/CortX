@@ -67,8 +67,6 @@ regex = "1"
 # A local web page opens in the default browser, not with the program `.html`
 # is associated with (often an editor): `commands::open_in_browser`.
 webbrowser = "1"
-# Screen tools (`src/screen_tools.rs`): PNG in and out of the clipboard.
-image = { version = "0.25", default-features = false, features = ["png"] }
 # Utilities › Archives (`src/archives.rs`): zip (AES-256, Zip64), 7z (AES),
 # tar.gz / tar.xz / tar.zst — all Rust, nothing to install. zstd builds its
 # vendored C sources with `cc`.
@@ -77,6 +75,12 @@ sevenz-rust2 = { version = "0.30.0", features = ["aes256"] }
 tar = "0.4.47"
 lzma-rust2 = "0.27.0"
 zstd = "0.14.6"
+# Utilities › PDF compression (`src/pdf_compress.rs`), native: no qpdf or
+# Ghostscript to install. Pure Rust on every platform. `image` is the version
+# the clipboard plugin already pulls in, with the JPEG and PNG codecs added
+# (also the screen tools' PNG, `src/screen_tools.rs`).
+lopdf = { version = "0.48", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readDir, readFile, writeFile } from '@tauri-apps/plugin-fs';
-import { Command } from '@tauri-apps/plugin-shell';
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { listen as tauriListen } from '@tauri-apps/api/event';
 import { basename, dirname, extname, join, tempDir } from '@tauri-apps/api/path';
@@ -14,8 +13,6 @@ import { openInExplorer } from '@/lib/tauri';
 
 import type {
   PickOptions,
-  RunOptions,
-  RunResult,
   UtilityContext,
   UtilityFiles,
   UtilityState,
@@ -87,36 +84,6 @@ const files: UtilityFiles = {
   url: (path) => convertFileSrc(path),
 };
 
-/**
- * Runs an external CLI with an argument array — never a shell string, so a
- * space or a quote in a user-supplied path can't turn into extra arguments.
- */
-async function run(program: string, args: string[], options: RunOptions = {}): Promise<RunResult> {
-  const command = Command.create(program, args, options.cwd ? { cwd: options.cwd } : undefined);
-
-  let stdout = '';
-  let stderr = '';
-
-  command.stdout.on('data', (line: string) => {
-    stdout += line + '\n';
-    options.onLog?.(line, 'stdout');
-  });
-  command.stderr.on('data', (line: string) => {
-    stderr += line + '\n';
-    options.onLog?.(line, 'stderr');
-  });
-
-  const child = await command.execute();
-
-  return {
-    code: child.code,
-    // `execute()` already collects the full output; the listeners above only
-    // exist to stream progress while it runs.
-    stdout: stdout || child.stdout,
-    stderr: stderr || child.stderr,
-  };
-}
-
 /** A backend command, through the context so no module imports `lib/tauri`. */
 function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   return tauriInvoke<T>(command, args);
@@ -140,7 +107,6 @@ export function useUtilityContext(moduleId: string): UtilityContext {
         }
       },
       files,
-      run,
       invoke,
       listen,
     }),

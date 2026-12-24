@@ -21,15 +21,6 @@
     "shell:allow-spawn",
     "shell:allow-execute",
     "shell:allow-kill",
-    {
-      "identifier": "shell:allow-execute",
-      "allow": [
-        { "name": "gs", "cmd": "gs", "args": true },
-        { "name": "gswin64c", "cmd": "gswin64c", "args": true },
-        { "name": "gswin32c", "cmd": "gswin32c", "args": true },
-        { "name": "qpdf", "cmd": "qpdf", "args": true }
-      ]
-    },
     "dialog:allow-open",
     "dialog:allow-save",
     "dialog:allow-message",

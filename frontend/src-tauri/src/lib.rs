@@ -7,6 +7,7 @@ mod ffmpeg_manager;
 mod keep_awake;
 mod screen_tools;
 mod models;
+mod pdf_compress;
 mod process_manager;
 mod storage;
 mod tauri_emitter;
@@ -894,6 +895,8 @@ pub fn run() {
         .manage(theme_video::ThemeVideoState::default())
         .manage(ffmpeg_manager::FfmpegState::default())
         .invoke_handler(tauri::generate_handler![
+            // Utilities › PDF compression (native)
+            pdf_compress::pdf_compress,
             // Project commands
             commands::get_all_projects,
             commands::get_project,
