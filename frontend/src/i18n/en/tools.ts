@@ -411,6 +411,7 @@ export const tools = {
     noMatch: 'No utility matches',
     noMatchDescription: 'Try a different search or clear the category filter.',
     categories: {
+      screen: 'Screen',
       text: 'Text & data',
       color: 'Color',
       image: 'Image',
@@ -637,7 +638,7 @@ export const tools = {
     },
 
     colorConverter: {
-      noPicker: 'The screen picker is not available in this webview.',
+      noPicker: 'The colour picker could not open.',
       color: 'Color',
       colorHint: 'hex, rgb(), hsl(), oklch() or a common name.',
       pickFromScreen: 'Pick from screen',

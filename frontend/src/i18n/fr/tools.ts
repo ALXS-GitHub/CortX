@@ -413,6 +413,7 @@ export const tools: typeof en = {
     noMatch: 'Aucun utilitaire ne correspond',
     noMatchDescription: 'Essayez une autre recherche ou effacez le filtre de catégorie.',
     categories: {
+      screen: 'Écran',
       text: 'Texte et données',
       color: 'Couleur',
       image: 'Image',
@@ -636,7 +637,7 @@ export const tools: typeof en = {
     },
 
     colorConverter: {
-      noPicker: 'La pipette d’écran n’est pas disponible dans cette webview.',
+      noPicker: 'La pipette n’a pas pu s’ouvrir.',
       color: 'Couleur',
       colorHint: 'hex, rgb(), hsl(), oklch() ou un nom courant.',
       pickFromScreen: 'Prélever à l’écran',

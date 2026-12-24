@@ -5,7 +5,8 @@
   "windows": [
     "main",
     "terminal",
-    "terminal-*"
+    "terminal-*",
+    "screen-overlay"
   ],
   "permissions": [
     "core:default",

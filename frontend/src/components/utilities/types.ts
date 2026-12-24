@@ -15,10 +15,10 @@ import type { LucideIcon } from 'lucide-react';
  * in later, if it ever becomes worth it.
  */
 
-export type UtilityCategory = 'text' | 'color' | 'image' | 'media' | 'files' | 'dev';
+export type UtilityCategory = 'screen' | 'text' | 'color' | 'image' | 'media' | 'files' | 'dev';
 
 /** In display order; their names are in the messages (`tools.utilities.categories`). */
-export const UTILITY_CATEGORIES: UtilityCategory[] = ['text', 'color', 'image', 'media', 'files', 'dev'];
+export const UTILITY_CATEGORIES: UtilityCategory[] = ['screen', 'text', 'color', 'image', 'media', 'files', 'dev'];
 
 export interface UtilityMeta {
   /** Must match the folder name under `modules/`. */
@@ -29,6 +29,8 @@ export interface UtilityMeta {
   icon: LucideIcon;
   /** Extra search terms (the name and description are already indexed). */
   keywords?: string[];
+  /** A screen tool (works over any app, has a global shortcut): its id. */
+  screenTool?: 'draw' | 'picker' | 'ruler' | 'capture';
 }
 
 /** Namespaced key/value store so a module can remember its last settings. */

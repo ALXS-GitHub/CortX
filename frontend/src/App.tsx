@@ -28,7 +28,9 @@ import { useCommandPaletteShortcut } from '@/components/command-palette/useComma
 import { useAppStore } from '@/stores/appStore';
 import { bootstrapThemeStyle } from '@/lib/theme';
 import { useAppBootstrap } from '@/hooks/useAppBootstrap';
-import { onOpenCommandPalette } from '@/lib/tauri';
+import { onOpenCommandPalette, revealInFileManager } from '@/lib/tauri';
+import { msg } from '@/i18n';
+import { toast } from 'sonner';
 import { SETTINGS_PAGE_KEY, storePage } from '@/components/settings/settingsNav';
 
 // Accent / radius / font are per-machine and applied before the first paint.
@@ -63,6 +65,22 @@ function App() {
   const currentView = useAppStore((state) => state.currentView);
   const [paletteOpen, setPaletteOpen] = useState(false);
   useCommandPaletteShortcut(paletteOpen, setPaletteOpen);
+
+  // A capture the screen tools saved (`windows/screen-overlay`): where it went.
+  useEffect(() => {
+    const off = listen<{ kind: string; value: string }>('screen-tool-result', (e) => {
+      if (e.payload.kind !== 'capture') return;
+      const path = e.payload.value;
+      const r = msg().screen.results;
+      toast.success(r.capture, {
+        description: path,
+        action: { label: r.show, onClick: () => void revealInFileManager(path) },
+      });
+    });
+    return () => {
+      void off.then((f) => f());
+    };
+  }, []);
 
   // OS-level global hotkey -> toggle palette (window is shown + focused on
   // the backend side before this fires).

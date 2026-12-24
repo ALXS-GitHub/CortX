@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { listen } from '@tauri-apps/api/event';
 import { Copy, Pipette } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useT } from '@/i18n';
+import { openScreenTool } from '@/lib/screenTools';
 import { cn } from '@/lib/utils';
 
 import { NumberField, PanelLayout, Row, Toggle } from '../../fields';
@@ -40,11 +42,6 @@ const DEFAULT_OPTIONS: ColorOptions = {
 
 const PRESETS = ['#6366f1', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#64748b'];
 
-/** Chromium exposes the screen colour picker; other engines simply won't. */
-interface EyeDropperApi {
-  open(): Promise<{ sRGBHex: string }>;
-}
-
 function Swatch({ color, className }: { color: Rgb; className?: string }) {
   return (
     <div
@@ -60,6 +57,7 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
   const m = t.tools.utilities.colorConverter;
   const { options, update, reset } = usePanelOptions<ColorOptions>(ctx, DEFAULT_OPTIONS);
   const [pickerError, setPickerError] = useState<string | null>(null);
+  const waiting = useRef(false);
 
   const parsed = useMemo(() => parseColor(options.input), [options.input]);
   const color = useMemo<Rgb | null>(
@@ -83,19 +81,25 @@ export default function ColorConverterPanel({ ctx }: UtilityPanelProps) {
 
   const contrast = color && background ? contrastRatio(color, background) : null;
 
-  const pickFromScreen = async () => {
-    const EyeDropperCtor = (window as unknown as { EyeDropper?: new () => EyeDropperApi }).EyeDropper;
-    if (!EyeDropperCtor) {
-      setPickerError(m.noPicker);
-      return;
-    }
-    try {
-      const result = await new EyeDropperCtor().open();
-      setPickerError(null);
-      update({ input: result.sRGBHex });
-    } catch {
-      // Dismissed by the user — nothing to report.
-    }
+  // CortX's own picker (works over any app), then the colour it copied.
+  useEffect(() => {
+    const off = listen<{ kind: string; value: string }>('screen-tool-result', (e) => {
+      if (e.payload.kind === 'color' && waiting.current) {
+        waiting.current = false;
+        update({ input: e.payload.value });
+      }
+    });
+    return () => {
+      void off.then((f) => f());
+    };
+  }, [update]);
+
+  const pickFromScreen = () => {
+    waiting.current = true;
+    openScreenTool('picker').then(
+      () => setPickerError(null),
+      (error: unknown) => setPickerError(`${m.noPicker} (${String(error)})`),
+    );
   };
 
   return (

@@ -17,7 +17,7 @@ const IS_MAC =
   typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
 
 /** Translate "CmdOrCtrl+Shift+Space" to display tokens like ["⌘","⇧","Space"]. */
-function formatCombo(combo: string): string[] {
+export function formatCombo(combo: string): string[] {
   if (!combo) return [];
   return combo.split('+').map((tok) => {
     const t = tok.trim();

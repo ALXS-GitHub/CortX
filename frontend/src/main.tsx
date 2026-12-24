@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './index.css'
@@ -18,6 +18,10 @@ import './styles/webkit-backdrop.css'
 import App from './App.tsx'
 import { watchPointerAway } from './lib/pointerAway'
 import { TerminalWindow } from './windows/TerminalWindow.tsx'
+// Its own chunk: only the screen tools' window loads it.
+const ScreenOverlay = lazy(() =>
+  import('./windows/screen-overlay/ScreenOverlay.tsx').then((m) => ({ default: m.ScreenOverlay })),
+)
 
 // The dedicated Terminal window (DEV-13) loads the same bundle; the window
 // label decides which root renders.
@@ -27,6 +31,16 @@ const isTerminalWindow = (() => {
     // `terminal`, plus `terminal-2`, `terminal-3`… for the windows a tab was
     // detached into (ticket #20).
     return label === 'terminal' || label.startsWith('terminal-');
+  } catch {
+    return false;
+  }
+})();
+
+// The screen tools' window (pen, colour picker, ruler, capture), over the
+// whole screen: `src-tauri/src/screen_tools.rs`.
+const isScreenOverlay = (() => {
+  try {
+    return getCurrentWindow().label === 'screen-overlay';
   } catch {
     return false;
   }
@@ -43,6 +57,10 @@ watchPointerAway()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {isTerminalWindow ? <TerminalWindow /> : <App />}
+    {isScreenOverlay ? (
+      <Suspense fallback={null}>
+        <ScreenOverlay />
+      </Suspense>
+    ) : isTerminalWindow ? <TerminalWindow /> : <App />}
   </StrictMode>,
 )

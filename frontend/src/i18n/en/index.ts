@@ -7,6 +7,7 @@ import { terminal } from './terminal.ts';
 import { agent } from './agent.ts';
 import { agentPanels } from './agentPanels.ts';
 import { lib } from './lib.ts';
+import { screen } from './screen.ts';
 
 export const en = {
   common,
@@ -17,4 +18,5 @@ export const en = {
   agent,
   agentPanels,
   lib,
+  screen,
 };

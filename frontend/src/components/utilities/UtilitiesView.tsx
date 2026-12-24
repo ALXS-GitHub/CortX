@@ -8,7 +8,10 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
+import { formatCombo } from '@/components/settings/HotkeyInput';
+
 import { useUtilityContext } from './context';
+import { useScreenHotkey } from './screenHotkey';
 import { useUtilitySelection } from './selection';
 import { UTILITIES, getUtility, type RegisteredUtility } from './registry';
 import { useT } from '@/i18n';
@@ -32,20 +35,46 @@ function UtilityCard({ utility, onOpen }: { utility: RegisteredUtility; onOpen: 
           onOpen();
         }
       }}
-      className="outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+      className="h-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
     >
-      <CardHeader>
-        <div className="flex items-start gap-3">
+      <CardHeader className="h-full">
+        <div className="flex h-full items-start gap-3">
           <span className="grid size-9 shrink-0 place-items-center rounded-[var(--rad-sm)] bg-accent text-primary">
             <Icon className="size-4.5" />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 self-stretch">
             <CardTitle className="truncate">{meta.name}</CardTitle>
-            <CardDescription className="line-clamp-2 text-xs">{meta.description}</CardDescription>
+            <CardDescription className="line-clamp-3 text-xs">{meta.description}</CardDescription>
+            {meta.screenTool && <ShortcutChip tool={meta.screenTool} />}
           </div>
         </div>
       </CardHeader>
     </Card>
+  );
+}
+
+/** A screen tool's global shortcut, under its name. */
+function ShortcutChip({ tool }: { tool: NonNullable<RegisteredUtility['meta']['screenTool']> }) {
+  const combo = useScreenHotkey(tool);
+  if (!combo) return null;
+  return (
+    <span className="mt-auto flex flex-wrap gap-1 pt-1">
+      {formatCombo(combo).map((k, i) => (
+        <kbd key={i} className="kbd text-[10px]">
+          {k}
+        </kbd>
+      ))}
+    </span>
+  );
+}
+
+function UtilityGrid({ items, onOpen }: { items: RegisteredUtility[]; onOpen: (id: string) => void }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      {items.map((u) => (
+        <UtilityCard key={u.meta.id} utility={u} onOpen={() => onOpen(u.meta.id)} />
+      ))}
+    </div>
   );
 }
 
@@ -184,10 +213,19 @@ export function UtilitiesView() {
             description={UTILITIES.length === 0 ? undefined : m.noMatchDescription}
           />
         </div>
+      ) : category || search.trim() ? (
+        <UtilityGrid items={filtered} onOpen={openUtility} />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((u) => (
-            <UtilityCard key={u.meta.id} utility={u} onOpen={() => openUtility(u.meta.id)} />
+        // Everything, by category: the screen tools first.
+        <div className="space-y-7">
+          {categories.map((c) => (
+            <section key={c} className="space-y-3">
+              <div className="flex items-baseline gap-3">
+                <h2 className="text-sm font-semibold">{m.categories[c]}</h2>
+                {c === 'screen' && <p className="text-xs text-faint">{t.screen.panel.sectionHint}</p>}
+              </div>
+              <UtilityGrid items={filtered.filter((u) => u.meta.category === c)} onOpen={openUtility} />
+            </section>
           ))}
         </div>
       )}

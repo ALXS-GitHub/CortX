@@ -854,6 +854,16 @@ export interface AppSettings {
   agents: AgentsSettings;
   /** The app's language: 'system' (default), 'en' or 'fr'. The GUI only. */
   language?: 'system' | 'en' | 'fr';
+  /** The screen tools' global shortcuts (Utilities). */
+  screenTools?: ScreenToolsSettings;
+}
+
+/** A screen tool's shortcut: absent = its default, '' = none. */
+export interface ScreenToolsSettings {
+  drawHotkey?: string;
+  pickerHotkey?: string;
+  rulerHotkey?: string;
+  captureHotkey?: string;
 }
 
 export type ServiceStatus = 'stopped' | 'starting' | 'running' | 'error';

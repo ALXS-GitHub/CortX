@@ -1,0 +1,536 @@
+//! Screen tools: the screen pen, the colour picker, the screen ruler and
+//! the region capture, usable over any app from a global shortcut.
+//!
+//! They all live in one window, `screen-overlay`: borderless, transparent,
+//! above everything, covering the monitor under the cursor. It is built the
+//! first time a tool opens and only hidden afterwards, so the next one opens
+//! at once.
+//!
+//! The picker, the ruler and the capture work on a frozen image of the
+//! screen, taken before the window shows (so it is not in it); the webview
+//! fetches it as raw RGBA (`screen_tool_frame`). The pen draws over the live
+//! screen. In its mouse mode the clicks go through to the apps below,
+//! except over its toolbar: a thread watches the pointer and lets the
+//! window take it there again (`screen_tool_passthrough`).
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+
+pub const OVERLAY_LABEL: &str = "screen-overlay";
+
+/// The four tools; their ids are also the frontend's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScreenTool {
+    Draw,
+    Picker,
+    Ruler,
+    Capture,
+}
+
+impl ScreenTool {
+    pub const ALL: [ScreenTool; 4] = [ScreenTool::Draw, ScreenTool::Picker, ScreenTool::Ruler, ScreenTool::Capture];
+
+    /// Works on a still image of the screen.
+    fn frozen(self) -> bool {
+        !matches!(self, ScreenTool::Draw)
+    }
+
+    pub fn default_hotkey(self) -> &'static str {
+        match self {
+            ScreenTool::Draw => "CmdOrCtrl+Alt+Shift+D",
+            ScreenTool::Picker => "CmdOrCtrl+Alt+Shift+C",
+            ScreenTool::Ruler => "CmdOrCtrl+Alt+Shift+M",
+            ScreenTool::Capture => "CmdOrCtrl+Alt+Shift+S",
+        }
+    }
+}
+
+/// What the overlay shows: sent on each opening, and fetched by a webview
+/// that boots after it (`screen_tool_session`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    pub tool: ScreenTool,
+    /// Changes on every opening, so the webview starts afresh.
+    pub nonce: u64,
+    /// The monitor, in physical pixels.
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub scale: f64,
+    /// The frozen image, when the tool has one.
+    pub frame_width: u32,
+    pub frame_height: u32,
+    /// Why the screen could not be captured (the tool then says so).
+    pub error: Option<String>,
+}
+
+struct Frame {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
+
+fn frame() -> &'static Mutex<Option<Frame>> {
+    static F: OnceLock<Mutex<Option<Frame>>> = OnceLock::new();
+    F.get_or_init(|| Mutex::new(None))
+}
+
+fn session() -> &'static Mutex<Option<Session>> {
+    static S: OnceLock<Mutex<Option<Session>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(None))
+}
+
+static NONCE: AtomicU64 = AtomicU64::new(0);
+
+// ---------------------------------------------------------------- capture
+
+/// The monitor's pixels, as RGBA. `x`/`y`/`width`/`height` are the monitor's
+/// physical geometry as Tauri reports it.
+fn capture(x: i32, y: i32, width: u32, height: u32, scale: f64) -> Result<Frame, String> {
+    capture_impl(x, y, width, height, scale)
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn capture_impl(x: i32, y: i32, width: u32, height: u32, scale: f64) -> Result<Frame, String> {
+    #[cfg(target_os = "macos")]
+    if !mac_permission::granted() {
+        mac_permission::request();
+        return Err("permission".into());
+    }
+    // xcap finds monitors by a point in its own units: physical pixels on
+    // Windows, points on macOS.
+    let (cx, cy) = (x + width as i32 / 2, y + height as i32 / 2);
+    #[cfg(target_os = "macos")]
+    let (cx, cy) = ((cx as f64 / scale) as i32, (cy as f64 / scale) as i32);
+    #[cfg(not(target_os = "macos"))]
+    let _ = scale;
+    let monitor = xcap::Monitor::from_point(cx, cy).map_err(|e| e.to_string())?;
+    let image = monitor.capture_image().map_err(|e| e.to_string())?;
+    let (w, h) = (image.width(), image.height());
+    Ok(Frame { width: w, height: h, rgba: image.into_raw() })
+}
+
+/// X11 through the core protocol (`GetImage` on the root window). A pure
+/// Wayland session has no X screen to read: the tool then says it cannot
+/// capture the screen.
+#[cfg(target_os = "linux")]
+fn capture_impl(x: i32, y: i32, width: u32, height: u32, _scale: f64) -> Result<Frame, String> {
+    use x11rb::connection::Connection;
+    use x11rb::protocol::xproto::{ConnectionExt, ImageFormat};
+
+    let (conn, screen_num) = x11rb::connect(None).map_err(|e| e.to_string())?;
+    let root = conn.setup().roots[screen_num].root;
+    let reply = conn
+        .get_image(ImageFormat::Z_PIXMAP, root, x as i16, y as i16, width as u16, height as u16, !0)
+        .map_err(|e| e.to_string())?
+        .reply()
+        .map_err(|e| e.to_string())?;
+    let data = reply.data;
+    let pixels = (width * height) as usize;
+    if data.len() < pixels * 4 {
+        return Err(format!("unexpected image depth {}", reply.depth));
+    }
+    // 24/32-bit TrueColor: BGRX in memory.
+    let mut rgba = vec![0u8; pixels * 4];
+    for i in 0..pixels {
+        rgba[i * 4] = data[i * 4 + 2];
+        rgba[i * 4 + 1] = data[i * 4 + 1];
+        rgba[i * 4 + 2] = data[i * 4];
+        rgba[i * 4 + 3] = 255;
+    }
+    Ok(Frame { width, height, rgba })
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+fn capture_impl(_: i32, _: i32, _: u32, _: u32, _: f64) -> Result<Frame, String> {
+    Err("unsupported".into())
+}
+
+/// macOS asks for Screen Recording once; without it a capture only holds
+/// the wallpaper, so the tool says so instead.
+#[cfg(target_os = "macos")]
+mod mac_permission {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    extern "C" {
+        fn CGPreflightScreenCaptureAccess() -> bool;
+        fn CGRequestScreenCaptureAccess() -> bool;
+    }
+    pub fn granted() -> bool {
+        unsafe { CGPreflightScreenCaptureAccess() }
+    }
+    pub fn request() {
+        unsafe {
+            CGRequestScreenCaptureAccess();
+        }
+    }
+}
+
+// ---------------------------------------------------------------- window
+
+fn overlay(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
+    if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
+        return Ok(w);
+    }
+    let builder = tauri::WebviewWindowBuilder::new(app, OVERLAY_LABEL, tauri::WebviewUrl::App("index.html".into()))
+        .title("CortX")
+        .transparent(true)
+        .decorations(false)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible_on_all_workspaces(true)
+        .visible(false);
+    builder.build().map_err(|e| e.to_string())
+}
+
+/// Over the menu bar and the Dock too: a floating window stays under them.
+#[cfg(target_os = "macos")]
+fn raise_above_menu_bar(window: &tauri::WebviewWindow) {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    if let Ok(ns) = window.ns_window() {
+        // kCGScreenSaverWindowLevel
+        let level: isize = 1000;
+        unsafe {
+            let ns = ns as *mut AnyObject;
+            let _: () = msg_send![&*ns, setLevel: level];
+        }
+    }
+}
+
+fn monitor_under_cursor(app: &AppHandle) -> Option<tauri::Monitor> {
+    if let Ok(pos) = app.cursor_position() {
+        if let Ok(Some(m)) = app.monitor_from_point(pos.x, pos.y) {
+            return Some(m);
+        }
+    }
+    app.primary_monitor().ok().flatten()
+}
+
+/// Open a tool on the monitor under the cursor. The pen's shortcut, again
+/// while the pen is up, switches between drawing and the mouse instead.
+pub fn open(app: &AppHandle, tool: ScreenTool) -> Result<(), String> {
+    let existing = app.get_webview_window(OVERLAY_LABEL);
+    let visible = existing.as_ref().map(|w| w.is_visible().unwrap_or(false)).unwrap_or(false);
+    let current = session().lock().unwrap().as_ref().map(|s| s.tool);
+    if visible && current == Some(tool) && tool == ScreenTool::Draw {
+        return app.emit_to(OVERLAY_LABEL, "screen-tool-toggle", ()).map_err(|e| e.to_string());
+    }
+    if visible {
+        // Not in the next capture.
+        if let Some(w) = &existing {
+            set_passthrough(app, false, Vec::new());
+            let _ = w.hide();
+            std::thread::sleep(Duration::from_millis(120));
+        }
+    }
+
+    let monitor = monitor_under_cursor(app).ok_or("no monitor")?;
+    let (pos, size, scale) = (*monitor.position(), *monitor.size(), monitor.scale_factor());
+
+    let mut error = None;
+    let (mut fw, mut fh) = (0, 0);
+    *frame().lock().unwrap() = None;
+    if tool.frozen() {
+        match capture(pos.x, pos.y, size.width, size.height, scale) {
+            Ok(f) => {
+                fw = f.width;
+                fh = f.height;
+                *frame().lock().unwrap() = Some(f);
+            }
+            Err(e) => {
+                log::warn!("Screen capture failed: {}", e);
+                error = Some(e);
+            }
+        }
+    }
+
+    let s = Session {
+        tool,
+        nonce: NONCE.fetch_add(1, Ordering::SeqCst) + 1,
+        x: pos.x,
+        y: pos.y,
+        width: size.width,
+        height: size.height,
+        scale,
+        frame_width: fw,
+        frame_height: fh,
+        error,
+    };
+    *session().lock().unwrap() = Some(s.clone());
+
+    let window = overlay(app)?;
+    let _ = window.set_ignore_cursor_events(false);
+    let _ = window.set_position(PhysicalPosition::new(pos.x, pos.y));
+    let _ = window.set_size(PhysicalSize::new(size.width, size.height));
+    #[cfg(target_os = "macos")]
+    raise_above_menu_bar(&window);
+    let _ = window.emit_to(OVERLAY_LABEL, "screen-tool-session", s);
+    let _ = window.show();
+    let _ = window.set_focus();
+    Ok(())
+}
+
+pub fn close(app: &AppHandle) {
+    set_passthrough(app, false, Vec::new());
+    if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
+        let _ = w.set_ignore_cursor_events(false);
+        let _ = w.hide();
+    }
+    *frame().lock().unwrap() = None;
+    *session().lock().unwrap() = None;
+}
+
+// ---------------------------------------------------------------- pass-through
+
+/// A rectangle of the overlay that keeps the mouse in pass-through mode (the
+/// pen's toolbar), in the window's CSS pixels.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+struct Passthrough {
+    stop: Arc<AtomicBool>,
+    rects: Arc<Mutex<Vec<Rect>>>,
+}
+
+fn passthrough() -> &'static Mutex<Option<Passthrough>> {
+    static P: OnceLock<Mutex<Option<Passthrough>>> = OnceLock::new();
+    P.get_or_init(|| Mutex::new(None))
+}
+
+fn set_passthrough(app: &AppHandle, on: bool, rects: Vec<Rect>) {
+    let mut slot = passthrough().lock().unwrap();
+    if !on {
+        if let Some(p) = slot.take() {
+            p.stop.store(true, Ordering::SeqCst);
+        }
+        if let Some(w) = app.get_webview_window(OVERLAY_LABEL) {
+            let _ = w.set_ignore_cursor_events(false);
+        }
+        return;
+    }
+    if let Some(p) = slot.as_ref() {
+        *p.rects.lock().unwrap() = rects;
+        return;
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    let shared = Arc::new(Mutex::new(rects));
+    *slot = Some(Passthrough { stop: stop.clone(), rects: shared.clone() });
+    let app = app.clone();
+    std::thread::Builder::new()
+        .name("screen-passthrough".into())
+        .spawn(move || {
+            let mut ignoring: Option<bool> = None;
+            while !stop.load(Ordering::SeqCst) {
+                let Some(w) = app.get_webview_window(OVERLAY_LABEL) else { break };
+                if let (Ok(cursor), Ok(origin), Ok(scale)) =
+                    (app.cursor_position(), w.outer_position(), w.scale_factor())
+                {
+                    let (lx, ly) = ((cursor.x - origin.x as f64) / scale, (cursor.y - origin.y as f64) / scale);
+                    let over = shared
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .any(|r| lx >= r.x && lx <= r.x + r.width && ly >= r.y && ly <= r.y + r.height);
+                    let ignore = !over;
+                    if ignoring != Some(ignore) {
+                        let _ = w.set_ignore_cursor_events(ignore);
+                        ignoring = Some(ignore);
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(30));
+            }
+        })
+        .ok();
+}
+
+// ---------------------------------------------------------------- hotkeys
+
+/// The shortcuts of the screen tools as stored: `None` is the default
+/// combination, an empty string turns the shortcut off.
+pub fn hotkeys(settings: &cortx_core::models::ScreenToolsSettings) -> Vec<(ScreenTool, String)> {
+    ScreenTool::ALL
+        .iter()
+        .map(|&t| {
+            let stored = match t {
+                ScreenTool::Draw => &settings.draw_hotkey,
+                ScreenTool::Picker => &settings.picker_hotkey,
+                ScreenTool::Ruler => &settings.ruler_hotkey,
+                ScreenTool::Capture => &settings.capture_hotkey,
+            };
+            (t, stored.clone().unwrap_or_else(|| t.default_hotkey().to_string()))
+        })
+        .collect()
+}
+
+/// Which tool a registered shortcut opens (by the shortcut's id).
+pub fn hotkey_map() -> &'static Mutex<HashMap<u32, ScreenTool>> {
+    static M: OnceLock<Mutex<HashMap<u32, ScreenTool>>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// How each screen tool's shortcut went at the last registration.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HotkeyStatus {
+    pub tool: ScreenTool,
+    /// The combination in force ("" = off).
+    pub combo: String,
+    /// Why it could not be registered (taken by another app, invalid).
+    pub error: Option<String>,
+}
+
+pub fn hotkey_status() -> &'static Mutex<Vec<HotkeyStatus>> {
+    static S: OnceLock<Mutex<Vec<HotkeyStatus>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(Vec::new()))
+}
+
+// ---------------------------------------------------------------- commands
+
+/// Async: a window is built off the main thread (a sync command runs on it,
+/// and building a webview there can hang on Windows).
+#[tauri::command]
+pub async fn open_screen_tool(app: AppHandle, tool: ScreenTool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || open(&app, tool))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// The screen tools' shortcuts in force; `reload` registers them again from
+/// the settings first (after they were changed).
+#[tauri::command]
+pub fn screen_tool_hotkeys(app: AppHandle, reload: bool) -> Vec<HotkeyStatus> {
+    if reload {
+        let palette = app
+            .try_state::<crate::commands::AppState>()
+            .and_then(|s| s.storage.get_settings().global_hotkey)
+            .unwrap_or_else(|| crate::DEFAULT_GLOBAL_HOTKEY.to_string());
+        let _ = crate::register_hotkey(&app, &palette);
+    }
+    hotkey_status().lock().unwrap().clone()
+}
+
+#[tauri::command]
+pub fn close_screen_tool(app: AppHandle) {
+    close(&app);
+}
+
+#[tauri::command]
+pub fn screen_tool_session() -> Option<Session> {
+    session().lock().unwrap().clone()
+}
+
+/// The frozen image: 8 bytes (width, height as little-endian u32), then RGBA.
+#[tauri::command]
+pub fn screen_tool_frame() -> tauri::ipc::Response {
+    let guard = frame().lock().unwrap();
+    let Some(f) = guard.as_ref() else {
+        return tauri::ipc::Response::new(Vec::new());
+    };
+    let mut out = Vec::with_capacity(8 + f.rgba.len());
+    out.extend_from_slice(&f.width.to_le_bytes());
+    out.extend_from_slice(&f.height.to_le_bytes());
+    out.extend_from_slice(&f.rgba);
+    tauri::ipc::Response::new(out)
+}
+
+#[tauri::command]
+pub fn screen_tool_passthrough(app: AppHandle, enabled: bool, rects: Vec<Rect>) {
+    set_passthrough(&app, enabled, rects);
+}
+
+/// PNG bytes (made by the webview: a region, or the pen's drawing over the
+/// screen) to the clipboard as an image.
+#[tauri::command]
+pub fn screen_tool_copy_png(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    // Sent as the raw body: a few megabytes as a JSON array would crawl.
+    let tauri::ipc::InvokeBody::Raw(png) = request.body() else {
+        return Err("expected the PNG as the request body".into());
+    };
+    let img = image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .map_err(|e| e.to_string())?
+        .to_rgba8();
+    let (w, h) = (img.width(), img.height());
+    let image = tauri::image::Image::new_owned(img.into_raw(), w, h);
+    app.clipboard().write_image(&image).map_err(|e| e.to_string())
+}
+
+/// Where a capture is saved when no folder is chosen: Pictures/CortX.
+#[tauri::command]
+pub fn screen_tool_default_folder(app: AppHandle) -> Result<String, String> {
+    let base = app
+        .path()
+        .picture_dir()
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| e.to_string())?;
+    Ok(base.join("CortX").to_string_lossy().into_owned())
+}
+
+/// The live screen under the overlay (hidden for a moment), for the pen's
+/// "copy the screen with the drawing": the same layout as `screen_tool_frame`.
+#[tauri::command]
+pub async fn screen_tool_capture_below(app: AppHandle) -> Result<tauri::ipc::Response, String> {
+    let window = app.get_webview_window(OVERLAY_LABEL).ok_or("no overlay")?;
+    let s = session().lock().unwrap().clone().ok_or("no session")?;
+    let _ = window.hide();
+    tokio::time::sleep(Duration::from_millis(160)).await;
+    let result = tauri::async_runtime::spawn_blocking(move || capture(s.x, s.y, s.width, s.height, s.scale))
+        .await
+        .map_err(|e| e.to_string())?;
+    let _ = window.show();
+    let _ = window.set_focus();
+    let f = result?;
+    let mut out = Vec::with_capacity(8 + f.rgba.len());
+    out.extend_from_slice(&f.width.to_le_bytes());
+    out.extend_from_slice(&f.height.to_le_bytes());
+    out.extend_from_slice(&f.rgba);
+    Ok(tauri::ipc::Response::new(out))
+}
+
+/// Tell the main window (colour history, last capture…).
+#[tauri::command]
+pub fn screen_tool_notify(app: AppHandle, kind: String, value: String) {
+    let _ = app.emit("screen-tool-result", serde_json::json!({ "kind": kind, "value": value }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_tool_has_a_distinct_default_shortcut() {
+        let mut seen = std::collections::HashSet::new();
+        for t in ScreenTool::ALL {
+            assert!(seen.insert(t.default_hotkey()));
+        }
+    }
+
+    #[test]
+    fn stored_shortcuts_override_the_defaults_and_empty_turns_off() {
+        let s = cortx_core::models::ScreenToolsSettings {
+            draw_hotkey: Some("Alt+P".into()),
+            picker_hotkey: Some(String::new()),
+            ruler_hotkey: None,
+            capture_hotkey: None,
+        };
+        let h = hotkeys(&s);
+        assert_eq!(h[0].1, "Alt+P");
+        assert_eq!(h[1].1, "");
+        assert_eq!(h[2].1, ScreenTool::Ruler.default_hotkey());
+    }
+}

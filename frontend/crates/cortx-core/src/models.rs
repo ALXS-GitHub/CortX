@@ -1987,6 +1987,25 @@ pub struct AppSettings {
     /// TUI stay in English.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    /// The screen tools' global shortcuts (Utilities: screen pen, colour
+    /// picker, screen ruler, region capture).
+    #[serde(default)]
+    pub screen_tools: ScreenToolsSettings,
+}
+
+/// A screen tool's global shortcut: `None` is its default combination
+/// (in the app), an empty string turns it off.
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenToolsSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draw_hotkey: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picker_hotkey: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ruler_hotkey: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture_hotkey: Option<String>,
 }
 
 // Input types for commands

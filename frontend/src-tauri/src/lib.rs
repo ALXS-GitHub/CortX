@@ -3,6 +3,7 @@ mod agent_gui;
 mod agent_git;
 mod commands;
 mod keep_awake;
+mod screen_tools;
 mod models;
 mod process_manager;
 mod storage;
@@ -378,18 +379,47 @@ fn trigger_quit(app: &AppHandle) {
     }
 }
 
-/// (Re-)register the global palette hotkey. Empty / blank `combo` unregisters.
+/// (Re-)register the global shortcuts: the palette's `combo` (empty / blank
+/// turns it off) and the screen tools' from the settings. A screen tool's
+/// shortcut that cannot be registered (taken by another app) is logged and
+/// reported by `screen_tool_hotkeys`; only the palette's failure is an error
+/// here, as before.
 pub fn register_hotkey(app: &AppHandle, combo: &str) -> Result<(), String> {
     // Always clear before registering — keeps state consistent across calls.
     let _ = app.global_shortcut().unregister_all();
+    screen_tools::hotkey_map().lock().unwrap().clear();
+    let mut result = Ok(());
     let trimmed = combo.trim();
-    if trimmed.is_empty() {
-        return Ok(());
+    if !trimmed.is_empty() {
+        result = trimmed
+            .parse::<Shortcut>()
+            .map_err(|e| format!("Invalid hotkey '{}': {}", trimmed, e))
+            .and_then(|shortcut| app.global_shortcut().register(shortcut).map_err(|e| e.to_string()));
     }
-    let shortcut: Shortcut = trimmed.parse().map_err(|e| format!("Invalid hotkey '{}': {}", trimmed, e))?;
-    app.global_shortcut()
-        .register(shortcut)
-        .map_err(|e| e.to_string())
+    let mut status = Vec::new();
+    if let Some(state) = app.try_state::<AppState>() {
+        for (tool, combo) in screen_tools::hotkeys(&state.storage.get_settings().screen_tools) {
+            let combo = combo.trim().to_string();
+            if combo.is_empty() {
+                status.push(screen_tools::HotkeyStatus { tool, combo, error: None });
+                continue;
+            }
+            let outcome = combo
+                .parse::<Shortcut>()
+                .map_err(|e| e.to_string())
+                .and_then(|shortcut| {
+                    app.global_shortcut().register(shortcut).map_err(|e| e.to_string())?;
+                    screen_tools::hotkey_map().lock().unwrap().insert(shortcut.id(), tool);
+                    Ok(())
+                });
+            if let Err(e) = &outcome {
+                log::warn!("Screen tool shortcut '{}' not registered: {}", combo, e);
+            }
+            status.push(screen_tools::HotkeyStatus { tool, combo, error: outcome.err() });
+        }
+    }
+    *screen_tools::hotkey_status().lock().unwrap() = status;
+    result
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -502,13 +532,30 @@ pub fn run() {
                 // then dropping the title bar would grow it by that bar on
                 // every launch.
                 .skip_initial_state("main")
+                // Placed on the monitor under the cursor each time.
+                .with_denylist(&[screen_tools::OVERLAY_LABEL])
                 .build(),
         )
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(|app, shortcut, event| {
                     use tauri_plugin_global_shortcut::ShortcutState;
-                    if event.state == ShortcutState::Pressed {
+                    if event.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    let tool = screen_tools::hotkey_map().lock().unwrap().get(&shortcut.id()).copied();
+                    if let Some(tool) = tool {
+                        // Off the main loop: the overlay hides, waits and
+                        // captures before it shows again.
+                        let app = app.clone();
+                        std::thread::spawn(move || {
+                            if let Err(e) = screen_tools::open(&app, tool) {
+                                log::warn!("Screen tool not opened: {}", e);
+                            }
+                        });
+                        return;
+                    }
+                    {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.show();
                             let _ = win.unminimize();
@@ -762,6 +809,12 @@ pub fn run() {
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let app_handle = window.app_handle().clone();
+                // Alt+F4 over a screen tool: it only hides, as Esc does.
+                if window.label() == screen_tools::OVERLAY_LABEL {
+                    api.prevent_close();
+                    screen_tools::close(&app_handle);
+                    return;
+                }
                 let is_quitting = app_handle
                     .try_state::<AppState>()
                     .map(|s| s.quitting.load(Ordering::SeqCst))
@@ -923,6 +976,16 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::set_global_hotkey,
+            screen_tools::open_screen_tool,
+            screen_tools::close_screen_tool,
+            screen_tools::screen_tool_session,
+            screen_tools::screen_tool_frame,
+            screen_tools::screen_tool_passthrough,
+            screen_tools::screen_tool_copy_png,
+            screen_tools::screen_tool_default_folder,
+            screen_tools::screen_tool_capture_below,
+            screen_tools::screen_tool_notify,
+            screen_tools::screen_tool_hotkeys,
             commands::quit_app,
             // Utility commands
             commands::open_in_explorer,
