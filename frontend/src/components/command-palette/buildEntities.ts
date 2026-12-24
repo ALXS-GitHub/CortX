@@ -22,7 +22,7 @@ import { createElement, type ReactNode } from 'react';
 import { STATE_LABEL, folderName, sortSessions } from '@/components/agents/agentUtils';
 import { UTILITIES } from '@/components/utilities/registry';
 import { useUtilitySelection } from '@/components/utilities/selection';
-import { openScreenTool } from '@/lib/screenTools';
+import { openScreenToolFromPalette } from '@/lib/screenTools';
 import { openAppUrl, openInExplorer, openInVscode, openToolUrl, resumeAgentSession } from '@/lib/tauri';
 import type { useAppStore } from '@/stores/appStore';
 import type { Messages } from '@/i18n';
@@ -359,9 +359,9 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
                 icon: createElement(Play, { className: iconSize }),
                 shortcut: SHORTCUTS.primary,
                 run: () => {
-                  const tool = meta.screenTool!;
-                  // After the palette has gone: the overlay must not capture it.
-                  window.setTimeout(() => void openScreenTool(tool).catch(() => {}), 150);
+                  // Waits for the palette to go (and CortX, when it was only
+                  // up for it): the overlay must not capture them.
+                  void openScreenToolFromPalette(meta.screenTool!).catch(() => {});
                 },
               },
             ]

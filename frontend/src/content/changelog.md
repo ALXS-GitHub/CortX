@@ -11,6 +11,7 @@
   - **Region Capture** (`Ctrl+Alt+Shift+S`): select an area, adjust it, then copy it, save it as a PNG, or both.
   - **Text Extractor** (`Ctrl+Alt+Shift+T`): select an area and its text is read and copied — from an image, a video, a scanned PDF or an app that will not let you select. It uses the system's own text recognition (Windows OCR, Apple Vision; Tesseract on Linux), on your computer.
   - **Presentation Zoom** (`Ctrl+Alt+Shift+Z`): the screen magnified around the pointer, up to 12×, following it; a click holds it still to draw on it.
+  - Or search them in the command palette, even opened from another app with `Ctrl+Shift+Space`: CortX steps aside and the tool opens over that app.
   - On macOS the tools also show over an app in full screen, and the app you were in gets the focus back when you close one.
 - **New utilities**: **Hash & Checksum** (MD5, SHA, CRC32 of a text or files, checked against an expected value), **Encode / Decode** (Base64, URL, HTML entities, hex, Unicode escapes, and a JWT decoder), **JSON Formatter** (format, minify, sort keys, exact error position, tree view), **Timestamp Converter** (every common format, relative time, other time zones) and **Bulk Rename** (search and replace, case, numbering, a preview of every name, conflicts blocked, undo).
 - **Video** is rebuilt: GIF, Trim, Audio, Compress and Convert, with a preview, progress and Stop. No need to install ffmpeg: CortX downloads its own copy in one click when you have none.

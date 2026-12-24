@@ -50,6 +50,8 @@ export interface HotkeyStatus {
 }
 
 export const openScreenTool = (tool: ScreenToolId) => invoke<void>('open_screen_tool', { tool });
+/** From the command palette: CortX steps aside first when it was only up for the palette. */
+export const openScreenToolFromPalette = (tool: ScreenToolId) => invoke<void>('open_screen_tool_from_palette', { tool });
 export const closeScreenTool = () => invoke<void>('close_screen_tool');
 export const screenToolSession = () => invoke<ScreenSession | null>('screen_tool_session');
 export const screenToolHotkeys = (reload: boolean) => invoke<HotkeyStatus[]>('screen_tool_hotkeys', { reload });

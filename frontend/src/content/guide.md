@@ -276,6 +276,8 @@ Six tools work over any app, on the screen under the pointer. Open one from its 
 | **Text Extractor** | `Ctrl+Alt+Shift+T` | Copy the text of part of the screen |
 | **Presentation Zoom** | `Ctrl+Alt+Shift+Z` | Magnify the screen and draw on it |
 
+No need to remember the shortcuts: open the command palette, from anywhere with its global shortcut (`Ctrl+Shift+Space`), type a few letters (`zoom`, `text`, `color`…) and press `Enter`. When CortX was only brought up for the palette, it steps aside and the tool opens over the app you were in.
+
 (`Cmd` instead of `Ctrl` on a Mac.) Change a shortcut on the tool's page: click the field and press the new keys, or clear it to have none. If another app already holds a combination, the page says so. Each page also lists the keys the tool answers to, and its options.
 
 - **Screen Pen**: pen, highlighter, laser (its ink fades away after a moment), line, arrow, rectangle, ellipse and text, in 8 colors or any other, 4 thicknesses; an eraser that removes whole strokes; undo and redo; a whiteboard or blackboard over the screen. A stylus's pressure is used. In **mouse mode** (`M`, or `Esc`) your clicks go through to the apps while the drawing stays on top; press the pen's shortcut again to switch between drawing and the mouse. `Ctrl+C` copies the screen with the drawing, `Ctrl+S` saves it. The toolbar can be moved (drag its handle) or folded. Closing the pen clears the drawing.

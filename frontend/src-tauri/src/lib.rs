@@ -560,6 +560,7 @@ pub fn run() {
                     }
                     {
                         if let Some(win) = app.get_webview_window("main") {
+                            screen_tools::note_palette_summoned(&win);
                             let _ = win.show();
                             let _ = win.unminimize();
                             let _ = win.set_focus();
@@ -783,6 +784,9 @@ pub fn run() {
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "tray-show" => show_main_window(app),
                     "tray-palette" => {
+                        if let Some(win) = app.get_webview_window("main") {
+                            screen_tools::note_palette_summoned(&win);
+                        }
                         show_main_window(app);
                         let _ = app.emit("open-command-palette", ());
                     }
@@ -993,6 +997,7 @@ pub fn run() {
             commands::update_settings,
             commands::set_global_hotkey,
             screen_tools::open_screen_tool,
+            screen_tools::open_screen_tool_from_palette,
             screen_tools::close_screen_tool,
             screen_tools::screen_tool_session,
             screen_tools::screen_tool_frame,

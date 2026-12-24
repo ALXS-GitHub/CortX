@@ -276,6 +276,8 @@ Six outils marchent par-dessus n’importe quelle application, sur l’écran so
 | **Extraction de texte** | `Ctrl+Alt+Maj+T` | Copier le texte d’une partie de l’écran |
 | **Zoom de présentation** | `Ctrl+Alt+Maj+Z` | Agrandir l’écran et dessiner dessus |
 
+Pas besoin de retenir les raccourcis : ouvrez la palette de commandes, de n’importe où avec son raccourci global (`Ctrl+Maj+Espace`), tapez quelques lettres (`zoom`, `texte`, `couleur`…) et appuyez sur `Entrée`. Si CortX n’était affiché que pour la palette, il s’efface et l’outil s’ouvre par-dessus l’application où vous étiez.
+
 (`Cmd` au lieu de `Ctrl` sur Mac.) Changez un raccourci sur la page de l’outil : cliquez dans le champ et appuyez sur les nouvelles touches, ou videz-le pour n’en avoir aucun. Si une autre application utilise déjà une combinaison, la page le signale. Chaque page liste aussi les touches de l’outil et ses options.
 
 - **Stylo d’écran** : stylo, surligneur, laser (son encre s’efface au bout d’un moment), trait, flèche, rectangle, ellipse et texte, en 8 couleurs ou n’importe quelle autre, 4 épaisseurs ; une gomme qui retire des traits entiers ; annuler et rétablir ; un tableau blanc ou noir par-dessus l’écran. La pression d’un stylet est prise en compte. En **mode souris** (`M`, ou `Échap`), vos clics passent aux applications et le dessin reste au-dessus ; appuyez de nouveau sur le raccourci du stylo pour passer du dessin à la souris. `Ctrl+C` copie l’écran avec le dessin, `Ctrl+S` l’enregistre. La barre d’outils se déplace (par sa poignée) ou se replie. Fermer le stylo efface le dessin.

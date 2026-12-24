@@ -480,6 +480,48 @@ pub async fn open_screen_tool(app: AppHandle, tool: ScreenTool) -> Result<(), St
 
 /// The screen tools' shortcuts in force; `reload` registers them again from
 /// the settings first (after they were changed).
+/// When the main window came up only for the command palette (its global
+/// shortcut or the tray, over another app): a screen tool launched from it
+/// soon after then puts CortX away first, as if the palette had been all.
+fn palette_summoned() -> &'static Mutex<Option<std::time::Instant>> {
+    static S: OnceLock<Mutex<Option<std::time::Instant>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(None))
+}
+
+pub fn note_palette_summoned(main: &tauri::WebviewWindow) {
+    let in_front = main.is_visible().unwrap_or(false) && main.is_focused().unwrap_or(false);
+    *palette_summoned().lock().unwrap() = if in_front { None } else { Some(std::time::Instant::now()) };
+}
+
+/// A screen tool picked in the command palette. When CortX was only brought
+/// up for the palette, it goes away first (on macOS the app hides, which
+/// gives the focus back to the app below), so the tool opens over that app
+/// and the frozen image does not hold CortX.
+#[tauri::command]
+pub async fn open_screen_tool_from_palette(app: AppHandle, tool: ScreenTool) -> Result<(), String> {
+    // A minute on: CortX is being used, the palette was not the point.
+    let summoned = palette_summoned()
+        .lock()
+        .unwrap()
+        .take()
+        .is_some_and(|at| at.elapsed() < Duration::from_secs(60));
+    if summoned {
+        #[cfg(target_os = "macos")]
+        let _ = app.hide();
+        #[cfg(not(target_os = "macos"))]
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.hide();
+        }
+        tokio::time::sleep(Duration::from_millis(220)).await;
+    } else {
+        // The palette's own fade.
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
+    tauri::async_runtime::spawn_blocking(move || open(&app, tool))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub fn screen_tool_hotkeys(app: AppHandle, reload: bool) -> Vec<HotkeyStatus> {
     if reload {
