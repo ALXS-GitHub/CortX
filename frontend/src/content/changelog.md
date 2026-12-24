@@ -9,6 +9,7 @@
   - **Color Picker** (`Ctrl+Alt+Shift+C`): a magnifier, then the color copied as HEX, RGB, HSL, HSV or OKLCH, with your recent colors kept. The Color Converter's pipette opens it.
   - **Screen Ruler** (`Ctrl+Alt+Shift+M`): the pixels between the edges around the pointer, or the size of a box.
   - **Region Capture** (`Ctrl+Alt+Shift+S`): select an area, adjust it, then copy it, save it as a PNG, or both.
+- **New utilities**: **Hash & Checksum** (MD5, SHA, CRC32 of a text or files, checked against an expected value), **Encode / Decode** (Base64, URL, HTML entities, hex, Unicode escapes, and a JWT decoder), **JSON Formatter** (format, minify, sort keys, exact error position, tree view), **Timestamp Converter** (every common format, relative time, other time zones) and **Bulk Rename** (search and replace, case, numbering, a preview of every name, conflicts blocked, undo).
 - **Video** is rebuilt: GIF, Trim, Audio, Compress and Convert, with a preview, progress and Stop. No need to install ffmpeg: CortX downloads its own copy in one click when you have none.
 - **Archives** need nothing installed any more: ZIP, 7z and TAR (gz, xz, zst), with an AES-256 password for ZIP and 7z, a preview of an archive's content before extracting, progress and Cancel.
 - **PDF Compression** needs nothing installed any more (no Ghostscript or qpdf): Lossless, Balanced or Strong, several PDFs at once, with the size saved per file. Text, forms and links are kept, and diagrams stay sharp.
