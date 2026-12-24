@@ -22,6 +22,7 @@ import { createElement, type ReactNode } from 'react';
 import { STATE_LABEL, folderName, sortSessions } from '@/components/agents/agentUtils';
 import { UTILITIES } from '@/components/utilities/registry';
 import { useUtilitySelection } from '@/components/utilities/selection';
+import { openScreenTool } from '@/lib/screenTools';
 import { openAppUrl, openInExplorer, openInVscode, openToolUrl, resumeAgentSession } from '@/lib/tauri';
 import type { useAppStore } from '@/stores/appStore';
 import type { Messages } from '@/i18n';
@@ -349,11 +350,27 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
       icon: createElement(meta.icon, { className: iconSize }),
       keywords: kw(`utility tool ${meta.category} ${(meta.keywords ?? []).join(' ')}`, tp.keywords.utility),
       actions: [
+        // A screen tool opens over the screen at once; its page comes second.
+        ...(meta.screenTool
+          ? [
+              {
+                id: 'launch',
+                label: t.screen.panel.open,
+                icon: createElement(Play, { className: iconSize }),
+                shortcut: SHORTCUTS.primary,
+                run: () => {
+                  const tool = meta.screenTool!;
+                  // After the palette has gone: the overlay must not capture it.
+                  window.setTimeout(() => void openScreenTool(tool).catch(() => {}), 150);
+                },
+              },
+            ]
+          : []),
         {
           id: 'open',
           label: t.common.open,
           icon: createElement(ArrowRight, { className: iconSize }),
-          shortcut: SHORTCUTS.primary,
+          shortcut: meta.screenTool ? SHORTCUTS.openInCortx : SHORTCUTS.primary,
           run: () => {
             useUtilitySelection.getState().openUtility(meta.id);
             store.setCurrentView('utilities');

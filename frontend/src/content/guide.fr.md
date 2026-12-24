@@ -265,7 +265,7 @@ Chaque utilitaire de fichiers suit la même disposition : les options courantes
 
 ### Outils d’écran
 
-Quatre outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Utilitaires › Écran** (**Ouvrir maintenant**), ou avec son raccourci de n’importe où, même quand CortX est en arrière-plan :
+Quatre outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Utilitaires › Écran** (**Ouvrir maintenant**), avec son raccourci de n’importe où, même quand CortX est en arrière-plan, ou depuis la palette de commandes (`Entrée` ouvre l’outil, `Ctrl+Entrée` sa page) :
 
 | Outil | Raccourci par défaut | Ce qu’il fait |
 | --- | --- | --- |

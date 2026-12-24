@@ -265,7 +265,7 @@ Each file utility has the same layout: the common options on the left (the rare 
 
 ### Screen tools
 
-Four tools work over any app, on the screen under the pointer. Open one from its page in **Utilities › Screen** (**Open now**), or with its shortcut from anywhere, even when CortX is in the background:
+Four tools work over any app, on the screen under the pointer. Open one from its page in **Utilities › Screen** (**Open now**), with its shortcut from anywhere, even when CortX is in the background, or from the command palette (`Enter` opens the tool, `Ctrl+Enter` its page):
 
 | Tool | Default shortcut | What it does |
 | --- | --- | --- |
