@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
-import { exists, mkdir, readDir, readFile, writeFile } from '@tauri-apps/plugin-fs';
+import { exists, mkdir, readDir, readFile, rename, stat, writeFile } from '@tauri-apps/plugin-fs';
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { listen as tauriListen } from '@tauri-apps/api/event';
 import { basename, dirname, extname, join, tempDir } from '@tauri-apps/api/path';
@@ -68,6 +68,8 @@ const files: UtilityFiles = {
   read: (path) => readFile(path),
   write: (path, data) => writeFile(path, data),
   exists: (path) => exists(path),
+  size: async (path) => (await stat(path)).size,
+  rename: (from, to) => rename(from, to),
   mkdir: async (path) => {
     await mkdir(path, { recursive: true });
   },

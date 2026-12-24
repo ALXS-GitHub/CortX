@@ -53,6 +53,13 @@ export interface UtilityFiles {
   read(path: string): Promise<Uint8Array>;
   write(path: string, data: Uint8Array): Promise<void>;
   exists(path: string): Promise<boolean>;
+  /** Size in bytes, without reading the file. */
+  size(path: string): Promise<number>;
+  /**
+   * Rename (or move) a file or folder. Like the OS call underneath, it may
+   * replace an existing file at `to` without asking: check `exists` first.
+   */
+  rename(from: string, to: string): Promise<void>;
   mkdir(path: string): Promise<void>;
   readDir(path: string): Promise<{ name: string; isDirectory: boolean }[]>;
   reveal(path: string): Promise<void>;
