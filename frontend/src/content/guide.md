@@ -251,16 +251,37 @@ This is how an alias such as `cc` (for `claude` with your favourite flags) becom
 
 ## Utilities
 
-**Utilities** are small offline tools: nothing is uploaded, nothing goes to an online converter. Search them by name or keyword. They are grouped as:
+**Utilities** are small offline tools: nothing is uploaded, nothing goes to an online converter, and none needs a program of yours. Search them by name or keyword. They are grouped as:
 
+- **Screen**: tools that work over any app, from a global shortcut (below).
 - **Text & data**: **Case Converter & Slugify** (camelCase, snake_case, kebab-case, Title Case, URL slug), **Regex Tester** (live matches, capture groups, replace preview), **Text Diff** (side by side or inline, by line, word or character).
-- **Color**: **Color Converter** (hex, rgb, hsl, hsv, oklch, WCAG contrast, tint scale), **Palette Generator** (from a base colour or extracted from an image, exportable).
+- **Color**: **Color Converter** (hex, rgb, hsl, hsv, oklch, WCAG contrast, tint scale; its pipette is the screen Color Picker), **Palette Generator** (from a base color or extracted from an image, exportable).
 - **Image**: **Icon Set Generator** (a favicon.ico and every PNG size a web or Tauri app needs), **Image Compression** (to a quality or a target size, with before/after sizes), **Crop & Rotate**, **Image Resize & Convert** (PNG, JPEG, WebP, one file or a batch), **Strip Metadata** (EXIF, GPS and the rest, without recompressing).
-- **Media**: **Video to GIF, Trim & Audio** (through ffmpeg).
-- **Files**: **Archives** (zip files and folders, or extract an archive, built in or through 7-Zip), **PDF Compression** (lossless, or by downsampling images; through Ghostscript or qpdf).
+- **Media**: **Video**: a GIF from a clip, trim, extract the audio (MP3, M4A, WAV, OGG, FLAC), compress, or convert (MP4, WebM, MOV, MKV). It runs ffmpeg: the one on your PATH if you have it, otherwise CortX downloads its own copy in one click (about 60 MB, removable from the same page).
+- **Files**: **Archives**: pack files and folders into a ZIP, 7z or TAR (gz, xz, zst), with an AES-256 password for ZIP and 7z, or look inside an archive and extract it. **PDF Compression**: lossless, **Balanced** (images around 150 dpi) or **Strong** (around 100 dpi); text, forms and links stay as they are, diagrams and screenshots stay sharp, and a result that is not smaller is not kept.
 - **Dev**: **ID & Secret Generator** (UUID, ULID, nano IDs, passwords, API keys), **QR Code Generator** (URL, Wi-Fi network, contact card; PNG or SVG).
 
-A utility that needs an external program (ffmpeg, Ghostscript…) says up front whether it found it on your PATH and how to get it, before you pick any file.
+Each file utility has the same layout: the common options on the left (the rare ones under **Advanced**), the files and the main button on the right, then what came out, with **Show in folder**.
+
+### Screen tools
+
+Four tools work over any app, on the screen under the pointer. Open one from its page in **Utilities › Screen** (**Open now**), or with its shortcut from anywhere, even when CortX is in the background:
+
+| Tool | Default shortcut | What it does |
+| --- | --- | --- |
+| **Screen Pen** | `Ctrl+Alt+Shift+D` | Draw over the screen |
+| **Color Picker** | `Ctrl+Alt+Shift+C` | Copy a color of the screen |
+| **Screen Ruler** | `Ctrl+Alt+Shift+M` | Measure in pixels |
+| **Region Capture** | `Ctrl+Alt+Shift+S` | Copy or save part of the screen |
+
+(`Cmd` instead of `Ctrl` on a Mac.) Change a shortcut on the tool's page: click the field and press the new keys, or clear it to have none. If another app already holds a combination, the page says so. Each page also lists the keys the tool answers to, and its options.
+
+- **Screen Pen**: pen, highlighter, laser (its ink fades away after a moment), line, arrow, rectangle, ellipse and text, in 8 colors or any other, 4 thicknesses; an eraser that removes whole strokes; undo and redo; a whiteboard or blackboard over the screen. A stylus's pressure is used. In **mouse mode** (`M`, or `Esc`) your clicks go through to the apps while the drawing stays on top; press the pen's shortcut again to switch between drawing and the mouse. `Ctrl+C` copies the screen with the drawing, `Ctrl+S` saves it. The toolbar can be moved (drag its handle) or folded. Closing the pen clears the drawing.
+- **Color Picker**: a magnifier follows the pointer; click to copy the color (HEX, RGB, HSL, HSV or OKLCH, `Tab` to switch), `Shift`+click to copy and keep picking, the arrows move by one pixel, the wheel zooms. The page keeps your recent colors.
+- **Screen Ruler**: measures the space between the edges around the pointer (both ways, only horizontal or only vertical), or the size of a box you drag. A click keeps the measure and copies it (`300 × 140`).
+- **Region Capture**: drag an area, then move it or resize it by its handles; copy it, save it as a PNG, or both. `Enter` does what you chose on the page (the whole screen when nothing is selected). Captures are saved in `Pictures/CortX` unless you choose another folder.
+
+The frozen tools (picker, ruler, capture) work on a still image of the screen taken as they open. On macOS they need the **Screen Recording** permission (System Settings › Privacy & Security); on Linux, an X11 session (Wayland is not supported yet).
 
 ## The terminal dock
 

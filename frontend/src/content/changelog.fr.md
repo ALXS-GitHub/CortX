@@ -2,6 +2,21 @@
 
 ## Non publiée
 
+### Ajouts
+
+- **Outils d’écran** (Utilitaires › Écran), par-dessus n’importe quelle application et avec un raccourci global modifiable, même quand CortX est en arrière-plan :
+  - **Stylo d’écran** (`Ctrl+Alt+Maj+D`) : dessinez n’importe où sur l’écran — stylo, surligneur, laser qui s’efface, trait, flèche, rectangle, ellipse, texte, 8 couleurs et 4 épaisseurs, gomme, annuler, tableau blanc ou noir. En mode souris, vos clics atteignent les applications et le dessin reste ; le raccourci passe de l’un à l’autre. Copiez ou enregistrez l’écran avec le dessin.
+  - **Pipette de couleur** (`Ctrl+Alt+Maj+C`) : une loupe, puis la couleur copiée en HEX, RGB, HSL, HSV ou OKLCH, avec vos couleurs récentes gardées. La pipette du convertisseur de couleurs l’ouvre.
+  - **Règle d’écran** (`Ctrl+Alt+Maj+M`) : les pixels entre les bords autour du pointeur, ou la taille d’un cadre.
+  - **Capture de zone** (`Ctrl+Alt+Maj+S`) : choisissez une zone, ajustez-la, puis copiez-la, enregistrez-la en PNG, ou les deux.
+- **Vidéo** est refaite : GIF, Découpe, Audio, Compression et Conversion, avec un aperçu, la progression et Arrêter. Plus besoin d’installer ffmpeg : CortX télécharge sa propre copie en un clic si vous n’en avez pas.
+- **Archives** n’a plus besoin de rien installer : ZIP, 7z et TAR (gz, xz, zst), avec un mot de passe AES-256 pour le ZIP et le 7z, l’aperçu du contenu d’une archive avant de l’extraire, la progression et Annuler.
+- **Compression de PDF** n’a plus besoin de rien installer (ni Ghostscript ni qpdf) : Sans perte, Équilibrée ou Forte, plusieurs PDF d’un coup, avec le gain par fichier. Le texte, les formulaires et les liens sont gardés, et les schémas restent nets.
+
+### Modifications
+
+- **Les utilitaires** sont plus clairs : la page d’accueil les regroupe par catégorie, et chaque utilitaire de fichiers montre les fichiers et son bouton principal dans la grande zone de droite, les options courantes à gauche et les plus rares sous **Avancé**.
+
 ### Corrections
 
 - **Coller dans la vue agent** va dans le composeur, comme la frappe le faisait déjà : après un clic dans la conversation, `Ctrl+V` (`Cmd+V` sur Mac) colle le texte ou les images au curseur du composeur.

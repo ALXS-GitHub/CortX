@@ -251,16 +251,37 @@ C’est ainsi qu’un alias comme `cc` (pour `claude` avec vos options préfér�
 
 ## Utilitaires
 
-Les **Utilitaires** sont de petits outils hors ligne : rien n’est envoyé en ligne, rien ne passe par un convertisseur sur le web. Cherchez-les par nom ou par mot-clé. Ils sont regroupés ainsi :
+Les **Utilitaires** sont de petits outils hors ligne : rien n’est envoyé en ligne, rien ne passe par un convertisseur sur le web, et aucun n’a besoin d’un programme à vous. Cherchez-les par nom ou par mot-clé. Ils sont regroupés ainsi :
 
+- **Écran** : des outils qui marchent par-dessus n’importe quelle application, avec un raccourci global (voir plus bas).
 - **Texte et données** : **Casse et slug** (camelCase, snake_case, kebab-case, Title Case, slug d’URL), **Testeur de regex** (correspondances en direct, groupes de capture, aperçu du remplacement), **Comparaison de textes** (côte à côte ou en ligne, par ligne, par mot ou par caractère).
-- **Couleur** : **Convertisseur de couleurs** (hex, rgb, hsl, hsv, oklch, contraste WCAG, gamme de teintes), **Générateur de palettes** (à partir d’une couleur de base ou extraite d’une image, exportable).
+- **Couleur** : **Convertisseur de couleurs** (hex, rgb, hsl, hsv, oklch, contraste WCAG, gamme de teintes ; sa pipette est la Pipette de couleur de l’écran), **Générateur de palettes** (à partir d’une couleur de base ou extraite d’une image, exportable).
 - **Image** : **Générateur d’icônes** (un favicon.ico et toutes les tailles de PNG dont a besoin une app web ou Tauri), **Compression d’images** (selon une qualité ou une taille cible, avec les tailles avant/après), **Recadrer et pivoter**, **Redimensionner et convertir** (PNG, JPEG, WebP, un fichier ou un lot), **Supprimer les métadonnées** (EXIF, GPS et le reste, sans recompresser).
-- **Média** : **Vidéo en GIF, découpe et audio** (via ffmpeg).
-- **Fichiers** : **Archives** (compresser des fichiers et des dossiers en zip, ou extraire une archive, en interne ou via 7-Zip), **Compression de PDF** (sans perte, ou en sous-échantillonnant les images ; via Ghostscript ou qpdf).
+- **Média** : **Vidéo** : un GIF à partir d’un extrait, découper, extraire le son (MP3, M4A, WAV, OGG, FLAC), compresser ou convertir (MP4, WebM, MOV, MKV). Elle utilise ffmpeg : celui de votre PATH si vous l’avez, sinon CortX télécharge sa propre copie en un clic (environ 60 Mo, à supprimer depuis la même page).
+- **Fichiers** : **Archives** : compresser des fichiers et des dossiers en ZIP, 7z ou TAR (gz, xz, zst), avec un mot de passe AES-256 pour le ZIP et le 7z, ou voir le contenu d’une archive et l’extraire. **Compression de PDF** : sans perte, **Équilibrée** (images vers 150 dpi) ou **Forte** (vers 100 dpi) ; le texte, les formulaires et les liens restent tels quels, les schémas et captures restent nets, et un résultat qui n’est pas plus petit n’est pas gardé.
 - **Dev** : **Générateur d’ID et de secrets** (UUID, ULID, nano IDs, mots de passe, clés d’API), **Générateur de QR codes** (URL, réseau Wi-Fi, carte de contact ; PNG ou SVG).
 
-Un utilitaire qui a besoin d’un programme externe (ffmpeg, Ghostscript…) indique d’emblée s’il l’a trouvé dans votre PATH et comment l’obtenir, avant même que vous choisissiez un fichier.
+Chaque utilitaire de fichiers suit la même disposition : les options courantes à gauche (les plus rares sous **Avancé**), les fichiers et le bouton principal à droite, puis le résultat, avec **Afficher dans le dossier**.
+
+### Outils d’écran
+
+Quatre outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Utilitaires › Écran** (**Ouvrir maintenant**), ou avec son raccourci de n’importe où, même quand CortX est en arrière-plan :
+
+| Outil | Raccourci par défaut | Ce qu’il fait |
+| --- | --- | --- |
+| **Stylo d’écran** | `Ctrl+Alt+Maj+D` | Dessiner sur l’écran |
+| **Pipette de couleur** | `Ctrl+Alt+Maj+C` | Copier une couleur de l’écran |
+| **Règle d’écran** | `Ctrl+Alt+Maj+M` | Mesurer en pixels |
+| **Capture de zone** | `Ctrl+Alt+Maj+S` | Copier ou enregistrer une partie de l’écran |
+
+(`Cmd` au lieu de `Ctrl` sur Mac.) Changez un raccourci sur la page de l’outil : cliquez dans le champ et appuyez sur les nouvelles touches, ou videz-le pour n’en avoir aucun. Si une autre application utilise déjà une combinaison, la page le signale. Chaque page liste aussi les touches de l’outil et ses options.
+
+- **Stylo d’écran** : stylo, surligneur, laser (son encre s’efface au bout d’un moment), trait, flèche, rectangle, ellipse et texte, en 8 couleurs ou n’importe quelle autre, 4 épaisseurs ; une gomme qui retire des traits entiers ; annuler et rétablir ; un tableau blanc ou noir par-dessus l’écran. La pression d’un stylet est prise en compte. En **mode souris** (`M`, ou `Échap`), vos clics passent aux applications et le dessin reste au-dessus ; appuyez de nouveau sur le raccourci du stylo pour passer du dessin à la souris. `Ctrl+C` copie l’écran avec le dessin, `Ctrl+S` l’enregistre. La barre d’outils se déplace (par sa poignée) ou se replie. Fermer le stylo efface le dessin.
+- **Pipette de couleur** : une loupe suit le pointeur ; cliquez pour copier la couleur (HEX, RGB, HSL, HSV ou OKLCH, `Tab` pour changer), `Maj`+clic pour copier et continuer, les flèches avancent d’un pixel, la molette zoome. La page garde vos couleurs récentes.
+- **Règle d’écran** : mesure l’espace entre les bords autour du pointeur (dans les deux sens, à l’horizontale seulement ou à la verticale seulement), ou la taille d’un cadre que vous tracez. Un clic garde la mesure et la copie (`300 × 140`).
+- **Capture de zone** : tracez une zone, puis déplacez-la ou redimensionnez-la par ses poignées ; copiez-la, enregistrez-la en PNG, ou les deux. `Entrée` fait ce que vous avez choisi sur la page (tout l’écran si rien n’est choisi). Les captures sont enregistrées dans `Images/CortX`, sauf si vous choisissez un autre dossier.
+
+Les outils figés (pipette, règle, capture) travaillent sur une image fixe de l’écran prise à leur ouverture. Sur macOS, ils ont besoin de l’autorisation **Enregistrement de l’écran** (Réglages Système › Confidentialité et sécurité) ; sous Linux, d’une session X11 (Wayland n’est pas encore pris en charge).
 
 ## Le dock des terminaux
 

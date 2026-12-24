@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-import { formatCombo } from '@/components/settings/HotkeyInput';
+import { formatCombo } from '@/components/settings/hotkeyCombo';
 
 import { useUtilityContext } from './context';
 import { useScreenHotkey } from './screenHotkey';

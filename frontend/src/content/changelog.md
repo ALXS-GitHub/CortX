@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Added
+
+- **Screen tools** (Utilities › Screen), over any app and from a global shortcut you can change, even with CortX in the background:
+  - **Screen Pen** (`Ctrl+Alt+Shift+D`): draw anywhere on the screen — pen, highlighter, laser that fades, line, arrow, rectangle, ellipse, text, 8 colors and 4 thicknesses, eraser, undo, whiteboard or blackboard. In mouse mode your clicks reach the apps while the drawing stays; the shortcut switches between the two. Copy or save the screen with the drawing.
+  - **Color Picker** (`Ctrl+Alt+Shift+C`): a magnifier, then the color copied as HEX, RGB, HSL, HSV or OKLCH, with your recent colors kept. The Color Converter's pipette opens it.
+  - **Screen Ruler** (`Ctrl+Alt+Shift+M`): the pixels between the edges around the pointer, or the size of a box.
+  - **Region Capture** (`Ctrl+Alt+Shift+S`): select an area, adjust it, then copy it, save it as a PNG, or both.
+- **Video** is rebuilt: GIF, Trim, Audio, Compress and Convert, with a preview, progress and Stop. No need to install ffmpeg: CortX downloads its own copy in one click when you have none.
+- **Archives** need nothing installed any more: ZIP, 7z and TAR (gz, xz, zst), with an AES-256 password for ZIP and 7z, a preview of an archive's content before extracting, progress and Cancel.
+- **PDF Compression** needs nothing installed any more (no Ghostscript or qpdf): Lossless, Balanced or Strong, several PDFs at once, with the size saved per file. Text, forms and links are kept, and diagrams stay sharp.
+
+### Changed
+
+- **Utilities** are clearer: the home page groups them by category, and each file utility shows the files and its main button in the large right-hand area, the common options on the left, and the rare ones under **Advanced**.
+
 ### Fixed
 
 - **Pasting into the agent view** goes into the composer, as typing already did: after a click in the conversation, `Ctrl+V` (`Cmd+V` on a Mac) pastes text or images at the composer's caret.
