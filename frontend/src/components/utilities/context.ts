@@ -4,6 +4,8 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { exists, mkdir, readDir, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import { Command } from '@tauri-apps/plugin-shell';
 import { basename, dirname, extname, join, tempDir } from '@tauri-apps/api/path';
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
+import { listen as tauriListen } from '@tauri-apps/api/event';
 import { toast } from 'sonner';
 
 import { msg } from '@/i18n';
@@ -127,6 +129,9 @@ export function useUtilityContext(moduleId: string): UtilityContext {
       },
       files,
       run,
+      invoke: <T>(command: string, args?: Record<string, unknown>) => tauriInvoke<T>(command, args),
+      listen: <T>(event: string, handler: (payload: T) => void) =>
+        tauriListen<T>(event, (e) => handler(e.payload)),
     }),
     [moduleId],
   );

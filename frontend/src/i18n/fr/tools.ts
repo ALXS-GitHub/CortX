@@ -513,8 +513,8 @@ export const tools: typeof en = {
       },
       'pdf-compress': {
         name: 'Compression de PDF',
-        description: 'Allégez des PDF sans perte, ou en sous-échantillonnant leurs images quand cela ne suffit pas.',
-        keywords: ['compresser', 'alléger', 'document', 'sous-échantillonner', 'optimiser', 'linéariser'],
+        description: 'Allégez vos PDF sans rien installer\u00a0: sans perte, ou en réduisant la résolution de leurs images.',
+        keywords: ['compresser', 'alléger', 'réduire', 'document', 'images', 'optimiser'],
       },
       'qr-code': {
         name: 'Générateur de QR codes',
@@ -849,49 +849,42 @@ export const tools: typeof en = {
     },
 
     pdfCompress: {
-      modes: {
-        auto: 'Auto — sans perte d’abord, sous-échantillonnage si besoin',
-        lossless: 'Sans perte uniquement — ne touche jamais aux images',
-        downsample: 'Sous-échantillonner les images — pour les scans et les diapos',
-      },
+      pickPdf: 'Choisir des PDF',
+      dropPdf: 'Déposez un ou plusieurs PDF ici',
+      level: 'Compression',
       presets: {
-        screen: 'Écran — 72 dpi, le plus léger',
-        ebook: 'Ebook — 150 dpi, bon choix par défaut',
-        printer: 'Imprimante — 300 dpi',
-        prepress: 'Prépresse — 300 dpi, couleurs préservées',
-        custom: 'Dpi personnalisé',
+        lossless: {
+          title: 'Sans perte',
+          tag: 'garde tout, gain modeste',
+          description: 'Seul l’intérieur du fichier est réorganisé\u00a0: textes, images, formulaires et annotations restent exactement identiques.',
+        },
+        balanced: {
+          title: 'Équilibré',
+          tag: 'recommandé, images ~150\u00a0dpi',
+          description: 'Les grandes images sont ramenées à une résolution qui reste nette à l’écran comme à l’impression\u00a0; le reste n’est pas modifié.',
+        },
+        strong: {
+          title: 'Fort',
+          tag: 'le plus léger, images ~100\u00a0dpi',
+          description: 'Les images sont davantage réduites et compressées\u00a0: idéal pour lire à l’écran et envoyer par e-mail.',
+        },
       },
-      compatibility: {
-        '1.3': '1.3 — le plus compatible',
-        '1.4': '1.4',
-        '1.5': '1.5 — par défaut',
-        '1.7': '1.7 — fonctions les plus récentes',
-      },
-      rewriting: 'Réécriture de la structure avec qpdf…',
-      downsampling: 'Sous-échantillonnage des images avec Ghostscript…',
-      both: (qpdf, gs, kept) => `qpdf a atteint ${qpdf}, Ghostscript ${gs} — ${kept} conservé.`,
-      notSmaller: (after, before) =>
-        `Le résultat n’est pas plus léger (${after} contre ${before}). Il a quand même été écrit — ce PDF est probablement déjà optimisé.`,
-      pickPdf: 'Choisir un PDF',
-      dropPdf: 'Déposez un PDF ici',
-      mode: 'Mode',
-      qpdfHint:
-        'Installez-le (winget install qpdf, brew install qpdf ou apt install qpdf) — il fait la passe sans perte et ne dégrade jamais le document.',
-      ghostscriptHint:
-        'Installez-le (winget install Ghostscript, brew install ghostscript ou apt install ghostscript) — c’est le seul qui peut sous-échantillonner les images d’un scan.',
-      fallBack: 'Repli en dessous de',
-      fallBackHint: 'Si la passe sans perte gagne moins que cela, Ghostscript est essayé aussi.',
-      preset: 'Préréglage de sous-échantillonnage',
-      imageResolution: 'Résolution des images',
-      downsample: 'Sous-échantillonner les images au-delà de cette résolution',
-      grayscale: 'Convertir en niveaux de gris',
-      pdfCompatibility: 'Compatibilité PDF',
-      linearize: 'Linéariser (affichage web rapide)',
-      keepLarger: 'Ne pas avertir quand le résultat est plus lourd',
+      advanced: 'Avancé',
+      maxDpi: 'Résolution maximale des images',
+      maxDpiHint: 'Les images plus fines que cela, à leur taille sur la page, sont réduites.',
+      jpegQuality: 'Qualité JPEG',
+      grayscale: 'Convertir les images en niveaux de gris',
+      stripMetadata: 'Supprimer les métadonnées (titre, auteur, XMP, vignettes)',
+      imageSettingsHint: 'Le mode sans perte ne touche jamais aux images\u00a0: les réglages d’image s’appliquent à Équilibré et à Fort.',
       compress: 'Compresser',
+      compressMany: (n) => `Compresser ${n}\u00a0PDF`,
       emptyHint:
-        'Le mode sans perte préserve les champs de formulaire, les annotations et le balisage, mais ne peut pas alléger un scan. Le sous-échantillonnage fait l’inverse\u00a0: c’est la seule chose qui aide sur des pages scannées, et il peut aplatir les parties interactives du document. Auto lance d’abord le mode sûr et ne passe à l’autre que si ça ne suffit pas.',
-      commands: 'Commandes',
+        'Déposez des PDF à gauche, choisissez un niveau, puis cliquez sur Compresser. Rien à installer, et votre original est conservé\u00a0: le résultat est enregistré à côté, avec «\u00a0-compressed\u00a0» dans son nom.',
+      saved: (percent) => `${percent}\u00a0% plus léger`,
+      images: (n) => `${n}\u00a0image${n > 1 ? 's' : ''} réduite${n > 1 ? 's' : ''}`,
+      nothingGained: 'Déjà bien optimisé\u00a0: rien à gagner, la copie est identique à l’original.',
+      encrypted: 'Ce PDF est protégé par un mot de passe\u00a0: il ne peut pas être compressé.',
+      unreadable: 'Ce fichier n’a pas pu être lu comme un PDF.',
     },
 
     qrCode: {

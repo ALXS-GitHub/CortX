@@ -7,13 +7,13 @@ export type ToolStatus = 'checking' | 'ready' | 'missing';
 export interface ExternalTool {
   status: ToolStatus;
   version: string | null;
-  /** Which candidate actually answered — Ghostscript is `gs` or `gswin64c`. */
+  /** Which candidate actually answered — 7-Zip is `7z`, `7zz` or `7za`. */
   program: string | null;
   recheck(): void;
 }
 
 /**
- * Probes for a CLI the module needs (ffmpeg, Ghostscript…) and reports whether
+ * Probes for a CLI the module needs (ffmpeg, 7-Zip…) and reports whether
  * it is on PATH.
  *
  * Modules that can do their job on a canvas do it there — needing an install
@@ -52,7 +52,7 @@ export function useExternalTool(
           setStatus('ready');
           return;
         } catch {
-          // Try the next name — Ghostscript ships under a different one per OS.
+          // Try the next name — 7-Zip ships under a different one per OS.
         }
       }
 

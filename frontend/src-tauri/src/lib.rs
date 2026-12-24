@@ -4,6 +4,7 @@ mod agent_git;
 mod commands;
 mod keep_awake;
 mod models;
+mod pdf_compress;
 mod process_manager;
 mod storage;
 mod tauri_emitter;
@@ -838,6 +839,8 @@ pub fn run() {
         .manage(voice_local::VoiceLocal::default())
         .manage(theme_video::ThemeVideoState::default())
         .invoke_handler(tauri::generate_handler![
+            // Utilities › PDF compression (native)
+            pdf_compress::pdf_compress,
             // Project commands
             commands::get_all_projects,
             commands::get_project,

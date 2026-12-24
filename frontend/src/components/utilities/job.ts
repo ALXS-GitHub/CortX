@@ -10,6 +10,8 @@ export interface JobResult {
   /** Bytes in / bytes out, when the processor produced a file. */
   sizeBefore?: number;
   sizeAfter?: number;
+  /** A remark on an otherwise successful file ("already optimised"…). */
+  note?: string;
 }
 
 export interface Processed {
@@ -25,6 +27,16 @@ export interface Processed {
 
 export type Processor = (bytes: Uint8Array, path: string) => Promise<Processed | Processed[]>;
 
+/**
+ * For work done outside the webview (a Rust command): it gets the input path
+ * and the output path the job picked, writes the file itself, and reports
+ * what it did. The bytes never cross the IPC bridge.
+ */
+export type PathProcessor = (
+  input: string,
+  output: string,
+) => Promise<{ sizeBefore?: number; sizeAfter?: number; note?: string }>;
+
 export interface FileJob {
   inputs: string[];
   addInputs(paths: string[]): void;
@@ -35,6 +47,8 @@ export interface FileJob {
   progress: { done: number; total: number };
   results: JobResult[];
   run(processor: Processor): Promise<void>;
+  /** One output per input, written by the processor itself. */
+  runPaths(processor: PathProcessor): Promise<void>;
   revealOutput(): Promise<void>;
 }
 
@@ -151,6 +165,34 @@ export function useFileJob(
     [ctx.files, inputs, pathFor],
   );
 
+  const runPaths = useCallback(
+    async (processor: PathProcessor) => {
+      if (inputs.length === 0) return;
+
+      setRunning(true);
+      setResults([]);
+      setProgress({ done: 0, total: inputs.length });
+
+      const collected: JobResult[] = [];
+
+      for (const [index, input] of inputs.entries()) {
+        try {
+          const output = await pathFor(input, { data: new Uint8Array() }, inputs.length === 1);
+          const report = await processor(input, output);
+          collected.push({ input, output, ...report });
+        } catch (e) {
+          collected.push({ input, error: e instanceof Error ? e.message : String(e) });
+        }
+
+        setProgress({ done: index + 1, total: inputs.length });
+      }
+
+      setResults(collected);
+      setRunning(false);
+    },
+    [inputs, pathFor],
+  );
+
   const revealOutput = useCallback(async () => {
     const first = results.find((r) => r.output)?.output;
     if (first) await ctx.files.reveal(first);
@@ -166,6 +208,7 @@ export function useFileJob(
     progress,
     results,
     run,
+    runPaths,
     revealOutput,
   };
 }

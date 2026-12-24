@@ -67,6 +67,11 @@ regex = "1"
 # A local web page opens in the default browser, not with the program `.html`
 # is associated with (often an editor): `commands::open_in_browser`.
 webbrowser = "1"
+# Utilities › PDF compression (`src/pdf_compress.rs`), native: no qpdf or
+# Ghostscript to install. Pure Rust on every platform. `image` is the version
+# the clipboard plugin already pulls in, with the JPEG and PNG codecs added.
+lopdf = { version = "0.48", default-features = false }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [features]
 # The GGML models (Whisper, Voxtral…) on the GPU through Vulkan (Windows): needs the Vulkan SDK to

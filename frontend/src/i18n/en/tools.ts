@@ -424,7 +424,7 @@ export const tools = {
     resetDefaults: 'Reset to defaults',
     showInFolder: 'Show in folder',
     show: 'Show',
-    /** A CLI a module needs (ffmpeg, Ghostscript…). */
+    /** A CLI a module needs (ffmpeg, 7-Zip…). */
     externalTool: {
       looking: (name: string) => `Looking for ${name}…`,
       found: (name: string) => `${name} found`,
@@ -514,7 +514,7 @@ export const tools = {
       },
       'pdf-compress': {
         name: 'PDF Compression',
-        description: 'Shrink PDFs losslessly, or by downsampling their images when that is not enough.',
+        description: 'Make PDFs smaller with nothing to install: losslessly, or by lowering the resolution of their images.',
         keywords: [] as string[],
       },
       'qr-code': {
@@ -849,49 +849,42 @@ export const tools = {
     },
 
     pdfCompress: {
-      modes: {
-        auto: 'Auto — lossless first, downsample if needed',
-        lossless: 'Lossless only — never touches the images',
-        downsample: 'Downsample images — for scans and slides',
-      },
+      pickPdf: 'Pick PDFs',
+      dropPdf: 'Drop one or more PDFs here',
+      level: 'Compression',
       presets: {
-        screen: 'Screen — 72 dpi, smallest',
-        ebook: 'Ebook — 150 dpi, good default',
-        printer: 'Printer — 300 dpi',
-        prepress: 'Prepress — 300 dpi, colour preserved',
-        custom: 'Custom dpi',
+        lossless: {
+          title: 'Lossless',
+          tag: 'keeps everything, small gain',
+          description: 'Only the inside of the file is tidied up: text, images, forms and annotations stay exactly as they are.',
+        },
+        balanced: {
+          title: 'Balanced',
+          tag: 'recommended, images ~150 dpi',
+          description: 'Large images are brought down to a resolution that still reads and prints well; the rest is untouched.',
+        },
+        strong: {
+          title: 'Strong',
+          tag: 'smallest, images ~100 dpi',
+          description: 'Images are reduced further and compressed harder: fine for reading on screen and sending by email.',
+        },
       },
-      compatibility: {
-        '1.3': '1.3 — most compatible',
-        '1.4': '1.4',
-        '1.5': '1.5 — default',
-        '1.7': '1.7 — newest features',
-      },
-      rewriting: 'Rewriting the structure with qpdf…',
-      downsampling: 'Downsampling images with Ghostscript…',
-      both: (qpdf: string, gs: string, kept: string) => `qpdf reached ${qpdf}, Ghostscript ${gs} — kept ${kept}.`,
-      notSmaller: (after: string, before: string) =>
-        `The result is not smaller (${after} vs ${before}). It was written anyway — this PDF is probably already optimised.`,
-      pickPdf: 'Pick a PDF',
-      dropPdf: 'Drop a PDF here',
-      mode: 'Mode',
-      qpdfHint:
-        'Install it (winget install qpdf, brew install qpdf, or apt install qpdf) — it does the lossless pass, and never degrades the document.',
-      ghostscriptHint:
-        'Install it (winget install Ghostscript, brew install ghostscript, or apt install ghostscript) — it is the only one that can downsample the images in a scan.',
-      fallBack: 'Fall back below',
-      fallBackHint: 'If the lossless pass saves less than this, Ghostscript is tried too.',
-      preset: 'Downsampling preset',
-      imageResolution: 'Image resolution',
-      downsample: 'Downsample images above that resolution',
-      grayscale: 'Convert to grayscale',
-      pdfCompatibility: 'PDF compatibility',
-      linearize: 'Linearize (fast web view)',
-      keepLarger: "Don't warn when the result is bigger",
+      advanced: 'Advanced',
+      maxDpi: 'Maximum image resolution',
+      maxDpiHint: 'Images sharper than this, where they appear on the page, are reduced.',
+      jpegQuality: 'JPEG quality',
+      grayscale: 'Convert images to grayscale',
+      stripMetadata: 'Remove metadata (title, author, XMP, thumbnails)',
+      imageSettingsHint: 'Lossless never touches the images: the image settings apply to Balanced and Strong.',
       compress: 'Compress',
+      compressMany: (n: number) => `Compress ${n} PDFs`,
       emptyHint:
-        "Lossless keeps form fields, annotations and tagging intact but cannot shrink a scan. Downsampling is the opposite: it is the only thing that helps on scanned pages, and it can flatten interactive parts of the document. Auto runs the safe one first and only escalates when it wasn't enough.",
-      commands: 'Commands',
+        'Drop PDFs on the left, choose a level, then Compress. Nothing to install, and your original is kept: the result is saved next to it, with “-compressed” in its name.',
+      saved: (percent: number) => `${percent}% smaller`,
+      images: (n: number) => `${n} image${n > 1 ? 's' : ''} reduced`,
+      nothingGained: 'Already well optimised: nothing could be gained, so the copy is identical to the original.',
+      encrypted: 'This PDF is password-protected: it cannot be compressed.',
+      unreadable: 'This file could not be read as a PDF.',
     },
 
     qrCode: {
