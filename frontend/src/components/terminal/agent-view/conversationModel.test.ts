@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/conversationModel.test.ts
  */
-import { agentDirectoryOf, answerOf, buildTurns, editStats, peerMessageOf, stepLabel, stepsSummary } from './conversationModel.ts';
+import { agentDirectoryOf, answerOf, buildTurns, editStats, peerMessageOf, recipientName, sessionMessageOf, stepLabel, stepsSummary } from './conversationModel.ts';
 
 const failures: string[] = [];
 let passed = 0;
@@ -178,6 +178,41 @@ test("a sub-agent's conversation: its task, the main agent's messages, its repor
   assert.equal(plain[1].blocks!.map((b) => b.kind), ['report']);
   // In the main conversation, nothing of this.
   assert.equal(buildTurns([msg('user', [text('Look')]), msg('assistant', [text('Found it.')])]).map((t) => t.kind), ['user', 'assistant']);
+});
+
+/** As Claude Code 2.1 writes it: a line before, the envelope, its advice after. */
+const fromSession = (body: string, attrs = 'from="uds:/tmp/a.sock" from-name="seed-catalog" from-mode="prompting"') =>
+  `Another Claude session sent a message:\n<cross-session-message ${attrs}>\n${body}\n</cross-session-message>\n\nThis came from another Claude session — not typed by your user.`;
+
+test("another session's message is its own turn, without Claude Code's frame", () => {
+  const seen = { from: 'uds:/tmp/a.sock', name: 'seed-catalog', text: 'The seeds arrived.\nMove them?' };
+  assert.equal(sessionMessageOf(fromSession(seen.text)), seen);
+  // Received while the agent worked: the envelope alone.
+  assert.equal(sessionMessageOf('<cross-session-message from="uds:/tmp/a.sock">\nHi\n</cross-session-message>'), { from: 'uds:/tmp/a.sock', name: null, text: 'Hi' });
+  // A prompt of yours that quotes one is still yours.
+  assert.equal(sessionMessageOf(`Look at this:\n${fromSession('x')}`), null);
+  const turns = buildTurns([msg('user', [text(fromSession(seen.text))]), msg('assistant', [text('Moved.')])]) as { kind: string; name?: string }[];
+  assert.equal(turns.map((t) => t.kind), ['session', 'assistant']);
+});
+
+test('a message sent to another session shows on its own, under its name', () => {
+  const sent = '{"success":true,"message":"“Done” → garden-planner (another Claude session on this machine; in that session\'s inbox)"}';
+  const messages = [
+    msg('user', [text(fromSession('The seeds arrived.'))]),
+    msg('assistant', [call('s1', 'SendMessage', { to: 'uds:/tmp/a.sock', message: 'Done' })]),
+    msg('user', [result('s1', '{"success":true,"message":"“Done” → uds:/tmp/a.sock"}')]),
+    msg('assistant', [call('s2', 'SendMessage', { to: 'garden-planner [503b34]', message: 'Done' })]),
+    msg('user', [result('s2', sent)]),
+    msg('assistant', [call('s3', 'SendMessage', { to: 'gone', message: 'Done' })]),
+    msg('user', [result('s3', '{"success":false,"message":"No agent named gone"}')]),
+    msg('assistant', [call('s4', 'SendMessage', { to: 'auditor', message: 'Read x' })]),
+    msg('user', [result('s4', '{"success":true,"message":"Message queued for auditor"}')]),
+  ];
+  const blocks = (buildTurns(messages)[1] as unknown as { blocks: { kind: string; to?: string }[] }).blocks;
+  assert.equal(blocks.map((b) => b.kind), ['sent', 'sent', 'steps']);
+  const { titleOf } = agentDirectoryOf(messages);
+  assert.equal(blocks.slice(0, 2).map((b) => recipientName(b.to!, titleOf)), ['seed-catalog', 'garden-planner']);
+  assert.equal(recipientName('uds:/tmp/b.sock', titleOf), null);
 });
 
 test('a message to a sub-agent names it', () => {

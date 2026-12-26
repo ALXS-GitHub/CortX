@@ -254,6 +254,16 @@ test('a background task notice echoed back is neither shown nor queued', () => {
   assert.equal(s.messages.length, 1);
 });
 
+test("another session's message stays, never as a prompt of yours", () => {
+  const envelope = '<cross-session-message from="uds:/tmp/a.sock" from-name="seed-catalog">\nThe seeds arrived.\n</cross-session-message>';
+  const frame = (uuid: string, content: string) => ({ type: 'user', isReplay: true, isSynthetic: true, uuid, message: { role: 'user', content } });
+  let s = fold(initialState(), frame('p1', `Another Claude session sent a message:\n${envelope}\n\nAdvice.`));
+  assert.equal([s.messages.length, s.messages[0].uuid], [1, 'p1']);
+  // While a turn runs, it was read already: not queued.
+  s = fold({ ...s, busy: true }, frame('p2', envelope));
+  assert.equal([s.messages.length, s.queue.length], [2, 0]);
+});
+
 test('initialize: commands with what they do, models with their efforts, agents, the mode', () => {
   let s = withPendingControl(initialState(), 'c1', 'initialize');
   s = fold(s, {

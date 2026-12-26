@@ -49,6 +49,8 @@ export type Block =
   | { kind: 'question'; key: string; questions: string[]; answer: string | null; pending: boolean }
   /** A sub-agent's report to the agent that started it. */
   | { kind: 'report'; key: string; text: string }
+  /** A message sent to another Claude session (not to a sub-agent: that is a step). */
+  | { kind: 'sent'; key: string; to: string; text: string }
   /**
    * Claude in Chrome: the browser's calls of the answer, with the words the
    * agent wrote between them (the Claude desktop app's "Used Claude in
@@ -106,6 +108,16 @@ export type Turn =
       report: boolean;
     }
   | {
+      /** A message from another Claude session, which the agent reads and answers. */
+      kind: 'session';
+      id: string;
+      timestamp: string;
+      /** Its address, as `SendMessage` takes it. */
+      from: string;
+      name: string | null;
+      text: string;
+    }
+  | {
       /** In a sub-agent's conversation: what the main agent gave it. */
       kind: 'brief';
       id: string;
@@ -144,6 +156,25 @@ export function peerMessageOf(text: string): { from: string; text: string; repor
   }
   return { from: m[1], text: body.trim(), report };
 }
+
+/**
+ * Another Claude session's message (`<cross-session-message from="…"
+ * from-name="…">`), with the line Claude Code puts before it and the advice
+ * it puts after. From the start of the text only: a prompt of yours that
+ * quotes one is still yours.
+ */
+const SESSION_MESSAGE_RE =
+  /^\s*(?:<system-reminder[^>]*>\s*)?(?:[^\n<]* session sent a message[^\n<]*\n\s*)?<cross-session-message\b([^>]*)>\n?([\s\S]*)<\/cross-session-message>/;
+
+export function sessionMessageOf(text: string): { from: string; name: string | null; text: string } | null {
+  const m = SESSION_MESSAGE_RE.exec(text);
+  if (!m) return null;
+  const attr = (name: string) => new RegExp(`(?:^|\\s)${name}="([^"]*)"`).exec(m[1])?.[1] ?? null;
+  return { from: attr('from') ?? '', name: attr('from-name') || null, text: m[2].trim() };
+}
+
+/** Another agent's words, a sub-agent's or another session's: never a prompt of yours. */
+export const isFromAnotherAgent = (text: string) => text.includes('<agent-message from=') || sessionMessageOf(text) !== null;
 
 const HIDDEN_USER_TEXT = /^\s*<(system-reminder|local-command-caveat|task-notification|user-prompt-submit-hook|bash-notification)>/;
 /**
@@ -212,6 +243,8 @@ function userTurn(m: AgentMessage): Turn | null {
     if (p.type !== 'text') continue;
     const peer = peerMessageOf(p.text);
     if (peer) return { kind: 'peer', id: m.id, timestamp: m.timestamp, ...peer };
+    const session = sessionMessageOf(p.text);
+    if (session) return { kind: 'session', id: m.id, timestamp: m.timestamp, ...session };
   }
   const images = m.parts.filter((p) => p.type === 'attachment').length;
   const pictures: AgentImage[] = [];
@@ -274,7 +307,7 @@ function userTurn(m: AgentMessage): Turn | null {
   return turn;
 }
 
-/** The sub-agents a conversation started: their titles, by id and by name. */
+/** The sub-agents a conversation started, and the sessions that wrote to it: their titles, by id and by name. */
 export interface AgentDirectory {
   /** An agent's title ("Audit the CLI"), from its id or its name. */
   titleOf: (agent: string) => string | null;
@@ -289,6 +322,9 @@ export function agentDirectoryOf(messages: readonly AgentMessage[]): AgentDirect
   const ids = new Map<string, string>();
   for (const m of messages) {
     for (const p of m.parts) {
+      // An answer to another session goes to its address, not to its name.
+      const session = p.type === 'text' && m.role === 'user' ? sessionMessageOf(p.text) : null;
+      if (session?.name) titles.set(session.from, session.name);
       if (p.type !== 'tool-call' || (p.name !== 'Agent' && p.name !== 'Task')) continue;
       const id = /agentId:\s*([\w-]+)/.exec(results.get(p.toolId) ?? '')?.[1];
       const title = str(p.input, 'description') ?? str(p.input, 'name');
@@ -412,6 +448,10 @@ function buildAll(messages: readonly AgentMessage[]): Turn[] {
           continue;
         }
         const step = { call: p, result };
+        if (p.name === 'SendMessage' && wentToSession(step)) {
+          blocks.push({ kind: 'sent', key, to: messageTarget(p) ?? '', text: messageText(p) });
+          continue;
+        }
         if (isBrowserTool(p.name)) {
           // Claude in Chrome: with the browser calls before it in this
           // answer, and the words written between them.
@@ -483,6 +523,26 @@ export function messageTarget(call: ToolCallPart): string | null {
   return str(call.input, 'to') ?? str(call.input, 'recipient');
 }
 
+/** An address a session's message came from (`uds:/tmp/….sock`), not a name. */
+const ADDRESS_RE = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * Whom a message goes to, in words: the title of the sub-agent or session
+ * when known, else its name without the reference that tells two apart
+ * (`worker [3fa9c1]`). Null for a bare address.
+ */
+export function recipientName(to: string, nameOf?: (agent: string) => string | null): string | null {
+  const known = nameOf?.(to);
+  if (known) return known;
+  return ADDRESS_RE.test(to) ? null : to.replace(/ \[[0-9a-f]+\]$/, '');
+}
+
+/** Did this `SendMessage` reach another Claude session? (Failed or under way, it stays a step.) */
+function wentToSession({ call, result }: Step): boolean {
+  if (!result || result.isError || /"success":\s*false/.test(result.output)) return false;
+  return ADDRESS_RE.test(messageTarget(call) ?? '') || /\banother Claude session\b|\bCross-session\b/.test(result.output);
+}
+
 /** What a `SendMessage` call says. */
 export function messageText(call: ToolCallPart): string {
   return str(call.input, 'message') ?? str(call.input, 'content') ?? '';
@@ -532,7 +592,7 @@ export function stepLabel(call: ToolCallPart, done: boolean, nameOf?: (agent: st
       return { category: 'agent', verb: v(w.ranAgent), target: oneLine(str(input, 'description') ?? str(input, 'prompt') ?? ''), mono: false };
     case 'SendMessage': {
       const to = messageTarget(call);
-      const who = to ? (nameOf?.(to) ?? to) : w.anAgent;
+      const who = to ? (recipientName(to, nameOf) ?? m.turns.otherSession) : w.anAgent;
       const what = str(input, 'summary') ?? str(input, 'message') ?? str(input, 'content') ?? '';
       return { category: 'message', verb: v(w.messaged(who)), target: oneLine(what), mono: false };
     }

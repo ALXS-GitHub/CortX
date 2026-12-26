@@ -6,7 +6,7 @@
  *
  * Pure, tested in `conversationExport.test.ts`.
  */
-import { stepLabel, type Turn } from './conversationModel.ts';
+import { recipientName, stepLabel, type Turn } from './conversationModel.ts';
 import { untagDictated } from './dictationText.ts';
 // The file is written in English, whatever the app's language.
 import { agent as english } from '../../../i18n/en/agent.ts';
@@ -18,6 +18,8 @@ function quoteBlock(text: string): string {
     .join('\n');
 }
 
+const sessionTitle = (name: string | null) => (name ? `another session (${name})` : 'another session');
+
 function time(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString().replace('T', ' ').slice(0, 16);
@@ -25,6 +27,7 @@ function time(iso: string): string {
 
 export function conversationMarkdown(turns: readonly Turn[], title = 'Conversation with Claude'): string {
   const out: string[] = [`# ${title}`, ''];
+  const sessions = new Map(turns.flatMap((t) => (t.kind === 'session' && t.name ? [[t.from, t.name] as const] : [])));
   for (const t of turns) {
     switch (t.kind) {
       case 'user': {
@@ -70,6 +73,8 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
               } else if (it.kind === 'text' && it.text.trim()) out.push(`- _${it.text.trim().replace(/\s+/g, ' ')}_`);
             }
             out.push('');
+          } else if (b.kind === 'sent') {
+            out.push(`**Message to ${sessionTitle(recipientName(b.to, (to) => sessions.get(to) ?? null))}**`, '', quoteBlock(b.text), '');
           } else if (b.kind === 'report' && b.text.trim()) {
             out.push('**Report**', '', b.text.trim(), '');
           }
@@ -79,6 +84,11 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
       case 'peer': {
         const when = time(t.timestamp);
         out.push(`## ${t.report ? 'Report from' : 'Message from'} sub-agent ${t.from}${when ? ` · ${when}` : ''}`, '', quoteBlock(t.text), '');
+        break;
+      }
+      case 'session': {
+        const when = time(t.timestamp);
+        out.push(`## Message from ${sessionTitle(t.name)}${when ? ` · ${when}` : ''}`, '', quoteBlock(t.text), '');
         break;
       }
       case 'brief': {

@@ -6,9 +6,10 @@
 import { emit } from '@tauri-apps/api/event';
 import { PROJECTS } from './fixtures';
 import { LUMEN, ORBIT, OUTPUT, TIDEPOOL } from './ansi';
-import { CONVERSATION } from './conversation';
+import { CONVERSATION, SESSIONS_CONVERSATION } from './conversation';
 
 const params = new URLSearchParams(location.search);
+const conversation = params.get('talk') === 'sessions' ? SESSIONS_CONVERSATION : CONVERSATION;
 export const SCENE = params.get('scene') ?? 'projects';
 
 const lumen = PROJECTS[0] as any;
@@ -144,8 +145,8 @@ export function handleScene(cmd: string, args: any): unknown {
     case 'get_agent_transcript':
       return {
         sessionId: args.sessionId,
-        messages: CONVERSATION,
-        totalMessages: CONVERSATION.length,
+        messages: conversation,
+        totalMessages: conversation.length,
         offset: 0,
         hasMore: false,
         model: 'claude-opus-5-5',

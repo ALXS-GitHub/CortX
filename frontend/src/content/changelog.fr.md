@@ -1,5 +1,11 @@
 # Nouveautés
 
+## Non publiée
+
+### Ajouts
+
+- **Vue agent, messages entre sessions** : quand une autre session Claude Code écrit à celle-ci, une petite ligne au-dessus de la réponse montre qui a écrit et le début du message ; cliquez dessus pour le lire en entier. Ce que cette session envoie à une autre s’affiche de la même façon. Les deux sont aussi dans la conversation exportée, et dans les sessions que vous rouvrez.
+
 ## 1.0.37 — 2026-12-24
 
 ### Ajouts

@@ -55,3 +55,27 @@ export const CONVERSATION = [
     2
   ),
 ];
+
+const envelope = (name: string, text: string) =>
+  `Another Claude session sent a message:\n<cross-session-message from="uds:/tmp/cc-socks/${name}.sock" from-name="${name}" from-mode="prompting">\n${text}\n</cross-session-message>`;
+
+/** The same project, with a word to and from other sessions (`&talk=sessions`). */
+export const SESSIONS_CONVERSATION = [
+  msg('user', [{ type: 'text', text: 'Prepare the 2.4 release notes.' }], 0),
+  msg('assistant', [{ type: 'text', text: 'The notes are ready in `CHANGELOG.md`. The Favorites album is announced first.' }], 1),
+  msg('user', [{ type: 'text', text: envelope('lumen-web', 'The **star badge** is merged. The Favorites cover now takes the last starred photo, not the first one.\n\n- `AlbumGrid.tsx`: the badge\n- `cover.ts`: the new cover\n\nDo the release notes need a change?') }], 2),
+  msg(
+    'assistant',
+    [
+      call('p1', 'Read', { file_path: '/Users/demo/dev/lumen/CHANGELOG.md' }),
+      result('p1', '## 2.4'),
+      { type: 'text', text: 'The other session merged the star badge and changed the cover of Favorites. The notes do not say which photo the cover takes, so they stay right.' },
+      call('p2', 'SendMessage', { to: 'uds:/tmp/cc-socks/lumen-web.sock', message: 'No change needed: the notes do not mention the cover. You can go on with the web build.' }),
+      result('p2', '{"success":true,"message":"“No change needed” → uds:/tmp/cc-socks/lumen-web.sock"}'),
+      { type: 'text', text: 'I told it to go on with the web build.' },
+    ],
+    3
+  ),
+  msg('user', [{ type: 'text', text: envelope('lumen-api', 'API tests pass.') }], 4),
+  msg('assistant', [{ type: 'text', text: 'The API side is ready too. Nothing is left before the release.' }], 4),
+];

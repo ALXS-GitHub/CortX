@@ -347,6 +347,8 @@ fn is_synthetic_user_text(text: &str) -> bool {
         || t.starts_with("<local-command")
         || t.starts_with("<system-reminder>")
         || t.starts_with("<task-notification>")
+        || t.starts_with("<cross-session-message")
+        || t.starts_with("Another Claude session sent a message")
         || t.starts_with("[Request interrupted")
 }
 
@@ -1088,7 +1090,9 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
         }
         // Claude Code's own lines in the user's place (a skill's text, a
         // compaction summary, a note after an image is read) are no prompt.
-        if (entry.is_sidechain && !sidechain) || entry.is_meta || entry.is_compact_summary || entry.is_visible_in_transcript_only {
+        // Another agent's message is one of them, but part of the conversation.
+        let from_peer = entry.is_meta && entry.ty == "user" && line.contains("\"origin\":{\"kind\":\"peer\"");
+        if (entry.is_sidechain && !sidechain) || (entry.is_meta && !from_peer) || entry.is_compact_summary || entry.is_visible_in_transcript_only {
             return;
         }
         let Some(message) = entry.message else {
@@ -1155,7 +1159,7 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
                 parts,
                 is_sidechain: false,
                 uuid: line_uuid,
-                origin: None,
+                origin: from_peer.then(|| "peer".to_string()),
             };
             if repeats_last_user_message(&messages, &message) {
                 return;
@@ -1229,6 +1233,26 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn another_sessions_message_is_kept_though_meta() {
+        let path = std::env::temp_dir().join(format!("cortx-peer-{}.jsonl", std::process::id()));
+        let lines = [
+            r#"{"isSidechain":false,"type":"user","message":{"role":"user","content":"Another Claude session sent a message:\n<cross-session-message from=\"uds:/tmp/a.sock\" from-name=\"seed-catalog\">\nThe seeds arrived.\n</cross-session-message>"},"isMeta":true,"uuid":"u1","timestamp":"2026-12-26T15:30:17.302Z","origin":{"kind":"peer","from":"uds:/tmp/a.sock","name":"seed-catalog"}}"#,
+            r#"{"isSidechain":false,"type":"user","message":{"role":"user","content":"Base directory for this skill: /x"},"isMeta":true,"uuid":"u2","timestamp":"2026-12-26T15:30:18.302Z"}"#,
+        ];
+        std::fs::write(&path, lines.join("\n")).unwrap();
+        let messages = super::parse_transcript(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        let shown: Vec<_> = messages.iter().map(|m| (m.id.as_str(), m.origin.as_deref())).collect();
+        assert_eq!(shown, vec![("u1", Some("peer"))]);
+        // It names no session and is no prompt of the history.
+        let mut summary = super::TranscriptSummary::default();
+        for line in lines {
+            super::update_summary(&mut summary, line);
+        }
+        assert!(summary.first_prompt.is_none());
+    }
+
     #[test]
     fn messages_given_while_the_agent_works_are_kept() {
         let dir = std::env::temp_dir().join(format!("cortx-queued-{}", std::process::id()));

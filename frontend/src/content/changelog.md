@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Agent view, messages between sessions**: when another Claude Code session writes to this one, a small line above the answer shows who wrote and the start of the message; click it to read the whole message. What this session sends to another one shows the same way. Both are also in the exported conversation, and in sessions you open again.
+
 ## 1.0.37 — 2026-12-24
 
 ### Added

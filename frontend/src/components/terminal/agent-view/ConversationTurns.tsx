@@ -20,6 +20,7 @@ import {
   Loader2,
   MessageCircleQuestion,
   MessageSquare,
+  MessagesSquare,
   Pencil,
   Search,
   Send,
@@ -42,6 +43,7 @@ import {
   INTERRUPTED_NOTICE,
   messageTarget,
   messageText,
+  recipientName,
   stepLabel,
   stepsSummary,
   type Block,
@@ -365,6 +367,8 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
       return <AssistantTurn turn={turn} live={live} subagents={subagents} />;
     case 'peer':
       return <PeerTurn turn={turn} />;
+    case 'session':
+      return <SessionLine who={turn.name} text={turn.text} timestamp={turn.timestamp} />;
     case 'brief':
       return <BriefTurn turn={turn} />;
   }
@@ -486,6 +490,55 @@ function PeerTurn({ turn }: { turn: Extract<Turn, { kind: 'peer' }> }) {
       <FoldedText text={turn.text} />
     </AgentCard>
   );
+}
+
+/**
+ * A word between Claude sessions, as a quiet line: who, the start of the
+ * text, the whole of it on a click. Received, it hooks onto the answer below
+ * it, as a reply quotes what it replies to.
+ */
+function SessionLine({ who, text, timestamp, sent = false }: { who: string | null; text: string; timestamp?: string; sent?: boolean }) {
+  const t = useT();
+  const tr = t.agent.turns;
+  const [open, setOpen] = useState(false);
+  const name = who ?? tr.otherSession;
+  const Icon = sent ? Send : MessagesSquare;
+  // The start of it, on one line and without its Markdown marks.
+  const preview = text.slice(0, 400).replace(/^\s*(?:#{1,6}|[-*>])\s+/gm, '').replace(/[*`]+/g, '').replace(/\s+/g, ' ').trim();
+  return (
+    // Received: close to the answer below (the turns are spaced wide).
+    <div className={cn('text-xs', !sent && '-mb-5')}>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        title={sent ? tr.sentToSession(name) : tr.fromSession(name)}
+        className="group/session flex h-6 w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-muted-foreground transition-colors hover:text-foreground"
+      >
+        {!sent && <span aria-hidden className="mr-0.5 ml-1.5 h-2.5 w-3.5 shrink-0 translate-y-1/2 rounded-tl-md border-t border-l border-foreground/40" />}
+        <Icon className="size-3.5 shrink-0 text-primary" />
+        <span className="max-w-[40%] shrink-0 truncate font-medium text-foreground">{sent ? tr.toSession(name) : name}</span>
+        {!open && <span className="min-w-0 truncate">{preview}</span>}
+        <ChevronRight className={cn('size-3 shrink-0 text-faint transition-transform', open && 'rotate-90')} />
+        {timestamp && (
+          <time className="ml-auto shrink-0 pl-2 text-[11px] text-faint" dateTime={timestamp}>
+            {formatTime(timestamp)}
+          </time>
+        )}
+      </button>
+      {open && (
+        <div className={cn('av-card mt-1 mb-1.5 rounded-md border border-border bg-card/70 px-3 py-2', sent ? 'ml-5' : 'ml-6')}>
+          <FoldedText text={text} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A message this session sent to another one. */
+function SentLine({ to, text }: { to: string; text: string }) {
+  const directory = useContext(AgentDirectoryContext);
+  return <SessionLine sent who={recipientName(to, directory?.titleOf)} text={text} />;
 }
 
 /** In a sub-agent's conversation: its task, or a message the main agent sent it later. */
@@ -924,6 +977,8 @@ function UnavailableCommand({ text }: { text: string }) {
 function BlockView({ block, live, subagents }: { block: Block; live: boolean; subagents: Record<string, string> }) {
   const tr = useT().agent.turns;
   switch (block.kind) {
+    case 'sent':
+      return <SentLine to={block.to} text={block.text} />;
     case 'report':
       return (
         <AgentCard icon={FileCheck} title={tr.report} who={tr.reportTo} tone="report">
@@ -1175,7 +1230,7 @@ function StepDetail({ step }: { step: Step }) {
   if (step.call.name === 'SendMessage') {
     const to = messageTarget(step.call);
     const agentId = to ? (directory?.idOf(to) ?? (/^a[0-9a-f]{6,}$/.test(to) ? to : null)) : null;
-    const title = to ? (directory?.titleOf(to) ?? to) : t.agent.steps.anAgent;
+    const title = to ? (recipientName(to, directory?.titleOf) ?? tr.otherSession) : t.agent.steps.anAgent;
     return (
       <div className="mt-1.5 mb-2 ml-5">
         <AgentCard
