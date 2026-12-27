@@ -26,24 +26,36 @@ function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
   $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($i)
-  $g.CopyFromScreen($b.X, $b.Y, 0, 0, $i.Size)
+  # CaptureBlt: without it, layered windows are left out of the picture.
+  $g.CopyFromScreen($b.X, $b.Y, 0, 0, $i.Size, [int][System.Drawing.CopyPixelOperation]::SourceCopy -bor [int][System.Drawing.CopyPixelOperation]::CaptureBlt)
+  $script:last = $i
   $i.Save((Join-Path (Resolve-Path $Pictures) "$name.png"))
 }
 Shot 'desktop-before'
+# A plain background, for the pictures to say something.
+$back = Start-Process powershell -PassThru -ArgumentList '-NoProfile', '-Command', @'
+Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.BackColor = 'DarkCyan'; $f.Text = 'back'; $f.StartPosition = 'Manual'; $f.SetBounds(20, 20, 960, 680); [void]$f.ShowDialog()
+'@
+Start-Sleep 4
 Settings @{ enabled = $true; bunny = $true; ribbon = $true; sparks = $true; waves = $true; elastic = $true; pauseFullscreen = $false }
-$p = Start-Process $copy -PassThru
+$p = Start-Process $copy -PassThru -RedirectStandardError (Join-Path $folder 'err.txt')
 Start-Sleep 3
 if ($p.HasExited) { throw "It left by itself: $($p.ExitCode)" }
-$w = [U]::FindWindow('CortXCursorCompanion', $null)
+$w = [U]::FindWindow('CortXCursorCompanion', [NullString]::Value)
 "window $w, visible $([U]::IsWindowVisible($w))"
 for ($t = 0; $t -lt 90; $t++) { [void][U]::SetCursorPos(500 + 260 * [Math]::Cos($t / 9), 400 + 200 * [Math]::Sin($t / 9)); Start-Sleep -Milliseconds 15 }
 Shot 'moving'
+"said: $(Get-Content (Join-Path $folder 'err.txt'))"
 [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 Start-Sleep -Milliseconds 180
 Shot 'clicked'
 Start-Sleep 2
 Shot 'sitting'
+# Is the rabbit really there? Its fur, near where it sits.
+$fur = 0
+for ($y = 0; $y -lt $last.Height; $y += 3) { for ($x = 0; $x -lt $last.Width; $x += 3) { $c = $last.GetPixel($x, $y); if ($c.R -gt 235 -and $c.G -gt 205 -and $c.B -gt 170 -and $c.B -lt 235) { $fur++ } } }
+"fur seen: $fur points"
 $q = New-Object U+P; $q.x = 500; $q.y = 400
 $under = [U]::WindowFromPoint($q); $n = New-Object System.Text.StringBuilder 200; [void][U]::GetClassName($under, $n, 200)
 "under the pointer: $n"
@@ -59,3 +71,5 @@ if (!$second.HasExited) { throw 'Two of them' }
 Settings @{ enabled = $false }
 if (!$p.WaitForExit(4000)) { $p.Kill(); throw 'It did not leave' }
 'left when told'
+$back.Kill()
+if ($fur -lt 40) { throw 'The rabbit is not on the desktop' }
