@@ -57,13 +57,19 @@ float4 ps(V i) : SV_Target {
     float e = length(u - a - d * h) - lerp(i.q.x, i.q.y, h);
     return premul(i.col.rgb, i.col.a * saturate(.5 - e));
   }
-  // The pointer's rubber tail: the pointer itself, pulled back along the way
-  // it goes. p = direction, stretch, -; q = hot spot, size.
-  float2 dir = i.p.xy;
-  float along = dot(u, dir), across = dot(u, float2(-dir.y, dir.x));
-  along = along > 0. ? along : along / (1. + i.p.z);
-  across *= 1. + i.p.z * .35 * saturate(-dot(u, dir) / (i.q.z * (1. + i.p.z)));
-  float2 at = dir * along + float2(-dir.y, dir.x) * across + i.q.xy;
+  // The pointer's rubber tail: the pointer itself, held by the edge that goes
+  // first and pulled back from there. p = direction, stretch; q = hot spot in
+  // the picture (it may be outside: the picture is cut to what is drawn), size.
+  float2 dir = i.p.xy, side = float2(-dir.y, dir.x);
+  float2 c0 = -i.q.xy, c1 = i.q.zw - i.q.xy;
+  float2 far = float2(dir.x > 0. ? c1.x : c0.x, dir.y > 0. ? c1.y : c0.y);
+  float2 near = float2(dir.x > 0. ? c0.x : c1.x, dir.y > 0. ? c0.y : c1.y);
+  float lead = dot(far, dir), span = max(lead - dot(near, dir), 1.);
+  float behind = (lead - dot(u, dir)) / (1. + i.p.z);
+  float middle = dot((c0 + c1) * .5, side);
+  // Thinner towards its end, as rubber is.
+  float across = middle + (dot(u, side) - middle) * (1. + i.p.z * .45 * saturate(behind / span));
+  float2 at = dir * (lead - behind) + side * across + i.q.xy;
   if (any(at < 0.) || any(at > i.q.zw)) return 0;
   return pointer.SampleLevel(linearClamp, at / i.q.zw, 0) * i.col.a;
 }

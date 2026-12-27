@@ -115,6 +115,8 @@ pub struct Gpu {
     raster: ID3D11RasterizerState,
     sampler: ID3D11SamplerState,
     pointer: Option<ID3D11ShaderResourceView>,
+    /// No graphics card: the processor draws, so less often.
+    pub software: bool,
 }
 
 impl Gpu {
@@ -140,6 +142,8 @@ impl Gpu {
             let dxgi: IDXGIDevice = device.cast()?;
             // Drawing the rabbit never comes before the app in front.
             let _ = dxgi.SetGPUThreadPriority(-3);
+            // Windows' own fallback also answers as "hardware".
+            let software = driver == D3D_DRIVER_TYPE_WARP || dxgi.GetAdapter()?.GetDesc()?.VendorId == 0x1414;
 
             let comp = match window {
                 Some(hwnd) => {
@@ -238,6 +242,7 @@ impl Gpu {
                 raster: raster.unwrap(),
                 sampler: sampler.unwrap(),
                 pointer: None,
+                software,
                 device,
                 ctx,
                 comp,
@@ -519,7 +524,8 @@ pub fn shapes(sim: &Sim, now: f32, k: f32, origin: (f32, f32), at: (f32, f32), p
     let ribbon = out.len();
     if let (true, Some([hx, hy, w, h])) = (sim.stretch.amount > 0.0, pointer) {
         let s = sim.stretch.amount;
-        let reach = w.max(h) * (1.0 + s) * 1.3;
+        let far = hx.abs().max((w - hx).abs()).hypot(hy.abs().max((h - hy).abs()));
+        let reach = far * (1.0 + 2.0 * s) + 2.0;
         let (sin, cos) = sim.stretch.angle.sin_cos();
         out.push(Shape {
             rect: [at.0 - origin.0, at.1 - origin.1, reach, reach],

@@ -140,6 +140,24 @@ struct Picture {
     bgra: Vec<u8>,
 }
 
+/// Only what is drawn of a picture, with a pixel of margin for the smoothing.
+fn cut(bgra: &[u8], w: usize, h: usize, hot: (f32, f32)) -> Option<Picture> {
+    let on = |x: usize, y: usize| bgra[(y * w + x) * 4 + 3] > 8;
+    let columns: Vec<usize> = (0..w).filter(|&x| (0..h).any(|y| on(x, y))).collect();
+    let rows: Vec<usize> = (0..h).filter(|&y| (0..w).any(|x| on(x, y))).collect();
+    let (x0, y0) = (columns.first()?.saturating_sub(1), rows.first()?.saturating_sub(1));
+    let (x1, y1) = ((columns.last()? + 2).min(w), (rows.last()? + 2).min(h));
+    let mut out = Vec::with_capacity((x1 - x0) * (y1 - y0) * 4);
+    for y in y0..y1 {
+        out.extend_from_slice(&bgra[(y * w + x0) * 4..(y * w + x1) * 4]);
+    }
+    Some(Picture {
+        shape: [hot.0 - x0 as f32, hot.1 - y0 as f32, (x1 - x0) as f32, (y1 - y0) as f32],
+        size: [(x1 - x0) as u32, (y1 - y0) as u32],
+        bgra: out,
+    })
+}
+
 /// The pointer as Windows draws it now (premultiplied BGRA).
 fn picture(cursor: HCURSOR) -> Option<Picture> {
     unsafe {
@@ -185,11 +203,7 @@ fn picture(cursor: HCURSOR) -> Option<Picture> {
                         p[3] = 255;
                     }
                 }
-                out = Some(Picture {
-                    shape: [info.xHotspot as f32, info.yHotspot as f32, w as f32, h as f32],
-                    size: [w as u32, h as u32],
-                    bgra,
-                });
+                out = cut(&bgra, w as usize, h as usize, (info.xHotspot as f32, info.yHotspot as f32));
             }
             SelectObject(dc, old);
             let _ = DeleteObject(dib.into());
@@ -491,7 +505,10 @@ fn companion(mut file: ConfigFile, mut c: Config) -> Result<()> {
         // breathes, or nothing is there: a look now and then.
         let still = tick.duration_since(moved) > Duration::from_millis(400);
         let lively = if c.bunny { sim.lively() } else { sim.effects_visible() };
-        if lively || !still {
+        let software = scene.as_ref().is_some_and(|s| s.gpu.software);
+        if software && c.bunny {
+            std::thread::sleep(Duration::from_millis(if lively || !still { 40 } else { 400 }));
+        } else if lively || !still {
             if unsafe { DwmFlush() }.is_err() {
                 std::thread::sleep(Duration::from_millis(16));
             }
@@ -541,6 +558,21 @@ pub fn selftest(folder: &str) -> i32 {
         println!("{} shapes, {ribbon} of the ribbon", shapes.len());
         gpu.draw_fx(&s, &shapes, ribbon, 1.0)?;
         save(folder, "effects", s.size, &gpu.read(&s)?);
+        // The tail alone, going eight ways.
+        let (mut tails, c) = (Vec::new(), Config { bunny: false, elastic: true, ..Default::default() });
+        for n in 0..8 {
+            let a = n as f32 / 8.0 * std::f32::consts::TAU;
+            let mut s = Sim::new(0.0, 0.0);
+            for f in 0..20 {
+                let d = f as f32 * 24.0;
+                s.step(&Input { x: a.cos() * d, y: a.sin() * d, now: f as f32 / 60.0, dt: 1.0 / 60.0, k: 1.0, ..Default::default() }, &c);
+            }
+            let at = (512.0 + a.cos() * 150.0, 512.0 + a.sin() * 150.0);
+            tails.extend(gpu::shapes(&s, 0.0, 1.0, (0.0, 0.0), at, shape).0);
+        }
+        let s = gpu.surface(fx_side(1.0))?;
+        gpu.draw_fx(&s, &tails, 0, 1.0)?;
+        save(folder, "tails", s.size, &gpu.read(&s)?);
         if let Some((side, bgra)) = tray_picture(Some(&gpu), 0) {
             save(folder, "tray", [side as u32; 2], &bgra);
         }

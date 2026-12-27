@@ -12,7 +12,7 @@ La fenêtre principale se compose de trois parties :
 
 - **La barre latérale**, à gauche, en deux groupes :
   - **Espace de travail** : **Projets**, **Scripts**, **Agents** (bêta) et **Terminal**, qui ouvre la fenêtre séparée de l’app Terminal.
-  - **Bibliothèque** : **Outils**, **Apps**, **Config shell** et **Utilitaires**.
+  - **Bibliothèque** : **Outils**, **Apps**, **Config shell**, **Utilitaires** et **Écran**.
   - En bas : **Réglages** (sa liste de pages se termine par **Guide et nouveautés**, qui ouvre ce guide), un bouton qui fait défiler les modes de couleur (clair, sombre, système), et le bouton qui replie la barre latérale en une colonne d’icônes (`Ctrl+B`).
   - Quand quelque chose tourne, une liste d’activité apparaît dans la barre latérale : les services et les scripts de chaque projet, et vos scripts globaux, chacun avec ses boutons de démarrage, d’arrêt et de fermeture, plus des boutons **Tout démarrer**, **Tout arrêter** et **Tout fermer** par groupe.
 - **L’écran**, au milieu : la vue choisie dans la barre latérale.
@@ -24,7 +24,7 @@ La barre du haut contient le bouton de la **palette de commandes** (`Ctrl+K`) et
 
 Appuyez sur `Ctrl+K` n’importe où dans la fenêtre principale, ou sur le **raccourci global** depuis n’importe où sur votre ordinateur (`Ctrl+Shift+Space` par défaut, `⌘+Shift+Space` sur macOS ; modifiable dans **Réglages > Général**). La palette cherche dans tout ce que CortX connaît :
 
-- **Navigation** : Aller aux projets, aux scripts, aux outils, aux utilitaires, aux agents, à la config shell, aux apps, aux réglages, aux infos.
+- **Navigation** : Aller aux projets, aux scripts, aux outils, aux utilitaires, à Écran, aux agents, à la config shell, aux apps, aux réglages, aux infos.
 - **Projets**, **Services**, **Scripts**, **Outils**, **Apps**, entrées de **Config shell**, **Utilitaires** et sessions d’**Agents**.
 
 Tapez `@` suivi du nom d’une catégorie pour ne chercher que dans celle-ci, par exemple `@outils yazi`, `@apps` ou `@services api` (le nom anglais de la catégorie fonctionne aussi : `@tools`). La recherche est stricte : un mot correspond d’abord au début d’un nom, puis au début de n’importe lequel de ses mots, puis à n’importe quelle partie du nom.
@@ -253,7 +253,6 @@ C’est ainsi qu’un alias comme `cc` (pour `claude` avec vos options préfér�
 
 Les **Utilitaires** sont de petits outils hors ligne : rien n’est envoyé en ligne, rien ne passe par un convertisseur sur le web, et aucun n’a besoin d’un programme à vous. Cherchez-les par nom ou par mot-clé. Ils sont regroupés ainsi :
 
-- **Écran** : des outils qui marchent par-dessus n’importe quelle application, avec un raccourci global (voir plus bas).
 - **Texte et données** : **Casse et slug** (camelCase, snake_case, kebab-case, Title Case, slug d’URL), **Testeur de regex** (correspondances en direct, groupes de capture, aperçu du remplacement), **Comparaison de textes** (côte à côte ou en ligne, par ligne, par mot ou par caractère), **Encoder / décoder** (Base64, URL, entités HTML, hex, séquences Unicode, dans les deux sens ; et un décodeur de JWT qui montre ses dates et s’il a expiré, sans vérifier la signature).
 - **Couleur** : **Convertisseur de couleurs** (hex, rgb, hsl, hsv, oklch, contraste WCAG, gamme de teintes ; sa pipette est la Pipette de couleur de l’écran), **Générateur de palettes** (à partir d’une couleur de base ou extraite d’une image, exportable).
 - **Image** : **Générateur d’icônes** (un favicon.ico et toutes les tailles de PNG dont a besoin une app web ou Tauri), **Compression d’images** (selon une qualité ou une taille cible, avec les tailles avant/après), **Recadrer et pivoter**, **Redimensionner et convertir** (PNG, JPEG, WebP, un fichier ou un lot), **Supprimer les métadonnées** (EXIF, GPS et le reste, sans recompresser).
@@ -263,9 +262,13 @@ Les **Utilitaires** sont de petits outils hors ligne : rien n’est envoyé en 
 
 Chaque utilitaire de fichiers suit la même disposition : les options courantes à gauche (les plus rares sous **Avancé**), les fichiers et le bouton principal à droite, puis le résultat, avec **Afficher dans le dossier**.
 
+## Écran
+
+Ce qui marche par-dessus l’écran, quelle que soit l’application : les outils d’écran, et sous Windows les **Curseurs**.
+
 ### Outils d’écran
 
-Six outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Utilitaires › Écran** (**Ouvrir maintenant**), avec son raccourci de n’importe où, même quand CortX est en arrière-plan, ou depuis la palette de commandes (`Entrée` ouvre l’outil, `Ctrl+Entrée` sa page) :
+Six outils marchent par-dessus n’importe quelle application, sur l’écran sous le pointeur. Ouvrez-en un depuis sa page dans **Écran** (**Ouvrir maintenant**), avec son raccourci de n’importe où, même quand CortX est en arrière-plan, ou depuis la palette de commandes (`Entrée` ouvre l’outil, `Ctrl+Entrée` sa page) :
 
 | Outil | Raccourci par défaut | Ce qu’il fait |
 | --- | --- | --- |
@@ -290,6 +293,20 @@ Pas besoin de retenir les raccourcis : ouvrez la palette de commandes, de n’i
 Chaque outil travaille **en direct**, par-dessus l’écran qui continue de vivre (une vidéo tourne toujours), ou **figé**, sur une image de l’écran prise à l’ouverture. Le stylo, la pipette et la règle sont en direct par défaut ; la capture, l’extraction de texte et le zoom sont figés. La page de l’outil règle ce choix, et `F` bascule pendant que l’outil est ouvert, pour cette fois seulement. Dans la règle et le zoom aussi, `M` est un mode souris : vos clics vont aux applications derrière, et le raccourci de l’outil ou sa barre y met fin. Sous Windows, une pipette, une règle ou un zoom en direct n’apparaît pas dans les partages et enregistrements d’écran : pour présenter avec le zoom, laissez-le figé.
 
 Sur macOS, les outils qui lisent l’écran (tous sauf le stylo, à moins de figer ou de copier l’écran avec lui) ont besoin de l’autorisation **Enregistrement de l’écran** (Réglages Système › Confidentialité et sécurité) : après l’avoir activée, quittez CortX et relancez-le, macOS ne l’applique qu’à ce moment-là. Les outils s’affichent aussi par-dessus une application en plein écran, et quand vous en fermez un, l’application où vous étiez reprend la main. Sous Linux, ils ont besoin d’une session X11 (Wayland n’est pas encore pris en charge), et la pipette, la règle et le zoom y sont toujours figés.
+
+### Curseurs (Windows)
+
+**Pointeurs** change ce que Windows affiche pour chacun de ses 17 pointeurs.
+
+- Cliquez sur un **jeu** pour le choisir pour tous, et sur sa variante : couleur, clair ou sombre. **Appliquer** dessine les pointeurs et les donne à Windows, pour votre compte seulement ; pas besoin d’être administrateur. Ils restent après un redémarrage, et quand CortX est fermé.
+- **Taille** vaut pour tous, de 24 à 96 pixels ; l’échelle de votre écran s’y ajoute. Elle remplace la taille du pointeur des réglages d’accessibilité de Windows.
+- **Un par un** : pour chaque pointeur, un autre jeu, une autre taille, ou un fichier à vous. **Celui d’avant** laisse ce pointeur comme il était avant CortX.
+- **Importer des fichiers** ou **un dossier** ajoute des pointeurs téléchargés (`.cur`, `.ani`). Ce à quoi chacun sert est lu dans le `.inf` du pack, ou d’après les noms (`Link Select.cur`, `aero_busy.ani`…). Ils sont copiés dans le dossier de CortX ; l’installateur du pack n’est jamais lancé.
+- **Mes pointeurs d’avant** remet ceux que vous aviez avant le premier **Appliquer**.
+
+**Lapin et effets** dessine autour du pointeur. Le lapin le suit à la traîne, du côté d’où il vient ; repassez sur lui pour le caresser, cliquez et il saute, arrêtez-vous quelques secondes et il s’endort. **Ruban**, **Étincelles**, **Ondes** et **Élastique** peuvent être actifs ensemble, avec ou sans le lapin.
+
+C’est un petit programme à part, le compagnon, qui les dessine : il démarre avec Windows, n’a pas besoin que CortX soit ouvert, et CortX le met à jour. C’est toujours Windows qui déplace le pointeur : il n’est jamais plus lent. La page montre ce que le compagnon consomme. Il s’efface quand une application remplit l’écran (vous pouvez le désactiver), et n’est pas dessiné sur l’écran de verrouillage. Son icône près de l’horloge propose **Pause** et **Quitter** ; le désactiver dans CortX le retire aussi du démarrage de Windows. Désinstaller CortX l’enlève également.
 
 ## Le dock des terminaux
 
