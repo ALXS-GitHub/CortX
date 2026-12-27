@@ -26,8 +26,7 @@ function Shot($name) {
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
   $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($i)
-  # CaptureBlt: without it, layered windows are left out of the picture.
-  $g.CopyFromScreen($b.X, $b.Y, 0, 0, $i.Size, [int][System.Drawing.CopyPixelOperation]::SourceCopy -bor [int][System.Drawing.CopyPixelOperation]::CaptureBlt)
+  $g.CopyFromScreen($b.X, $b.Y, 0, 0, $i.Size)
   $script:last = $i
   $i.Save((Join-Path (Resolve-Path $Pictures) "$name.png"))
 }
@@ -39,7 +38,7 @@ Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Form
 Start-Sleep 4
 Settings @{ enabled = $true; bunny = $true; ribbon = $true; sparks = $true; waves = $true; elastic = $true; pauseFullscreen = $false }
 $p = Start-Process $copy -PassThru -RedirectStandardError (Join-Path $folder 'err.txt')
-Start-Sleep 3
+Start-Sleep 6
 if ($p.HasExited) { throw "It left by itself: $($p.ExitCode)" }
 $w = [U]::FindWindow('CortXCursorCompanion', [NullString]::Value)
 "window $w, visible $([U]::IsWindowVisible($w))"

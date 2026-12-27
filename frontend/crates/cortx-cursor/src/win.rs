@@ -354,7 +354,8 @@ fn companion(mut file: ConfigFile, mut c: Config) -> Result<()> {
     let mut sim = Sim::new(at.x as f32, at.y as f32);
     let mut scene: Option<Scene> = None;
     let mut retry = Instant::now();
-    let tray = tray_picture(None, c.coat).and_then(|(side, bgra)| Tray::new(hwnd, side, &bgra).ok());
+    let mut tray: Option<Tray> = None;
+    let mut tray_wanted = true;
     let start = Instant::now();
     let (mut last, mut checked, mut app_checked) = (start, start - Duration::from_secs(1), start);
     let (mut paused, mut away, mut visible, mut missing) = (false, false, false, false);
@@ -480,6 +481,10 @@ fn companion(mut file: ConfigFile, mut c: Config) -> Result<()> {
                 let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
                 visible = true;
             }
+        }
+        // After the first frame: the rabbit comes first.
+        if std::mem::take(&mut tray_wanted) {
+            tray = tray_picture(None, c.coat).and_then(|(side, bgra)| Tray::new(hwnd, side, &bgra).ok());
         }
 
         // Something moves: every frame of the screen. The rabbit only

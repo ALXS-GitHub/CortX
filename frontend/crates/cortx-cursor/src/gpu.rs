@@ -5,6 +5,7 @@
 
 use std::ffi::c_void;
 use std::mem::size_of;
+use std::sync::OnceLock;
 
 use windows::core::{s, Interface, Result, PCSTR};
 use windows::Win32::Foundation::{HMODULE, HWND, TRUE};
@@ -48,7 +49,23 @@ fn bytes_of<T>(v: &[T]) -> &[u8] {
     unsafe { std::slice::from_raw_parts(v.as_ptr() as *const u8, std::mem::size_of_val(v)) }
 }
 
-fn compile(source: &str, entry: PCSTR, target: PCSTR) -> Result<ID3DBlob> {
+/// The compiled shaders: a second or two of work, done once for every device.
+struct Code {
+    bunny: [Vec<u8>; 2],
+    fx: [Vec<u8>; 2],
+}
+
+fn code() -> Result<&'static Code> {
+    static CODE: OnceLock<Result<Code>> = OnceLock::new();
+    let both = |source: &str| -> Result<[Vec<u8>; 2]> {
+        Ok([compile(source, s!("vs"), s!("vs_5_0"))?, compile(source, s!("ps"), s!("ps_5_0"))?])
+    };
+    CODE.get_or_init(|| Ok(Code { bunny: both(include_str!("bunny.hlsl"))?, fx: both(include_str!("fx.hlsl"))? }))
+        .as_ref()
+        .map_err(Clone::clone)
+}
+
+fn compile(source: &str, entry: PCSTR, target: PCSTR) -> Result<Vec<u8>> {
     let mut code: Option<ID3DBlob> = None;
     let mut errors: Option<ID3DBlob> = None;
     let r = unsafe {
@@ -71,11 +88,8 @@ fn compile(source: &str, entry: PCSTR, target: PCSTR) -> Result<ID3DBlob> {
         eprintln!("shader: {}", String::from_utf8_lossy(text));
     }
     r?;
-    code.ok_or_else(windows::core::Error::from_win32)
-}
-
-fn blob(b: &ID3DBlob) -> &[u8] {
-    unsafe { std::slice::from_raw_parts(b.GetBufferPointer() as *const u8, b.GetBufferSize()) }
+    let code = code.ok_or_else(windows::core::Error::from_win32)?;
+    Ok(unsafe { std::slice::from_raw_parts(code.GetBufferPointer() as *const u8, code.GetBufferSize()) }.to_vec())
 }
 
 /// A surface to draw on: a swap chain on the desktop, or a texture for the tests.
@@ -138,18 +152,17 @@ impl Gpu {
                 None => None,
             };
 
-            let source = include_str!("bunny.hlsl");
-            let (v, p) = (compile(source, s!("vs"), s!("vs_5_0"))?, compile(source, s!("ps"), s!("ps_5_0"))?);
+            let code = code()?;
+            let [v, p] = &code.bunny;
             let (mut vs, mut ps) = (None, None);
-            device.CreateVertexShader(blob(&v), None, Some(&mut vs))?;
-            device.CreatePixelShader(blob(&p), None, Some(&mut ps))?;
+            device.CreateVertexShader(v, None, Some(&mut vs))?;
+            device.CreatePixelShader(p, None, Some(&mut ps))?;
             let bunny = (vs.unwrap(), ps.unwrap());
 
-            let source = include_str!("fx.hlsl");
-            let (v, p) = (compile(source, s!("vs"), s!("vs_5_0"))?, compile(source, s!("ps"), s!("ps_5_0"))?);
+            let [v, p] = &code.fx;
             let (mut vs, mut ps, mut layout) = (None, None, None);
-            device.CreateVertexShader(blob(&v), None, Some(&mut vs))?;
-            device.CreatePixelShader(blob(&p), None, Some(&mut ps))?;
+            device.CreateVertexShader(v, None, Some(&mut vs))?;
+            device.CreatePixelShader(p, None, Some(&mut ps))?;
             let names = [s!("RECT"), s!("PARAMS"), s!("MORE"), s!("COLOR"), s!("KIND")];
             let elements: Vec<_> = names
                 .iter()
@@ -164,7 +177,7 @@ impl Gpu {
                     InstanceDataStepRate: 1,
                 })
                 .collect();
-            device.CreateInputLayout(&elements, blob(&v), Some(&mut layout))?;
+            device.CreateInputLayout(&elements, v, Some(&mut layout))?;
             let fx = (vs.unwrap(), ps.unwrap(), layout.unwrap());
 
             let buffer = |bytes: usize, bind: D3D11_BIND_FLAG| -> Result<ID3D11Buffer> {
