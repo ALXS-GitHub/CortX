@@ -61,10 +61,12 @@ float4 ps(V i) : SV_Target {
   // first and pulled back from there. p = direction, stretch; q = hot spot in
   // the picture (it may be outside: the picture is cut to what is drawn), size.
   float2 dir = i.p.xy, side = float2(-dir.y, dir.x);
-  float2 c0 = -i.q.xy, c1 = i.q.zw - i.q.xy;
-  float2 far = float2(dir.x > 0. ? c1.x : c0.x, dir.y > 0. ? c1.y : c0.y);
-  float2 near = float2(dir.x > 0. ? c0.x : c1.x, dir.y > 0. ? c0.y : c1.y);
-  float lead = dot(far, dir), span = max(lead - dot(near, dir), 1.);
+  // The picture's two corners along the way it goes. (Written with min and
+  // max: picking corners by sign breaks Microsoft's shader compiler.)
+  float2 c0 = 0. - i.q.xy, c1 = i.q.zw - i.q.xy;
+  float2 e0 = c0 * dir, e1 = c1 * dir;
+  float lead = max(e0.x, e1.x) + max(e0.y, e1.y);
+  float span = max(lead - min(e0.x, e1.x) - min(e0.y, e1.y), 1.);
   float behind = (lead - dot(u, dir)) / (1. + i.p.z);
   float middle = dot((c0 + c1) * .5, side);
   // Thinner towards its end, as rubber is.
