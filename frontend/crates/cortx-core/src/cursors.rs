@@ -345,6 +345,11 @@ mod system {
         fn SystemParametersInfoW(action: u32, param: u32, data: *mut c_void, flags: u32) -> i32;
     }
 
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn SetLastError(code: u32);
+    }
+
     fn open(path: &str) -> Option<RegKey> {
         RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(path, KEY_READ).ok()
     }
@@ -390,8 +395,12 @@ mod system {
         unsafe {
             // The size travels in the pointer itself.
             SystemParametersInfoW(SPI_SETCURSORSIZE, 0, base as usize as *mut c_void, SPIF_UPDATEINIFILE);
-            if SystemParametersInfoW(SPI_SETCURSORS, 0, std::ptr::null_mut(), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) == 0 {
-                return Err(format!("Windows refused the pointers: {}", std::io::Error::last_os_error()));
+            SetLastError(0);
+            let done = SystemParametersInfoW(SPI_SETCURSORS, 0, std::ptr::null_mut(), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+            // It may answer "failed" with no error, the pointers being in place.
+            let error = std::io::Error::last_os_error();
+            if done == 0 && error.raw_os_error() != Some(0) {
+                return Err(format!("Windows refused the pointers: {error}"));
             }
         }
         Ok(())
@@ -448,11 +457,12 @@ mod tests {
             .collect()
     }
 
-    /// The smallest real pointer: 32 × 32, one bit, all of it see-through.
+    /// The smallest real pointer: 32 × 32, one bit, all of it see-through, its
+    /// hot spot at 7, 9.
     const CUR: &[u8] = &{
         let mut b = [0u8; 326];
         let head: [u8; 62] = [
-            0, 0, 2, 0, 1, 0, 32, 32, 2, 0, 0, 0, 0, 0, 48, 1, 0, 0, 22, 0, 0, 0, 40, 0, 0, 0, 32, 0, 0, 0, 64, 0, 0, 0, 1, 0, 1, 0,
+            0, 0, 2, 0, 1, 0, 32, 32, 2, 0, 7, 0, 9, 0, 48, 1, 0, 0, 22, 0, 0, 0, 40, 0, 0, 0, 32, 0, 0, 0, 64, 0, 0, 0, 1, 0, 1, 0,
             0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         ];
         let mut i = 0;
@@ -506,6 +516,29 @@ mod tests {
         Probe::default().refresh(dir.path(), Path::new("app"), None).unwrap();
     }
 
+    /// The hot spot of the pointer Windows uses now for a role (`IDC_ARROW`…).
+    #[cfg(windows)]
+    fn hot_spot(id: usize) -> (u32, u32) {
+        #[repr(C)]
+        struct IconInfo {
+            icon: i32,
+            x: u32,
+            y: u32,
+            mask: *mut std::ffi::c_void,
+            color: *mut std::ffi::c_void,
+        }
+        #[link(name = "user32")]
+        extern "system" {
+            fn LoadCursorW(instance: *mut std::ffi::c_void, name: *const u16) -> *mut std::ffi::c_void;
+            fn GetIconInfo(icon: *mut std::ffi::c_void, info: *mut IconInfo) -> i32;
+        }
+        unsafe {
+            let mut info: IconInfo = std::mem::zeroed();
+            assert_ne!(GetIconInfo(LoadCursorW(std::ptr::null_mut(), id as *const u16), &mut info), 0);
+            (info.x, info.y)
+        }
+    }
+
     /// On a real registry: run by `.github/workflows/cursor-build.yml` only,
     /// as it changes the pointers of whoever runs it.
     #[cfg(windows)]
@@ -515,12 +548,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
         let before = system::read();
+        let arrow = hot_spot(32512);
         apply(root, "one", &drawn(root, "one", &["Arrow", "No"]), 48).unwrap();
         let now = system::read();
         assert!(now.files["Arrow"].contains("one") && now.files["No"].contains("one"), "{now:?}");
         assert_eq!((now.base_size, now.accessibility_size, now.scheme.as_str()), (Some(48), Some(2), "CortX"));
         assert_eq!(now.files.get("Hand").cloned().unwrap_or_default(), before.files.get("Hand").cloned().unwrap_or_default());
         assert!(status(root).applied && status(root).has_backup);
+        println!("arrow {arrow:?}, then {:?}, no {:?}", hot_spot(32512), hot_spot(32648));
+        // The pointer itself changed, not only the registry (7, 9 of 32, at 48).
+        assert_ne!(hot_spot(32512), arrow);
         // A second set does not take the first one for the user's.
         apply(root, "two", &drawn(root, "two", &["Hand"]), 32).unwrap();
         let now = system::read();
@@ -531,6 +568,7 @@ mod tests {
             assert_eq!(after.files.get(role).cloned().unwrap_or_default(), before.files.get(role).cloned().unwrap_or_default(), "{role}");
         }
         assert_eq!(after.scheme, before.scheme);
+        assert_eq!(hot_spot(32512), arrow);
         assert!(!status(root).applied && !status(root).has_backup);
     }
 

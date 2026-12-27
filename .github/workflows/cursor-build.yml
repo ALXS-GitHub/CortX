@@ -55,8 +55,24 @@ jobs:
           cargo test -p cortx-core --lib cursors -- --include-ignored --nocapture --test-threads 1
 
       - name: Over a real desktop
+        if: always()
         working-directory: frontend
         run: ./crates/cortx-cursor/tests/desktop.ps1 -Exe target/release/cortx-cursor.exe -Pictures pictures
+
+      # The same pictures in the log, small, for whoever cannot fetch the artifact.
+      - name: Pictures in the log
+        if: always()
+        working-directory: frontend
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $codec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+          $how = New-Object System.Drawing.Imaging.EncoderParameters 1
+          $how.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, 78L)
+          foreach ($f in Get-ChildItem pictures) {
+            $i = [System.Drawing.Image]::FromFile($f.FullName); $m = New-Object System.IO.MemoryStream
+            $i.Save($m, $codec, $how); $t = [Convert]::ToBase64String($m.ToArray())
+            for ($n = 0; $n -lt $t.Length; $n += 4000) { "PIC $($f.BaseName) $($t.Substring($n, [Math]::Min(4000, $t.Length - $n)))" }
+          }
 
       - uses: actions/upload-artifact@v4
         if: always()
