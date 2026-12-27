@@ -10,6 +10,7 @@ on:
     paths:
       - 'frontend/crates/cortx-cursor/**'
       - 'frontend/crates/cortx-core/src/cursors.rs'
+      - 'frontend/src/components/utilities/modules/cursors/lib/files.ts'
       - '.github/workflows/cursor-build.yml'
   workflow_dispatch:
 
@@ -53,6 +54,29 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $env:CORTX_CURSOR_EXE = "$PWD\target\release\cortx-cursor.exe"
           cargo test -p cortx-core --lib cursors -- --include-ignored --nocapture --test-threads 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Windows reads the app's pointer files
+        working-directory: frontend
+        run: |
+          node crates/cortx-cursor/tests/pointer-file.ts "$PWD/made.ani"
+          Add-Type @'
+          using System; using System.Runtime.InteropServices;
+          public static class C {
+            [StructLayout(LayoutKind.Sequential)] public struct I { public int icon, x, y; public IntPtr mask, color; }
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadCursorFromFile(string f);
+            [DllImport("user32.dll")] public static extern bool GetIconInfo(IntPtr h, out I i);
+            [DllImport("user32.dll")] public static extern IntPtr GetCursorFrameInfo(IntPtr h, int r, int step, out int rate, out int steps);
+          }
+          '@
+          $h = [C]::LoadCursorFromFile("$PWD\made.ani"); if ($h -eq 0) { throw 'Windows cannot read it' }
+          $i = New-Object C+I; [void][C]::GetIconInfo($h, [ref]$i); $rate = 0; $steps = 0
+          [void][C]::GetCursorFrameInfo($h, 0, 2, [ref]$rate, [ref]$steps)
+          "read: hot spot $($i.x), $($i.y), $steps steps, the third for $rate"
+          if ($i.x * 2 -ne $i.y -or $steps -ne 4 -or $rate -ne 9) { throw 'Not what was written' }
 
       - name: Over a real desktop
         if: always()

@@ -19,6 +19,7 @@ import {
   Sun,
   Moon,
   MonitorCog,
+  ScreenShare,
   FileCode,
 } from 'lucide-react';
 import { useAppStore } from '@/stores/appStore';
@@ -69,6 +70,7 @@ const navItems = (t: Messages): NavItem[] => {
     { view: 'apps', matches: ['apps', 'app-detail'], label: n.apps, icon: AppWindow, group: 'library' },
     { view: 'aliases', matches: ['aliases', 'alias-detail'], label: n.aliases, icon: SquareTerminal, group: 'library' },
     { view: 'utilities', matches: ['utilities'], label: n.utilities, icon: Wand2, group: 'library' },
+    { view: 'screen', matches: ['screen'], label: n.screen, icon: ScreenShare, group: 'library' },
   ];
 };
 

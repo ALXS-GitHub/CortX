@@ -13,7 +13,7 @@ import { formatCombo } from '@/components/settings/hotkeyCombo';
 import { useUtilityContext } from './context';
 import { useScreenHotkey } from './screenHotkey';
 import { useUtilitySelection } from './selection';
-import { UTILITIES, getUtility, type RegisteredUtility } from './registry';
+import { UTILITIES, getUtility, sectionOf, type RegisteredUtility, type UtilitySection } from './registry';
 import { useT } from '@/i18n';
 
 import { UTILITY_CATEGORIES, type UtilityCategory } from './types';
@@ -78,16 +78,17 @@ function UtilityGrid({ items, onOpen }: { items: RegisteredUtility[]; onOpen: (i
   );
 }
 
-function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
+function UtilityHost({ id, section, onBack }: { id: string; section: UtilitySection; onBack: () => void }) {
   const t = useT();
   const m = t.tools.utilities;
+  const home = section === 'screen' ? t.screen.panel : { section: m.title, back: m.back };
   const utility = getUtility(id);
   // Hooks must run unconditionally, so build the context before the guard.
   const ctx = useUtilityContext(id);
 
   if (!utility) {
     return (
-      <Screen title={m.unknownTitle} eyebrow={m.title} onBack={onBack} backLabel={m.back}>
+      <Screen title={m.unknownTitle} eyebrow={home.section} onBack={onBack} backLabel={home.back}>
         <p className="text-sm text-muted-foreground">{m.unknown}<span className="font-mono text-[11px]">{id}</span></p>
       </Screen>
     );
@@ -98,7 +99,7 @@ function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
 
   return (
     <Screen
-      eyebrow={m.title}
+      eyebrow={home.section}
       title={
         <span className="inline-flex items-center gap-2">
           <Icon className="size-4 shrink-0 text-primary" />
@@ -107,7 +108,7 @@ function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
       }
       subtitle={meta.description}
       onBack={onBack}
-      backLabel={m.back}
+      backLabel={home.back}
     >
       <Suspense
         fallback={
@@ -123,20 +124,22 @@ function UtilityHost({ id, onBack }: { id: string; onBack: () => void }) {
   );
 }
 
-export function UtilitiesView() {
+/** Both sections: the utilities, and what works over the screen. */
+export function UtilitiesView({ section = 'utilities' }: { section?: UtilitySection }) {
   const t = useT();
   const m = t.tools.utilities;
   const { openId, openUtility } = useUtilitySelection();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<UtilityCategory | null>(null);
 
+  const all = useMemo(() => UTILITIES.filter((u) => sectionOf(u.meta) === section), [section]);
   const categories = useMemo(() => {
-    const present = new Set(UTILITIES.map((u) => u.meta.category));
+    const present = new Set(all.map((u) => u.meta.category));
     return UTILITY_CATEGORIES.filter((c) => present.has(c));
-  }, []);
+  }, [all]);
 
   const filtered = useMemo(() => {
-    let result = UTILITIES;
+    let result = all;
 
     if (category) {
       result = result.filter((u) => u.meta.category === category);
@@ -155,30 +158,32 @@ export function UtilitiesView() {
     // By name in the current language (the registry sorts by the English one).
     return result.slice().sort((a, b) => a.meta.name.localeCompare(b.meta.name));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `t`: the localized names and keywords follow the language
-  }, [search, category, t]);
+  }, [all, search, category, t]);
 
-  if (openId) {
-    return <UtilityHost id={openId} onBack={() => openUtility(null)} />;
+  // One of the other section, left open there: this one shows its own list.
+  const open = openId ? getUtility(openId) : undefined;
+  if (openId && (!open || sectionOf(open.meta) === section)) {
+    return <UtilityHost id={openId} section={section} onBack={() => openUtility(null)} />;
   }
 
-  const count = UTILITIES.length;
+  const count = all.length;
 
   return (
     <Screen
-      title={m.title}
-      subtitle={m.subtitle(count)}
+      title={section === 'screen' ? t.screen.panel.section : m.title}
+      subtitle={section === 'screen' ? t.screen.panel.subtitle : m.subtitle(count)}
       toolbar={
         <>
           <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-faint" />
             <Input
-              placeholder={m.searchPlaceholder}
+              placeholder={section === 'screen' ? t.screen.panel.search : m.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9"
             />
           </div>
-          {categories.length > 0 && (
+          {categories.length > 1 && (
             <div className="flex flex-wrap items-center gap-1.5">
               {categories.map((c) => {
                 const isActive = category === c;
@@ -209,20 +214,37 @@ export function UtilitiesView() {
           <EmptyState
             compact
             icon={Wand2}
-            title={UTILITIES.length === 0 ? m.noneInstalled : m.noMatch}
-            description={UTILITIES.length === 0 ? undefined : m.noMatchDescription}
+            title={count === 0 ? m.noneInstalled : m.noMatch}
+            description={count === 0 ? undefined : m.noMatchDescription}
           />
+        </div>
+      ) : section === 'screen' ? (
+        <div className="space-y-7">
+          {/* The tools opened with a shortcut, then what stays. */}
+          {[filtered.filter((u) => !u.meta.screenTool), filtered.filter((u) => u.meta.screenTool)].map(
+            (items, i) =>
+              items.length > 0 && (
+                <section key={i} className="space-y-3">
+                  {i === 1 && (
+                    <div className="flex items-baseline gap-3">
+                      <h2 className="text-sm font-semibold">{t.screen.panel.tools}</h2>
+                      <p className="text-xs text-faint">{t.screen.panel.sectionHint}</p>
+                    </div>
+                  )}
+                  <UtilityGrid items={items} onOpen={openUtility} />
+                </section>
+              ),
+          )}
         </div>
       ) : category || search.trim() ? (
         <UtilityGrid items={filtered} onOpen={openUtility} />
       ) : (
-        // Everything, by category: the screen tools first.
+        // Everything, by category.
         <div className="space-y-7">
           {categories.map((c) => (
             <section key={c} className="space-y-3">
               <div className="flex items-baseline gap-3">
                 <h2 className="text-sm font-semibold">{m.categories[c]}</h2>
-                {c === 'screen' && <p className="text-xs text-faint">{t.screen.panel.sectionHint}</p>}
               </div>
               <UtilityGrid items={filtered.filter((u) => u.meta.category === c)} onOpen={openUtility} />
             </section>

@@ -1,4 +1,4 @@
-/** The screen tools: the overlay over the screen, and their Utilities panels. */
+/** The Screen section: the screen tools' overlay, and their pages. */
 export const screen = {
   modules: {
     draw: {
@@ -126,9 +126,13 @@ export const screen = {
     follow: 'Follow the pointer',
   },
 
-  // ---- Utilities panels
+  // ---- The section and its pages
   panel: {
-    section: 'Screen tools',
+    section: 'Screen',
+    subtitle: 'What works over the screen, whatever the app.',
+    back: 'Back to Screen',
+    tools: 'Screen tools',
+    search: 'Search…',
     sectionHint: 'They work over any app, from a shortcut you can change.',
     open: 'Open now',
     openHint: 'Or press its shortcut, from anywhere.',

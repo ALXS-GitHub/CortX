@@ -15,12 +15,13 @@ import {
   SquareTerminal,
   Terminal,
   Wand2,
+  ScreenShare,
   Wrench,
 } from 'lucide-react';
 import { createElement, type ReactNode } from 'react';
 
 import { STATE_LABEL, folderName, sortSessions } from '@/components/agents/agentUtils';
-import { UTILITIES } from '@/components/utilities/registry';
+import { UTILITIES, sectionOf } from '@/components/utilities/registry';
 import { useUtilitySelection } from '@/components/utilities/selection';
 import { openScreenToolFromPalette } from '@/lib/screenTools';
 import { openAppUrl, openInExplorer, openInVscode, openToolUrl, resumeAgentSession } from '@/lib/tauri';
@@ -63,6 +64,7 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
     { view: 'scripts', label: tp.nav.scripts, icon: FileCode },
     { view: 'tools', label: tp.nav.tools, icon: Wrench },
     { view: 'utilities', label: tp.nav.utilities, icon: Wand2 },
+    { view: 'screen', label: tp.nav.screen, icon: ScreenShare },
     { view: 'agents', label: tp.nav.agents, icon: Bot },
     { view: 'aliases', label: tp.nav.aliases, icon: SquareTerminal },
     { view: 'apps', label: tp.nav.apps, icon: AppWindow },
@@ -373,7 +375,7 @@ export function buildEntities(store: Store, t: Messages): CommandEntity[] {
           shortcut: meta.screenTool ? SHORTCUTS.openInCortx : SHORTCUTS.primary,
           run: () => {
             useUtilitySelection.getState().openUtility(meta.id);
-            store.setCurrentView('utilities');
+            store.setCurrentView(sectionOf(meta));
           },
         },
       ],

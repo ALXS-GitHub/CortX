@@ -232,6 +232,14 @@ mockIPC(
         return { providers: [], indexing: false };
       case 'get_shim_status':
         return { dir: '/Users/demo/.cortx/bin', onPath: true, count: 4, names: [] };
+      case 'cursor_status':
+        return { supported: true, applied: true, hasBackup: true, folder: 'C:\\Users\\demo\\AppData\\Local\\CortX\\cursors' };
+      case 'cursor_companion_config':
+        return { enabled: true, bunny: true, coat: 0, bunnySize: 1, ribbon: true, sparks: false, waves: true, elastic: false, pauseFullscreen: true };
+      case 'cursor_companion_configure':
+        return null;
+      case 'cursor_companion_usage':
+        return { running: true, cpu: 0.3, memoryMb: 38 };
       case 'plugin:updater|check':
         return null;
       case 'get_all_projects':

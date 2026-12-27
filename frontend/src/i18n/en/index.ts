@@ -8,6 +8,7 @@ import { agent } from './agent.ts';
 import { agentPanels } from './agentPanels.ts';
 import { lib } from './lib.ts';
 import { screen } from './screen.ts';
+import { cursors } from './cursors.ts';
 
 export const en = {
   common,
@@ -19,4 +20,5 @@ export const en = {
   agentPanels,
   lib,
   screen,
+  cursors,
 };

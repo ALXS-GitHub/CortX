@@ -530,6 +530,7 @@ export const main: typeof en = {
       scripts: 'Aller aux scripts',
       tools: 'Aller aux outils',
       utilities: 'Aller aux utilitaires',
+      screen: 'Aller à Écran',
       agents: 'Aller aux agents (bêta)',
       aliases: 'Aller à la config shell',
       apps: 'Aller aux apps',
@@ -586,6 +587,7 @@ export const main: typeof en = {
         apps: 'Apps',
         aliases: 'Config shell',
         utilities: 'Utilitaires',
+        screen: 'Écran',
       },
       groups: {
         workspace: 'Espace de travail',

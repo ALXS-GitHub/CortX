@@ -164,7 +164,9 @@ function App() {
       case 'app-detail':
         return <AppDetail />;
       case 'utilities':
-        return <UtilitiesView />;
+        return <UtilitiesView key="utilities" />;
+      case 'screen':
+        return <UtilitiesView key="screen" section="screen" />;
       case 'agents':
         return <AgentsView />;
       case 'info':

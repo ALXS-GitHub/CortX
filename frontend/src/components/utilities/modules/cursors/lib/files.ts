@@ -126,10 +126,9 @@ export function readPointer(bytes: Uint8Array): PointerFile {
   let rates: number[] = [];
   let pace = 6;
   let steps = 0;
-  const list = (at: number, size: number) =>
-    Array.from({ length: Math.floor(size / 4) }, (_, i) => d.getUint32(at + i * 4, true));
+  const list = (at: number, size: number) => Array.from({ length: Math.floor(size / 4) }, (_, i) => d.getUint32(at + i * 4, true));
   const walk = (from: number, to: number) => {
-    for (let at = from; at + 8 <= to; ) {
+    for (let at = from; at + 8 <= to;) {
       const id = text(bytes, at);
       const size = Math.min(d.getUint32(at + 4, true), to - at - 8);
       const body = at + 8;

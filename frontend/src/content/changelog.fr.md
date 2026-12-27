@@ -4,6 +4,12 @@
 
 ### Ajouts
 
+- **Écran**, une nouvelle section dans la barre latérale : ce qui marche par-dessus l’écran, quelle que soit l’application. Les six outils d’écran y ont quitté Utilitaires, à côté des nouveaux **Curseurs**.
+- **Curseurs** (Windows) : douze jeux de pointeurs animés — sobres (Zinc, Encre, Verre, Holo), à effets (Néon, Braise, Origami, Pixel) et drôles (Gelée, Patte, Canard, Lapin) — en couleur, clairs ou sombres.
+  - Prenez un jeu entier, ou choisissez **un par un** : la flèche de l’un, l’« interdit » d’un autre, chacun à sa taille.
+  - **Importez** des pointeurs téléchargés (`.cur`, `.ani`), par fichiers ou par dossier ; rien du pack n’est exécuté.
+  - **Mes pointeurs d’avant** remet ceux que vous aviez, quand vous voulez.
+- **Lapin et effets** (Windows) : un lapin en 3D, en six pelages, qui suit votre pointeur, saute quand vous cliquez, se laisse caresser et s’endort ; et un **ruban**, des **étincelles**, des **ondes** à vos clics et un pointeur **élastique**, autant que vous voulez en même temps. Un petit programme à part les dessine : il démarre avec Windows, continue quand CortX est fermé, laisse passer vos clics et s’efface en plein écran. Son icône près de l’horloge le met en pause.
 - **Vue agent, messages entre sessions** : quand une autre session Claude Code écrit à celle-ci, une petite ligne au-dessus de la réponse montre qui a écrit et le début du message ; cliquez dessus pour le lire en entier. Ce que cette session envoie à une autre s’affiche de la même façon. Les deux sont aussi dans la conversation exportée, et dans les sessions que vous rouvrez.
 
 ## 1.0.37 — 2026-12-24

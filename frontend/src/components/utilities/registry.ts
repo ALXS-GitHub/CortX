@@ -83,7 +83,16 @@ function build(): RegisteredUtility[] {
   return utilities.sort((a, b) => a.meta.name.localeCompare(b.meta.name));
 }
 
-export const UTILITIES: RegisteredUtility[] = build();
+const WINDOWS = typeof navigator !== 'undefined' && /Win/.test(navigator.platform);
+
+export const UTILITIES: RegisteredUtility[] = build().filter((u) => WINDOWS || !u.meta.windowsOnly);
+
+/** The sidebar's section a utility is in. */
+export type UtilitySection = 'utilities' | 'screen';
+
+export function sectionOf(meta: UtilityMeta): UtilitySection {
+  return meta.category === 'screen' ? 'screen' : 'utilities';
+}
 
 export function getUtility(id: string): RegisteredUtility | undefined {
   return UTILITIES.find((u) => u.meta.id === id);
