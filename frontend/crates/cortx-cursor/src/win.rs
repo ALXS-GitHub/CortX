@@ -358,12 +358,13 @@ struct Scene {
     hidden: Hidden,
     /// The elastic pointer was on the last frame.
     taken: bool,
+    pretend: bool,
 }
 
 impl Scene {
     fn new(hwnd: HWND, k: f32, size: f32) -> Result<Self> {
         let gpu = Gpu::new(Some(hwnd))?;
-        Ok(Self { bunny: gpu.surface(bunny_side(k * size))?, fx: gpu.surface(fx_side(k))?, gpu, pictures: HashMap::new(), drawn: (0, 0), hidden: Hidden::default(), taken: false })
+        Ok(Self { bunny: gpu.surface(bunny_side(k * size))?, fx: gpu.surface(fx_side(k))?, gpu, pictures: HashMap::new(), drawn: (0, 0), hidden: Hidden::default(), taken: false, pretend: std::env::var_os("CORTX_CURSOR_PRETEND").is_some() })
     }
 
     fn hide(&mut self) -> Result<()> {
@@ -378,6 +379,11 @@ impl Scene {
     fn pointer(&mut self, k: f32) -> Option<[f32; 4]> {
         let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
         unsafe { GetCursorInfo(&mut info).ok()? };
+        // The tests' computers have no mouse, so no pointer either.
+        if info.flags == CURSOR_SUPPRESSED && self.pretend {
+            info.flags = CURSOR_SHOWING;
+            info.hCursor = unsafe { LoadCursorW(None, IDC_ARROW).ok()? };
+        }
         // While it is this program that hides it, only its shape tells.
         if info.hCursor.is_invalid() || (info.flags != CURSOR_SHOWING && !self.hidden.on) {
             return None;
