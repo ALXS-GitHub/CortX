@@ -105,6 +105,7 @@ pub struct Sim {
     ear: [f32; 2],
     ear_v: [f32; 2],
     jump: f32,
+    stroke: f32,
     next_mote: f32,
     blink: f32,
     head: [f32; 2],
@@ -142,6 +143,7 @@ impl Sim {
             ear: [0.0; 2],
             ear_v: [0.0; 2],
             jump: 9.0,
+            stroke: 0.0,
             next_mote: 0.0,
             blink: 2.0,
             head: [0.0; 2],
@@ -177,7 +179,8 @@ impl Sim {
         self.last = Some((i.x, i.y));
 
         if c.bunny {
-            self.rabbit(i, c, dt);
+            let pointer_speed = if teleport { 0.0 } else { mvx.hypot(mvy) / i.k };
+            self.rabbit(i, c, dt, pointer_speed);
         }
         if i.clicked {
             self.jump = 0.0;
@@ -266,21 +269,25 @@ impl Sim {
         }
     }
 
-    fn rabbit(&mut self, i: &Input, c: &Config, dt: f32) {
+    fn rabbit(&mut self, i: &Input, c: &Config, dt: f32, pointer_speed: f32) {
         // Everything below is in pixels at scale 1, around the rabbit.
         let k = i.k;
         let size = c.bunny_size;
-        let (tx, ty) = (i.x + (40.0 + 22.0 * size) * k, i.y + (24.0 + 24.0 * size) * k);
-        let (dx, dy) = ((tx - self.x) / k, (ty - self.y) / k);
+        // It trails behind the pointer: it comes up to `rest` from it and stays
+        // on the side it came from. The pointer coming to it never sends it
+        // away, so that it can be stroked.
+        let rest = 58.0 + 16.0 * size;
+        let middle = 30.0 * size;
+        let (dx, dy) = ((i.x - self.x) / k, (i.y - self.y) / k + middle);
         let d = dx.hypot(dy);
         // Too far behind (another screen, back from a pause): it comes back at once.
         if d > 2600.0 {
-            self.x = tx;
-            self.y = ty;
+            self.x = i.x - dx / d * rest * k;
+            self.y = i.y - (dy / d * rest - middle) * k;
         }
-        self.going = d > if self.going { 12.0 } else { 46.0 };
+        self.going = d > rest + if self.going { 6.0 } else { 44.0 };
         let top = 900.0;
-        let speed = if self.going { (80.0 + d * 3.4).min(top) } else { 0.0 };
+        let speed = if self.going { (60.0 + (d - rest) * 3.6).min(top) } else { 0.0 };
         let (ax, ay) = if self.going { (dx / d * speed, dy / d * speed) } else { (0.0, 0.0) };
         let q = 1.0 - (-dt * 7.0).exp();
         let (ox, oy) = (self.vx, self.vy);
@@ -310,7 +317,10 @@ impl Sim {
         let hop = if moving { self.phase.sin().abs() } else { 0.0 };
         self.jump += dt;
         let j = if self.jump < 0.62 { self.jump / 0.62 } else { 0.0 };
-        let near = mx.hypot(my + 26.0 * size) < 42.0 * size && !moving;
+        let near = mx.hypot(my + middle) < 44.0 * size && !moving;
+        // Stroked: the pointer goes back and forth on it.
+        self.stroke = (self.stroke + if near { pointer_speed.min(600.0) * dt / 90.0 } else { 0.0 } - dt * 0.9).clamp(0.0, 1.6);
+        let stroked = near && self.stroke > 0.25;
 
         // The ears are on springs, pushed by the changes of speed.
         let fx = -(self.vx - ox) / dt * 0.0011 - self.vx * 0.0012;
@@ -330,7 +340,7 @@ impl Sim {
         }
 
         let happy = j > 0.0 || near || (i.down && self.idle < 1.0 && !moving);
-        if (near && self.random() < dt * 3.0) || (j > 0.0 && self.next_mote < i.now) {
+        if (stroked && self.random() < dt * 4.0) || (j > 0.0 && self.next_mote < i.now) {
             self.next_mote = i.now + 0.5;
             let (a, b) = (self.random() - 0.5, self.random() - 0.5);
             let s = size * k;
@@ -366,7 +376,7 @@ impl Sim {
             roll: if moving { (self.vx / 620.0).clamp(-1.0, 1.0) * 0.12 } else { 0.0 },
             blink: if happy || self.sleep > 0.5 || self.blink < 0.0 { 1.0 } else { 0.0 },
             sleep: smooth(self.sleep),
-            happy: if happy && self.sleep < 0.5 { 1.0 } else { 0.0 },
+            happy: if happy && (stroked || self.sleep < 0.5) { 1.0 } else { 0.0 },
             step: if moving { (self.phase * 2.0).sin() * (v / 150.0).min(1.0) } else { 0.0 },
             head_yaw: self.head[0] * awake,
             head_pitch: self.head[1] * awake,
@@ -416,6 +426,30 @@ mod tests {
         let s = run(&Config::default(), 16.0, |_| (800.0, 300.0, false));
         assert!(s.sleep > 0.95 && s.pose.blink == 1.0);
         assert!(!s.lively() || s.effects_visible());
+    }
+
+    /// Brought 400 px further one way, it stops short of the pointer, on the side it came from.
+    #[test]
+    fn it_stays_on_the_side_it_came_from() {
+        for (gx, gy) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.7, 0.7)] {
+            let s = run(&Config::default(), 6.0, |t| {
+                let f = t.min(2.0) * 200.0;
+                (1000.0 + gx * f, 1000.0 + gy * f, false)
+            });
+            let (px, py) = (1000.0 + gx * 400.0, 1000.0 + gy * 400.0);
+            let behind = (s.x - px) * gx + (s.y - 30.0 - py) * gy;
+            assert!((-130.0..-40.0).contains(&behind), "{gx} {gy}: {behind}");
+        }
+    }
+
+    #[test]
+    fn it_lets_itself_be_stroked() {
+        // Settled, then the pointer comes onto it and goes back and forth.
+        let rest = run(&Config::default(), 4.0, |_| (800.0, 300.0, false));
+        let (x, y) = (rest.x, rest.y - 30.0);
+        let s = run(&Config::default(), 7.0, |t| if t < 4.0 { (800.0, 300.0, false) } else { (x + (t * 9.0).sin() * 22.0, y, false) });
+        assert!((s.x - rest.x).hypot(s.y - rest.y) < 2.0, "it moved away");
+        assert!(s.pose.happy == 1.0 && s.particles.iter().any(|p| p.kind == Kind::Heart));
     }
 
     #[test]
