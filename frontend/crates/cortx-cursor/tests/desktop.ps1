@@ -8,6 +8,7 @@ using System; using System.Runtime.InteropServices; using System.Text;
 public static class U {
   [StructLayout(LayoutKind.Sequential)] public struct P { public int x, y; }
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
@@ -75,11 +76,10 @@ using System; using System.Runtime.InteropServices;
 public static class K {
   [StructLayout(LayoutKind.Sequential)] public struct MK { public uint size, flags, max, time, ctrl, r1, r2; }
   [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref MK c, uint d);
-  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
   public static bool On() { var m = new MK { size = 28, flags = 3, max = 40, time = 3000 }; return SystemParametersInfo(0x25, 28, ref m, 2); }
 }
 '@
-"mouse keys: $([K]::On())"; for ($t = 0; $t -lt 20; $t++) { [K]::mouse_event(1, 3, 2, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 20 }
+"mouse keys: $([K]::On())"; for ($t = 0; $t -lt 20; $t++) { [U]::mouse_event(1, 3, 2, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 20 }
 # The elastic pointer hides Windows' own: a crash must give it back.
 $say = Join-Path $folder 'say.txt'
 Start-Process $copy -Wait -NoNewWindow -ArgumentList '--hidetest' -RedirectStandardOutput $say; Get-Content $say | ForEach-Object { "hide: $_" }
