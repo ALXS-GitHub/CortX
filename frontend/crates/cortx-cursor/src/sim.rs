@@ -85,11 +85,57 @@ impl Particle {
     }
 }
 
-/// The pointer's rubber tail: how far it is stretched, and towards where.
+/// The elastic pointer: how much it is pulled, and which way. A spring, so it
+/// goes past its shape and wobbles back when the pointer stops.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Stretch {
-    pub angle: f32,
+    pull: [f32; 2],
+    speed: [f32; 2],
+    /// 0 = its own shape: nothing to draw, Windows' pointer is the one seen.
     pub amount: f32,
+}
+
+impl Stretch {
+    /// `vx`, `vy`: the pointer's speed, in pixels a second at scale 1.
+    fn step(&mut self, vx: f32, vy: f32, dt: f32) {
+        let v = vx.hypot(vy);
+        // Slow moves are for aiming: the pointer stays as it is.
+        let want = ((v - 160.0) / 1500.0).clamp(0.0, 1.0);
+        let target = if v > 0.0 { [vx / v * want, vy / v * want] } else { [0.0; 2] };
+        for n in 0..2 {
+            for _ in 0..4 {
+                self.speed[n] += ((target[n] - self.pull[n]) * 420.0 - self.speed[n] * 15.0) * dt * 0.25;
+                self.pull[n] += self.speed[n] * dt * 0.25;
+            }
+        }
+        self.amount = self.pull[0].hypot(self.pull[1]);
+        if want == 0.0 && self.amount < 0.02 && self.speed[0].hypot(self.speed[1]) < 0.4 {
+            *self = Self::default();
+        }
+    }
+
+    /// Where each point of the pointer goes, around its hot spot: a matrix, by
+    /// rows. It lengthens along the way it moves, thins across it, and its
+    /// body (towards `body`, from the hot spot) trails behind the tip.
+    pub fn matrix(&self, body: [f32; 2]) -> [f32; 4] {
+        if self.amount <= 0.0 {
+            return [1.0, 0.0, 0.0, 1.0];
+        }
+        let s = self.amount.min(1.2);
+        let (dx, dy) = (self.pull[0] / self.amount, self.pull[1] / self.amount);
+        let (along, across) = (1.0 + s * 0.9, 1.0 / (1.0 + s * 0.55));
+        let gap = along - across;
+        let mut m = [across + gap * dx * dx, gap * dx * dy, gap * dx * dy, across + gap * dy * dy];
+        let length = body[0].hypot(body[1]);
+        if length > 4.0 {
+            let b = [body[0] / length, body[1] / length];
+            // Only the part of the pull across the body: it leans, never folds.
+            let ahead = b[0] * dx + b[1] * dy;
+            let lean = [-(dx - b[0] * ahead) * s * 0.7, -(dy - b[1] * ahead) * s * 0.7];
+            m = [m[0] + lean[0] * b[0], m[1] + lean[0] * b[1], m[2] + lean[1] * b[0], m[3] + lean[1] * b[1]];
+        }
+        m
+    }
 }
 
 pub struct Sim {
@@ -209,19 +255,10 @@ impl Sim {
             self.ribbon.clear();
         }
 
-        // The tail: quick to stretch, springs back.
         if c.elastic && !teleport {
-            if speed > 60.0 {
-                self.stretch.angle += turn(self.stretch.angle, mvy.atan2(mvx)) * (1.0 - (-dt * 28.0).exp());
-            }
-            let want = (speed / 1500.0).min(1.5);
-            let rate = if want > self.stretch.amount { 26.0 } else { 11.0 };
-            self.stretch.amount += (want - self.stretch.amount) * (1.0 - (-dt * rate).exp());
-            if self.stretch.amount < 0.02 {
-                self.stretch.amount = 0.0;
-            }
+            self.stretch.step(mvx / i.k, mvy / i.k, dt);
         } else {
-            self.stretch.amount = 0.0;
+            self.stretch = Stretch::default();
         }
 
         let k = i.k;
@@ -476,6 +513,33 @@ mod tests {
         let s = run(&all(), 1.0, |t| (t * 6000.0, 0.0, false));
         let far = s.ribbon.iter().map(|p| (p.0 - s.ribbon.back().unwrap().0).abs()).fold(0.0, f32::max);
         assert!(far <= RIBBON_LENGTH + 110.0, "{far}");
+    }
+
+    #[test]
+    fn the_elastic_pointer_wobbles_then_is_itself() {
+        let c = Config { bunny: false, elastic: true, ..Config::default() };
+        let go = |t: f32| (t.min(0.3) * 1600.0, 0.0, false);
+        assert!(run(&c, 0.3, go).stretch.amount > 0.6);
+        // It goes past its shape: pulled the other way for a moment.
+        assert!((1..30).any(|n| run(&c, 0.3 + n as f32 / 60.0, go).stretch.pull[0] < -0.05));
+        assert_eq!(run(&c, 1.5, go).stretch.amount, 0.0);
+        // Aiming slowly leaves it alone.
+        assert_eq!(run(&c, 1.0, |t| (t * 120.0, 0.0, false)).stretch.amount, 0.0);
+    }
+
+    #[test]
+    fn the_elastic_pointer_never_folds() {
+        for n in 0..32 {
+            let a = n as f32 / 32.0 * TAU;
+            for amount in [0.1, 0.6, 1.2, 3.0] {
+                let s = Stretch { pull: [a.cos() * amount, a.sin() * amount], speed: [0.0; 2], amount };
+                for body in [[0.0, 0.0], [9.0, 14.0], [-12.0, 12.0]] {
+                    let m = s.matrix(body);
+                    let det = m[0] * m[3] - m[1] * m[2];
+                    assert!((0.3..3.5).contains(&det), "{a} {amount} {body:?}: {det}");
+                }
+            }
+        }
     }
 
     #[test]

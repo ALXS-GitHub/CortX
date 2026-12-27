@@ -70,5 +70,20 @@ if (!$second.HasExited) { throw 'Two of them' }
 Settings @{ enabled = $false }
 if (!$p.WaitForExit(4000)) { $p.Kill(); throw 'It did not leave' }
 'left when told'
+# The elastic pointer hides Windows' own: a crash must give it back.
+$say = Join-Path $folder 'say.txt'
+Start-Process $copy -Wait -NoNewWindow -ArgumentList '--hidetest' -RedirectStandardOutput $say; Get-Content $say | ForEach-Object { "hide: $_" }
+if (!(Select-String -Quiet 'hidden true' $say)) { throw 'The pointer cannot be hidden' }
+Start-Process $copy -Wait -NoNewWindow -ArgumentList '--pointer' -RedirectStandardOutput $say; Get-Content $say | ForEach-Object { "after a crash: $_" }
+if (Select-String -Quiet 'Some\(false\)' $say) { throw 'The pointer did not come back' }
+# The elastic one, on its way.
+Settings @{ enabled = $true; bunny = $false; elastic = $true; pauseFullscreen = $false }
+$p = Start-Process $copy -PassThru; Start-Sleep 5
+for ($n = 0; $n -lt 3; $n++) {
+  for ($t = 0; $t -lt 24; $t++) { [void][U]::SetCursorPos(150 + $t * 26, 250 + $n * 90); Start-Sleep -Milliseconds 12 }
+  if ($n -eq 1) { Shot 'elastic' }
+}
+Settings @{ enabled = $false }
+if (!$p.WaitForExit(4000)) { $p.Kill(); throw 'It did not leave' }
 $back.Kill()
 if ($fur -lt 40) { throw 'The rabbit is not on the desktop' }

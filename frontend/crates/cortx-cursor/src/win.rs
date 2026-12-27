@@ -10,13 +10,14 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Registry::{RegDeleteKeyValueW, HKEY_CURRENT_USER};
+use windows::Win32::System::Registry::{RegDeleteKeyValueW, RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RRF_RT_REG_SZ};
 use windows::Win32::System::StationsAndDesktops::{CloseDesktop, OpenInputDesktop, DESKTOP_ACCESS_FLAGS, DESKTOP_CONTROL_FLAGS};
 use windows::Win32::System::Threading::{CreateMutexW, GetCurrentProcess, SetPriorityClass, BELOW_NORMAL_PRIORITY_CLASS};
 use windows::Win32::UI::HiDpi::{
     GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, MDT_EFFECTIVE_DPI,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::UI::Magnification::{MagInitialize, MagShowSystemCursor, MagUninitialize};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::config::{Config, ConfigFile};
@@ -116,6 +117,12 @@ fn fullscreen_in_front(own: HWND) -> bool {
         let m = info.rcMonitor;
         // CortX's own screen tools fill the screen too, and are no reason to leave.
         let style = GetWindowLongPtrW(front, GWL_EXSTYLE) as u32;
+        // A window that is only maximized also covers a screen that has no
+        // taskbar, or one that hides: it still has its title bar or borders.
+        let frame = GetWindowLongPtrW(front, GWL_STYLE) as u32;
+        if frame & WS_CAPTION.0 == WS_CAPTION.0 || (IsZoomed(front).as_bool() && frame & WS_THICKFRAME.0 != 0) {
+            return false;
+        }
         r.left <= m.left && r.top <= m.top && r.right >= m.right && r.bottom >= m.bottom && style & WS_EX_LAYERED.0 == 0
     }
 }
@@ -158,8 +165,91 @@ fn cut(bgra: &[u8], w: usize, h: usize, hot: (f32, f32)) -> Option<Picture> {
     })
 }
 
-/// The pointer as Windows draws it now (premultiplied BGRA).
-fn picture(cursor: HCURSOR) -> Option<Picture> {
+/// Windows' own pointers, by the names its registry gives them.
+const NAMED: [(PCWSTR, PCWSTR); 14] = [
+    (IDC_ARROW, w!("Arrow")),
+    (IDC_HAND, w!("Hand")),
+    (IDC_IBEAM, w!("IBeam")),
+    (IDC_WAIT, w!("Wait")),
+    (IDC_APPSTARTING, w!("AppStarting")),
+    (IDC_NO, w!("No")),
+    (IDC_SIZEALL, w!("SizeAll")),
+    (IDC_SIZENS, w!("SizeNS")),
+    (IDC_SIZEWE, w!("SizeWE")),
+    (IDC_SIZENWSE, w!("SizeNWSE")),
+    (IDC_SIZENESW, w!("SizeNESW")),
+    (IDC_CROSS, w!("Crosshair")),
+    (IDC_HELP, w!("Help")),
+    (IDC_UPARROW, w!("UpArrow")),
+];
+const CURSORS: PCWSTR = w!("Control Panel\\Cursors");
+
+/// The size Windows shows its pointers at, on a screen at scale 1.
+fn base_size() -> f32 {
+    let (mut size, mut bytes) = (32u32, 4u32);
+    let read = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, CURSORS, w!("CursorBaseSize"), RRF_RT_REG_DWORD, None, Some(&mut size as *mut u32 as *mut _), Some(&mut bytes))
+    };
+    if read.is_ok() { size.clamp(16, 256) as f32 } else { 32.0 }
+}
+
+/// The pointer in use, at the size it has on a screen at scale `k`. One of
+/// Windows' own is read again from its file, which has a picture for each
+/// size; an app's own pointer is shown as it is.
+fn picture_at(cursor: HCURSOR, k: f32) -> Option<Picture> {
+    let named = NAMED.iter().find(|(id, _)| unsafe { LoadCursorW(None, *id) }.is_ok_and(|c| c == cursor));
+    let Some((_, name)) = named else { return picture(cursor, None) };
+    let side = (base_size() * k).round() as i32;
+    unsafe {
+        let mut path = [0u16; 1024];
+        let mut bytes = std::mem::size_of_val(&path) as u32;
+        let read = RegGetValueW(HKEY_CURRENT_USER, CURSORS, *name, RRF_RT_REG_SZ, None, Some(path.as_mut_ptr() as *mut _), Some(&mut bytes));
+        if read.is_ok() && path[0] != 0 {
+            if let Ok(file) = LoadImageW(None, PCWSTR(path.as_ptr()), IMAGE_CURSOR, side, side, LR_LOADFROMFILE) {
+                let own = HCURSOR(file.0);
+                let found = picture(own, Some(side));
+                let _ = DestroyCursor(own);
+                if found.is_some() {
+                    return found;
+                }
+            }
+        }
+    }
+    picture(cursor, Some(side))
+}
+
+/// Hides Windows' pointer, for the elastic one to take its place. This is the
+/// magnifier's way of doing it: unlike blank pointers put in place of the
+/// real ones, it ends with the program, however the program ends.
+#[derive(Default)]
+struct Hidden {
+    ready: Option<bool>,
+    on: bool,
+}
+
+impl Hidden {
+    fn set(&mut self, on: bool) {
+        if self.on == on {
+            return;
+        }
+        let ready = *self.ready.get_or_insert_with(|| unsafe { MagInitialize() }.as_bool());
+        if ready && unsafe { MagShowSystemCursor(!on) }.as_bool() {
+            self.on = on;
+        }
+    }
+}
+
+impl Drop for Hidden {
+    fn drop(&mut self) {
+        self.set(false);
+        if self.ready == Some(true) {
+            let _ = unsafe { MagUninitialize() };
+        }
+    }
+}
+
+/// A pointer's first picture (premultiplied BGRA), `side` pixels large when given.
+fn picture(cursor: HCURSOR, side: Option<i32>) -> Option<Picture> {
     unsafe {
         let icon = CopyIcon(HICON(cursor.0)).ok()?;
         let mut info = ICONINFO::default();
@@ -177,6 +267,9 @@ fn picture(cursor: HCURSOR) -> Option<Picture> {
             let _ = DestroyIcon(icon);
             return None;
         }
+        let share = side.map_or(1.0, |s| s as f32 / w as f32);
+        let (w, h) = ((w as f32 * share).round() as i32, (h as f32 * share).round() as i32);
+        let hot = (info.xHotspot as f32 * share, info.yHotspot as f32 * share);
         let header = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
@@ -203,7 +296,7 @@ fn picture(cursor: HCURSOR) -> Option<Picture> {
                         p[3] = 255;
                     }
                 }
-                out = cut(&bgra, w as usize, h as usize, (info.xHotspot as f32, info.yHotspot as f32));
+                out = cut(&bgra, w as usize, h as usize, hot);
             }
             SelectObject(dc, old);
             let _ = DeleteObject(dib.into());
@@ -260,34 +353,39 @@ struct Scene {
     gpu: Gpu,
     bunny: Surface,
     fx: Surface,
-    pictures: HashMap<isize, Option<Picture>>,
-    drawn: isize,
+    pictures: HashMap<(isize, u32), Option<Picture>>,
+    drawn: (isize, u32),
+    hidden: Hidden,
+    /// The elastic pointer was on the last frame.
+    taken: bool,
 }
 
 impl Scene {
     fn new(hwnd: HWND, k: f32, size: f32) -> Result<Self> {
         let gpu = Gpu::new(Some(hwnd))?;
-        Ok(Self { bunny: gpu.surface(bunny_side(k * size))?, fx: gpu.surface(fx_side(k))?, gpu, pictures: HashMap::new(), drawn: 0 })
+        Ok(Self { bunny: gpu.surface(bunny_side(k * size))?, fx: gpu.surface(fx_side(k))?, gpu, pictures: HashMap::new(), drawn: (0, 0), hidden: Hidden::default(), taken: false })
     }
 
     fn hide(&mut self) -> Result<()> {
+        self.hidden.set(false);
+        self.taken = false;
         self.gpu.place(&mut self.bunny, None, None)?;
         self.gpu.place(&mut self.fx, None, None)?;
         self.gpu.commit()
     }
 
     /// The picture of the pointer, drawn once for each shape it takes.
-    fn pointer(&mut self) -> Option<[f32; 4]> {
+    fn pointer(&mut self, k: f32) -> Option<[f32; 4]> {
         let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
         unsafe { GetCursorInfo(&mut info).ok()? };
         if info.flags != CURSOR_SHOWING {
             return None;
         }
-        let id = info.hCursor.0 as isize;
+        let id = (info.hCursor.0 as isize, k.to_bits());
         if self.pictures.len() > 40 {
             self.pictures.clear();
         }
-        let found = self.pictures.entry(id).or_insert_with(|| picture(info.hCursor)).as_ref()?;
+        let found = self.pictures.entry(id).or_insert_with(|| picture_at(info.hCursor, k)).as_ref()?;
         if self.drawn != id {
             self.gpu.set_pointer(found.size, &found.bgra).ok()?;
             self.drawn = id;
@@ -305,8 +403,11 @@ impl Scene {
         } else {
             self.gpu.place(&mut self.bunny, None, None)?;
         }
+        let pointer = if sim.stretch.amount > 0.0 { self.pointer(i.k) } else { None };
+        // One frame together at each end, so that neither is ever missing.
+        self.hidden.set(pointer.is_some() && self.taken);
+        self.taken = pointer.is_some();
         if sim.effects_visible() {
-            let pointer = if sim.stretch.amount > 0.0 { self.pointer() } else { None };
             self.gpu.resize(&mut self.fx, fx_side(i.k))?;
             let half = self.fx.size[0] as f32 / 2.0;
             let origin = ((i.x - half).round(), (i.y - half).round());
@@ -420,7 +521,7 @@ fn companion(mut file: ConfigFile, mut c: Config) -> Result<()> {
                 if let Some(s) = &mut scene {
                     // The pointers may have changed along with the settings.
                     s.pictures.clear();
-                    s.drawn = 0;
+                    s.drawn = (0, 0);
                 }
             }
             // CortX was uninstalled: nothing of it stays behind. Looked at
@@ -539,7 +640,7 @@ pub fn selftest(folder: &str) -> i32 {
         }
         let c = Config { bunny: false, ribbon: true, sparks: true, waves: true, elastic: true, ..Default::default() };
         let mut sim = Sim::new(600.0, 600.0);
-        let shape = picture(unsafe { LoadCursorW(None, IDC_ARROW)? }).map(|p| {
+        let shape = picture_at(unsafe { LoadCursorW(None, IDC_ARROW)? }, 1.0).map(|p| {
             let _ = gpu.set_pointer(p.size, &p.bgra);
             p.shape
         });
@@ -558,7 +659,7 @@ pub fn selftest(folder: &str) -> i32 {
         println!("{} shapes, {ribbon} of the ribbon", shapes.len());
         gpu.draw_fx(&s, &shapes, ribbon, 1.0)?;
         save(folder, "effects", s.size, &gpu.read(&s)?);
-        // The tail alone, going eight ways.
+        // The elastic pointer alone, going eight ways.
         let (mut tails, c) = (Vec::new(), Config { bunny: false, elastic: true, ..Default::default() });
         for n in 0..8 {
             let a = n as f32 / 8.0 * std::f32::consts::TAU;
@@ -614,4 +715,26 @@ fn save(folder: &str, name: &str, size: [u32; 2], bgra: &[u8]) {
     }
     let _ = std::fs::create_dir_all(folder);
     let _ = std::fs::write(Path::new(folder).join(format!("{name}.bmp")), out);
+}
+
+/// Hide the pointer and end without giving it back, as a crash would: what
+/// Windows says of it before, during, and (run again) after.
+pub fn hidetest(hide: bool) -> i32 {
+    let told = || {
+        let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
+        let read = unsafe { GetCursorInfo(&mut info) };
+        format!("{read:?} flags {} pointer {:?}, seen {:?}", info.flags.0, info.hCursor.0, gpu::pointer_seen())
+    };
+    println!("at first: {}", told());
+    if hide {
+        let mut h = Hidden::default();
+        h.set(true);
+        println!("hidden {}: {}", h.on, told());
+        if !h.on {
+            return 1;
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        std::process::abort();
+    }
+    0
 }

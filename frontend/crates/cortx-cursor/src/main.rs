@@ -27,6 +27,8 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let code = match args.first().map(String::as_str) {
         Some("--selftest") => win::selftest(args.get(1).map(String::as_str).unwrap_or(".")),
+        Some("--hidetest") => win::hidetest(true),
+        Some("--pointer") => win::hidetest(false),
         _ => win::run(),
     };
     std::process::exit(code);

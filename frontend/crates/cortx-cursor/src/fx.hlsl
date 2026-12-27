@@ -57,21 +57,9 @@ float4 ps(V i) : SV_Target {
     float e = length(u - a - d * h) - lerp(i.q.x, i.q.y, h);
     return premul(i.col.rgb, i.col.a * saturate(.5 - e));
   }
-  // The pointer's rubber tail: the pointer itself, held by the edge that goes
-  // first and pulled back from there. p = direction, stretch; q = hot spot in
-  // the picture (it may be outside: the picture is cut to what is drawn), size.
-  float2 dir = i.p.xy, side = float2(-dir.y, dir.x);
-  // The picture's two corners along the way it goes. (Written with min and
-  // max: picking corners by sign breaks Microsoft's shader compiler.)
-  float2 c0 = 0. - i.q.xy, c1 = i.q.zw - i.q.xy;
-  float2 e0 = c0 * dir, e1 = c1 * dir;
-  float lead = max(e0.x, e1.x) + max(e0.y, e1.y);
-  float span = max(lead - min(e0.x, e1.x) - min(e0.y, e1.y), 1.);
-  float behind = (lead - dot(u, dir)) / (1. + i.p.z);
-  float middle = dot((c0 + c1) * .5, side);
-  // Thinner towards its end, as rubber is.
-  float across = middle + (dot(u, side) - middle) * (1. + i.p.z * .45 * saturate(behind / span));
-  float2 at = dir * (lead - behind) + side * across + i.q.xy;
+  // The elastic pointer. p = from the screen to its picture, by rows; q = hot
+  // spot in the picture (which is cut to what is drawn), size.
+  float2 at = float2(dot(i.p.xy, u), dot(i.p.zw, u)) + i.q.xy;
   if (any(at < 0.) || any(at > i.q.zw)) return 0;
-  return pointer.SampleLevel(linearClamp, at / i.q.zw, 0) * i.col.a;
+  return pointer.SampleLevel(linearClamp, at / i.q.zw, 0);
 }

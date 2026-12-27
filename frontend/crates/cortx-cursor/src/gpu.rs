@@ -440,7 +440,7 @@ impl Gpu {
         self.end(s)
     }
 
-    /// The pointer's picture, for its rubber tail (premultiplied BGRA).
+    /// The pointer's picture, for the elastic one (premultiplied BGRA).
     pub fn set_pointer(&mut self, size: [u32; 2], bgra: &[u8]) -> Result<()> {
         let desc = D3D11_TEXTURE2D_DESC {
             Width: size[0],
@@ -522,19 +522,6 @@ pub fn shapes(sim: &Sim, now: f32, k: f32, origin: (f32, f32), at: (f32, f32), p
         });
     }
     let ribbon = out.len();
-    if let (true, Some([hx, hy, w, h])) = (sim.stretch.amount > 0.0, pointer) {
-        let s = sim.stretch.amount;
-        let far = hx.abs().max((w - hx).abs()).hypot(hy.abs().max((h - hy).abs()));
-        let reach = far * (1.0 + 2.0 * s) + 2.0;
-        let (sin, cos) = sim.stretch.angle.sin_cos();
-        out.push(Shape {
-            rect: [at.0 - origin.0, at.1 - origin.1, reach, reach],
-            p: [cos, sin, s, 0.0],
-            q: [hx, hy, w, h],
-            col: [1.0, 1.0, 1.0, (s * 4.0).min(0.75)],
-            kind: [6.0, 0.0, 0.0, 0.0],
-        });
-    }
     for p in &sim.particles {
         let left = p.left();
         let (x, y) = (p.x - origin.0, p.y - origin.1);
@@ -555,5 +542,44 @@ pub fn shapes(sim: &Sim, now: f32, k: f32, origin: (f32, f32), at: (f32, f32), p
         };
         out.push(Shape { rect: [x, y, half, half], p: params, q: [0.0; 4], col, kind: [kind, 0.0, 0.0, 0.0] });
     }
+    // The pointer over everything, as Windows has it.
+    if let (true, Some([hx, hy, w, h])) = (sim.stretch.amount > 0.0, pointer) {
+        let m = sim.stretch.matrix([w / 2.0 - hx, h / 2.0 - hy]);
+        let det = m[0] * m[3] - m[1] * m[2];
+        let corners = [(-hx, -hy), (w - hx, -hy), (-hx, h - hy), (w - hx, h - hy)];
+        let reach = |a: f32, b: f32| corners.iter().map(|(x, y)| (a * x + b * y).abs()).fold(0.0, f32::max) + 2.0;
+        out.push(Shape {
+            rect: [at.0 - origin.0, at.1 - origin.1, reach(m[0], m[1]), reach(m[2], m[3])],
+            // The way back: from the screen to the picture.
+            p: [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det],
+            q: [hx, hy, w, h],
+            col: [1.0; 4],
+            kind: [6.0, 0.0, 0.0, 0.0],
+        });
+    }
     (out, ribbon)
+}
+
+/// Whether the screen shows Windows' pointer, as someone recording it would
+/// see (the tests). `None` when this computer cannot tell.
+pub fn pointer_seen() -> Option<bool> {
+    unsafe {
+        let gpu = Gpu::with(None, D3D_DRIVER_TYPE_HARDWARE).ok()?;
+        let dxgi: IDXGIDevice = gpu.device.cast().ok()?;
+        let output: IDXGIOutput1 = dxgi.GetAdapter().ok()?.EnumOutputs(0).ok()?.cast().ok()?;
+        let copy = output.DuplicateOutput(&gpu.device).ok()?;
+        let mut seen = None;
+        for n in 0..12 {
+            // A nudge, for there to be something to tell.
+            let _ = windows::Win32::UI::WindowsAndMessaging::SetCursorPos(300 + n, 300);
+            let (mut info, mut frame) = (DXGI_OUTDUPL_FRAME_INFO::default(), None);
+            if copy.AcquireNextFrame(100, &mut info, &mut frame).is_ok() {
+                if info.LastMouseUpdateTime != 0 {
+                    seen = Some(info.PointerPosition.Visible.as_bool());
+                }
+                let _ = copy.ReleaseFrame();
+            }
+        }
+        seen
+    }
 }
