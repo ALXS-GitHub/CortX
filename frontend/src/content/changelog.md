@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.39 — 2026-12-27
+
+### Fixes
+
+- **Cursors, elastic**: the pointer itself now bends. It stretches in fast moves and springs back when it stops, instead of leaving a copy to follow it. Slow or still, it is the normal pointer.
+- **Cursors, rabbit and effects**: a window that is only maximized, on a screen with no taskbar or one that hides, is no longer taken for full screen.
+
 ## 1.0.38 — 2026-12-27
 
 ### Added

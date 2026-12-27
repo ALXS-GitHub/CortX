@@ -88,7 +88,7 @@ export const cursors: typeof en = {
     waves: 'Ondes',
     wavesHint: 'Deux cercles là où vous cliquez.',
     elastic: 'Élastique',
-    elasticHint: 'Le pointeur s’étire derrière lui, comme du caoutchouc.',
+    elasticHint: 'Le pointeur lui-même s’étire dans ses gestes rapides, puis rebondit. Lent ou immobile, il ne change pas.',
     pause: 'S’effacer en plein écran',
     pauseHint: 'Rien n’est dessiné quand un jeu ou une vidéo remplit l’écran.',
     failed: (error) => `Impossible de modifier le compagnon\u00a0: ${error}`,

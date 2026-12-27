@@ -304,9 +304,9 @@ On macOS the tools that read the screen (all but the pen, unless you freeze or c
 - **Import files** or **a folder** brings in pointers you downloaded (`.cur`, `.ani`). What each is for is read in the pack's `.inf`, or from the names (`Link Select.cur`, `aero_busy.ani`…). They are copied in CortX's folder; the pack's installer is never run.
 - **My previous pointers** puts back the ones you had before the first **Apply**.
 
-**Rabbit and effects** draws around the pointer. The rabbit trails behind it, on the side it came from; go back over it to stroke it, click and it jumps, stop for a few seconds and it falls asleep. **Ribbon**, **Sparks**, **Waves** and **Elastic** can be on together, with the rabbit or without.
+**Rabbit and effects** draws around the pointer. The rabbit trails behind it, on the side it came from; go back over it to stroke it, click and it jumps, stop for a few seconds and it falls asleep. **Ribbon**, **Sparks**, **Waves** and **Elastic** can be on together, with the rabbit or without. **Elastic** bends the pointer itself: it stretches in fast moves, then springs back when it stops; for that time the companion draws it in place of Windows. When you aim slowly, it is the normal pointer.
 
-They are drawn by a small program of its own, the companion: it starts with Windows, does not need CortX open, and CortX updates it. Windows still moves the pointer, so it is never slower. The page shows what the companion uses. It steps aside while an app fills the screen (you can turn that off), and is not drawn on the lock screen. Its icon near the clock has **Pause** and **Quit**; turning it off in CortX also takes it out of Windows' startup. Uninstalling CortX removes it too.
+They are drawn by a small program of its own, the companion: it starts with Windows, does not need CortX open, and CortX updates it. Windows still moves the pointer, so it is no slower. The page shows what the companion uses. It steps aside while an app fills the screen (you can turn that off), and is not drawn on the lock screen. Its icon near the clock has **Pause** and **Quit**; turning it off in CortX also takes it out of Windows' startup. Uninstalling CortX removes it too.
 
 ## The terminal dock
 

@@ -85,7 +85,7 @@ export const cursors = {
     waves: 'Waves',
     wavesHint: 'Two rings where you click.',
     elastic: 'Elastic',
-    elasticHint: 'The pointer stretches behind itself, like rubber.',
+    elasticHint: 'The pointer itself stretches in fast moves, then springs back. Slow or still, it does not change.',
     pause: 'Step aside in full screen',
     pauseHint: 'Nothing is drawn while a game or a video fills the screen.',
     failed: (error: string) => `The companion could not be changed: ${error}`,

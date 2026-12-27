@@ -1,5 +1,12 @@
 # Nouveautés
 
+## 1.0.39 — 2026-12-27
+
+### Corrections
+
+- **Curseurs, élastique** : c’est maintenant le pointeur lui-même qui se déforme. Il s’étire dans les gestes rapides et rebondit quand il s’arrête, au lieu de laisser une copie le suivre. Lent ou immobile, il reste le pointeur normal.
+- **Curseurs, lapin et effets** : une fenêtre simplement agrandie, sur un écran sans barre des tâches ou qui la masque, n’est plus prise pour du plein écran.
+
 ## 1.0.38 — 2026-12-27
 
 ### Ajouts

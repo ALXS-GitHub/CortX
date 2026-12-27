@@ -123,7 +123,7 @@ impl Stretch {
         }
         let s = self.amount.min(1.2);
         let (dx, dy) = (self.pull[0] / self.amount, self.pull[1] / self.amount);
-        let (along, across) = (1.0 + s * 0.9, 1.0 / (1.0 + s * 0.55));
+        let (along, across) = (1.0 + s * 0.9, 1.0 / (1.0 + s * 0.35));
         let gap = along - across;
         let mut m = [across + gap * dx * dx, gap * dx * dy, gap * dx * dy, across + gap * dy * dy];
         let length = body[0].hypot(body[1]);
@@ -131,7 +131,7 @@ impl Stretch {
             let b = [body[0] / length, body[1] / length];
             // Only the part of the pull across the body: it leans, never folds.
             let ahead = b[0] * dx + b[1] * dy;
-            let lean = [-(dx - b[0] * ahead) * s * 0.7, -(dy - b[1] * ahead) * s * 0.7];
+            let lean = [-(dx - b[0] * ahead) * s * 0.45, -(dy - b[1] * ahead) * s * 0.45];
             m = [m[0] + lean[0] * b[0], m[1] + lean[0] * b[1], m[2] + lean[1] * b[0], m[3] + lean[1] * b[1]];
         }
         m

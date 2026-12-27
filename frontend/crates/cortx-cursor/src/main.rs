@@ -1,10 +1,9 @@
 //! CortX's cursor companion: a rabbit that follows the pointer, and effects
 //! around it (ribbon, sparks, waves, a rubber tail), drawn over the desktop.
 //!
-//! The pointer itself stays Windows': nothing here hides or moves it, so it
-//! never lags and a crash can never leave the desktop without one. The
-//! companion is a window that lets every click through, and sleeps whenever
-//! there is nothing to draw.
+//! The pointer itself stays Windows': nothing here moves it, so it is as quick
+//! as ever. The elastic effect alone takes its place, only while it is bent:
+//! Windows' pointer is hidden for that time and drawn here instead.
 //!
 //! CortX owns it — installs it, writes its settings, starts and stops it
 //! (`src-tauri/src/cursors.rs`) — but it is a program of its own, started

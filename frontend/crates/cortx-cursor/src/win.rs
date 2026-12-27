@@ -378,7 +378,8 @@ impl Scene {
     fn pointer(&mut self, k: f32) -> Option<[f32; 4]> {
         let mut info = CURSORINFO { cbSize: std::mem::size_of::<CURSORINFO>() as u32, ..Default::default() };
         unsafe { GetCursorInfo(&mut info).ok()? };
-        if info.flags != CURSOR_SHOWING {
+        // While it is this program that hides it, only its shape tells.
+        if info.hCursor.is_invalid() || (info.flags != CURSOR_SHOWING && !self.hidden.on) {
             return None;
         }
         let id = (info.hCursor.0 as isize, k.to_bits());

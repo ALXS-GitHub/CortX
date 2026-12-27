@@ -70,6 +70,16 @@ if (!$second.HasExited) { throw 'Two of them' }
 Settings @{ enabled = $false }
 if (!$p.WaitForExit(4000)) { $p.Kill(); throw 'It did not leave' }
 'left when told'
+# No mouse here, so Windows shows no pointer: with Mouse Keys on, it does.
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class K {
+  [StructLayout(LayoutKind.Sequential)] public struct MK { public uint size, flags, max, time, ctrl, r1, r2; }
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref MK c, uint d);
+  public static bool On() { var m = new MK { size = 28, flags = 3, max = 40, time = 3000 }; return SystemParametersInfo(0x25, 28, ref m, 2); }
+}
+'@
+"mouse keys: $([K]::On())"; Start-Sleep 1
 # The elastic pointer hides Windows' own: a crash must give it back.
 $say = Join-Path $folder 'say.txt'
 Start-Process $copy -Wait -NoNewWindow -ArgumentList '--hidetest' -RedirectStandardOutput $say; Get-Content $say | ForEach-Object { "hide: $_" }
