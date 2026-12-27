@@ -8,7 +8,7 @@ using System; using System.Runtime.InteropServices; using System.Text;
 public static class U {
   [StructLayout(LayoutKind.Sequential)] public struct P { public int x, y; }
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
   [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr w, StringBuilder s, int n);
@@ -79,7 +79,6 @@ public static class K {
   public static bool On() { var m = new MK { size = 28, flags = 3, max = 40, time = 3000 }; return SystemParametersInfo(0x25, 28, ref m, 2); }
 }
 '@
-[DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
 "mouse keys: $([K]::On())"; for ($t = 0; $t -lt 20; $t++) { [K]::mouse_event(1, 3, 2, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 20 }
 # The elastic pointer hides Windows' own: a crash must give it back.
 $say = Join-Path $folder 'say.txt'
