@@ -112,6 +112,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ALXS-GitHub/Zinc
+          # Pinned: Zinc 1.0.0 (2026-12-27) moved its files and has other styles.
+          # Move on once CortX is migrated to it.
+          ref: e5dee6e3da5a452df283042fdd6b70861bc62c19
           path: .zinc
 
       - name: Place Zinc next to the repository

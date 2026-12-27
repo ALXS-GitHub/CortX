@@ -20,7 +20,7 @@ frontend/
 images/                 the README's pictures
 ```
 
-The design system, [Zinc](https://github.com/ALXS-GitHub/Zinc), is read from a clone next to this repository (`../Zinc`, see `frontend/vite.config.ts`). Clone it and run `bun install` in it once.
+The design system, [Zinc](https://github.com/ALXS-GitHub/Zinc), is read from a clone next to this repository (`../Zinc`, see `frontend/vite.config.ts`). Clone it and run `bun install` in it once. CortX is not on Zinc 1.0 yet: check out `e5dee6e` there, the commit the workflows are pinned to.
 
 ## Running
 
