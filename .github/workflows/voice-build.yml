@@ -119,7 +119,7 @@ jobs:
         run: |
           mkdir -p frontend/dist frontend/src-tauri/binaries
           echo '<!doctype html><title>ci</title>' > frontend/dist/index.html
-          for bin in cortx cortx-mcp cortx-shim; do
+          for bin in cortx cortx-mcp cortx-shim cortx-cursor; do
             printf '#!/bin/sh\n' > "frontend/src-tauri/binaries/$bin-${{ matrix.target }}${{ matrix.ext }}"
           done
 

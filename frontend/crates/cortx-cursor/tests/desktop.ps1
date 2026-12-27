@@ -1,0 +1,61 @@
+# Runs the companion on this computer's desktop: moves the pointer, clicks,
+# takes pictures, checks that clicks go through it, and that it leaves when told.
+param([string]$Exe, [string]$Pictures)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class U {
+  [StructLayout(LayoutKind.Sequential)] public struct P { public int x, y; }
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, int x, int y, uint d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(P p);
+  [DllImport("user32.dll")] public static extern IntPtr FindWindow(string c, string t);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr w, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+}
+'@
+[void][U]::SetProcessDPIAware()
+$folder = Join-Path $env:TEMP "cursor-$(Get-Random)"
+New-Item -ItemType Directory $folder, $Pictures -Force | Out-Null
+$copy = Join-Path $folder 'cortx-cursor.exe'
+Copy-Item $Exe $copy
+function Settings($c) { $c.app = $copy; $c | ConvertTo-Json | Set-Content (Join-Path $folder 'companion.json') -Encoding utf8 }
+function Shot($name) {
+  $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($i)
+  $g.CopyFromScreen($b.X, $b.Y, 0, 0, $i.Size)
+  $i.Save((Join-Path (Resolve-Path $Pictures) "$name.png"))
+}
+Shot 'desktop-before'
+Settings @{ enabled = $true; bunny = $true; ribbon = $true; sparks = $true; waves = $true; elastic = $true; pauseFullscreen = $false }
+$p = Start-Process $copy -PassThru
+Start-Sleep 3
+if ($p.HasExited) { throw "It left by itself: $($p.ExitCode)" }
+$w = [U]::FindWindow('CortXCursorCompanion', $null)
+"window $w, visible $([U]::IsWindowVisible($w))"
+for ($t = 0; $t -lt 90; $t++) { [void][U]::SetCursorPos(500 + 260 * [Math]::Cos($t / 9), 400 + 200 * [Math]::Sin($t / 9)); Start-Sleep -Milliseconds 15 }
+Shot 'moving'
+[U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+[U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+Start-Sleep -Milliseconds 180
+Shot 'clicked'
+Start-Sleep 2
+Shot 'sitting'
+$q = New-Object U+P; $q.x = 500; $q.y = 400
+$under = [U]::WindowFromPoint($q); $n = New-Object System.Text.StringBuilder 200; [void][U]::GetClassName($under, $n, 200)
+"under the pointer: $n"
+if ($under -eq $w) { throw 'Clicks stop on the companion' }
+$p.Refresh(); $c0 = $p.TotalProcessorTime.TotalSeconds; Start-Sleep 12; $p.Refresh()
+"asleep: {0:N1} s of processor in 12 s, {1:N0} MB" -f ($p.TotalProcessorTime.TotalSeconds - $c0), ($p.WorkingSet64 / 1MB)
+Shot 'asleep'
+Settings @{ enabled = $true; bunny = $false; waves = $true; pauseFullscreen = $false }
+Start-Sleep 1; $p.Refresh(); $c0 = $p.TotalProcessorTime.TotalSeconds; Start-Sleep 5; $p.Refresh()
+"effects only, at rest: {0:N2} s of processor in 5 s" -f ($p.TotalProcessorTime.TotalSeconds - $c0)
+$second = Start-Process $copy -PassThru; Start-Sleep 2
+if (!$second.HasExited) { throw 'Two of them' }
+Settings @{ enabled = $false }
+if (!$p.WaitForExit(4000)) { $p.Kill(); throw 'It did not leave' }
+'left when told'

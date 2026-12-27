@@ -88,9 +88,10 @@ console.log(
 );
 
 // The alias shim launcher is a Windows-only sidecar: elsewhere a `sh` script
-// already passes arguments untouched. It is listed in `externalBin` by
+// already passes arguments untouched. So is the cursor companion, which draws
+// over the Windows desktop. Both are listed in `externalBin` by
 // `tauri.windows.conf.json` alone, which replaces the array of the base config.
-const sidecars = ['cortx', 'cortx-mcp', ...(exe ? ['cortx-shim'] : [])];
+const sidecars = ['cortx', 'cortx-mcp', ...(exe ? ['cortx-shim', 'cortx-cursor'] : [])];
 
 // All crates in one invocation: cargo resolves the shared dependency graph
 // (they both pull in cortx-core) once instead of twice. `--target` is passed
@@ -105,7 +106,7 @@ run('cargo', [
   'cortx-tui',
   '-p',
   'cortx-mcp',
-  ...(exe ? ['-p', 'cortx-shim'] : []),
+  ...(exe ? ['-p', 'cortx-shim', '-p', 'cortx-cursor'] : []),
 ]);
 
 // CARGO_TARGET_DIR moves cargo's output (the release sets a short one on

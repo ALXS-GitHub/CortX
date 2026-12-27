@@ -1197,6 +1197,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cortx-cursor"
+version = "1.0.37"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows 0.61.3",
+]
+
+[[package]]
 name = "cortx-mcp"
 version = "1.0.37"
 dependencies = [

@@ -14,6 +14,7 @@ frontend/
     cortx-tui/          the `cortx` command and its TUI (shipped as a sidecar)
     cortx-mcp/          CortX's MCP server (`cortx mcp`, sidecar)
     cortx-shim/         the launcher behind "callable from anywhere" aliases (Windows)
+    cortx-cursor/       the cursor companion: the rabbit and the pointer effects (Windows, sidecar)
   scripts/
     screenshots/        the demo mode and the README's pictures (see below)
 images/                 the README's pictures

@@ -1,0 +1,65 @@
+name: 'Cursor companion'
+
+# The cursor companion (`crates/cortx-cursor`) and the pointers' side of
+# `cortx-core` only exist on Windows, where the Ubuntu job of `ci.yml` cannot
+# look. This builds them there and runs them for real: the pictures the
+# companion draws are kept as an artifact, the pointers are applied to the
+# runner's registry and given back.
+on:
+  push:
+    paths:
+      - 'frontend/crates/cortx-cursor/**'
+      - 'frontend/crates/cortx-core/src/cursors.rs'
+      - '.github/workflows/cursor-build.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: cursor-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same toolchain as release.yml (see the note there).
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.1'
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './frontend -> target'
+
+      - name: Build the companion
+        working-directory: frontend
+        run: cargo build --release -p cortx-cursor
+
+      - name: Draw without a window
+        working-directory: frontend
+        run: |
+          Start-Process -Wait -NoNewWindow target/release/cortx-cursor.exe -ArgumentList '--selftest', "$PWD/pictures" -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Get-Content out.txt, err.txt
+          if (!(Test-Path pictures/effects.bmp)) { exit 1 }
+
+      - name: Test
+        working-directory: frontend
+        run: |
+          cargo test -p cortx-cursor
+          if ($LASTEXITCODE) { exit 1 }
+          $env:CORTX_CURSOR_EXE = "$PWD\target\release\cortx-cursor.exe"
+          cargo test -p cortx-core --lib cursors -- --include-ignored --nocapture --test-threads 1
+
+      - name: Over a real desktop
+        working-directory: frontend
+        run: ./crates/cortx-cursor/tests/desktop.ps1 -Exe target/release/cortx-cursor.exe -Pictures pictures
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: frontend/pictures

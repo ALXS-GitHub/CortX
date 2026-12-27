@@ -4,7 +4,8 @@
     "externalBin": [
       "binaries/cortx",
       "binaries/cortx-mcp",
-      "binaries/cortx-shim"
+      "binaries/cortx-shim",
+      "binaries/cortx-cursor"
     ],
     "resources": {
       "resources/conpty/conpty.dll": "conpty.dll",
