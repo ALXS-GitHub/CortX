@@ -1,9 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.0.39 — 2026-12-27
+
+### Fixed
+
+- **Cursors, elastic**: the pointer itself now bends. It stretches in fast moves and springs back when it stops, instead of leaving a copy to follow it. Slow or still, it is the normal pointer.
+- **Cursors, rabbit and effects**: a window that is only maximized, on a screen with no taskbar or one that hides, is no longer taken for full screen.
+
+## 1.0.38 — 2026-12-27
 
 ### Added
 
+- **Screen**, a new section in the sidebar: what works over the screen, whatever the app. The six screen tools moved there from Utilities, beside the new **Cursors**.
+- **Cursors** (Windows): twelve sets of animated pointers — plain (Zinc, Ink, Glass, Holo), with effects (Neon, Ember, Origami, Pixel) and fun (Slime, Paw, Duck, Rabbit) — in color, light or dark.
+  - Use a whole set, or choose **one by one**: the arrow of one, the "not allowed" of another, each at its own size.
+  - **Import** pointers you downloaded (`.cur`, `.ani`), as files or a folder; nothing in the pack is run.
+  - **My previous pointers** puts back the ones you had, at any time.
+- **Rabbit and effects** (Windows): a 3D rabbit in six coats that follows your pointer, jumps when you click, lets itself be stroked and falls asleep; and a **ribbon**, **sparks**, **waves** at your clicks and an **elastic** pointer, as many as you like at once. A small separate program draws them: it starts with Windows, goes on with CortX closed, lets your clicks through and steps aside in full screen. Its icon near the clock pauses it.
 - **Agent view, messages between sessions**: when another Claude Code session writes to this one, a small line above the answer shows who wrote and the start of the message; click it to read the whole message. What this session sends to another one shows the same way. Both are also in the exported conversation, and in sessions you open again.
 - **Write to a sub-agent**: a sub-agent's conversation, in the workspace, has a field of its own. It reads your message at its next step, and one that is over goes back to work. If your version of Claude Code refuses it, Claude can pass it on.
 - **New agent** (the workspace's **+**, then `A`): start an agent of your own beside the conversation, from a blank page or a copy of the conversation, and go on with Claude meanwhile. Talk to it in its tab, then bring its answer to the conversation.

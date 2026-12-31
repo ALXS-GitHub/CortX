@@ -3,6 +3,7 @@ mod agent_gui;
 mod agent_git;
 mod archives;
 mod commands;
+mod cursors;
 mod ffmpeg_manager;
 mod keep_awake;
 mod screen_tools;
@@ -584,6 +585,7 @@ pub fn run() {
             // What the app runs takes your shell's environment (CORT-61).
             cortx_core::process_manager::use_shell_env_for_runs(true);
             voice_local::migrate_settings(app.handle());
+            cursors::refresh_companion();
             // The agent views' sessions left from last time, for `/resume` in the terminal.
             agent_gui::release_gui_sessions(app.handle());
             // Read the user's shell environment (their `~/.zshrc` included)
@@ -996,6 +998,13 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::set_global_hotkey,
+            cursors::cursor_status,
+            cursors::cursor_apply,
+            cursors::cursor_restore,
+            cursors::cursor_remove_import,
+            cursors::cursor_companion_config,
+            cursors::cursor_companion_configure,
+            cursors::cursor_companion_usage,
             screen_tools::open_screen_tool,
             screen_tools::open_screen_tool_from_palette,
             screen_tools::close_screen_tool,

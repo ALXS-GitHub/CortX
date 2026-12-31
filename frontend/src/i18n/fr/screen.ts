@@ -1,6 +1,6 @@
 import type { screen as en } from '../en/screen.ts';
 
-/** Les outils d’écran : la fenêtre par-dessus l’écran et leurs panneaux dans Utilitaires. */
+/** Les outils d’écran : la fenêtre par-dessus l’écran et leurs pages dans Écran. */
 export const screen: typeof en = {
   modules: {
     draw: {
@@ -129,7 +129,11 @@ export const screen: typeof en = {
   },
 
   panel: {
-    section: 'Outils d’écran',
+    section: 'Écran',
+    subtitle: 'Ce qui marche par-dessus l’écran, quelle que soit l’application.',
+    back: 'Retour à Écran',
+    tools: 'Outils d’écran',
+    search: 'Rechercher…',
     sectionHint: 'Ils marchent par-dessus n’importe quelle application, avec un raccourci que vous pouvez changer.',
     open: 'Ouvrir maintenant',
     openHint: 'Ou appuyez sur son raccourci, de n’importe où.',

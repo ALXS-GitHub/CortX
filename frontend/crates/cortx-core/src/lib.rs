@@ -1,5 +1,6 @@
 pub mod agents;
 pub mod command_builder;
+pub mod cursors;
 pub mod error;
 pub mod file_watcher;
 pub mod help_parser;

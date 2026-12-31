@@ -5,6 +5,9 @@ import type { LucideIcon } from 'lucide-react';
  * Utilities = the workbench section (things you *run*), as opposed to Tools
  * which is the inventory (things installed on the machine).
  *
+ * The `screen` category is a section of its own in the sidebar (Screen): what
+ * works over the screen rather than on a file or a text.
+ *
  * One folder under `modules/` = one utility. A module ships two files:
  *   - `meta.ts`    default-exports a `UtilityMeta` (eager: needed to draw the grid)
  *   - `index.tsx`  default-exports the panel component (lazy: one chunk per utility)
@@ -29,6 +32,8 @@ export interface UtilityMeta {
   icon: LucideIcon;
   /** Extra search terms (the name and description are already indexed). */
   keywords?: string[];
+  /** Nothing to show elsewhere. */
+  windowsOnly?: boolean;
   /** A screen tool (works over any app, has a global shortcut): its id. */
   screenTool?: 'draw' | 'picker' | 'ruler' | 'capture' | 'text' | 'zoom';
 }

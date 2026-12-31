@@ -14,12 +14,13 @@ frontend/
     cortx-tui/          the `cortx` command and its TUI (shipped as a sidecar)
     cortx-mcp/          CortX's MCP server (`cortx mcp`, sidecar)
     cortx-shim/         the launcher behind "callable from anywhere" aliases (Windows)
+    cortx-cursor/       the cursor companion: the rabbit and the pointer effects (Windows, sidecar)
   scripts/
     screenshots/        the demo mode and the README's pictures (see below)
 images/                 the README's pictures
 ```
 
-The design system, [Zinc](https://github.com/ALXS-GitHub/Zinc), is read from a clone next to this repository (`../Zinc`, see `frontend/vite.config.ts`). Clone it and run `bun install` in it once.
+The design system, [Zinc](https://github.com/ALXS-GitHub/Zinc), is read from a clone next to this repository (`../Zinc`, see `frontend/vite.config.ts`). Clone it and run `bun install` in it once. CortX is not on Zinc 1.0 yet: check out `e5dee6e` there, the commit the workflows are pinned to.
 
 ## Running
 

@@ -12,7 +12,7 @@ The main window has three parts:
 
 - **The sidebar** on the left, in two groups:
   - **Workspace**: **Projects**, **Scripts**, **Agents** (beta), and **Terminal**, which opens the separate Terminal app window.
-  - **Library**: **Tools**, **Apps**, **Shell Config** and **Utilities**.
+  - **Library**: **Tools**, **Apps**, **Shell Config**, **Utilities** and **Screen**.
   - At the bottom: **Settings** (its pages list ends with **Guide & changelog**, which opens this guide), a button that cycles the colour mode (light, dark, system), and the button that collapses the sidebar to an icon rail (`Ctrl+B`).
   - When something runs, an activity list appears in the sidebar: the services and scripts of each project, and your global scripts, each with start, stop and close buttons, and per-group **Start all**, **Stop all** and **Close all** buttons.
 - **The screen** in the middle: the view you picked in the sidebar.
@@ -24,7 +24,7 @@ The top bar holds the **command palette** button (`Ctrl+K`) and the **app menu**
 
 Press `Ctrl+K` anywhere in the main window, or the **global hotkey** from anywhere on your computer (`Ctrl+Shift+Space` by default, `⌘+Shift+Space` on macOS; change it in **Settings > General**). The palette searches everything CortX knows:
 
-- **Navigation**: Go to Projects, Scripts, Tools, Utilities, Agents, Shell Config, Apps, Settings, Info.
+- **Navigation**: Go to Projects, Scripts, Tools, Utilities, Screen, Agents, Shell Config, Apps, Settings, Info.
 - **Projects**, **Services**, **Scripts**, **Tools**, **Apps**, **Shell Config** entries, **Utilities** and **Agents** sessions.
 
 Type `@` and a category name to search one category only, for example `@tools yazi`, `@apps` or `@services api`. The search is strict: a word matches the start of a name first, then the start of any word, then any part of it.
@@ -253,7 +253,6 @@ This is how an alias such as `cc` (for `claude` with your favourite flags) becom
 
 **Utilities** are small offline tools: nothing is uploaded, nothing goes to an online converter, and none needs a program of yours. Search them by name or keyword. They are grouped as:
 
-- **Screen**: tools that work over any app, from a global shortcut (below).
 - **Text & data**: **Case Converter & Slugify** (camelCase, snake_case, kebab-case, Title Case, URL slug), **Regex Tester** (live matches, capture groups, replace preview), **Text Diff** (side by side or inline, by line, word or character), **Encode / Decode** (Base64, URL, HTML entities, hex, Unicode escapes, both ways; and a JWT decoder that shows its dates and whether it has expired, without checking the signature).
 - **Color**: **Color Converter** (hex, rgb, hsl, hsv, oklch, WCAG contrast, tint scale; its pipette is the screen Color Picker), **Palette Generator** (from a base color or extracted from an image, exportable).
 - **Image**: **Icon Set Generator** (a favicon.ico and every PNG size a web or Tauri app needs), **Image Compression** (to a quality or a target size, with before/after sizes), **Crop & Rotate**, **Image Resize & Convert** (PNG, JPEG, WebP, one file or a batch), **Strip Metadata** (EXIF, GPS and the rest, without recompressing).
@@ -263,9 +262,13 @@ This is how an alias such as `cc` (for `claude` with your favourite flags) becom
 
 Each file utility has the same layout: the common options on the left (the rare ones under **Advanced**), the files and the main button on the right, then what came out, with **Show in folder**.
 
+## Screen
+
+What works over the screen, whatever the app: the screen tools, and on Windows the **Cursors**.
+
 ### Screen tools
 
-Six tools work over any app, on the screen under the pointer. Open one from its page in **Utilities › Screen** (**Open now**), with its shortcut from anywhere, even when CortX is in the background, or from the command palette (`Enter` opens the tool, `Ctrl+Enter` its page):
+Six tools work over any app, on the screen under the pointer. Open one from its page in **Screen** (**Open now**), with its shortcut from anywhere, even when CortX is in the background, or from the command palette (`Enter` opens the tool, `Ctrl+Enter` its page):
 
 | Tool | Default shortcut | What it does |
 | --- | --- | --- |
@@ -290,6 +293,20 @@ No need to remember the shortcuts: open the command palette, from anywhere with 
 Each tool works **live**, over the screen as it goes on (a video keeps playing), or **frozen**, on an image of the screen taken as it opens. The pen, the picker and the ruler are live by default; the capture, the text extractor and the zoom are frozen. The tool's page sets which, and `F` switches while the tool is open, for that time only. In the ruler and the zoom too, `M` is a mouse mode: your clicks go to the apps below, and the tool's shortcut or its bar ends it. On Windows, a live picker, ruler or zoom does not show in screen shares and recordings: to present with the zoom, keep it frozen.
 
 On macOS the tools that read the screen (all but the pen, unless you freeze or copy the screen with it) need the **Screen Recording** permission (System Settings › Privacy & Security): after turning it on, quit CortX and open it again, macOS only applies it then. The tools also show over an app in full screen, and when you close one, the app you were in gets the focus back. On Linux they need an X11 session (Wayland is not supported yet), and the picker, the ruler and the zoom are always frozen.
+
+### Cursors (Windows)
+
+**Pointers** changes what Windows shows for each of its 17 pointers.
+
+- Click a **set** to choose it for all of them, and its variant: color, light or dark. **Apply** draws the pointers and gives them to Windows, for your account only; no administrator is needed. They stay after a restart, and with CortX closed.
+- **Size** is for all of them, from 24 to 96 pixels; your screen's scale is added to it. It replaces the pointer size of Windows' accessibility settings.
+- **One by one**: for each pointer, another set, another size, or a file of yours. **My previous one** leaves that pointer as it was before CortX.
+- **Import files** or **a folder** brings in pointers you downloaded (`.cur`, `.ani`). What each is for is read in the pack's `.inf`, or from the names (`Link Select.cur`, `aero_busy.ani`…). They are copied in CortX's folder; the pack's installer is never run.
+- **My previous pointers** puts back the ones you had before the first **Apply**.
+
+**Rabbit and effects** draws around the pointer. The rabbit trails behind it, on the side it came from; go back over it to stroke it, click and it jumps, stop for a few seconds and it falls asleep. **Ribbon**, **Sparks**, **Waves** and **Elastic** can be on together, with the rabbit or without. **Elastic** bends the pointer itself: it stretches in fast moves, then springs back when it stops; for that time the companion draws it in place of Windows. When you aim slowly, it is the normal pointer.
+
+They are drawn by a small program of its own, the companion: it starts with Windows, does not need CortX open, and CortX updates it. Windows still moves the pointer, so it is no slower. The page shows what the companion uses. It steps aside while an app fills the screen (you can turn that off), and is not drawn on the lock screen. Its icon near the clock has **Pause** and **Quit**; turning it off in CortX also takes it out of Windows' startup. Uninstalling CortX removes it too.
 
 ## The terminal dock
 

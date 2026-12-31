@@ -270,6 +270,14 @@ pub fn spawn_detached(
     Ok(child.id())
 }
 
+/// Start a program that lives on after this one.
+pub fn spawn_program(program: &std::path::Path) -> std::io::Result<u32> {
+    let mut cmd = Command::new(program);
+    cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    apply_detached_flags(&mut cmd);
+    Ok(cmd.spawn()?.id())
+}
+
 #[cfg(target_os = "windows")]
 fn apply_detached_flags(cmd: &mut Command) {
     use std::os::windows::process::CommandExt;

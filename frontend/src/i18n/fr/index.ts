@@ -8,6 +8,7 @@ import { agent } from './agent.ts';
 import { agentPanels } from './agentPanels.ts';
 import { lib } from './lib.ts';
 import { screen } from './screen.ts';
+import { cursors } from './cursors.ts';
 
 import type { en } from '../en/index.ts';
 
@@ -21,4 +22,5 @@ export const fr: typeof en = {
   agentPanels,
   lib,
   screen,
+  cursors,
 };

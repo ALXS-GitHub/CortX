@@ -1,9 +1,22 @@
 # Nouveautés
 
-## Non publiée
+## 1.0.39 — 2026-12-27
+
+### Corrections
+
+- **Curseurs, élastique** : c’est maintenant le pointeur lui-même qui se déforme. Il s’étire dans les gestes rapides et rebondit quand il s’arrête, au lieu de laisser une copie le suivre. Lent ou immobile, il reste le pointeur normal.
+- **Curseurs, lapin et effets** : une fenêtre simplement agrandie, sur un écran sans barre des tâches ou qui la masque, n’est plus prise pour du plein écran.
+
+## 1.0.38 — 2026-12-27
 
 ### Ajouts
 
+- **Écran**, une nouvelle section dans la barre latérale : ce qui marche par-dessus l’écran, quelle que soit l’application. Les six outils d’écran y ont quitté Utilitaires, à côté des nouveaux **Curseurs**.
+- **Curseurs** (Windows) : douze jeux de pointeurs animés — sobres (Zinc, Encre, Verre, Holo), à effets (Néon, Braise, Origami, Pixel) et drôles (Gelée, Patte, Canard, Lapin) — en couleur, clairs ou sombres.
+  - Prenez un jeu entier, ou choisissez **un par un** : la flèche de l’un, l’« interdit » d’un autre, chacun à sa taille.
+  - **Importez** des pointeurs téléchargés (`.cur`, `.ani`), par fichiers ou par dossier ; rien du pack n’est exécuté.
+  - **Mes pointeurs d’avant** remet ceux que vous aviez, quand vous voulez.
+- **Lapin et effets** (Windows) : un lapin en 3D, en six pelages, qui suit votre pointeur, saute quand vous cliquez, se laisse caresser et s’endort ; et un **ruban**, des **étincelles**, des **ondes** à vos clics et un pointeur **élastique**, autant que vous voulez en même temps. Un petit programme à part les dessine : il démarre avec Windows, continue quand CortX est fermé, laisse passer vos clics et s’efface en plein écran. Son icône près de l’horloge le met en pause.
 - **Vue agent, messages entre sessions** : quand une autre session Claude Code écrit à celle-ci, une petite ligne au-dessus de la réponse montre qui a écrit et le début du message ; cliquez dessus pour le lire en entier. Ce que cette session envoie à une autre s’affiche de la même façon. Les deux sont aussi dans la conversation exportée, et dans les sessions que vous rouvrez.
 - **Écrire à un sous-agent** : la conversation d’un sous-agent, dans l’espace de travail, a son propre champ. Il lit votre message à sa prochaine étape, et un sous-agent qui a terminé se remet au travail. Si votre version de Claude Code le refuse, Claude peut le transmettre.
 - **Nouvel agent** (le **+** de l’espace de travail, puis `A`) : lancez un agent à vous à côté de la conversation, de zéro ou à partir d’une copie de la conversation, et continuez avec Claude pendant ce temps. Parlez-lui dans son onglet, puis rapportez sa réponse à la conversation.

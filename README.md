@@ -52,6 +52,7 @@ The Agents page lists every Claude Code and Codex session on your machine, group
 - **Apps**: the desktop apps you use, launchable from the palette.
 - **Shell Config**: aliases, functions and init lines (`zoxide`, `starship`…) generated into PowerShell, Bash, Zsh and Fish by `cortx init`. An alias can also be made callable from anywhere through a shim, so the agents CortX starts can use it too.
 - **Utilities**: small offline tools: case converter, regex tester, text diff, colour converter and palettes, icon sets, image compression and conversion, video to GIF, archives, PDF compression, ID and QR code generators.
+- **Screen**: what works over any app: a pen, a color picker, a ruler, captures, text extraction and a zoom; and on Windows animated cursors, a rabbit that follows the pointer and click effects.
 
 ---
 

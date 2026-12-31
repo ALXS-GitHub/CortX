@@ -37,7 +37,7 @@ and pushed there, never patched locally.
   window buttons. The whole strip drags the window.
 - `layout/AppSidebar` — on the shell background, Zinc nav items
   (`zn-nav`): Projects / Scripts / Agents, then *Library* (Tools, Apps, Shell
-  config, Utilities), then *Running* (live services and scripts by project,
+  config, Utilities, Screen), then *Running* (live services and scripts by project,
   only when something runs or has output). Settings, light/dark and the
   collapse toggle at the bottom. Ctrl+B collapses it to an icon rail.
 - The **panel** (`bg-surface`, border, `rounded-lg`, `shadow-sm`, 6 px from

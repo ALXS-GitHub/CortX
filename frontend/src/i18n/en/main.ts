@@ -531,6 +531,7 @@ export const main = {
       scripts: 'Go to Scripts',
       tools: 'Go to Tools',
       utilities: 'Go to Utilities',
+      screen: 'Go to Screen',
       agents: 'Go to Agents (beta)',
       aliases: 'Go to Shell Config',
       apps: 'Go to Apps',
@@ -589,6 +590,7 @@ export const main = {
         apps: 'Apps',
         aliases: 'Shell Config',
         utilities: 'Utilities',
+        screen: 'Screen',
       },
       groups: {
         workspace: 'Workspace',
