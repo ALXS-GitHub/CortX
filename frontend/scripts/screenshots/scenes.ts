@@ -6,10 +6,11 @@
 import { emit } from '@tauri-apps/api/event';
 import { PROJECTS } from './fixtures';
 import { LUMEN, ORBIT, OUTPUT, TIDEPOOL } from './ansi';
-import { CONVERSATION, SESSIONS_CONVERSATION } from './conversation';
+import { AGENTS_CONVERSATION, CONVERSATION, SESSIONS_CONVERSATION, SUBAGENT_CONVERSATION } from './conversation';
 
 const params = new URLSearchParams(location.search);
-const conversation = params.get('talk') === 'sessions' ? SESSIONS_CONVERSATION : CONVERSATION;
+const TALK = params.get('talk');
+const conversation = TALK === 'sessions' ? SESSIONS_CONVERSATION : TALK === 'agents' ? AGENTS_CONVERSATION : CONVERSATION;
 export const SCENE = params.get('scene') ?? 'projects';
 
 const lumen = PROJECTS[0] as any;
@@ -108,8 +109,39 @@ export function positionAt(orbit: Orbit, t: number): { x: number; y: number } {
 }
 `;
 
+/**
+ * A stand-in for Claude Code (`&talk=agents`): it takes the handshake and a
+ * message to the sub-agent (`&old=1`: refuses it, as an older version does),
+ * and answers a prompt after a moment.
+ */
+function agentGui(cmd: string, args: any): unknown {
+  const say = (message: unknown, ms = 50) => setTimeout(() => void emit('agent-gui', { key: args.key, generation: 1, message }), ms);
+  if (cmd === 'agent_gui_start') return { generation: 1, permissionMode: 'default' };
+  const m = JSON.parse(args.line);
+  if (m?.type === 'control_request') {
+    const { subtype } = m.request;
+    const refused = subtype === 'send_task_message' && params.get('old') === '1';
+    const agents = ['Explore', 'general-purpose', 'reviewer'].map((name) => ({ name, description: name }));
+    say({
+      type: 'control_response',
+      response: refused
+        ? { subtype: 'error', request_id: m.request_id, error: 'Unsupported control request subtype: send_task_message' }
+        : { subtype: 'success', request_id: m.request_id, response: subtype === 'initialize' ? { commands: [], models: [], agents } : {} },
+    });
+    if (subtype === 'initialize' && !args.key.includes('::'))
+      say({ type: 'system', subtype: 'task_started', task_id: 'demoagent1', tool_use_id: 'a1', task_type: 'local_agent', description: 'Check the translations', subagent_type: 'general-purpose', is_backgrounded: true }, 80);
+  } else if (m?.type === 'user') {
+    say({ type: 'assistant', message: { id: 'd1', role: 'assistant', content: [{ type: 'text', text: 'Three pages link to the old album list: `docs/index.md`, `docs/albums.md` and `docs/sharing.md`.' }] }, uuid: 'd1' }, 900);
+    say({ type: 'result', subtype: 'success', is_error: false, result: '' }, 1000);
+  }
+  return null;
+}
+
 export function handleScene(cmd: string, args: any): unknown {
+  if (TALK === 'agents' && (cmd === 'agent_gui_start' || cmd === 'agent_gui_send')) return agentGui(cmd, args);
   switch (cmd) {
+    case 'get_subagent_transcript':
+      return SUBAGENT_CONVERSATION;
     case 'get_terminal_layout':
       return layout();
     case 'get_running_services':

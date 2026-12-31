@@ -213,6 +213,7 @@ export const agentPanels: typeof en = {
       changes: 'Modifications',
       files: 'Fichiers',
       chat: 'Discussion annexe',
+      own: 'Nouvel agent',
       tasks: 'Tâches en arrière-plan',
       plan: 'Plan',
       preview: 'Aperçu',
@@ -227,6 +228,9 @@ export const agentPanels: typeof en = {
     emptyTitle: 'L’espace de travail',
     emptyHint: 'Ce sur quoi vous travaillez à côté de la conversation\u00a0: les modifications à relire, les fichiers du projet, une discussion annexe, les tâches en arrière-plan…',
     agentHint: 'La conversation d’un sous-agent s’ouvre ici depuis sa ligne.',
+    asks: 'Il attend votre réponse',
+    closeOwnTitle: 'Fermer cet agent\u00a0?',
+    closeOwn: 'Il n’a pas terminé\u00a0: fermer son onglet l’arrête. Sa conversation reste dans l’historique.',
     tasksEmpty: 'Aucune tâche en arrière-plan dans cette session pour l’instant\u00a0: sous-agents, commandes en arrière-plan et workflows s’affichent ici.',
   },
 
@@ -593,6 +597,35 @@ export const agentPanels: typeof en = {
     noSession: 'Cette conversation n’a pas encore de session sur le disque.',
     reading: 'Lecture de sa conversation…',
     empty: 'Rien d’écrit pour l’instant.',
+    write: 'Écrire à ce sous-agent — il le lira à sa prochaine étape…',
+    writeDone: 'Écrire à ce sous-agent — il se remettra au travail…',
+    sent: 'Envoyé',
+    sentNextStep: 'Envoyé — il le lira à sa prochaine étape',
+    refused: 'Claude Code n’a pas pris le message.',
+    passOn: 'Le faire transmettre par Claude',
+    passOnHint: 'Demande à Claude, dans la conversation principale, d’envoyer ce message au sous-agent',
+    passOnPrompt: (title, id, text) =>
+      `Envoie ce message de ma part au sous-agent «\u00a0${title}\u00a0» (id ${id}) avec SendMessage, mot pour mot\u00a0:\n\n${text}`,
+  },
+
+  ownAgent: {
+    title: 'Nouvel agent',
+    empty: 'Un agent à vous à côté de cette conversation\u00a0: donnez-lui une tâche et continuez avec Claude pendant ce temps. Il travaille dans le même dossier.',
+    placeholder: 'Que doit faire cet agent\u00a0?…',
+    startsFrom: 'Part',
+    blank: 'De zéro',
+    blankHint: 'Il ne connaît que le projet et ce que vous lui dites',
+    copy: 'De cette conversation',
+    copyHint: 'Il connaît la conversation jusqu’ici (une copie\u00a0: rien de ce qu’il fait n’y apparaît)',
+    as: 'En tant que',
+    bring: 'Rapporter à la conversation',
+    bringHint: 'Met sa réponse dans la zone de saisie de la conversation principale, à vous de l’envoyer à Claude',
+    report: (task, answer) =>
+      `J’ai fait travailler un autre agent là-dessus\u00a0:\n\n${task}\n\nSa réponse\u00a0:\n\n${answer}\n\n`,
+    yours: 'Vos agents',
+    asks: 'vous attend',
+    working: 'Au travail — cliquez pour l’afficher',
+    answered: 'Il a répondu — cliquez pour l’afficher',
   },
 
   mcpApp: {

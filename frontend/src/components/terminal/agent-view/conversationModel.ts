@@ -343,18 +343,49 @@ export interface BuildOptions {
   /**
    * A sub-agent's own conversation: its prompts are the main agent's (its
    * task, then its messages), and once it is over, its last words are its
-   * report when it gave none by hand-back.
+   * report when it gave none by hand-back. `yours`: what you wrote to it
+   * from its conversation, shown as yours (as is what its transcript says
+   * a person wrote).
    */
-  subagent?: { done: boolean };
+  subagent?: { done: boolean; yours?: readonly string[] };
+}
+
+const squeezed = (text: string) => text.replace(/\s+/g, ' ').trim();
+
+/** A message you wrote to a sub-agent from its conversation. */
+export interface SentToSubagent {
+  id: string;
+  text: string;
+  /** Epoch ms. */
+  at: number;
+}
+
+/** Those its transcript does not have yet: it reads them at its next step. */
+export function unreadBySubagent(sent: readonly SentToSubagent[], messages: readonly AgentMessage[]): SentToSubagent[] {
+  if (sent.length === 0) return [];
+  const read = messages.flatMap((m) =>
+    m.role === 'user' ? [{ at: Date.parse(m.timestamp), text: squeezed(m.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join(' ')) }] : []
+  );
+  return sent.filter((s) => {
+    // Written since (its task may hold the same words), and each for one sent:
+    // the same words twice are two messages.
+    const i = read.findIndex((r) => r.at >= s.at - 5_000 && r.text.includes(squeezed(s.text)));
+    if (i < 0) return true;
+    read.splice(i, 1);
+    return false;
+  });
 }
 
 /** Build the turns of a conversation from its messages (chronological). */
 export function buildTurns(messages: readonly AgentMessage[], options: BuildOptions = {}): Turn[] {
   const turns = buildAll(messages);
   if (!options.subagent) return turns;
+  const human = new Set(messages.flatMap((m) => (m.origin === 'human' ? [m.id] : [])));
+  const yours = new Set((options.subagent.yours ?? []).map(squeezed));
   let tasked = false;
   const out = turns.map((t): Turn => {
     if (t.kind !== 'user' || t.command || !t.text) return t;
+    if (tasked && (human.has(t.id) || yours.has(squeezed(t.text)))) return t;
     const role = tasked ? 'message' : 'task';
     tasked = true;
     return { kind: 'brief', id: t.id, timestamp: t.timestamp, role, text: t.text };

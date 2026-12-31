@@ -82,6 +82,18 @@ interface AgentViewComposerProps {
   onSideChat?: (question: string) => void;
   /** Claude Code's guess at the next prompt: the placeholder, taken with Tab. */
   suggestion?: string | null;
+  /**
+   * Where a message goes when it is not a prompt of this pane's agent (a
+   * sub-agent's conversation): its text, images and files as paths in it.
+   * False keeps it in the field. No `!` commands then.
+   */
+  onSend?: (text: string) => Promise<boolean>;
+  /** Stop, then: the sub-agent, not the pane's turn. */
+  onStop?: () => void;
+  /** The pane whose agent finds the files of `@` (`terminalId` when unset). */
+  filesFrom?: string;
+  /** The empty field's hint, instead of "Reply to…" or "Queue a message for…". */
+  placeholder?: string;
 }
 
 /** Prompts sent from this composer, per pane, most recent last (↑ walks them), with their images and files. */
@@ -194,6 +206,13 @@ function textWithPills(
   return out;
 }
 
+/** A message in words alone: each pasted image's path after its marker, the other files at the end. */
+function withPaths(text: string, placed: Record<number, string>, others: readonly string[]): string {
+  const quoted = (p: string) => (/\s/.test(p) ? `"${p}"` : p);
+  const body = text.replace(/\[Image #(\d+)\]/g, (mark, n) => (placed[Number(n)] ? `${mark} (${quoted(placed[Number(n)])})` : mark));
+  return [body, others.map(quoted).join(' ')].filter(Boolean).join('\n\n');
+}
+
 /** A line for the shell (`!ls`), not for Claude: `!` first, then a command. */
 function isShellLine(text: string): boolean {
   return /^\s*!\S/.test(text);
@@ -209,7 +228,7 @@ const lastCaret = new Map<string, number>();
 const CARET_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 
 export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewComposerProps>(function AgentViewComposer(
-  { terminalId, agentName, cwd, working, locked, commands, onPanel, route, onCommand, queued, onTakeBackQueue, agents, status, onSideChat, suggestion },
+  { terminalId, agentName, cwd, working, locked, commands, onPanel, route, onCommand, queued, onTakeBackQueue, agents, status, onSideChat, suggestion, onSend, onStop, filesFrom = terminalId, placeholder },
   ref,
 ) {
   const t = useT();
@@ -367,7 +386,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
   }, [draft.text]);
 
-  const stop = useCallback(() => void interruptPaneAgent(terminalId), [terminalId]);
+  const stop = useCallback(() => (onStop ? onStop() : void interruptPaneAgent(terminalId)), [terminalId, onStop]);
 
   const send = async (override?: string, now = false) => {
     if (sending || locked) return;
@@ -400,7 +419,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     }
     // `!ls`: a shell command (Claude Code's bash mode), run here, its
     // output put in the conversation — not a prompt.
-    if (value.attachments.length === 0 && isShellLine(value.text)) {
+    if (!onSend && value.attachments.length === 0 && isShellLine(value.text)) {
       const line = value.text.trim();
       setSending(true);
       try {
@@ -421,20 +440,22 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       // Claude Code's terminal; dropped or picked ones go after the text.
       // Dictated passages between tags, for the agent (Settings > Agents > Voice).
       const passages =
-        override === undefined && tagDictatedOn ? dictatedRef.current.flatMap((r) => placeOf(r, value.text) ?? []) : [];
+        override === undefined && tagDictatedOn && !onSend ? dictatedRef.current.flatMap((r) => placeOf(r, value.text) ?? []) : [];
       const text = tagDictated(value.text, passages).trim();
       const placed: Record<number, string> = {};
       for (const a of placedImages(value.text, value.attachments)) if (a.n !== undefined) placed[a.n] = a.path;
-      const ok = await sendPanePrompt(
-        terminalId,
-        {
-          text,
-          images: value.attachments.filter((a) => a.image && a.n === undefined).map((a) => a.path),
-          files: value.attachments.filter((a) => !a.image).map((a) => a.path),
-          placed,
-        },
-        { now },
-      );
+      const ok = onSend
+        ? await onSend(withPaths(text, placed, value.attachments.filter((a) => a.n === undefined).map((a) => a.path)))
+        : await sendPanePrompt(
+            terminalId,
+            {
+              text,
+              images: value.attachments.filter((a) => a.image && a.n === undefined).map((a) => a.path),
+              files: value.attachments.filter((a) => !a.image).map((a) => a.path),
+              placed,
+            },
+            { now },
+          );
       if (!ok) return;
       // Recalled with ↑ later, with its images and files: a pasted image's
       // marker comes back with its image.
@@ -501,7 +522,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     let alive = true;
     const query = mention.query;
     const timer = window.setTimeout(() => {
-      void fileSuggestions(terminalId, query).then((files) => {
+      void fileSuggestions(filesFrom, query).then((files) => {
         if (!alive) return;
         setMentionList(mentionItems(query, files.slice(0, 60), agents));
         setMpick(0);
@@ -511,7 +532,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [mention, terminalId, agents]);
+  }, [mention, filesFrom, agents]);
   useEffect(() => {
     mentionListRef.current?.querySelector<HTMLElement>(`[data-index="${mpick}"]`)?.scrollIntoView({ block: 'nearest' });
   }, [mpick]);
@@ -1165,7 +1186,7 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
     const backdrop = backdropRef.current;
     if (field && backdrop && backdrop.scrollTop !== field.scrollTop) backdrop.scrollTop = field.scrollTop;
   });
-  const shellMode = draft.attachments.length === 0 && isShellLine(draft.text);
+  const shellMode = !onSend && draft.attachments.length === 0 && isShellLine(draft.text);
   const canSend = !sending && !locked && pending;
   const showStop = working && !pending;
 
@@ -1334,10 +1355,10 @@ export const AgentViewComposer = forwardRef<AgentViewComposerHandle, AgentViewCo
             locked
               ? c.placeholder.locked(agentName)
               : working
-                ? c.placeholder.working(agentName)
+                ? (placeholder ?? c.placeholder.working(agentName))
                 : suggestion
                   ? `${suggestion}   ⇥ Tab`
-                  : c.placeholder.reply(agentName)
+                  : (placeholder ?? c.placeholder.reply(agentName))
           }
           title={!working && !locked && suggestion && !draft.text ? c.suggested(suggestion) : undefined}
           onChange={(e) => {

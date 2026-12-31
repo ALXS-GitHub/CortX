@@ -1028,6 +1028,8 @@ fn queued_message(line: &str, n: usize, sidechain: bool) -> Option<AgentMessage>
     let origin = match kind.as_str() {
         "coordinator" => Some("coordinator".to_string()),
         "peer" => Some("peer".to_string()),
+        // To a sub-agent, from you: the others in there are the main agent's.
+        "human" if sidechain => Some("human".to_string()),
         _ => None,
     };
     Some(AgentMessage {
@@ -1092,7 +1094,9 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
         // compaction summary, a note after an image is read) are no prompt.
         // Another agent's message is one of them, but part of the conversation.
         let from_peer = entry.is_meta && entry.ty == "user" && line.contains("\"origin\":{\"kind\":\"peer\"");
-        if (entry.is_sidechain && !sidechain) || (entry.is_meta && !from_peer) || entry.is_compact_summary || entry.is_visible_in_transcript_only {
+        // In a sub-agent's conversation, what you wrote to it yourself.
+        let from_you = sidechain && entry.ty == "user" && line.contains("\"origin\":{\"kind\":\"human\"");
+        if (entry.is_sidechain && !sidechain) || (entry.is_meta && !from_peer && !from_you) || entry.is_compact_summary || entry.is_visible_in_transcript_only {
             return;
         }
         let Some(message) = entry.message else {
@@ -1159,7 +1163,7 @@ fn parse_transcript_lines(path: &Path, sidechain: bool) -> std::io::Result<Vec<A
                 parts,
                 is_sidechain: false,
                 uuid: line_uuid,
-                origin: from_peer.then(|| "peer".to_string()),
+                origin: if from_peer { Some("peer".to_string()) } else { from_you.then(|| "human".to_string()) },
             };
             if repeats_last_user_message(&messages, &message) {
                 return;
@@ -1240,7 +1244,7 @@ mod tests {
             r#"{"isSidechain":false,"type":"user","message":{"role":"user","content":"Another Claude session sent a message:\n<cross-session-message from=\"uds:/tmp/a.sock\" from-name=\"seed-catalog\">\nThe seeds arrived.\n</cross-session-message>"},"isMeta":true,"uuid":"u1","timestamp":"2026-12-26T15:30:17.302Z","origin":{"kind":"peer","from":"uds:/tmp/a.sock","name":"seed-catalog"}}"#,
             r#"{"isSidechain":false,"type":"user","message":{"role":"user","content":"Base directory for this skill: /x"},"isMeta":true,"uuid":"u2","timestamp":"2026-12-26T15:30:18.302Z"}"#,
         ];
-        std::fs::write(&path, lines.join("\n")).unwrap();
+        std::fs::write(&path, lines.join("\n") + "\n").unwrap();
         let messages = super::parse_transcript(&path).unwrap();
         let _ = std::fs::remove_file(&path);
         let shown: Vec<_> = messages.iter().map(|m| (m.id.as_str(), m.origin.as_deref())).collect();
@@ -1266,8 +1270,9 @@ mod tests {
             r#"{"parentUuid":"u4","isSidechain":true,"attachment":{"type":"queued_command","prompt":"<agent-message from=\"a2\">\nreport</agent-message>","commandMode":"prompt","origin":{"kind":"peer","from":"a2"}},"type":"attachment","uuid":"u5","timestamp":"2026-12-01T16:00:04Z"}"#,
             r#"{"parentUuid":"u5","isSidechain":true,"attachment":{"type":"queued_command","prompt":"also this","commandMode":"prompt","origin":{"kind":"human"}},"type":"attachment","uuid":"u6","timestamp":"2026-12-01T16:00:05Z"}"#,
             r#"{"parentUuid":"u6","isSidechain":true,"type":"user","message":{"role":"user","content":"also this"},"uuid":"u7","timestamp":"2026-12-01T16:00:06Z"}"#,
+            r#"{"parentUuid":"u7","isSidechain":true,"type":"user","message":{"role":"user","content":"and that"},"origin":{"kind":"human"},"uuid":"u8","timestamp":"2026-12-01T16:00:07Z"}"#,
         ];
-        std::fs::write(&path, lines.join("\n")).unwrap();
+        std::fs::write(&path, lines.join("\n") + "\n").unwrap();
         let messages = super::parse_transcript_lines(&path, true).unwrap();
         let shown: Vec<(Option<&str>, String)> = messages
             .iter()
@@ -1280,7 +1285,8 @@ mod tests {
                 (None, "Write the guide".to_string()),
                 (Some("coordinator"), "A placeholder exists now.".to_string()),
                 (Some("peer"), "<agent-message from=\"a2\">\nreport</agent-message>".to_string()),
-                (None, "also this".to_string()),
+                (Some("human"), "also this".to_string()),
+                (Some("human"), "and that".to_string()),
             ]
         );
         // The main session's file does not take a sub-agent's lines.

@@ -5,6 +5,16 @@
 ### Added
 
 - **Agent view, messages between sessions**: when another Claude Code session writes to this one, a small line above the answer shows who wrote and the start of the message; click it to read the whole message. What this session sends to another one shows the same way. Both are also in the exported conversation, and in sessions you open again.
+- **Write to a sub-agent**: a sub-agent's conversation, in the workspace, has a field of its own. It reads your message at its next step, and one that is over goes back to work. If your version of Claude Code refuses it, Claude can pass it on.
+- **New agent** (the workspace's **+**, then `A`): start an agent of your own beside the conversation, from a blank page or a copy of the conversation, and go on with Claude meanwhile. Talk to it in its tab, then bring its answer to the conversation.
+
+### Changed
+
+- A sub-agent's conversation opens at its end and follows what comes, as the main one does.
+
+### Fixed
+
+- `Ctrl+Shift+K` opens the workspace's menu also when the workspace was hidden, and what you pick there gets the keyboard at once.
 
 ## 1.0.37 — 2026-12-24
 

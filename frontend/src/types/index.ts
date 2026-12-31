@@ -1545,9 +1545,10 @@ export interface AgentMessage {
   /**
    * A user message that is not the person's: the main agent's, to one of
    * its sub-agents (`coordinator`), or another agent's (`peer`: a
-   * sub-agent's report, `<agent-message from="…">`).
+   * sub-agent's report, `<agent-message from="…">`). `human`, in a
+   * sub-agent's conversation: what you wrote to it yourself.
    */
-  origin?: 'coordinator' | 'peer';
+  origin?: 'coordinator' | 'peer' | 'human';
 }
 
 export interface AgentTranscriptPage {

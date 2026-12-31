@@ -218,6 +218,7 @@ export const agentPanels = {
       changes: 'Changes',
       files: 'Files',
       chat: 'Side chat',
+      own: 'New agent',
       tasks: 'Background tasks',
       plan: 'Plan',
       preview: 'Preview',
@@ -232,6 +233,9 @@ export const agentPanels = {
     emptyTitle: 'The workspace',
     emptyHint: "What you work on beside the conversation: the changes to review, the project's files, a side chat, the background tasks…",
     agentHint: "A sub-agent's conversation opens here from its row.",
+    asks: 'It waits for your answer',
+    closeOwnTitle: 'Close this agent?',
+    closeOwn: 'It has not finished: closing its tab stops it. Its conversation stays in the history.',
     tasksEmpty: 'No background task in this session yet: sub-agents, background commands and workflows show here.',
   },
 
@@ -608,6 +612,36 @@ export const agentPanels = {
     noSession: 'This conversation has no session on disk yet.',
     reading: 'Reading its conversation…',
     empty: 'Nothing written yet.',
+    write: 'Write to this sub-agent — it reads it at its next step…',
+    writeDone: 'Write to this sub-agent — it goes back to work…',
+    sent: 'Sent',
+    sentNextStep: 'Sent — it reads it at its next step',
+    refused: 'Claude Code did not take the message.',
+    passOn: 'Have Claude pass it on',
+    passOnHint: 'Asks Claude, in the main conversation, to send this message to the sub-agent',
+    passOnPrompt: (title: string, id: string, text: string) =>
+      `Send this message from me to the sub-agent “${title}” (id ${id}) with SendMessage, word for word:\n\n${text}`,
+  },
+
+  /** An agent you start yourself beside the conversation. */
+  ownAgent: {
+    title: 'New agent',
+    empty: 'An agent of your own beside this conversation: give it a task and go on with Claude meanwhile. It works in the same folder.',
+    placeholder: 'What should this agent do?…',
+    startsFrom: 'Starts from',
+    blank: 'A blank page',
+    blankHint: 'It only knows the project and what you tell it',
+    copy: 'This conversation',
+    copyHint: 'It knows the conversation so far (a copy: nothing it does shows there)',
+    as: 'As',
+    bring: 'Bring to the conversation',
+    bringHint: "Puts its answer in the main conversation's composer, for you to send to Claude",
+    report: (task: string, answer: string) =>
+      `I had another agent work on this:\n\n${task}\n\nIts answer:\n\n${answer}\n\n`,
+    yours: 'Your agents',
+    asks: 'waits for you',
+    working: 'Working — click to show it',
+    answered: 'It answered — click to show it',
   },
 
   mcpApp: {

@@ -89,6 +89,8 @@ export interface PaneAgent {
   resumeAt: string | null;
   /** Start as a copy of the session (a side chat): its own conversation from there. */
   fork?: boolean;
+  /** Run as one of Claude Code's agents (`--agent`): an agent you start beside the conversation. */
+  agent?: string | null;
   /**
    * Claude in Chrome for this conversation (`/chrome`): on, off, or null —
    * Claude Code's own choice (`/chrome` › Enabled by default in its terminal).
@@ -153,7 +155,7 @@ function ensureListening() {
     const gui = new Set<string>();
     for (const tab of s.doc.window.tabs) for (const leaf of collectLeaves(tab.layout)) if (leaf.view === 'agent') gui.add(leaf.terminalId);
     for (const key of keys) {
-      // A side chat lives as long as its pane.
+      // A side chat, an agent of yours beside it: as long as its pane.
       if (gui.has(key.split(SIDE_SUFFIX)[0])) continue;
       if (panes[key].status === 'running' || panes[key].status === 'starting') void agentGuiStop(key).catch(() => {});
       forgetPaneAgent(key);
@@ -220,7 +222,8 @@ function onEvent(payload: AgentGuiEventPayload) {
     useImageRefresh.getState().bump();
   }
   // A control request the agent refused (a permission mode it cannot take…).
-  if (next.controlError && next.controlError !== before.controlError) {
+  // (A message to a sub-agent: its own composer says so, with a way round.)
+  if (next.controlError && next.controlError !== before.controlError && next.controlError.subtype !== 'send_task_message') {
     toast.error(msg().agent.store.refusedChange, { description: next.controlError.message });
   }
   store.patch(payload.key, (p) => ({
@@ -267,6 +270,30 @@ export async function openSideChat(paneKey: string, fresh = false): Promise<stri
     useAgentGuiStore.getState().patch(key, (p) => ({ ...p, resumeId: session, fork: !!session, historyState: 'loaded' }));
   }
   return key;
+}
+
+/** An agent of yours beside a pane (`ownAgents.ts`), in the pane's folder; started by its first message. */
+export function openOwnAgent(paneKey: string, key: string) {
+  const store = useAgentGuiStore.getState();
+  if (store.panes[key]) return;
+  const main = store.panes[paneKey];
+  ensurePaneAgent(key, main?.state.info.cwd || main?.cwd || '', null);
+  store.patch(key, (p) => ({ ...p, historyState: 'loaded', addDirs: main?.addDirs }));
+}
+
+/** What an agent of yours starts from (a session to copy, or a blank page) and as which agent; before it starts. */
+export function setOwnAgentStart(key: string, start: { from?: string | null; agent?: string | null }) {
+  useAgentGuiStore.getState().patch(key, (p) => ({
+    ...p,
+    ...(start.from !== undefined ? { resumeId: start.from, fork: !!start.from } : {}),
+    ...(start.agent !== undefined ? { agent: start.agent } : {}),
+  }));
+}
+
+/** Its tab closed: the agent stops (its session stays on disk, for `/resume`). */
+export async function closeOwnAgent(key: string) {
+  await stopPaneAgent(key);
+  forgetPaneAgent(key);
 }
 
 /**
@@ -374,7 +401,8 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       useAppStore.getState().settings?.terminal?.agentGuiTaskList ?? true,
       !!pane.fork,
       pane.chrome ?? null,
-      pane.addDirs ?? []
+      pane.addDirs ?? [],
+      pane.agent ?? null
     );
     const generation = started.generation;
     // Forked once: a restart resumes the copy itself (its id comes with `init`).
@@ -1009,6 +1037,20 @@ export async function stopPaneTask(key: string, taskId: string): Promise<void> {
   if (pane?.status !== 'running') return;
   const answer = await sendControl(key, 'stop_task', { task_id: taskId });
   if (answer.subtype === 'error') toast.error(msg().agent.store.taskStopFailed, { description: String(answer.error ?? '') });
+}
+
+/**
+ * Say something to a sub-agent, as the Claude desktop app does from its pane:
+ * it reads it at its next step, and one that is over starts again on it.
+ * Null once sent, else why Claude Code refused (an older version does not
+ * know the request; an agent it no longer has).
+ */
+export async function messageSubagent(key: string, taskId: string, text: string): Promise<string | null> {
+  try {
+    return (await askPane(key, 'send_task_message', { task_id: taskId, message: text })).error;
+  } catch (error) {
+    return String(error);
+  }
 }
 
 /**

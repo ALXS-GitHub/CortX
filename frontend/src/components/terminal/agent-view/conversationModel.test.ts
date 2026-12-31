@@ -3,7 +3,7 @@
  *
  *     node src/components/terminal/agent-view/conversationModel.test.ts
  */
-import { agentDirectoryOf, answerOf, buildTurns, editStats, peerMessageOf, recipientName, sessionMessageOf, stepLabel, stepsSummary } from './conversationModel.ts';
+import { agentDirectoryOf, answerOf, buildTurns, editStats, peerMessageOf, recipientName, sessionMessageOf, stepLabel, stepsSummary, unreadBySubagent } from './conversationModel.ts';
 
 const failures: string[] = [];
 let passed = 0;
@@ -213,6 +213,31 @@ test('a message sent to another session shows on its own, under its name', () =>
   const { titleOf } = agentDirectoryOf(messages);
   assert.equal(blocks.slice(0, 2).map((b) => recipientName(b.to!, titleOf)), ['seed-catalog', 'garden-planner']);
   assert.equal(recipientName('uds:/tmp/b.sock', titleOf), null);
+});
+
+test('what you wrote to a sub-agent is yours, the rest is the main agent’s', () => {
+  const mine = Object.assign(msg('user', [text('Skip the drafts.')]), { origin: 'human' as const });
+  const messages = [msg('user', [text('Write the guide.')]), msg('user', [text('A placeholder exists.')]), mine, msg('user', [text('And the\nindex.')])];
+  const kinds = (yours: string[]) => buildTurns(messages, { subagent: { done: false, yours } }).map((t) => (t.kind === 'brief' ? t.role : t.kind));
+  assert.equal(kinds([]), ['task', 'message', 'user', 'message']);
+  // An older transcript does not say who wrote: CortX remembers.
+  assert.equal(kinds(['And the index.']), ['task', 'message', 'user', 'user']);
+  // Its task stays its task, whatever the words.
+  assert.equal(kinds(['Write the guide.'])[0], 'task');
+});
+
+test('a message to a sub-agent waits until its transcript has it', () => {
+  const now = Date.parse(at);
+  const sent = [
+    { id: 's1', text: 'Go on.', at: now + 60_000 },
+    { id: 's2', text: 'Go on.', at: now + 70_000 },
+  ];
+  const later = (t: string, ms: number) => Object.assign(msg('user', [text(t)]), { timestamp: new Date(now + ms).toISOString() });
+  const ids = (messages: Parameters<typeof unreadBySubagent>[1]) => unreadBySubagent(sent, messages).map((s) => s.id);
+  // The same words in its task, before: not this message.
+  assert.equal(ids([later('Go on. Then stop.', 0)]), ['s1', 's2']);
+  assert.equal(ids([later('Go  on.', 61_000)]), ['s2']);
+  assert.equal(ids([later('Go on.', 61_000), later('Go on.', 72_000)]), []);
 });
 
 test('a message to a sub-agent names it', () => {

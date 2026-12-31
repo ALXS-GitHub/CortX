@@ -73,6 +73,7 @@ import { runningTaskTools, visibleMessages, type BackgroundTask } from './stream
 import { taskListOf } from './taskList';
 import { TaskListCard } from './TaskListCard';
 import { TasksStrip } from './BackgroundTasks';
+import { OwnAgentsStrip } from './OwnAgentsStrip';
 import { surfaceStyle } from './surfaces';
 import { attachLinkHover } from './agentLinkHover';
 import { findFile, touchedFiles } from './fileLookup';
@@ -1024,6 +1025,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
               )}
               <TaskListCard items={taskItems} working={busy} />
                 <TasksStrip paneKey={terminalId} tasks={tasks} />
+                <OwnAgentsStrip paneKey={terminalId} />
                 <AgentViewComposer
                   ref={composerRef}
                   terminalId={terminalId}

@@ -757,6 +757,7 @@ Two things can sit beside the conversation, as in the Claude desktop app: a narr
 - **Changes** (`D`): what the folder changed since the last commit, file by file, as a diff. Click the `+` on a line to **comment** on it; **Send N comments to Claude** sends them as one review (**Discard** drops them). Then **Commit…** (write a message and **Commit all** with `Ctrl+Enter`, or **Let Claude write it**), **Push**, and **Create PR** (Claude commits what is left, pushes the branch and opens the pull request with `gh`).
 - **Files** (`F`): the project's tree (as git sees it: ignored files stay out), with a **filter**; the file you pick is read beside it: code as an editor shows it (line numbers, highlighted, **Wrap long lines** on or off), Markdown **Rendered** or as **Source**, images shown; its bar copies the contents or the path, shows it in its folder, or opens it in your **Editor**. The **@** on a file mentions it in your message. A path in the conversation opens here too: its link panel has **Show in Files**.
 - **Side chat** (`B`): see below.
+- **New agent** (`A`): an agent you start yourself, see below.
 - **Background tasks** (`T`): every task of the session, finished ones included, each opening on its detail.
 - **Plan** (`P`): the plan Claude proposed last, to read beside the work.
 - **Preview** (`W`): a web page in the pane, typically the dev server Claude started (its address shows up on its own). Type an address, **Reload**, or **Open in the browser**. The page shows at 100 %, whatever the agent view's own size. Its width: **Fit the pane** (laid out at the pane's width, as a browser window that size), **Desktop** (1280 px, scaled down to the pane), **Tablet** (768 px) or **Phone** (390 px); **−** / **+** zoom it (a click on the percentage goes back to 100 %). Zoomed out, a page made for a wide screen fits a narrow pane.
@@ -776,8 +777,10 @@ In the agent view, Claude in Chrome is on when Claude Code turns it on by defaul
 
 ### Sub-agents and side chats
 
-- Click a **sub-agent** step or row to open its own conversation in a tab of the workspace, beside the main one: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works (its tab spins) and is read-only. Several can stay open, one tab each.
+- Click a **sub-agent** step or row to open its own conversation in a tab of the workspace, beside the main one: its **task** and every **message from the main agent** as cards, what it read and ran, and its **report** (its final words) as a card of its own. It refreshes while the sub-agent works (its tab spins). Several can stay open, one tab each.
 - In the main conversation, a **message to a sub-agent** (the step "Messaged …") opens on what was said, and a **sub-agent's report** comes as a card of its own — "Report from a sub-agent", folded when long — never as a message of yours. Both lead to the sub-agent's conversation.
+- **Write to a sub-agent** from the field under its conversation: it reads your message at its next step, and one that is over goes back to work on it. Your messages show on the right, as in the main conversation; **Stop** stops the sub-agent, not Claude. Files and images go as paths. If your version of Claude Code refuses the message, **Have Claude pass it on** asks Claude to send it instead.
+- **New agent** (the workspace's **+**, then `A`) starts an agent of your own beside the conversation: give it a task and go on with Claude meanwhile. Before its first message, choose what it starts from (**A blank page**, or a copy of **This conversation**) and, once Claude has started, which of Claude Code's agents it runs as. It works in the same folder, asks its permissions in its own tab, and you can go on talking to it. **Bring to the conversation** puts its answer in the main composer, for you to send to Claude. While its tab is hidden, a chip over the composer says whether it works, waits for you or answered. Each one is a Claude Code session of its own: closing its tab stops it, its conversation stays in the history.
 - A **message from another Claude session** (two sessions can write to each other) shows as one small line above the answer it gets: the session's name and the start of the message. Click it to read it whole. A message this session sends to another one shows the same way, “To …”.
 - A **side chat** (`/btw`, or the workspace's **+** › **Side chat**) asks something beside the work: it is answered by a copy of the conversation so far, and what you ask there stays out of the main conversation and its context. It opens as a tab of the workspace, beside the conversation, with the same conversation and composer as the agent view (hiding the workspace, or another tab, keeps it; closing its tab does too — it comes back as it was). There is one per pane, kept while the pane lives; **New** starts it again from the conversation as it is now.
 
@@ -922,7 +925,7 @@ These are the shortcuts of the Terminal window. Every one can be changed in **Se
 | Next block | `Ctrl+↓` |
 | Agent prompt (write to the running agent) | `Ctrl+G` |
 | Agent view (Claude in GUI mode in this pane, or back to the terminal) | `Ctrl+Shift+M` |
-| Agent view workspace: its **+** menu, then a letter (`D` Changes, `F` Files, `B` Side chat, `T` Background tasks, `P` Plan, `W` Preview) | `Ctrl+Shift+K` |
+| Agent view workspace: its **+** menu, then a letter (`D` Changes, `F` Files, `B` Side chat, `A` New agent, `T` Background tasks, `P` Plan, `W` Preview) | `Ctrl+Shift+K` |
 | Find in terminal | `Ctrl+Shift+F` |
 | Clear terminal | `Ctrl+Shift+L` |
 | Zoom in | `Ctrl+=` |

@@ -8,30 +8,32 @@
  *   while the workspace is open.
  * - the **workspace**, wide, with tabs opened from its "+" menu: the changes
  *   to review, the project's files, the plan, a web preview, the side chat
- *   (`/btw`), the background tasks, a sub-agent's own conversation. Per
- *   pane; its width is remembered, for every pane.
+ *   (`/btw`), agents you start yourself, the background tasks, a
+ *   sub-agent's own conversation. Per pane; its width is remembered, for every pane.
  */
 import { create } from 'zustand';
 import type { SubagentRef } from './turnActions';
 import type { BackgroundTask } from './streamJson';
+import { nextOwnTab } from './ownAgents.ts';
 
-export type WorkKind = 'changes' | 'files' | 'plan' | 'preview' | 'chat' | 'tasks' | 'agent';
+export type WorkKind = 'changes' | 'files' | 'plan' | 'preview' | 'chat' | 'own' | 'tasks' | 'agent';
 
 /** The kinds the "+" menu opens, in its order (a sub-agent opens from its row). */
-export const WORK_MENU: readonly Exclude<WorkKind, 'agent'>[] = ['changes', 'files', 'chat', 'tasks', 'plan', 'preview'];
+export const WORK_MENU: readonly Exclude<WorkKind, 'agent'>[] = ['changes', 'files', 'chat', 'own', 'tasks', 'plan', 'preview'];
 
 /** The key that opens each one while the "+" menu shows. */
 export const WORK_KEYS: Record<Exclude<WorkKind, 'agent'>, string> = {
   changes: 'D',
   files: 'F',
   chat: 'B',
+  own: 'A',
   tasks: 'T',
   plan: 'P',
   preview: 'W',
 };
 
 export interface WorkTab {
-  /** The kind for one-of-a-kind tabs; `agent:<id>` for a sub-agent's. */
+  /** The kind for one-of-a-kind tabs; `agent:<id>` for a sub-agent's, `own:<n>` for an agent of yours. */
   id: string;
   kind: WorkKind;
   agent?: SubagentRef;
@@ -153,13 +155,23 @@ export function withoutTab(p: PaneSide, id: string): PaneSide {
 }
 
 /** Open a workspace tab (or show it), with what it should show. */
-export function openWork(key: string, kind: Exclude<WorkKind, 'agent'>, what: Partial<Pick<PaneSide, 'file' | 'changed' | 'url'>> = {}) {
+export function openWork(key: string, kind: Exclude<WorkKind, 'agent' | 'own'>, what: Partial<Pick<PaneSide, 'file' | 'changed' | 'url'>> = {}) {
   patch(key, (p) => withTab({ ...p, ...what }, { id: kind, kind }));
 }
 
 /** A sub-agent's conversation, in its own workspace tab. */
 export function openAgentTab(key: string, agent: SubagentRef) {
   patch(key, (p) => withTab(p, { id: agentTabId(agent), kind: 'agent', agent }));
+}
+
+/** A new agent of yours, in a tab of its own. */
+export function openOwnAgentTab(key: string) {
+  patch(key, (p) => withTab(p, { id: nextOwnTab(p.tabs.map((x) => x.id)), kind: 'own' }));
+}
+
+/** A tab already open, shown (the workspace too). */
+export function showWorkTab(key: string, id: string) {
+  patch(key, (p) => ({ ...p, active: id, work: true, info: false }));
 }
 
 /** Show the side chat in the workspace, a question to ask in it if any (`/btw …`). */
@@ -194,6 +206,11 @@ export function setWorkFull(key: string, full: boolean) {
 /** The workspace's "+" menu, opened (its shortcut): the workspace shows. */
 export function requestWorkMenu(key: string) {
   patch(key, (p) => ({ ...p, work: true, info: false, menu: p.menu + 1 }));
+}
+
+/** The menu closed: nothing waits to open it any more. */
+export function clearWorkMenuRequest(key: string) {
+  patch(key, (p) => (p.menu === 0 ? p : { ...p, menu: 0 }));
 }
 
 export function setWorkWidth(width: number | null) {

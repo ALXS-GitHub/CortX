@@ -5,6 +5,16 @@
 ### Ajouts
 
 - **Vue agent, messages entre sessions** : quand une autre session Claude Code écrit à celle-ci, une petite ligne au-dessus de la réponse montre qui a écrit et le début du message ; cliquez dessus pour le lire en entier. Ce que cette session envoie à une autre s’affiche de la même façon. Les deux sont aussi dans la conversation exportée, et dans les sessions que vous rouvrez.
+- **Écrire à un sous-agent** : la conversation d’un sous-agent, dans l’espace de travail, a son propre champ. Il lit votre message à sa prochaine étape, et un sous-agent qui a terminé se remet au travail. Si votre version de Claude Code le refuse, Claude peut le transmettre.
+- **Nouvel agent** (le **+** de l’espace de travail, puis `A`) : lancez un agent à vous à côté de la conversation, de zéro ou à partir d’une copie de la conversation, et continuez avec Claude pendant ce temps. Parlez-lui dans son onglet, puis rapportez sa réponse à la conversation.
+
+### Modifications
+
+- La conversation d’un sous-agent s’ouvre à la fin et suit ce qui arrive, comme la principale.
+
+### Corrections
+
+- `Ctrl+Shift+K` ouvre le menu de l’espace de travail même quand celui-ci était masqué, et ce que vous y choisissez reçoit le clavier tout de suite.
 
 ## 1.0.37 — 2026-12-24
 

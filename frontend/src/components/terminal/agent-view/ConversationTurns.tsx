@@ -299,6 +299,8 @@ interface ConversationTurnsProps {
    */
   asSubagent?: boolean;
   subagentDone?: boolean;
+  /** What you wrote to the sub-agent yourself. */
+  yours?: readonly string[];
 }
 
 const NO_SUBAGENTS: Record<string, string> = {};
@@ -317,10 +319,11 @@ export const ConversationTurns = memo(function ConversationTurns({
   subagents = NO_SUBAGENTS,
   asSubagent = false,
   subagentDone = false,
+  yours,
 }: ConversationTurnsProps) {
   const turns = useMemo(
-    () => buildTurns(messages, asSubagent ? { subagent: { done: subagentDone } } : {}),
-    [messages, asSubagent, subagentDone]
+    () => buildTurns(messages, asSubagent ? { subagent: { done: subagentDone, yours } } : {}),
+    [messages, asSubagent, subagentDone, yours]
   );
   // The sub-agents this conversation started, for their names in it. (A
   // sub-agent's own conversation keeps the main one's: it names them too.)

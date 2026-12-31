@@ -348,7 +348,7 @@ pub fn terminal_agents() -> Vec<TerminalAgent> {
     let Ok(procs) = processes().lock() else {
         return Vec::new();
     };
-    // A pane's side chat (`<pane>::side`) is no agent of a terminal: no dot,
+    // A pane's side chat, or an agent of yours beside it (`<pane>::side…`), is no agent of a terminal: no dot,
     // no notification of its own.
     let mut out: Vec<TerminalAgent> =
         procs.iter().filter(|(key, _)| !key.contains("::")).map(|(key, p)| p.live.agent(key, p.pid)).collect();
@@ -727,6 +727,15 @@ fn safe_dir_arg(dir: &str) -> bool {
     absolute && dir.len() <= 1000 && dir.chars().all(|c| !c.is_control() && !"\"'%^&|<>$`!;*?#".contains(c))
 }
 
+/// An agent's name as `--agent` takes it (`Explore`, `code-reviewer`,
+/// `plugin:agent`): nothing a shell would read as more than a word.
+fn safe_agent_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 200
+        && !name.starts_with('-')
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || "-_:.".contains(c))
+}
+
 /// A path on the line `shell_command` runs, always quoted.
 fn quote_path_arg(dir: &str) -> String {
     if cfg!(windows) {
@@ -839,6 +848,7 @@ pub fn agent_gui_start(
     fork: Option<bool>,
     chrome: Option<bool>,
     add_dirs: Option<Vec<String>>,
+    agent: Option<String>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
@@ -881,6 +891,14 @@ pub fn agent_gui_start(
         }
         line.push_str(" --add-dir ");
         line.push_str(&quote_path_arg(&dir));
+    }
+    // An agent you start beside the conversation, as one of Claude Code's.
+    if let Some(name) = agent.filter(|a| !a.is_empty()) {
+        if !safe_agent_name(&name) {
+            return Err(format!("Not an agent CortX can start: {}", name));
+        }
+        line.push_str(" --agent ");
+        line.push_str(&name);
     }
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
@@ -1260,6 +1278,16 @@ mod tests {
         assert_eq!(command_line_at("claude", None, Some(at), None, false).unwrap(), format!("claude {}", STREAM_JSON_FLAGS));
         assert!(command_line_at("claude", Some(id), None, None, true).unwrap().ends_with(&format!("--resume {} --fork-session", id)));
         assert!(command_line_at("claude", Some(id), Some("x; y"), None, false).is_err());
+    }
+
+    #[test]
+    fn an_agent_name_is_one_plain_word() {
+        for ok in ["Explore", "code-reviewer", "my-plugin:reviewer", "v1.2_x"] {
+            assert!(safe_agent_name(ok), "{ok}");
+        }
+        for bad in ["", "--help", "a b", "a;b", "$(x)", "a\"b", "a%b"] {
+            assert!(!safe_agent_name(bad), "{bad}");
+        }
     }
 
     #[test]

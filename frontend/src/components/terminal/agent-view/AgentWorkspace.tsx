@@ -2,8 +2,8 @@
  * The workspace of the agent view (ticket CORT-62), as the Claude desktop
  * app has a second, wide panel beside the chat: tabs opened from its "+"
  * menu — the changes to review, the project's files, the side chat (`/btw`),
- * the background tasks, the plan, a web preview — and a sub-agent's own
- * conversation, opened from its row. Apart from the activity panel (the
+ * agents you start yourself, the background tasks, the plan, a web preview —
+ * and a sub-agent's own conversation, opened from its row. Apart from the activity panel (the
  * session's facts, `AgentSideArea.tsx`): what you work on here, what you
  * glance at there.
  *
@@ -13,6 +13,7 @@
 import { useMemo, useRef, useState, type ComponentType } from 'react';
 import {
   Bot,
+  BotMessageSquare,
   FolderTree,
   GitCompareArrows,
   Globe,
@@ -26,6 +27,7 @@ import {
   Workflow,
   X,
 } from 'lucide-react';
+import { ask } from '@tauri-apps/plugin-dialog';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/types';
@@ -38,12 +40,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { BackgroundTaskList } from './BackgroundTasks';
+import { closeOwnAgent } from './agentGuiStore';
 import { FilesPane } from './FilesPane';
+import { OwnAgentPane } from './OwnAgentPane';
+import { ownAgentKey } from './ownAgents';
+import { useOwnAgents } from './useOwnAgents';
 import { SideChatPane } from './SideChatPane';
 import { ChangesPane, PlanPane, PreviewPane } from './SidePanes';
 import { SubagentPane } from './SubagentPane';
 import {
+  clearWorkMenuRequest,
   closeWorkTab,
+  openOwnAgentTab,
   openSideChatTab,
   openWork,
   setWorkFull,
@@ -61,6 +69,8 @@ import {
 import { latestPlan } from './sidePaneModel';
 import { taskActive, type GuiAgentState } from './streamJson';
 
+const NO_AGENTS: { name: string; description: string }[] = [];
+
 type MenuKind = (typeof WORK_MENU)[number];
 
 const ICONS: Record<WorkKind, ComponentType<{ className?: string }>> = {
@@ -69,6 +79,7 @@ const ICONS: Record<WorkKind, ComponentType<{ className?: string }>> = {
   plan: ListTodo,
   preview: Globe,
   chat: MessagesSquare,
+  own: BotMessageSquare,
   tasks: Workflow,
   agent: Bot,
 };
@@ -79,6 +90,7 @@ const WORKSPACE_MIN = 320;
 
 function open(paneKey: string, kind: MenuKind) {
   if (kind === 'chat') openSideChatTab(paneKey);
+  else if (kind === 'own') openOwnAgentTab(paneKey);
   else openWork(paneKey, kind);
 }
 
@@ -86,14 +98,19 @@ function open(paneKey: string, kind: MenuKind) {
 function AddMenu({ paneKey, request, compact }: { paneKey: string; request: number; compact?: boolean }) {
   const t = useT().agentPanels.workspace;
   const [menuOpen, setMenuOpen] = useState(false);
-  // Its shortcut bumps `request`: the menu opens.
-  const [seen, setSeen] = useState(request);
+  // Its shortcut bumps `request` (0: none waiting): the menu opens, also when
+  // the workspace itself opens with it.
+  const [seen, setSeen] = useState(0);
   if (seen !== request) {
     setSeen(request);
-    setMenuOpen(true);
+    if (request > 0) setMenuOpen(true);
   }
+  const onOpenChange = (next: boolean) => {
+    setMenuOpen(next);
+    if (!next) clearWorkMenuRequest(paneKey);
+  };
   return (
-    <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+    <DropdownMenu open={menuOpen} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
@@ -110,12 +127,14 @@ function AddMenu({ paneKey, request, compact }: { paneKey: string; request: numb
       <DropdownMenuContent
         align="start"
         className="w-60"
+        // What it opened keeps the focus (a chat's field), not the "+".
+        onCloseAutoFocus={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.ctrlKey || e.metaKey || e.altKey) return;
           const kind = WORK_MENU.find((k) => WORK_KEYS[k].toLowerCase() === e.key.toLowerCase());
           if (!kind) return;
           e.preventDefault();
-          setMenuOpen(false);
+          onOpenChange(false);
           open(paneKey, kind);
         }}
       >
@@ -200,8 +219,22 @@ export function AgentWorkspace({
   const active = side.tabs.find((x) => x.id === side.active) ?? null;
   const full = side.full && !overlay;
 
-  const label = (tab: WorkTab) => (tab.kind === 'agent' ? tab.agent?.title || t.agent : t.tabs[tab.kind]);
+  const own = useOwnAgents(paneKey, side.tabs);
+  const close = async (tab: WorkTab) => {
+    if (tab.kind === 'own') {
+      const agent = own.find((a) => a.id === tab.id);
+      // Closing it stops it: asked first while it works or waits for you.
+      if (agent && (agent.busy || agent.asks) && !(await ask(t.closeOwn, { title: t.closeOwnTitle, kind: 'warning' }))) return;
+      void closeOwnAgent(ownAgentKey(paneKey, tab.id));
+    }
+    closeWorkTab(paneKey, tab.id);
+  };
+
+  const label = (tab: WorkTab) =>
+    tab.kind === 'agent' ? tab.agent?.title || t.agent : ((tab.kind === 'own' && own.find((a) => a.id === tab.id)?.title) || t.tabs[tab.kind]);
+  const asks = (tab: WorkTab) => tab.kind === 'own' && !!own.find((a) => a.id === tab.id)?.asks;
   const working = (tab: WorkTab) => {
+    if (tab.kind === 'own') return !!own.find((a) => a.id === tab.id)?.busy;
     if (tab.kind === 'agent' && tab.agent) {
       const task = subagentTask(tab.agent, tasks);
       return !!task && taskActive(task);
@@ -240,16 +273,17 @@ export function AgentWorkspace({
                 <button
                   type="button"
                   onClick={() => setWorkTab(paneKey, tab.id)}
-                  onAuxClick={(e) => e.button === 1 && closeWorkTab(paneKey, tab.id)}
+                  onAuxClick={(e) => e.button === 1 && void close(tab)}
                   className="flex h-full max-w-44 items-center gap-1.5 pl-2"
                   title={label(tab)}
                 >
                   {working(tab) ? <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" /> : <Icon className="size-3.5 shrink-0" />}
                   <span className="truncate">{label(tab)}</span>
+                  {asks(tab) && <span className="size-1.5 shrink-0 rounded-full bg-st-blocked" title={t.asks} />}
                 </button>
                 <button
                   type="button"
-                  onClick={() => closeWorkTab(paneKey, tab.id)}
+                  onClick={() => void close(tab)}
                   className={cn(
                     'mr-0.5 ml-0.5 grid size-5 place-items-center rounded-sm text-faint hover:bg-background/60 hover:text-foreground',
                     on ? 'visible' : 'invisible group-hover:visible',
@@ -323,6 +357,8 @@ export function AgentWorkspace({
         <PreviewPane paneKey={paneKey} messages={messages} />
       ) : active.kind === 'chat' ? (
         <SideChatPane paneKey={paneKey} />
+      ) : active.kind === 'own' ? (
+        <OwnAgentPane key={active.id} paneKey={paneKey} tabId={active.id} sessionId={sessionId} agents={state?.agents ?? NO_AGENTS} />
       ) : active.kind === 'tasks' ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           {Object.keys(tasks).length === 0 ? (
@@ -332,7 +368,7 @@ export function AgentWorkspace({
           )}
         </div>
       ) : active.agent ? (
-        <SubagentPane key={active.id} sessionId={sessionId} subagent={active.agent} tasks={tasks} />
+        <SubagentPane key={active.id} paneKey={paneKey} agents={state?.agents ?? NO_AGENTS} sessionId={sessionId} subagent={active.agent} tasks={tasks} />
       ) : null}
     </section>
   );

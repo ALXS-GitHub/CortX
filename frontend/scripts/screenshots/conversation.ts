@@ -79,3 +79,26 @@ export const SESSIONS_CONVERSATION = [
   msg('user', [{ type: 'text', text: envelope('lumen-api', 'API tests pass.') }], 4),
   msg('assistant', [{ type: 'text', text: 'The API side is ready too. Nothing is left before the release.' }], 4),
 ];
+
+/** The same project, with a sub-agent at work (`&talk=agents`). */
+export const AGENTS_CONVERSATION = [
+  msg('user', [{ type: 'text', text: 'Write the help page of the Favorites album, and have the translations checked meanwhile.' }], 0),
+  msg(
+    'assistant',
+    [
+      { type: 'text', text: 'I start a sub-agent on the translations and write the page myself.' },
+      call('a1', 'Agent', { description: 'Check the translations', subagent_type: 'general-purpose', prompt: 'Check that every string of the Favorites album is translated.', run_in_background: true }),
+      result('a1', 'Async agent launched successfully.\nagentId: demoagent1'),
+      { type: 'text', text: 'The help page is under way in `docs/favorites.md`.' },
+    ],
+    1
+  ),
+];
+
+/** That sub-agent's own conversation. */
+export const SUBAGENT_CONVERSATION = [
+  msg('user', [{ type: 'text', text: 'Check that every string of the Favorites album is translated.' }], 1),
+  msg('assistant', [{ type: 'text', text: 'I read the English strings first, then compare each language.' }, call('b1', 'Grep', { pattern: 'favorites\\.', path: 'web/src/i18n' }), result('b1', 'web/src/i18n/en.json:41')], 2),
+  { ...msg('user', [{ type: 'text', text: 'Leave Portuguese out, it is not released yet.' }], 3), origin: 'human' },
+  msg('assistant', [{ type: 'text', text: 'Noted, I skip Portuguese. French and German are complete; Spanish misses `favorites.empty`.' }], 4),
+];
