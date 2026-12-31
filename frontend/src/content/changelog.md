@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.40 — 2026-12-31
+
+### Added
+
+- **Write to a sub-agent**: a sub-agent's conversation, in the workspace, has a field of its own. It reads your message at its next step, and one that is over goes back to work. If your version of Claude Code refuses it, Claude can pass it on.
+- **New agent** (the workspace's **+**, then `A`): start an agent of your own beside the conversation, from a blank page or a copy of the conversation, and go on with Claude meanwhile. Talk to it in its tab, then bring its answer to the conversation.
+
+### Changed
+
+- A sub-agent's conversation opens at its end and follows what comes, as the main one does.
+
+### Fixed
+
+- `Ctrl+Shift+K` opens the workspace's menu also when the workspace was hidden, and what you pick there gets the keyboard at once.
+
 ## 1.0.39 — 2026-12-27
 
 ### Fixed
@@ -18,16 +33,6 @@
   - **My previous pointers** puts back the ones you had, at any time.
 - **Rabbit and effects** (Windows): a 3D rabbit in six coats that follows your pointer, jumps when you click, lets itself be stroked and falls asleep; and a **ribbon**, **sparks**, **waves** at your clicks and an **elastic** pointer, as many as you like at once. A small separate program draws them: it starts with Windows, goes on with CortX closed, lets your clicks through and steps aside in full screen. Its icon near the clock pauses it.
 - **Agent view, messages between sessions**: when another Claude Code session writes to this one, a small line above the answer shows who wrote and the start of the message; click it to read the whole message. What this session sends to another one shows the same way. Both are also in the exported conversation, and in sessions you open again.
-- **Write to a sub-agent**: a sub-agent's conversation, in the workspace, has a field of its own. It reads your message at its next step, and one that is over goes back to work. If your version of Claude Code refuses it, Claude can pass it on.
-- **New agent** (the workspace's **+**, then `A`): start an agent of your own beside the conversation, from a blank page or a copy of the conversation, and go on with Claude meanwhile. Talk to it in its tab, then bring its answer to the conversation.
-
-### Changed
-
-- A sub-agent's conversation opens at its end and follows what comes, as the main one does.
-
-### Fixed
-
-- `Ctrl+Shift+K` opens the workspace's menu also when the workspace was hidden, and what you pick there gets the keyboard at once.
 
 ## 1.0.37 — 2026-12-24
 
