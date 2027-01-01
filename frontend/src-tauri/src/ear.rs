@@ -1373,7 +1373,10 @@ mod desktop {
         }
 
         /// A real bubble: shown without the focus, hidden, shown again, given
-        /// the keyboard and hidden again.
+        /// the keyboard and hidden again. A program that opens windows needs a
+        /// manifest, which `cargo test` does not give: only built by
+        /// `orchestrator-build.yml`, which does.
+        #[cfg(window_test)]
         #[test]
         #[ignore]
         fn the_bubble_shows_and_closes() {

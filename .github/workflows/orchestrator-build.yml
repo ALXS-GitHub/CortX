@@ -57,3 +57,14 @@ jobs:
         working-directory: frontend/src-tauri
         run: |
           cargo test --lib ear:: -- --ignored --nocapture --test-threads 1 --skip words_on_real_speech
+
+      # With a real window: the test program needs a manifest, as the app has.
+      - name: The bubble
+        working-directory: frontend/src-tauri
+        shell: pwsh
+        run: |
+          $json = cargo rustc --lib --profile test --message-format=json-render-diagnostics -- --cfg window_test -C link-arg=/MANIFEST:EMBED "-C" "link-arg=/MANIFESTINPUT:$PWD\tests.manifest"
+          if ($LASTEXITCODE) { exit 1 }
+          $exe = ($json | ConvertFrom-Json | Where-Object { $_.executable }).executable | Select-Object -Last 1
+          & $exe the_bubble --ignored --nocapture
+          exit $LASTEXITCODE

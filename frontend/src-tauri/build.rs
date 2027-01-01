@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rustc-check-cfg=cfg(window_test)");
   // The GGML models on Vulkan (`voice-vulkan`, Windows): vulkan-1.dll comes with the
   // graphics driver, and a machine without one must still start CortX. The
   // DLL is loaded when a GGML model first needs it (`voice_local.rs` checks it is
