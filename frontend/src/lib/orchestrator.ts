@@ -18,6 +18,7 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
   engine: 'quickWrite',
   quickWriteKey: 'rightCtrl',
   quickWriteCapture: 'auto',
+  localFallback: true,
   pauseMs: 2000,
   continueMs: 2500,
   sendWord: 'envoie',

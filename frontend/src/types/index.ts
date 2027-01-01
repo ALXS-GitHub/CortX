@@ -893,6 +893,8 @@ export interface OrchestratorSettings {
   engine: 'quickWrite' | 'local';
   quickWriteKey: 'rightCtrl' | 'rightAlt' | 'rightShift';
   quickWriteCapture: 'auto' | 'bubble' | 'clipboard';
+  /** Quick write gave nothing back: the local model writes instead. */
+  localFallback: boolean;
   pauseMs: number;
   continueMs: number;
   sendWord: string;

@@ -946,7 +946,9 @@ impl Ear {
             std::thread::spawn(move || order(Order::Text { passage, text: voice_local::transcribe_samples(&app, &sound) }));
         }
         let text = c.pieces.join(" ");
-        self.state("writing", &text, "");
+        // Said as such: you would not know that quick write failed otherwise.
+        let rescued = self.s.quick_write() && self.capture.as_ref().is_some_and(|c| c.local);
+        self.state(if rescued { "writing-local" } else { "writing" }, &text, "");
     }
 
     /// Quick write's text on the clipboard; or none in time.
@@ -967,9 +969,9 @@ impl Ear {
             }
         }
         if Instant::now() > until {
-            // Quick write gave nothing: the local model, when there is one,
-            // for the rest of this request.
-            if !c.local && voice_local::can_transcribe(&self.app) {
+            // Quick write gave nothing: the local model, when there is one and
+            // you let it, for the rest of this request.
+            if !c.local && self.s.local_fallback && voice_local::can_transcribe(&self.app) {
                 log::warn!("ear: quick write gave no text, on to the local model");
                 c.local = true;
                 return self.close_passage(end);

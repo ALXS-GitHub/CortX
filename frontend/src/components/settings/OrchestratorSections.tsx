@@ -582,6 +582,9 @@ function EarSection({ settings: s, patch }: SectionProps) {
               options={(['auto', 'bubble', 'clipboard'] as const).map((v) => ({ value: v, label: o.captures[v] }))}
             />
           </SettingRow>
+          <SettingRow label={o.fallback} hint={o.fallbackHint} htmlFor="orchestrator-fallback" indent>
+            <Switch id="orchestrator-fallback" checked={s.localFallback} onCheckedChange={(v) => patch({ localFallback: v })} />
+          </SettingRow>
         </>
       )}
       <SliderRow id="orchestrator-pause" label={o.pause} value={s.pauseMs} min={800} max={5000} step={200} show={seconds} onCommit={(v) => patch({ pauseMs: v })} />

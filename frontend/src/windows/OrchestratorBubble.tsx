@@ -9,7 +9,7 @@ import { applyThemeMode, bootstrapThemeStyle, type ThemeMode } from '@/lib/theme
 import { cn } from '@/lib/utils';
 import '@/styles/orchestrator-bubble.css';
 
-type State = 'listening' | 'writing' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
+type State = 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
 
 interface Shown {
   state: State;
@@ -77,7 +77,7 @@ export function OrchestratorBubble() {
 
   const state = shown?.state;
   const open = state === 'listening' || state === 'more';
-  const busy = state === 'writing' || state === 'sending';
+  const busy = state === 'writing' || state === 'writing-local' || state === 'sending';
   const failed = state === 'error' || state === 'not-sent';
   const title = shown ? t.orchestrator.bubble[shown.state] : '';
   const named = state === 'sent-to' || state === 'held';

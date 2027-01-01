@@ -863,7 +863,7 @@ Vos enregistrements restent sur cet ordinateur sous forme de nombres, hors du do
 
 **La dictée**
 
-- **Quick write de Claude** (Windows) : CortX maintient sa touche pendant que vous parlez. Claude Desktop doit être ouvert, avec la dictée partout (**Dictate anywhere**) activée dans ses réglages. Son texte passe par le presse-papiers, qui retrouve ensuite le texte qu’il contenait. Quand votre curseur est dans un champ de texte, quick write écrirait là : la bulle prend le clavier le temps de la dictée, puis le rend. **Où va son texte** change cela. Si rien ne revient, le modèle local prend le relais, quand vous en avez un.
+- **Quick write de Claude** (Windows) : CortX maintient sa touche pendant que vous parlez. Claude Desktop doit être ouvert, avec la dictée partout (**Dictate anywhere**) activée dans ses réglages. Son texte passe par le presse-papiers, qui retrouve ensuite le texte qu’il contenait. Quand votre curseur est dans un champ de texte, quick write écrirait là : la bulle prend le clavier le temps de la dictée, puis le rend. **Où va son texte** change cela. Si rien ne revient, le modèle local prend le relais, quand vous en avez un, et la bulle le dit ; **Basculer sur le modèle local** permet de le désactiver.
 - **CortX** : le modèle local de Agents › Voix. Rien ne prend le focus.
 
 Une pause (2 s) termine un passage ; vous avez ensuite 2,5 s pour continuer, et la suite rejoint la demande. « envoie » dit en dernier envoie aussitôt, « annule » annule ; ces mots se changent. Vous pouvez aussi enregistrer un **mot d’envoi**, reconnu immédiatement.

@@ -127,7 +127,7 @@ export const orchestrator: typeof en = {
     quickWrite: 'Quick write de Claude',
     local: 'CortX',
     engineHints: {
-      quickWrite: 'CortX maintient la touche de quick write pendant que vous parlez. Claude Desktop doit être ouvert, avec la dictée partout activée. Si rien ne revient, le modèle local de Agents › Voix prend le relais, quand vous en avez un.',
+      quickWrite: 'CortX maintient la touche de quick write pendant que vous parlez. Claude Desktop doit être ouvert, avec la dictée partout activée.',
       local: 'Le modèle local de Agents › Voix. Rien ne prend le focus, et rien ne se perd pendant une pause.',
     },
     key: 'Touche de quick write',
@@ -140,6 +140,8 @@ export const orchestrator: typeof en = {
       bubble: 'La bulle prend le clavier pendant que vous parlez, puis le rend.',
       clipboard: 'Ne change jamais le focus. Quand votre curseur est dans un champ de texte, quick write écrit là et CortX ne reçoit rien.',
     },
+    fallback: 'Basculer sur le modèle local',
+    fallbackHint: 'Quand quick write ne renvoie rien, le modèle de Agents › Voix transcrit ce que vous avez dit, si vous en avez un. Désactivé, la bulle signale l’échec.',
     pause: 'Pause qui termine un passage',
     goOn: 'Temps pour reprendre ensuite',
     goOnHint: 'Reparlez pendant ce temps et la suite s’ajoute à votre demande.',
@@ -155,6 +157,7 @@ export const orchestrator: typeof en = {
   bubble: {
     listening: 'Je vous écoute',
     writing: 'Je transcris…',
+    'writing-local': 'Rien de quick write, modèle local…',
     more: 'Continuez, ou attendez l’envoi',
     sending: 'Envoi…',
     sent: 'Envoyé',

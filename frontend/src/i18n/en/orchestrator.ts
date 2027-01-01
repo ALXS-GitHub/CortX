@@ -125,7 +125,7 @@ export const orchestrator = {
     quickWrite: 'Claude’s quick write',
     local: 'CortX',
     engineHints: {
-      quickWrite: 'CortX holds quick write’s key while you speak. Claude Desktop must be running, with Dictate anywhere on. If nothing comes back, the local model of Agents › Voice takes over, when you have one.',
+      quickWrite: 'CortX holds quick write’s key while you speak. Claude Desktop must be running, with Dictate anywhere on.',
       local: 'The local model of Agents › Voice. Nothing of yours takes the focus, and nothing is lost in a pause.',
     },
     key: 'Quick write’s key',
@@ -138,6 +138,8 @@ export const orchestrator = {
       bubble: 'The bubble takes the keyboard while you speak, then gives it back.',
       clipboard: 'Never changes the focus. When your cursor is in a text field, quick write types there and CortX gets nothing.',
     },
+    fallback: 'Fall back to the local model',
+    fallbackHint: 'When quick write gives nothing back, the model of Agents › Voice writes down what you said, if you have one. Off, the bubble says it failed.',
     pause: 'Pause that ends a passage',
     goOn: 'Time to go on after it',
     goOnHint: 'Speak again in that time and it is added to your request.',
@@ -153,6 +155,7 @@ export const orchestrator = {
   bubble: {
     listening: 'I’m listening',
     writing: 'Writing it down…',
+    'writing-local': 'Nothing from quick write, using the local model…',
     more: 'Go on, or wait to send',
     sending: 'Sending…',
     sent: 'Sent',

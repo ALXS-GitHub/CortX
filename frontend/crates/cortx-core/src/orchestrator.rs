@@ -95,6 +95,8 @@ pub struct OrchestratorSettings {
     pub quick_write_key: String,
     /// Where quick write's text is caught: `auto`, `bubble` or `clipboard`.
     pub quick_write_capture: String,
+    /// When quick write gives nothing back, the local model writes instead.
+    pub local_fallback: bool,
     /// A silence this long ends a passage (ms).
     pub pause_ms: u32,
     /// Then you have this long to go on before it is sent (ms; 0: at once).
@@ -124,6 +126,7 @@ impl Default for OrchestratorSettings {
             engine: if cfg!(windows) { "quickWrite".into() } else { "local".into() },
             quick_write_key: "rightCtrl".into(),
             quick_write_capture: "auto".into(),
+            local_fallback: true,
             pause_ms: 2000,
             continue_ms: 2500,
             send_word: "envoie".into(),
@@ -819,7 +822,9 @@ mod tests {
         assert_eq!(s, OrchestratorSettings::default());
         assert!(!s.enabled && !s.wake);
         let s: OrchestratorSettings = serde_json::from_str(r#"{"enabled":true,"replyMode":"full","later":1}"#).unwrap();
-        assert!(s.enabled && !s.short());
+        assert!(s.enabled && !s.short() && s.local_fallback);
+        let s: OrchestratorSettings = serde_json::from_str(r#"{"localFallback":false}"#).unwrap();
+        assert!(!s.local_fallback);
     }
 
     #[test]

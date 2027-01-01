@@ -863,7 +863,7 @@ Your recordings stay on this computer as numbers, outside the data folder. Befor
 
 **Dictation**
 
-- **Claude's quick write** (Windows): CortX holds its key while you speak. Claude Desktop must be running with **Dictate anywhere** on (Settings › Desktop app). Its text comes through the clipboard, which then gets back the text it held. When your cursor is in a text field, quick write would type there: the bubble takes the keyboard for the time of the dictation, then gives it back. **Where its text goes** changes that. If nothing comes back, the local model takes over, when you have one.
+- **Claude's quick write** (Windows): CortX holds its key while you speak. Claude Desktop must be running with **Dictate anywhere** on (Settings › Desktop app). Its text comes through the clipboard, which then gets back the text it held. When your cursor is in a text field, quick write would type there: the bubble takes the keyboard for the time of the dictation, then gives it back. **Where its text goes** changes that. If nothing comes back, the local model takes over, when you have one, and the bubble says so; **Fall back to the local model** turns that off.
 - **CortX**: the local model of Agents › Voice. Nothing takes the focus.
 
 A pause (2 s) ends a passage; you then have 2.5 s to go on, and what you add joins the request. “envoie” said last sends at once, “annule” cancels; both words can be changed. You can also record a **sending word**, recognised at once.
