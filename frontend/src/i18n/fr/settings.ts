@@ -1532,13 +1532,9 @@ export const settings: typeof en = {
       tags: 'Balises',
       tagsTitle: 'Avec les balises, tel qu’envoyé',
       read: 'Lire les réponses à voix haute',
-      readHint:
-        'Les voix du système (gratuites, hors ligne)\u00a0: un bouton Lire sous chaque réponse. Téléchargez de meilleures voix dans les réglages du système (macOS\u00a0: Contenu énoncé › Voix du système › Gérer les voix\u00a0; Windows\u00a0: Heure et langue › Voix).',
-      readUnavailable: 'Cette fenêtre ne peut pas parler (pas de synthèse vocale).',
-      systemVoices: 'Voix du système',
+      readHint: 'Un bouton Lire sous chaque réponse. Avec une voix naturelle créée sur cet ordinateur, ou une de celles du système.',
+      on: 'Activé',
       voice: 'Voix',
-      voiceHint: (n: number, lang: string) =>
-        `${n} voix sur ce système\u00a0; celles pour «\u00a0${lang}\u00a0» d’abord.`,
       languageDefault: 'Celle par défaut de la langue',
       test: 'Tester',
       speed: 'Vitesse',
@@ -1546,6 +1542,23 @@ export const settings: typeof en = {
       autoHint: 'Sa prose seulement\u00a0: les blocs de code et les tableaux sont nommés, pas lus.',
       note:
         'Expérimental\u00a0: ce qui fonctionne dépend du système et de ses réglages. CortX lui-même n’envoie rien nulle part — la dictée web (et l’aperçu web du mode Locale hors ligne) et la saisie vocale de Windows utilisent le service en ligne de leur système\u00a0; la dictée de macOS et les voix sont celles d’Apple et de Microsoft. Les modes Locale restent sur cette machine\u00a0: seuls leurs modèles sont téléchargés (Hugging Face, NuGet). Mettre au propre avec Claude envoie le texte dicté à Claude.',
+    },
+    spokenVoice: {
+      models: 'Voix naturelles',
+      modelsHint: 'Des modèles qui tournent sur votre processeur\u00a0: gratuits, et rien de ce que vous entendez ne quitte cet ordinateur.',
+      about: {
+        'supertonic-3': '31 langues',
+        'pocket-fr': 'Français seulement, par un laboratoire français',
+        'supertonic-2': '5 langues, la plus rapide',
+      } as Record<string, string>,
+      voices: (n: number) => `${n} voix`,
+      download: (n: number) => `Télécharger (${n} Mo)`,
+      hint: 'Si une voix naturelle échoue, celle du système prend le relais.',
+      hintSystem: 'Sans voix naturelle, c’est une voix du système qui lit.',
+      automatic: (name: string) => `Automatique (${name})`,
+      system: 'Voix du système',
+      woman: (n: number) => `Femme ${n}`,
+      man: (n: number) => `Homme ${n}`,
     },
     cleanup: {
       sources: {

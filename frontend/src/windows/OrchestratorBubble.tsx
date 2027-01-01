@@ -9,7 +9,7 @@ import { applyThemeMode, bootstrapThemeStyle, type ThemeMode } from '@/lib/theme
 import { cn } from '@/lib/utils';
 import '@/styles/orchestrator-bubble.css';
 
-type State = 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
+type State = 'tidying' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
 
 interface Shown {
   state: State;
@@ -35,6 +35,8 @@ const BARS = 5;
 export function OrchestratorBubble() {
   const t = useT();
   const [shown, setShown] = useState<Shown | null>(null);
+  /** What the model has written of this passage so far. */
+  const [partial, setPartial] = useState({ passage: -1, text: '' });
   const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0));
   const field = useRef<HTMLTextAreaElement>(null);
   const passage = useRef(0);
@@ -55,6 +57,7 @@ export function OrchestratorBubble() {
     const offs = [
       here.listen('data-changed', () => void look()),
       here.listen<Shown>('ear-state', (e) => setShown(e.payload)),
+      here.listen<{ passage: number; text: string }>('ear-partial', (e) => setPartial(e.payload)),
       here.listen<number>('ear-level', (e) => setLevels((l) => [...l.slice(1), Math.min(1, e.payload * 9)])),
       here.listen<number>('ear-catch', (e) => {
         passage.current = e.payload;
@@ -77,11 +80,15 @@ export function OrchestratorBubble() {
 
   const state = shown?.state;
   const open = state === 'listening' || state === 'more';
-  const busy = state === 'writing' || state === 'writing-local' || state === 'sending';
+  const busy = state === 'writing' || state === 'writing-local' || state === 'tidying' || state === 'sending';
   const failed = state === 'error' || state === 'not-sent';
   const title = shown ? t.orchestrator.bubble[shown.state] : '';
   const named = state === 'sent-to' || state === 'held';
   const message = shown?.message && !named ? (t.orchestrator.ear.errors[shown.message] ?? shown.message) : '';
+
+  // While a passage is said and written out, its words come after those before it.
+  const live = shown && (open || state === 'writing') && partial.passage === shown.passage ? partial.text : '';
+  const text = [shown?.text, live].filter(Boolean).join(' ');
 
   return (
     <div className="flex h-screen w-screen flex-col justify-end p-3">
@@ -90,7 +97,9 @@ export function OrchestratorBubble() {
       {shown && (
         <div
           role="status"
-          onMouseEnter={() => void invoke('ear_bubble', { keep: true }).catch(() => {})}
+          onMouseEnter={() => {
+            if (!open && !busy) void invoke('ear_bubble', { keep: true }).catch(() => {});
+          }}
           onMouseLeave={() => {
             if (!open && !busy) void invoke('ear_bubble', { keep: false }).catch(() => {});
           }}
@@ -128,9 +137,15 @@ export function OrchestratorBubble() {
               <X />
             </Button>
           </div>
-          {(shown.text || message) && (
-            <p className={cn('mt-1 line-clamp-4 text-sm break-words', state === 'said' ? 'text-foreground' : 'text-muted-foreground')}>{message || shown.text}</p>
-          )}
+          {(text || message) &&
+            (open || busy ? (
+              // Being written: its end stays in view, the beginning goes up.
+              <div className="mt-1 flex max-h-20 flex-col justify-end overflow-hidden">
+                <p className={cn('text-sm break-words', live ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
+              </div>
+            ) : (
+              <p className={cn('mt-1 line-clamp-4 text-sm break-words', state === 'said' ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
+            ))}
         </div>
       )}
     </div>

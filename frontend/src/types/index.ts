@@ -890,7 +890,11 @@ export interface OrchestratorSettings {
   wake: boolean;
   wakeSensitivity: number;
   hotkey?: string;
-  engine: 'quickWrite' | 'local';
+  /** `local`: CortX's dictation. `claude`: Claude Desktop's quick write (Windows). */
+  engine: 'local' | 'claude';
+  /** It has voice settings of its own (`voice`), else those of Agents > Voice. */
+  ownVoice: boolean;
+  voice?: Partial<TerminalConfig>;
   quickWriteKey: 'rightCtrl' | 'rightAlt' | 'rightShift';
   quickWriteCapture: 'auto' | 'bubble' | 'clipboard';
   /** Quick write gave nothing back: the local model writes instead. */

@@ -8,6 +8,7 @@ on:
     paths:
       - 'frontend/src-tauri/src/ear.rs'
       - 'frontend/src-tauri/src/orchestrator.rs'
+      - 'frontend/src-tauri/src/speech/**'
       - 'frontend/crates/cortx-core/src/wake.rs'
       - '.github/workflows/orchestrator-build.yml'
   workflow_dispatch:
@@ -50,7 +51,7 @@ jobs:
       - name: Unit tests
         working-directory: frontend/src-tauri
         run: |
-          cargo test --lib -- orchestrator ear:: a_quoted_path
+          cargo test --lib -- orchestrator ear:: speech:: voice_ a_quoted_path
 
       - name: On the desktop
         working-directory: frontend/src-tauri

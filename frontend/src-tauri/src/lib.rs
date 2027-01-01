@@ -8,6 +8,7 @@ mod ear;
 mod ffmpeg_manager;
 mod keep_awake;
 mod screen_tools;
+mod speech;
 mod models;
 mod orchestrator;
 mod pdf_compress;
@@ -424,7 +425,7 @@ pub fn register_hotkey(app: &AppHandle, combo: &str) -> Result<(), String> {
             }
             status.push(screen_tools::HotkeyStatus { tool, combo, error: outcome.err() });
         }
-        ear::register_hotkey(app, &state.storage.get_settings().orchestrator);
+        ear::register_hotkey(app, &state.storage.get_settings().orchestrator, ear::wanted(app));
     }
     *screen_tools::hotkey_status().lock().unwrap() = status;
     result
@@ -1022,6 +1023,11 @@ pub fn run() {
             orchestrator::orchestrator_say,
             orchestrator::voice_held,
             orchestrator::voice_hold,
+            speech::speech_models,
+            speech::speech_install,
+            speech::speech_cancel_install,
+            speech::speech_remove,
+            speech::speech_make,
             ear::ear_status,
             ear::ear_install,
             ear::ear_record_word,

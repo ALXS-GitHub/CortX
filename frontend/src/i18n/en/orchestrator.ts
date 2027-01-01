@@ -7,6 +7,19 @@ export const orchestrator = {
   alpha: 'Alpha',
   tab: 'Orchestrator',
   off: 'Off',
+  /** Its place in the Terminal (`OrchestratorTab.tsx`). */
+  pane: {
+    open: 'Open the orchestrator',
+    close: 'Close the orchestrator',
+    closed: 'Closed',
+    held: 'Your voice goes to this session. Click to stop.',
+  },
+  /** What CortX tells it, in its conversation (`SessionNotes.tsx`). */
+  notes: {
+    finished: (title: string) => `${title} has finished`,
+    needsYou: (title: string) => `${title} needs you`,
+    other: 'From CortX',
+  },
   saveFailed: 'The settings were not saved',
   main: {
     title: 'Orchestrator',
@@ -22,7 +35,7 @@ export const orchestrator = {
     short: 'Short',
     full: 'Full',
     speak: 'Read its answers aloud',
-    speakHint: 'With the voice and speed of Agents › Voice.',
+    speakHint: 'With the voice chosen in “Dictation and voice” below. Also when a session you talk to has finished.',
     delegate: 'Only hand work over',
     delegateHint: 'It can read files but not change them or run commands. Off, it can also work itself, asking you first.',
     followUp: 'Follow up',
@@ -68,10 +81,14 @@ export const orchestrator = {
   },
   direct: {
     title: 'Straight to a session',
-    description: 'For when you already know where it goes: your words reach the session at once, as you said them, without the orchestrator.',
+    description: 'Your words reach the session at once, without the orchestrator. Also works with the orchestrator off: only your voice and that session.',
     keywords: 'direct session code word voice bypass game',
     now: 'Your voice goes to',
     nowHint: 'Stays so until you come back to the orchestrator, or CortX restarts. Aloud: “stay on” and a code word, then “stop direct”.',
+    nowHintAlone: 'The microphone is open only while a session is chosen here. Say your wake word, then your message. Also in a tab’s menu: “Talk to this session”.',
+    nobody: 'No session',
+    started: 'Your voice goes to this session',
+    startedHint: 'Say your wake word, then your message. Click the microphone on its tab to stop.',
     orchestrator: 'The orchestrator',
     codes: 'Code words',
     codesHint: 'Said first, they send the rest to their session: “Penguin, add a jump”. If it is closed or cannot take it, the orchestrator does.',
@@ -86,6 +103,21 @@ export const orchestrator = {
   news: {
     finished: (title: string) => `${title} has finished.`,
     needsYou: (title: string) => `${title} needs you.`,
+  },
+  voice: {
+    title: 'Dictation and voice',
+    description: 'How what you say here is written down, and the voice that answers.',
+    keywords: 'dictation model realtime live offline tidy up haiku voice speech own separate',
+    source: 'Settings',
+    same: 'Same as Agents › Voice',
+    own: 'Its own',
+    sameHint: 'The model, the tidying up, your words and the reading voice of Agents › Voice.',
+    ownHint: 'Separate: a light, live model here, a bigger one in your terminals, for example.',
+    modes: { realtime: 'Live', offline: 'Afterwards' },
+    modeHints: {
+      realtime: 'Your words show in the bubble as you say them.',
+      offline: 'Written down at each pause, often more accurate. A live model can show the words meanwhile.',
+    },
   },
   ear: {
     title: 'Wake word',
@@ -122,11 +154,11 @@ export const orchestrator = {
     hotkeyHint: 'Starts listening without the word. Again: sends.',
     listen: 'Listen now',
     engine: 'Dictation',
-    quickWrite: 'Claude’s quick write',
+    quickWrite: 'Claude’s quick write (experimental)',
     local: 'CortX',
     engineHints: {
-      quickWrite: 'CortX holds quick write’s key while you speak. Claude Desktop must be running, with Dictate anywhere on.',
-      local: 'The local model of Agents › Voice. Nothing of yours takes the focus, and nothing is lost in a pause.',
+      claude: 'Does not work yet on some computers: Claude Desktop ignores the simulated key. CortX holds quick write’s key while you speak. Claude Desktop must be running, with Dictate anywhere on.',
+      local: 'A model on this computer, chosen in “Dictation and voice”. Nothing takes the focus, and nothing is lost in a pause.',
     },
     key: 'Quick write’s key',
     keyHint: 'The Dictate key of Claude Desktop’s settings.',
@@ -139,7 +171,7 @@ export const orchestrator = {
       clipboard: 'Never changes the focus. When your cursor is in a text field, quick write types there and CortX gets nothing.',
     },
     fallback: 'Fall back to the local model',
-    fallbackHint: 'When quick write gives nothing back, the model of Agents › Voice writes down what you said, if you have one. Off, the bubble says it failed.',
+    fallbackHint: 'When quick write gives nothing back, the local model writes down what you said, if you have one. Off, the bubble says it failed.',
     pause: 'Pause that ends a passage',
     goOn: 'Time to go on after it',
     goOnHint: 'Speak again in that time and it is added to your request.',
@@ -147,6 +179,9 @@ export const orchestrator = {
     cancelText: 'Words that cancel',
     closingHint: 'Said last, after a pause in the sentence.',
     errors: {
+      'no-ear': 'Download the listening models first: Settings › Orchestrator › Wake word.',
+      'no-word': 'Record your wake word or set a shortcut first: Settings › Orchestrator › Wake word.',
+      'no-model': 'Choose a dictation model first: Settings › Orchestrator › Dictation and voice.',
       'no-text': 'Nothing came back from quick write. Is Claude Desktop running, with Dictate anywhere on?',
       'blocked-key': 'Windows refused the key. The app in front may be running as administrator.',
       'windows-only': 'Quick write is only driven on Windows. Choose CortX’s dictation.',
@@ -155,6 +190,7 @@ export const orchestrator = {
   bubble: {
     listening: 'I’m listening',
     writing: 'Writing it down…',
+    tidying: 'Tidying up…',
     'writing-local': 'Nothing from quick write, using the local model…',
     more: 'Go on, or wait to send',
     sending: 'Sending…',

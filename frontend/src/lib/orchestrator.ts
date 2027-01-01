@@ -4,7 +4,10 @@
  * do for it is in `orchestratorHost.ts`.
  */
 import { invoke } from '@tauri-apps/api/core';
-import type { OrchestratorSettings } from '@/types';
+import { listen } from '@tauri-apps/api/event';
+import { useEffect } from 'react';
+import { create } from 'zustand';
+import type { AppSettings, OrchestratorSettings, TerminalConfig } from '@/types';
 
 /** The same as Rust's (`cortx_core::orchestrator`), for settings written before it existed. */
 export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
@@ -15,7 +18,8 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
   followUp: true,
   wake: false,
   wakeSensitivity: 50,
-  engine: 'quickWrite',
+  engine: 'local',
+  ownVoice: false,
   quickWriteKey: 'rightCtrl',
   quickWriteCapture: 'auto',
   localFallback: true,
@@ -24,6 +28,36 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
   sendWord: 'envoie',
   cancelWord: 'annule',
 };
+
+/** What Agents > Voice sets that it can have its own of (`VOICE_KEYS` in Rust). */
+export const ORCHESTRATOR_VOICE_KEYS = [
+  'voiceInput',
+  'voiceLanguage',
+  'voiceOutputVoice',
+  'voiceOutputRate',
+  'voiceLocalModel',
+  'voiceRealtimeModel',
+  'voiceOfflineModel',
+  'voicePreview',
+  'voiceLocalProcessor',
+  'voiceLocalUnloadMinutes',
+  'voiceLocalReplacements',
+  'voiceCleanup',
+  'voiceCleanupModel',
+  'voiceCleanupInstructions',
+  'voiceContext',
+  'voiceVocabulary',
+  'voiceTagDictated',
+] as const satisfies readonly (keyof TerminalConfig)[];
+
+/** The voice settings it goes by: its own, or Agents > Voice's. */
+export function orchestratorVoice(settings: AppSettings | null | undefined): TerminalConfig | null {
+  if (!settings) return null;
+  const o = settings.orchestrator;
+  if (!o?.ownVoice || !o.voice) return settings.terminal;
+  const own = Object.fromEntries(ORCHESTRATOR_VOICE_KEYS.map((k) => [k, o.voice?.[k]]));
+  return { ...settings.terminal, ...own };
+}
 
 export interface SessionView {
   id: string;
@@ -70,6 +104,20 @@ export interface HeldSession {
 }
 export const voiceHeld = () => invoke<HeldSession | null>('voice_held');
 export const holdVoice = (leaf: string | null) => invoke<void>('voice_hold', { leaf });
+
+/** The session your voice goes straight to now, kept up to date. */
+const useHeldStore = create<{ held: HeldSession | null }>()(() => ({ held: null }));
+let watchingHeld = false;
+export function useVoiceHeld(): HeldSession | null {
+  // Each row of the rail asks: one listener for them all.
+  useEffect(() => {
+    if (watchingHeld) return;
+    watchingHeld = true;
+    void voiceHeld().then((h) => useHeldStore.setState({ held: h ?? null })).catch(() => {});
+    void listen<HeldSession | null>('voice-held', (e) => useHeldStore.setState({ held: e.payload })).catch(() => {});
+  }, []);
+  return useHeldStore((s) => s.held);
+}
 
 export const earStatus = () => invoke<EarStatus>('ear_status');
 export const installEar = () => invoke<void>('ear_install');

@@ -181,8 +181,9 @@ function buildPages(t: Messages): SettingsPageDef[] {
       alpha: true,
       sections: [
         { id: 'orchestrator-main', title: t.orchestrator.main.title, keywords: t.orchestrator.main.keywords },
-        { id: 'orchestrator-ear', title: t.orchestrator.ear.title, keywords: t.orchestrator.ear.keywords },
         { id: 'orchestrator-direct', title: t.orchestrator.direct.title, keywords: t.orchestrator.direct.keywords },
+        { id: 'orchestrator-ear', title: t.orchestrator.ear.title, keywords: t.orchestrator.ear.keywords },
+        { id: 'orchestrator-voice', title: t.orchestrator.voice.title, keywords: t.orchestrator.voice.keywords },
         { id: 'orchestrator-projects', title: t.orchestrator.projects.title, keywords: t.orchestrator.projects.keywords },
         { id: 'orchestrator-instructions', title: t.orchestrator.instructions.title, keywords: t.orchestrator.instructions.keywords },
       ],

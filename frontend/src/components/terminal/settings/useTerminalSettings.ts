@@ -13,7 +13,7 @@
  * live settings, so a patch never resurrects a value another surface changed
  * in the meantime.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { useAppStore } from '@/stores/appStore';
 import type { TerminalConfig } from '@/types';
@@ -67,11 +67,18 @@ export interface TerminalSettingsHandle {
   patch: (patch: Partial<TerminalConfig>) => void;
 }
 
+/**
+ * Another place to read from and write to, for the controls inside: the
+ * orchestrator's own voice settings reuse those of Agents > Voice.
+ */
+export const TerminalSettingsContext = createContext<TerminalSettingsHandle | null>(null);
+
 export function useTerminalSettings(): TerminalSettingsHandle {
+  const elsewhere = useContext(TerminalSettingsContext);
   const terminal = useAppStore((s) => s.settings?.terminal ?? null);
   const patch = useCallback((next: Partial<TerminalConfig>) => patchTerminalSettings(next), []);
   // A panel closed mid-edit must not lose the last keystroke.
   const flushRef = useRef(flushTerminalSettings);
   useEffect(() => () => flushRef.current(), []);
-  return { terminal, patch };
+  return elsewhere ?? { terminal, patch };
 }

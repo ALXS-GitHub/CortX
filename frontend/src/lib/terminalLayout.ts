@@ -121,6 +121,11 @@ export interface TerminalTab {
   maximizedLeafId?: string | null;
 }
 
+/** The orchestrator's tab: it has its own place, outside the projects' sections. */
+export function isOrchestratorTab(tab: TerminalTab): boolean {
+  return collectLeaves(tab.layout).some((l) => l.role === 'orchestrator');
+}
+
 export interface TerminalWindowLayout {
   /** Scope of the *local* Terminal window. */
   scope: TerminalScope;

@@ -66,7 +66,9 @@ pub fn apply(app: &AppHandle) {
                 let _ = std::fs::remove_file(core::control_file(state.storage.app_dir()));
             }
             watched().lock().unwrap().clear();
+            drop(current);
             hold(app, None);
+            return;
         }
         _ => {}
     }
@@ -131,7 +133,7 @@ fn dispatch(app: &AppHandle, method: &str, params: &Value, from: Option<&str>) -
     match method {
         "ping" => Ok(json!({ "version": env!("CARGO_PKG_VERSION") })),
         "sessions.list" => {
-            let mut groups = sessions(app);
+            let mut groups = core::with_agents(sessions(app));
             if let Some(name) = param(params, "project") {
                 let projects = app.state::<AppState>().storage.get_all_projects();
                 let id = core::find_project(&projects, name)?.id.clone();
@@ -150,7 +152,7 @@ fn dispatch(app: &AppHandle, method: &str, params: &Value, from: Option<&str>) -
             let text = needed(params, "text")?;
             send(app, &s, text)?;
             if from == Some(core::ROLE) && !s.orchestrator {
-                watch(&s, false);
+                watch(app, &s, false);
             }
             Ok(json!({ "sent": true, "session": s.id, "title": s.title, "project": project_of(&groups, &s), "state": s.state }))
         }
@@ -186,11 +188,12 @@ fn dispatch(app: &AppHandle, method: &str, params: &Value, from: Option<&str>) -
             if s.orchestrator || s.agent.is_none() {
                 return Err(format!("'{}' has no agent to talk to.", s.title));
             }
+            crate::ear::ready(app)?;
             hold(app, Some(Held { leaf: s.leaf_id.clone(), title: s.title.clone() }));
             Ok(json!({ "voice": s.id, "title": s.title }))
         }
         "orchestrator.say" => {
-            let to = match spoken(app, needed(params, "text")?, false)? {
+            let to = match spoken(app, needed(params, "text")?, false, false)? {
                 Spoken::Sent(to) => to,
                 Spoken::Held(title) => return Ok(json!({ "voice": title })),
                 Spoken::Released => return Ok(json!({ "voice": "orchestrator" })),
@@ -344,7 +347,7 @@ fn open(app: &AppHandle, params: &Value, from: Option<&str>) -> Result<Value, St
     let groups = sessions(app);
     let s = core::find_session(&groups, &leaf)?.clone();
     if from == Some(core::ROLE) && text.is_some() {
-        watch(&s, false);
+        watch(app, &s, false);
     }
     Ok(json!({ "opened": s.id, "title": s.title, "project": project_of(&groups, &s), "sent": text.is_some() }))
 }
@@ -426,8 +429,9 @@ pub fn hear(app: &AppHandle, text: &str, dictated: bool) -> Result<(), String> {
     ui(app, "terminal", "orchestrator", json!({ "text": text, "dictated": dictated, "folder": folder })).map(|_| ())
 }
 
-/// The session your voice goes to for now, without the orchestrator. Not
-/// kept: CortX starts with the orchestrator.
+/// The session your voice goes to for now, without the orchestrator — which
+/// may be off: the ear then listens for this session alone, and stops with
+/// it. Not kept: CortX starts without one.
 #[derive(Debug, Clone, Serialize)]
 pub struct Held {
     pub leaf: String,
@@ -446,6 +450,18 @@ pub fn held_session() -> Option<Held> {
 fn hold(app: &AppHandle, to: Option<Held>) {
     *held().lock().unwrap() = to.clone();
     let _ = app.emit("voice-held", to);
+    // With the orchestrator off, this is what the ear listens for.
+    crate::ear::apply(app);
+}
+
+/// Its tab was closed: nobody is left to listen for.
+fn let_go_of_closed(app: &AppHandle) {
+    let Some(h) = held_session() else { return };
+    let Some(state) = app.try_state::<AppState>() else { return };
+    if !state.terminal_layout.get().layout.to_string().contains(&format!("\"{}\"", h.leaf)) {
+        let app = app.clone();
+        std::thread::spawn(move || hold(&app, None));
+    }
 }
 
 /// What became of something you said.
@@ -458,12 +474,18 @@ pub enum Spoken {
 
 /// What you said, on its way: straight to the session you named or stay on,
 /// else to the orchestrator — which also gets what a session could not take.
-pub fn spoken(app: &AppHandle, text: &str, dictated: bool) -> Result<Spoken, String> {
+pub fn spoken(app: &AppHandle, text: &str, dictated: bool, tidy: bool) -> Result<Spoken, String> {
     let groups = sessions(app);
     let on = held_session();
+    let s = settings(app);
     let session = |leaf: &str| groups.iter().flat_map(|g| &g.sessions).find(|s| s.leaf_id == leaf);
-    match core::route(text, &settings(app), &groups, on.as_ref().map(|h| h.leaf.as_str())) {
-        core::Route::Orchestrator(text) => hear(app, &text, dictated).map(|_| Spoken::Sent(None)),
+    let route = match (core::route(text, &s, &groups, on.as_ref().map(|h| h.leaf.as_str())), &on) {
+        // It is off: everything is for the session.
+        (core::Route::Orchestrator(_), Some(h)) if !s.enabled => core::Route::Session { leaf: h.leaf.clone(), text: text.trim().to_string() },
+        (r, _) => r,
+    };
+    match route {
+        core::Route::Orchestrator(text) => hear(app, &if tidy { tidied(app, &text, None) } else { text }, dictated).map(|_| Spoken::Sent(None)),
         core::Route::Release => {
             hold(app, None);
             Ok(Spoken::Released)
@@ -474,24 +496,49 @@ pub fn spoken(app: &AppHandle, text: &str, dictated: bool) -> Result<Spoken, Str
             Ok(Spoken::Held(title))
         }
         core::Route::Session { leaf, text } => {
+            let text = if tidy { tidied(app, &text, session(&leaf)) } else { text };
             let why = match session(&leaf) {
                 None => {
                     hold(app, None);
                     "it has been closed".to_string()
                 }
-                Some(s) => match send(app, s, &text) {
+                Some(there) => match send(app, there, &text) {
                     Ok(()) => {
-                        watch(s, true);
-                        return Ok(Spoken::Sent(Some(s.title.clone())));
+                        watch(app, there, true);
+                        return Ok(Spoken::Sent(Some(there.title.clone())));
                     }
                     Err(e) => e,
                 },
             };
             let title = session(&leaf).map(|s| s.title.clone()).or(on.map(|h| h.title)).unwrap_or_default();
+            if !s.enabled {
+                return Err(format!("{title}: {why}"));
+            }
             hear(app, &format!("[CortX] The person said this for the session \"{title}\", which did not take it ({why}). Tell them, or find where it goes: {text}"), false)
                 .map(|_| Spoken::Sent(None))
         }
     }
+}
+
+/// Tidied up with Claude, when the orchestrator's voice settings ask for it.
+/// After its way was read off it: a code word must not be tidied away. As it
+/// was said when Claude does not answer.
+fn tidied(app: &AppHandle, text: &str, to: Option<&SessionView>) -> String {
+    let state = app.state::<AppState>();
+    let t = core::with_own_voice(&state.storage.get_settings()).terminal;
+    if t.voice_cleanup != Some(true) {
+        return text.to_string();
+    }
+    crate::ear::tidying(app, text);
+    // For the orchestrator, the names it chooses among: they are what is misheard most.
+    let names: Vec<String> = match to {
+        Some(_) => Vec::new(),
+        None => state.storage.get_all_projects().into_iter().map(|p| p.name).take(60).collect(),
+    };
+    crate::voice_cleanup::tidy(&t, text, to.and_then(|s| s.folder.clone()), None, &names, None).unwrap_or_else(|e| {
+        log::warn!("orchestrator: not tidied up: {e}");
+        text.to_string()
+    })
 }
 
 #[tauri::command]
@@ -613,7 +660,11 @@ fn watched() -> &'static Mutex<HashMap<String, Watch>> {
     W.get_or_init(Default::default)
 }
 
-fn watch(s: &SessionView, direct: bool) {
+/// To be called once the prompt is in: a terminal from before CortX last quit
+/// comes back, under a new id, when it is first written to.
+fn watch(app: &AppHandle, s: &SessionView, direct: bool) {
+    let now_at = sessions(app).into_iter().flat_map(|g| g.sessions).find(|x| x.leaf_id == s.leaf_id);
+    let s = now_at.as_ref().unwrap_or(s);
     let now = chrono::Utc::now().timestamp_millis();
     watched()
         .lock()
@@ -649,6 +700,7 @@ impl Watch {
 
 /// The agents changed (`refresh_terminal_agents`).
 pub fn on_agents(app: &AppHandle, agents: &[TerminalAgent]) {
+    let_go_of_closed(app);
     let mut news = Vec::new();
     let mut direct = Vec::new();
     {
@@ -716,7 +768,7 @@ pub fn orchestrator_overview(app: AppHandle) -> Overview {
     Overview {
         default_instructions: core::DEFAULT_INSTRUCTIONS,
         full_instructions: core::instructions(&s, &state.storage.get_all_projects()),
-        sessions: sessions(&app),
+        sessions: core::with_agents(sessions(&app)),
     }
 }
 
@@ -729,7 +781,7 @@ pub async fn orchestrator_apply(app: AppHandle) {
 /// Write to it from the settings page, as if said.
 #[tauri::command]
 pub async fn orchestrator_say(app: AppHandle, text: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || spoken(&app, &text, false).map(|_| ())).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || spoken(&app, &text, false, false).map(|_| ())).await.map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

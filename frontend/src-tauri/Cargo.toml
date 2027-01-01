@@ -56,6 +56,7 @@ ort = { version = "=2.0.0-rc.12", default-features = false, features = ["load-dy
 # Realtime (streaming) models: NVIDIA's Nemotron 3.5 streaming and Nemotron
 # Unified, on the same ONNX Runtime (the API of 1.24, as the rest).
 parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-dynamic"] }
+unicode-normalization = "0.1"
 cpal = "0.16"
 reqwest = { version = "0.13", default-features = false, features = ["stream", "rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
@@ -85,6 +86,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 
 [dev-dependencies]
 tempfile = "3"
+
+# The bubble's own test, with a real window (`ear.rs`).
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { version = "2.9.5", features = ["test"] }
 
 [features]
 # The GGML models (Whisper, Voxtral…) on the GPU through Vulkan (Windows): needs the Vulkan SDK to

@@ -118,7 +118,8 @@ function chosenModel(
   return old && models?.some((m) => m.id === old && m.realtime === realtime) ? old : undefined;
 }
 
-export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
+/** `ear`: for what the orchestrator hears, which has no web preview nor background passes. */
+export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | 'offline'; ear?: boolean }) {
   const { terminal, patch } = useTerminalSettings();
   const t = useT();
   const lv = t.settings.terminal.localVoice;
@@ -128,7 +129,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
   const [loading, setLoading] = useState(false);
   const realtime = mode === 'realtime';
   const selected = chosenModel(terminal ?? undefined, catalog?.models, realtime);
-  const preview = terminal?.voicePreview ?? 'web';
+  const preview = ear ? (terminal?.voicePreview === 'local' ? 'local' : 'off') : (terminal?.voicePreview ?? 'web');
   const processor = terminal?.voiceLocalProcessor ?? 'auto';
 
   const refresh = useCallback(() => {
@@ -193,7 +194,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
       .catch((e) => toast.error(lv.deleteFailed, { description: String(e) }));
   const load = () => {
     setLoading(true);
-    void invoke('voice_local_load')
+    void invoke('voice_local_load', { orchestrator: ear })
       .catch((e) => toast.error(lv.loadFailed, { description: String(e), duration: 12_000 }))
       .finally(() => {
         setLoading(false);
@@ -379,7 +380,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
               value={preview}
               onChange={(v) => patch({ voicePreview: v === 'web' ? undefined : v })}
               options={[
-                { value: 'web', label: lv.web, title: lv.webTitle },
+                ...(ear ? [] : [{ value: 'web' as const, label: lv.web, title: lv.webTitle }]),
                 { value: 'local', label: lv.realtimeModel, title: lv.realtimeModelTitle },
                 { value: 'off', label: lv.off },
               ]}
@@ -390,7 +391,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
               <div className="flex w-full flex-col gap-1.5">{modelCards('realtime', chosenModel(terminal ?? undefined, catalog.models, true))}</div>
             </SettingField>
           )}
-          <SwitchField
+          {!ear && <SwitchField
             k="voiceBackgroundPasses"
             id="voice-background-passes"
             label={lv.backgroundPasses}
@@ -398,7 +399,7 @@ export function LocalVoiceSettings({ mode }: { mode: 'realtime' | 'offline' }) {
             checked={terminal?.voiceBackgroundPasses !== false}
             onChange={(v) => patch({ voiceBackgroundPasses: v ? undefined : false })}
             indent
-          />
+          />}
         </>
       )}
 

@@ -14,8 +14,7 @@ import {
   type LeafNode,
   type SplitNode,
   type TerminalTab,
-  type TerminalWindowLayout,
-} from '@/lib/terminalLayout';
+  type TerminalWindowLayout, isOrchestratorTab } from '@/lib/terminalLayout';
 import { useTerminalItems } from '@/hooks/useTerminalItems';
 import { useTerminalAgentsStore } from './agentsStore';
 import { orderSections } from './sectionOrder';
@@ -306,7 +305,8 @@ export function tabSecondary(
 
 /** Pinned tabs first, then the user's order. */
 export function sortTabs(tabs: TerminalTab[]): TerminalTab[] {
-  return tabs.slice().sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
+  // The orchestrator's has its own place, before them (`OrchestratorTab`).
+  return tabs.filter((t) => !isOrchestratorTab(t)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.order - b.order);
 }
 
 /**
@@ -342,6 +342,7 @@ export function groupTabsByWorkspace(
 ): WorkspaceGroup[] {
   const byWorkspace = new Map<string, TerminalTab[]>();
   for (const tab of scopedTabs) {
+    if (isOrchestratorTab(tab)) continue;
     const list = byWorkspace.get(tab.workspaceId) ?? [];
     list.push(tab);
     byWorkspace.set(tab.workspaceId, list);

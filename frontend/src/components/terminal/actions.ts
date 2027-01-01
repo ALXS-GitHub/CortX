@@ -30,6 +30,7 @@ import type { TerminalCtrlTabBehavior } from '@/types';
 import { activeLeafOf, splitPathTo, visibleTabOrder } from './model';
 import {
   collectLeaves,
+  isOrchestratorTab,
   localTerminalWindowId,
   mapLeaves,
   newLayoutId,
@@ -419,6 +420,12 @@ export function closeTabAndRelease(tabId: string): void {
   void closeTabs([tabId]);
 }
 
+/** The orchestrator's: asked only while it answers, its conversation goes on when it opens again. */
+export function closeOrchestrator(tab: TerminalTab, working: boolean): void {
+  if (working || collectLeaves(tab.layout).length > 1) closeTabAndRelease(tab.id);
+  else closeTabsNow([tab.id]);
+}
+
 // ---------------------------------------------------------------------------
 // Bulk closes and how far they reach (ticket #37)
 // ---------------------------------------------------------------------------
@@ -442,7 +449,8 @@ export function closeTabAndRelease(tabId: string): void {
  */
 export function bulkCloseTabs(): TerminalTab[] {
   const { doc } = useTerminalLayoutStore.getState();
-  return tabsInScope(doc.window, doc.window.scope, 'all-windows');
+  // Not the orchestrator's: it has its own place, and its own X.
+  return tabsInScope(doc.window, doc.window.scope, 'all-windows').filter((t) => !isOrchestratorTab(t));
 }
 
 /**

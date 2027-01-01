@@ -3,16 +3,16 @@
  * its answers (`lib/voice.ts`). Off by default; each mode says what it uses
  * on this system and what it needs.
  */
-import { Button } from '@/components/ui/button';
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CONTROL_WIDTH, SectionNote } from '@/components/settings/SettingsPrimitives';
-import { DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, speakAnswer, VOICE_LANGUAGES, speechAvailable, stopSpeaking, useSystemVoices, webDictationAvailable } from '@/lib/voice';
+import { SectionNote } from '@/components/settings/SettingsPrimitives';
+import { DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, VOICE_LANGUAGES, stopSpeaking, webDictationAvailable } from '@/lib/voice';
 import { cn } from '@/lib/utils';
 import { useT, type Messages } from '@/i18n';
-import { Group, SettingField, SliderField, SwitchField } from './controls';
+import { Group, SettingField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
 import { LocalVoiceSettings } from './LocalVoiceSettings';
+import { SpokenVoiceSettings } from './SpokenVoiceSettings';
 import { VoiceCleanupSettings } from './VoiceCleanupSettings';
 
 const IS_MAC = /Mac/i.test(navigator.userAgent);
@@ -42,15 +42,7 @@ export function AgentVoiceSettings() {
   const off = !terminal;
   const input = terminal?.voiceInput ?? 'off';
   const output = terminal?.voiceOutput ?? 'off';
-  const voices = useSystemVoices();
   const lang = terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE;
-  const base = lang.split('-')[0].toLowerCase();
-  // The voices of the dictation language first, then the rest.
-  const sorted = [...voices].sort((a, b) => {
-    const am = a.lang.toLowerCase().startsWith(base) ? 0 : 1;
-    const bm = b.lang.toLowerCase().startsWith(base) ? 0 : 1;
-    return am - bm || a.name.localeCompare(b.name);
-  });
   const nativeOk = nativeVoiceKind() !== 'none';
 
   return (
@@ -144,9 +136,9 @@ export function AgentVoiceSettings() {
       <SettingField
         k="voiceOutput"
         label={vo.read}
-        hint={speechAvailable() ? vo.readHint : vo.readUnavailable}
+        hint={vo.readHint}
       >
-        <div className={cn((off || !speechAvailable()) && 'pointer-events-none opacity-50')}>
+        <div className={cn(off && 'pointer-events-none opacity-50')}>
           <Segmented<'off' | 'system'>
             size="sm"
             value={output}
@@ -156,58 +148,14 @@ export function AgentVoiceSettings() {
             }}
             options={[
               { value: 'off', label: vo.off },
-              { value: 'system', label: vo.systemVoices },
+              { value: 'system', label: vo.on },
             ]}
           />
         </div>
       </SettingField>
       {output === 'system' && (
         <>
-          <SettingField k="voiceOutputVoice" label={vo.voice} indent hint={vo.voiceHint(voices.length, base)}>
-            <div className="flex items-center gap-2">
-              <Select
-                value={terminal?.voiceOutputVoice ?? '__default'}
-                onValueChange={(v) => patch({ voiceOutputVoice: v === '__default' ? undefined : v })}
-                disabled={off}
-              >
-                <SelectTrigger className={CONTROL_WIDTH}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-80">
-                  <SelectItem value="__default">{vo.languageDefault}</SelectItem>
-                  {sorted.map((v) => (
-                    <SelectItem key={v.voiceURI} value={v.name}>
-                      {v.name} <span className="text-faint">({v.lang})</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() =>
-                  speakAnswer('settings-test', base === 'fr' ? 'Bonjour, voici comment je lis les réponses.' : 'Hello, this is how I read the answers.', {
-                    voice: terminal?.voiceOutputVoice,
-                    rate: terminal?.voiceOutputRate,
-                    lang,
-                  })
-                }
-              >
-                {vo.test}
-              </Button>
-            </div>
-          </SettingField>
-          <SliderField
-            k="voiceOutputRate"
-            id="voice-output-rate"
-            label={vo.speed}
-            value={terminal?.voiceOutputRate ?? 100}
-            min={50}
-            max={200}
-            unit="%"
-            onChange={(v) => patch({ voiceOutputRate: v })}
-            disabled={off}
-          />
+          <SpokenVoiceSettings />
           <SwitchField
             k="voiceOutputAuto"
             id="voice-output-auto"

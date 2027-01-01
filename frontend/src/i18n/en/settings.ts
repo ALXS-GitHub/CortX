@@ -1250,12 +1250,9 @@ export const settings = {
       tags: 'Tags',
       tagsTitle: 'With the tags, as sent',
       read: 'Read answers aloud',
-      readHint:
-        "The system's voices (free, offline): a Read button under each answer. Download better voices in the system's settings (macOS: Spoken Content › System voice › Manage voices; Windows: Time & language › Speech).",
-      readUnavailable: 'This window cannot speak (no speech synthesis).',
-      systemVoices: 'System voices',
+      readHint: 'A Read button under each answer. With a natural voice made on this computer, or one of the system’s.',
+      on: 'On',
       voice: 'Voice',
-      voiceHint: (n: number, lang: string) => `${n} voices on this system; those for “${lang}” first.`,
       languageDefault: "The language's default",
       test: 'Test',
       speed: 'Speed',
@@ -1263,6 +1260,24 @@ export const settings = {
       autoHint: 'Its prose only: code blocks and tables are named, not read.',
       note:
         "Experimental: what works depends on the system and its settings. Nothing is sent anywhere by CortX itself — the web dictation (and the Local offline mode's web preview) and Windows voice typing use their system's online service; macOS dictation and the voices are Apple's and Microsoft's own. The Local modes stay on this machine: only their models are downloaded (Hugging Face, NuGet). Tidy up with Claude sends the dictated text to Claude.",
+    },
+    /** The voice that reads aloud (SpokenVoiceSettings.tsx). */
+    spokenVoice: {
+      models: 'Natural voices',
+      modelsHint: 'Models that run on your processor: free, and nothing you hear leaves this computer.',
+      about: {
+        'supertonic-3': '31 languages',
+        'pocket-fr': 'French only, by a French lab',
+        'supertonic-2': '5 languages, the quickest',
+      } as Record<string, string>,
+      voices: (n: number) => `${n} voices`,
+      download: (n: number) => `Download (${n} MB)`,
+      hint: 'If a natural voice fails, the system’s takes over.',
+      hintSystem: 'Without a natural voice, one of the system’s is used.',
+      automatic: (name: string) => `Automatic (${name})`,
+      system: 'System voices',
+      woman: (n: number) => `Woman ${n}`,
+      man: (n: number) => `Man ${n}`,
     },
     /** Agents › Voice › Tidy up with Claude (VoiceCleanupSettings.tsx). */
     cleanup: {

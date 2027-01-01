@@ -8,6 +8,7 @@
  */
 import { recipientName, stepLabel, type Turn } from './conversationModel.ts';
 import { untagDictated } from './dictationText.ts';
+import { sessionNotes } from './sessionNote.ts';
 // The file is written in English, whatever the app's language.
 import { agent as english } from '../../../i18n/en/agent.ts';
 
@@ -32,6 +33,12 @@ export function conversationMarkdown(turns: readonly Turn[], title = 'Conversati
     switch (t.kind) {
       case 'user': {
         const when = time(t.timestamp);
+        const notes = sessionNotes(t.text);
+        if (notes) {
+          // CortX's word, not yours.
+          out.push(`## CortX${when ? ` · ${when}` : ''}`, '', quoteBlock(t.text.replaceAll('[CortX] ', '')), '');
+          break;
+        }
         out.push(`## You${when ? ` · ${when}` : ''}`, '');
         const pics = t.pictures.length + t.images;
         // Dictated passages as plain words (the tags are for the agent).

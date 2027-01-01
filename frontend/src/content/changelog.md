@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.42 — 2027-01-01
+
+### Added
+
+- **Talk to a session without the orchestrator**: right-click a tab, **Talk to this session**. Say your wake word, then your message: it goes to that session while you do something else. The orchestrator can stay off; the microphone is open only while a session is chosen, and its tab shows a microphone to click to stop.
+- **Natural voices** (Settings › Agents › Voice, and for the orchestrator): three free models to choose from, on your computer, with 28 voices. They replace the system's robotic voice for reading answers.
+- **Live text**: with a live model, your words show in the bubble as you say them.
+- The orchestrator's **Dictation and voice**: settings of its own if you want, separate from your terminals' (model, language, words to correct, tidying up with Claude, the voice that answers).
+
+### Changed
+
+- The orchestrator listens with CortX's dictation by default. Claude's **quick write** is still there, marked experimental: Claude Desktop ignores the simulated key on some computers. If you used it, choose it again.
+- The orchestrator has its place at the top of the Terminal, above the projects, where it opens and closes. Its conversation goes on when you open it again.
+- It no longer sees terminals without an agent.
+
+### Fixed
+
+- The bubble's cross closes it, and the bubble goes by itself four seconds after sending (on Windows, it stayed).
+- A session's news no longer shows as a message of yours in the orchestrator's conversation.
+- The last words of a dictation with a Nemotron model are no longer lost when it has fallen behind, in the composer too.
+- You are told a session has finished even when it is your first message since CortX started.
+
 ## 1.0.41 — 2027-01-01
 
 ### Added

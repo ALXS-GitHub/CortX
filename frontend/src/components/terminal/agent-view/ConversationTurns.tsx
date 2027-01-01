@@ -56,6 +56,8 @@ import { diffLines, toolPreview } from './pendingTool';
 import { ImageMarkerPill, MarkdownImage, PathImages, ThumbnailStrip, Thumbnails } from './AgentImages';
 import { DictatedText } from './DictatedText';
 import { untagDictated } from './dictationText';
+import { sessionNotes } from './sessionNote';
+import { SessionNotes } from './SessionNotes';
 import { codeHighlighter } from './codeHighlighter';
 import { AgentCwdContext, dataUrl, useLightbox } from './agentImageStore';
 import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
@@ -351,6 +353,10 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
   const tr = useT().agent.turns;
   switch (turn.kind) {
     case 'user':
+      {
+        const notes = turn.command ? null : sessionNotes(turn.text);
+        if (notes) return <SessionNotes notes={notes} time={formatTime(turn.timestamp)} timestamp={turn.timestamp} />;
+      }
       return <UserTurn turn={turn} />;
     case 'shell':
       return <ShellTurn turn={turn} />;

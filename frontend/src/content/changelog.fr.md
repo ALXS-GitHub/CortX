@@ -1,5 +1,27 @@
 # Nouveautés
 
+## 1.0.42 — 2027-01-01
+
+### Ajouts
+
+- **Parler à une session sans l’orchestrateur** : clic droit sur un onglet, **Parler à cette session**. Dites votre mot magique, puis votre message : il part dans cette session pendant que vous faites autre chose. L’orchestrateur peut rester désactivé ; le micro n’est ouvert que tant qu’une session est choisie, et l’onglet montre un micro, à cliquer pour arrêter.
+- **Voix naturelles** (Réglages › Agents › Voix, et pour l’orchestrateur) : trois modèles gratuits au choix, sur votre ordinateur, avec 28 voix. Ils remplacent la voix robotique du système pour lire les réponses.
+- **Texte en direct** : avec un modèle en direct, vos mots s’affichent dans la bulle pendant que vous parlez.
+- **Dictée et voix** de l’orchestrateur : ses propres réglages si vous voulez, séparés de ceux de vos terminaux (modèle, langue, mots à corriger, mise au propre avec Claude, voix qui répond).
+
+### Modifications
+
+- L’orchestrateur écoute avec la dictée de CortX par défaut. **Quick write** de Claude reste disponible, marqué expérimental : Claude Desktop ignore la touche simulée sur certains ordinateurs. Si vous l’utilisiez, choisissez-le de nouveau.
+- L’orchestrateur a sa place en haut du Terminal, au-dessus des projets, d’où il s’ouvre et se ferme. Sa conversation reprend quand vous le rouvrez.
+- Il ne voit plus les terminaux sans agent.
+
+### Corrections
+
+- La croix de la bulle la ferme, et la bulle disparaît seule quatre secondes après l’envoi (sous Windows, elle restait).
+- Le retour d’une session ne s’affiche plus comme un message de vous dans la conversation de l’orchestrateur.
+- Les derniers mots d’une dictée avec un modèle Nemotron ne se perdent plus quand il a pris du retard, dans la zone de saisie aussi.
+- Vous êtes prévenu de la fin d’une session même si c’est votre premier message depuis le démarrage de CortX.
+
 ## 1.0.41 — 2027-01-01
 
 ### Ajouts

@@ -62,6 +62,7 @@ An end-to-end test (network, models on disk) runs with `CORTX_VOICE_TEST_MODELS=
 
 - `crates/cortx-core/src/orchestrator.rs`: settings, instructions, the sessions by project, where something said goes, the client of the control channel. `wake.rs`: the wake word and the end of speech, without any sound or model.
 - `src-tauri/src/orchestrator.rs`: the control channel (loopback, token in `runtime/control.json`), writing to sessions, following up. `ear.rs`: microphone, models, quick write, the bubble.
+- `src-tauri/src/speech/`: the natural voices (Supertonic 2 and 3, Pocket TTS), their catalog and downloads; `src/lib/speech.ts` plays them. `SPEECH_DIR=<folder with a model per subfolder, by id> SPEECH_ORT=<libonnxruntime> SPEECH_OUT=<folder> cargo test --lib speech:: -- --ignored --nocapture` makes each voice say a sentence.
 - `src/lib/orchestratorHost.ts`: what the windows do for it, none shown.
 
 `.github/workflows/orchestrator-build.yml` runs on a real Windows desktop what Linux cannot: the key held, the clipboard, the focused field. The wake word over recordings: `CORTX_EAR=<folder> cargo test --lib words_on_real_speech -- --ignored --nocapture` (layout in `ear.rs`).

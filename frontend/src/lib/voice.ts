@@ -25,14 +25,16 @@
  * Previews come with a generation (`gen`): it grows at each phrase written
  * out and at each caret move, and an older preview is left out.
  *
- * **Reading answers aloud**: the webview's `speechSynthesis`, i.e. the
- * system's voices (on macOS and Windows alike) — free, offline, no model.
+ * **Reading answers aloud**: a natural voice made on this machine
+ * (`speech.ts`) when its model is downloaded, else the webview's
+ * `speechSynthesis`, i.e. the system's voices — free and offline both.
  * The prose only (`speakable.ts`).
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
 import { speakableText } from './speakable';
+import { naturalVoice, playNatural, useSpeechStore, watchSpeech } from './speech';
 import { msg } from '../i18n/index.ts';
 
 export type VoiceInputMode = 'off' | 'web' | 'native' | 'realtime' | 'offline';
@@ -398,9 +400,11 @@ export function useSystemVoices(): SpeechSynthesisVoice[] {
   return voices;
 }
 
-export function speechAvailable(): boolean {
+function systemSpeech(): boolean {
   return typeof speechSynthesis !== 'undefined';
 }
+
+let reading: AbortController | null = null;
 
 let speakingKey: string | null = null;
 const speakListeners = new Set<(key: string | null) => void>();
@@ -420,74 +424,97 @@ export function useSpeakingKey(): string | null {
 }
 
 export function stopSpeaking() {
-  if (speechAvailable()) speechSynthesis.cancel();
+  reading?.abort();
+  reading = null;
   setSpeaking(null);
+}
+
+interface SpeakOptions {
+  voice?: string;
+  rate?: number;
+  lang?: string;
+}
+
+/** Read aloud to the end, or until `signal`: with a natural voice when there is one (`speech.ts`), else the system's. */
+async function readAloud(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void> {
+  const rate = Math.min(2, Math.max(0.5, (opts.rate ?? 100) / 100));
+  const lang = opts.lang ?? DEFAULT_VOICE_LANGUAGE;
+  await watchSpeech();
+  const natural = naturalVoice(useSpeechStore.getState().models, opts.voice, lang);
+  if (natural) {
+    try {
+      return await playNatural(text, natural, rate, lang, signal);
+    } catch (e) {
+      // The system's voice rather than silence.
+      console.warn('voice: the natural voice failed', e);
+    }
+  }
+  if (signal.aborted || !systemSpeech()) return;
+  const u = new SpeechSynthesisUtterance(text);
+  const voice = opts.voice ? speechSynthesis.getVoices().find((v) => v.name === opts.voice) : undefined;
+  if (voice) u.voice = voice;
+  else u.lang = lang;
+  u.rate = rate;
+  let watch = 0;
+  await new Promise<void>((resolve) => {
+    u.onend = () => resolve();
+    u.onerror = () => resolve();
+    signal.addEventListener('abort', () => {
+      speechSynthesis.cancel();
+      resolve();
+    });
+    speechSynthesis.speak(u);
+    // A voice that fails silently must not hold what comes after. (`u` is kept
+    // by this closure until then: a collected one never says it ended.)
+    watch = window.setInterval(() => {
+      if (!speechSynthesis.speaking && !speechSynthesis.pending) resolve();
+    }, 1500);
+  }).finally(() => window.clearInterval(watch));
 }
 
 /**
  * Read an answer (markdown) aloud with the chosen voice and speed; `key`
  * names it (one answer at a time: a new one stops the last).
  */
-export function speakAnswer(key: string, markdown: string, opts: { voice?: string; rate?: number; lang?: string } = {}) {
-  if (!speechAvailable()) return;
+export function speakAnswer(key: string, markdown: string, opts: SpeakOptions = {}) {
   const text = speakableText(markdown);
   stopSpeaking();
   if (!text) return;
-  const u = new SpeechSynthesisUtterance(text);
-  const voice = opts.voice ? speechSynthesis.getVoices().find((v) => v.name === opts.voice) : undefined;
-  if (voice) u.voice = voice;
-  else if (opts.lang) u.lang = opts.lang;
-  u.rate = Math.min(2, Math.max(0.5, (opts.rate ?? 100) / 100));
-  u.onend = () => {
-    if (speakingKey === key) setSpeaking(null);
-  };
-  u.onerror = u.onend;
+  const mine = new AbortController();
+  reading = mine;
   setSpeaking(key);
-  speechSynthesis.speak(u);
+  void readAloud(text, opts, mine.signal).finally(() => {
+    if (reading === mine) stopSpeaking();
+  });
 }
 
 // What the orchestrator says: one answer after the other, none cut short by the next.
-const queued = new Set<SpeechSynthesisUtterance>();
-let queueWatch: number | null = null;
-let queueSpeaking: ((on: boolean) => void) | null = null;
+let queue: Promise<unknown> = Promise.resolve();
+let run: { stop: AbortController; over: () => void } | null = null;
 
-function queueEnded() {
-  if (queueWatch !== null) window.clearInterval(queueWatch);
-  queueWatch = null;
-  queued.clear();
-  queueSpeaking?.(false);
-  queueSpeaking = null;
-}
-
-/** Read `markdown` after what is being read; `speaking` says when sound starts and stops. */
-export function speakQueued(markdown: string, opts: { voice?: string; rate?: number; lang?: string }, speaking: (on: boolean) => void) {
-  const text = speechAvailable() ? speakableText(markdown) : '';
+/** Read `markdown` after what is being read; `speaking` says when sound starts and stops (the first of a run is told). */
+export function speakQueued(markdown: string, opts: SpeakOptions, speaking: (on: boolean) => void) {
+  const text = speakableText(markdown);
   if (!text) return;
-  const u = new SpeechSynthesisUtterance(text);
-  const voice = opts.voice ? speechSynthesis.getVoices().find((v) => v.name === opts.voice) : undefined;
-  if (voice) u.voice = voice;
-  else if (opts.lang) u.lang = opts.lang;
-  u.rate = Math.min(2, Math.max(0.5, (opts.rate ?? 100) / 100));
-  // Kept until it is read: a collected utterance never says it ended.
-  const done = () => {
-    queued.delete(u);
-    if (queued.size === 0) queueEnded();
-  };
-  u.onend = done;
-  u.onerror = done;
-  if (queued.size === 0) speaking(true);
-  queueSpeaking = speaking;
-  queued.add(u);
-  speechSynthesis.speak(u);
-  // A voice that fails silently must not leave the ear closed.
-  queueWatch ??= window.setInterval(() => {
-    if (!speechSynthesis.speaking && !speechSynthesis.pending) queueEnded();
-  }, 1500);
+  if (!run) {
+    run = { stop: new AbortController(), over: () => speaking(false) };
+    speaking(true);
+  }
+  const mine = run;
+  const turn = queue.then(() => (mine.stop.signal.aborted ? undefined : readAloud(text, opts, mine.stop.signal))).catch(() => {});
+  queue = turn;
+  void turn.then(() => {
+    // The last one: nothing was added behind it, and it was not hushed.
+    if (queue !== turn || run !== mine) return;
+    run = null;
+    mine.over();
+  });
 }
 
 /** You are about to speak: it stops. */
 export function hushQueue() {
-  if (queued.size === 0) return;
-  speechSynthesis.cancel();
-  queueEnded();
+  const last = run;
+  run = null;
+  last?.stop.abort();
+  last?.over();
 }

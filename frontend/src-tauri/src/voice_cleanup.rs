@@ -267,6 +267,12 @@ pub async fn voice_cleanup(state: State<'_, AppState>, text: String, cwd: Option
         return Ok(text);
     }
     let t = state.storage.get_settings().terminal;
+    tauri::async_runtime::spawn_blocking(move || tidy(&t, &text, cwd, project, &[], preview)).await.map_err(|e| e.to_string())?
+}
+
+/// The same, blocking, with the voice settings given (the orchestrator has
+/// its own) and more words it may be about.
+pub(crate) fn tidy(t: &cortx_core::models::TerminalConfig, text: &str, cwd: Option<String>, project: Option<String>, more_words: &[String], preview: Option<String>) -> Result<String, String> {
     let model = t.voice_cleanup_model.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| "haiku".into());
     let instructions = t.voice_cleanup_instructions.clone().filter(|i| !i.trim().is_empty()).unwrap_or_else(|| DEFAULT_INSTRUCTIONS.to_string());
     let sources = t.voice_context.clone().unwrap_or_else(|| CONTEXT_SOURCES.iter().map(|s| s.to_string()).collect());
@@ -277,16 +283,13 @@ pub async fn voice_cleanup(state: State<'_, AppState>, text: String, cwd: Option
             words.push(w);
         }
     }
+    words.extend(more_words.iter().cloned());
     words.retain(|w| !w.trim().is_empty());
     // The preview, as a hint, if the settings allow it (they do by default).
     let preview = preview.filter(|_| t.voice_cleanup_preview.unwrap_or(true));
-    tauri::async_runtime::spawn_blocking(move || {
-        let cwd = cwd.filter(|c| !c.trim().is_empty()).map(PathBuf::from);
-        let context = gather_context(&sources, cwd.as_deref(), project, words);
-        run_claude(&model, &instructions, &message(&context, &text, preview.as_deref()))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let cwd = cwd.filter(|c| !c.trim().is_empty()).map(PathBuf::from);
+    let context = gather_context(&sources, cwd.as_deref(), project, words);
+    run_claude(&model, &instructions, &message(&context, text, preview.as_deref()))
 }
 
 #[cfg(test)]

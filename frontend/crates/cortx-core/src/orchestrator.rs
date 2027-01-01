@@ -15,7 +15,7 @@
 
 use crate::agents::terminal_link::{NeedsInput, TerminalAgent};
 use crate::agents::{AgentProvider, AgentState};
-use crate::models::Project;
+use crate::models::{AppSettings, Project};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -89,8 +89,16 @@ pub struct OrchestratorSettings {
     /// A global shortcut that starts listening without the wake word.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hotkey: Option<String>,
-    /// `quickWrite` (Claude Desktop's, Windows) or `local` (CortX's dictation).
+    /// `local` (CortX's dictation) or `claude` (Claude Desktop's quick write,
+    /// Windows). 1.0.41 wrote `quickWrite`, its default, which Claude Desktop
+    /// did not answer: read as `local`, it has to be chosen again.
     pub engine: String,
+    /// It has its own voice settings; else those of Agents > Voice.
+    pub own_voice: bool,
+    /// They, by the names of `settings.terminal` (see [`VOICE_KEYS`]). Kept
+    /// while not in use.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice: Option<BTreeMap<String, Value>>,
     /// The key Claude Desktop's quick write is held with.
     pub quick_write_key: String,
     /// Where quick write's text is caught: `auto`, `bubble` or `clipboard`.
@@ -123,7 +131,9 @@ impl Default for OrchestratorSettings {
             wake: false,
             wake_sensitivity: 50,
             hotkey: None,
-            engine: if cfg!(windows) { "quickWrite".into() } else { "local".into() },
+            engine: "local".into(),
+            own_voice: false,
+            voice: None,
             quick_write_key: "rightCtrl".into(),
             quick_write_capture: "auto".into(),
             local_fallback: true,
@@ -140,8 +150,49 @@ impl OrchestratorSettings {
         self.reply_mode != "full"
     }
     pub fn quick_write(&self) -> bool {
-        self.engine != "local" && cfg!(windows)
+        self.engine == "claude" && cfg!(windows)
     }
+}
+
+/// What Agents > Voice sets that the orchestrator can have its own of.
+pub const VOICE_KEYS: &[&str] = &[
+    "voiceInput",
+    "voiceLanguage",
+    "voiceOutputVoice",
+    "voiceOutputRate",
+    "voiceLocalModel",
+    "voiceRealtimeModel",
+    "voiceOfflineModel",
+    "voicePreview",
+    "voiceLocalProcessor",
+    "voiceLocalUnloadMinutes",
+    "voiceLocalReplacements",
+    "voiceCleanup",
+    "voiceCleanupModel",
+    "voiceCleanupInstructions",
+    "voiceContext",
+    "voiceVocabulary",
+    "voiceTagDictated",
+];
+
+/// The settings as the orchestrator's dictation reads them: its own voice
+/// settings in place of Agents > Voice's. One it does not set is at its
+/// default, not the other's.
+pub fn with_own_voice(settings: &AppSettings) -> AppSettings {
+    let mut out = settings.clone();
+    let Some(own) = settings.orchestrator.voice.as_ref().filter(|_| settings.orchestrator.own_voice) else { return out };
+    let Ok(Value::Object(mut terminal)) = serde_json::to_value(&settings.terminal) else { return out };
+    for key in VOICE_KEYS {
+        terminal.remove(*key);
+        if let Some(v) = own.get(*key) {
+            terminal.insert(key.to_string(), v.clone());
+        }
+    }
+    match serde_json::from_value(Value::Object(terminal)) {
+        Ok(t) => out.terminal = t,
+        Err(e) => log::warn!("orchestrator: its voice settings do not read ({e}), using Agents > Voice"),
+    }
+    out
 }
 
 // ---------------------------------------------------------------------------
@@ -377,6 +428,16 @@ pub fn sessions_view(layout: &Value, agents: &[TerminalAgent], projects: &[Proje
 }
 
 /// The shortest beginning of each id, four characters or more, that names it alone.
+/// Only the sessions an agent is in: a bare terminal has no conversation to
+/// read and takes no prompt. The projects stay, to open one in.
+pub fn with_agents(mut groups: Vec<ProjectSessions>) -> Vec<ProjectSessions> {
+    for g in &mut groups {
+        g.sessions.retain(|s| s.agent.is_some());
+    }
+    groups.retain(|g| g.project_id.is_some() || !g.sessions.is_empty());
+    groups
+}
+
 fn short_ids(ids: &[String]) -> BTreeMap<String, String> {
     ids.iter()
         .map(|id| {
@@ -718,6 +779,18 @@ mod tests {
     }
 
     #[test]
+    fn bare_terminals_are_left_out() {
+        let projects = [project("p1", "CortX")];
+        let all = sessions_view(&layout(), &[agent("shell:1", AgentState::Running, 9)], &projects, &OrchestratorSettings::default());
+        let bare = |g: &[ProjectSessions]| g.iter().flat_map(|g| &g.sessions).filter(|s| s.agent.is_none()).count();
+        assert!(bare(&all) > 0);
+        let kept = with_agents(all);
+        assert_eq!(bare(&kept), 0);
+        assert!(kept.iter().flat_map(|g| &g.sessions).any(|s| s.state == "asleep"), "a GUI session not started yet is one");
+        assert!(with_agents(sessions_view(&json!({}), &[], &projects, &OrchestratorSettings::default())).iter().any(|g| g.project == "CortX"));
+    }
+
+    #[test]
     fn a_question_or_a_permission_shows() {
         let mut a = agent("shell:1", AgentState::Running, 1);
         a.needs_input = Some(NeedsInput::Permission);
@@ -825,6 +898,36 @@ mod tests {
         assert!(s.enabled && !s.short() && s.local_fallback);
         let s: OrchestratorSettings = serde_json::from_str(r#"{"localFallback":false}"#).unwrap();
         assert!(!s.local_fallback);
+    }
+
+    #[test]
+    fn its_own_voice_settings() {
+        let mut all = AppSettings::default();
+        all.terminal.voice_offline_model = Some("big".into());
+        all.terminal.voice_cleanup = Some(true);
+        all.terminal.font_size = Some(17);
+        assert_eq!(with_own_voice(&all).terminal.voice_offline_model.as_deref(), Some("big"));
+        all.orchestrator.voice = Some(BTreeMap::from([
+            ("voiceInput".into(), json!("realtime")),
+            ("voiceRealtimeModel".into(), json!("light")),
+            // Not one of its keys: left alone.
+            ("fontSize".into(), json!(3)),
+        ]));
+        assert_eq!(with_own_voice(&all).terminal.voice_offline_model.as_deref(), Some("big"), "not in use");
+        all.orchestrator.own_voice = true;
+        let t = with_own_voice(&all).terminal;
+        assert_eq!((t.voice_input.as_deref(), t.voice_realtime_model.as_deref()), (Some("realtime"), Some("light")));
+        assert_eq!((t.voice_offline_model, t.voice_cleanup, t.font_size), (None, None, Some(17)));
+        all.orchestrator.voice = Some(BTreeMap::from([("voiceCleanup".into(), json!("nonsense"))]));
+        assert_eq!(with_own_voice(&all).terminal.voice_cleanup, Some(true));
+    }
+
+    #[test]
+    fn quick_write_has_to_be_chosen_again() {
+        let s: OrchestratorSettings = serde_json::from_str(r#"{"engine":"quickWrite"}"#).unwrap();
+        assert!(!s.quick_write());
+        let s: OrchestratorSettings = serde_json::from_str(r#"{"engine":"claude"}"#).unwrap();
+        assert_eq!(s.quick_write(), cfg!(windows));
     }
 
     #[test]

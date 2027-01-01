@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
 import { TerminalStatusGlyph } from './TerminalStatusGlyph';
 import { closeTabAndRelease, openNewTerminal } from './actions';
+import { OrchestratorTab, VoiceHeldMark } from './OrchestratorTab';
 import { CloseConfirmDialog } from './CloseConfirmDialog';
 import {
   describeItem,
@@ -182,6 +183,7 @@ function WindowTab({ tab, items, projects, isActive, index, total, showProject, 
           className="pointer-events-none size-3.5 shrink-0 text-faint"
         />
       )}
+      <VoiceHeldMark tab={tab} />
       {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label={t.terminal.tabStrip.pinned} />}
       {/* Grouped: each chip carries its own status, the tab-wide one would
           only repeat whichever pane happened to be loudest. */}
@@ -311,6 +313,7 @@ export function WindowTabStrip() {
   return (
     <div className="flex h-10 shrink-0 items-stretch border-b border-border bg-background/70">
       <div className="no-scrollbar flex min-w-0 flex-1 items-stretch overflow-x-auto">
+        <OrchestratorTab shape="tab" />
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}

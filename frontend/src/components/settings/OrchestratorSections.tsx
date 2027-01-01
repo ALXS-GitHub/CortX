@@ -20,26 +20,33 @@ import {
   DEFAULT_ORCHESTRATOR,
   earStatus,
   forgetWord,
-  holdVoice,
   installEar,
   listenNow,
+  ORCHESTRATOR_VOICE_KEYS,
   orchestratorOverview,
+  orchestratorVoice,
   recordSpeech,
   recordWord,
   sayToOrchestrator,
   saveWord,
-  voiceHeld,
+  useVoiceHeld,
   watchEar,
   type EarStatus,
-  type HeldSession,
   type OrchestratorOverview,
   type WordKind,
 } from '@/lib/orchestrator';
+import { talkTo } from '@/lib/talkTo';
+import { VOICE_LANGUAGES, DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
+import { LocalVoiceSettings } from '@/components/terminal/settings/LocalVoiceSettings';
+import { SpokenVoiceSettings } from '@/components/terminal/settings/SpokenVoiceSettings';
+import { VoiceCleanupSettings } from '@/components/terminal/settings/VoiceCleanupSettings';
+import { SettingField, SwitchField } from '@/components/terminal/settings/controls';
+import { TerminalSettingsContext, type TerminalSettingsHandle } from '@/components/terminal/settings/useTerminalSettings';
 import { allWindowLeaves } from '@/lib/terminalLayout';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
-import type { CodeWord, OrchestratorSettings, ProjectGuidance } from '@/types';
+import type { CodeWord, OrchestratorSettings, ProjectGuidance, TerminalConfig } from '@/types';
 import { HotkeyInput } from './HotkeyInput';
 import { CONTROL_WIDTH, Section, SectionBody, SectionNote, SettingRow } from './SettingsPrimitives';
 
@@ -109,8 +116,9 @@ export function OrchestratorSections() {
   return (
     <>
       <MainSection settings={settings} patch={patch} />
-      <EarSection settings={settings} patch={patch} />
       <DirectSection settings={settings} patch={patch} overview={overview} />
+      <EarSection settings={settings} patch={patch} />
+      <VoiceSection settings={settings} patch={patch} />
       <ProjectsSection settings={settings} patch={patch} overview={overview} />
       <InstructionsSection settings={settings} patch={patch} overview={overview} />
     </>
@@ -339,12 +347,7 @@ function ProjectsSection({ settings: s, patch, overview }: SectionProps & { over
 
 function DirectSection({ settings: s, patch, overview }: SectionProps & { overview: OrchestratorOverview | null }) {
   const o = useT().orchestrator.direct;
-  const [held, setHeld] = useState<HeldSession | null>(null);
-  useEffect(() => {
-    void voiceHeld().then((h) => setHeld(h ?? null)).catch(() => {});
-    const off = listen<HeldSession | null>('voice-held', (e) => setHeld(e.payload));
-    return () => void off.then((f) => f());
-  }, []);
+  const held = useVoiceHeld();
   const groups = (overview?.sessions ?? []).map((g) => ({ ...g, sessions: g.sessions.filter((x) => x.agent && !x.orchestrator) }));
   const open = groups.flatMap((g) => g.sessions.map((x) => ({ value: x.leafId, label: `${g.projectId ? `${g.project} · ` : ''}${x.title}` })));
   const codes = s.codes ?? [];
@@ -352,13 +355,13 @@ function DirectSection({ settings: s, patch, overview }: SectionProps & { overvi
     patch({ codes: change ? codes.map((c, j) => (j === i ? change : c)) : codes.filter((_, j) => j !== i) });
   return (
     <Section id="orchestrator-direct" title={o.title} description={o.description}>
-      <SettingRow label={o.now} hint={o.nowHint} disabled={!s.enabled}>
-        <Select value={held?.leaf ?? 'orchestrator'} disabled={!s.enabled} onValueChange={(v) => void holdVoice(v === 'orchestrator' ? null : v).catch((e) => toast.error(String(e)))}>
+      <SettingRow label={o.now} hint={s.enabled ? o.nowHint : o.nowHintAlone}>
+        <Select value={held?.leaf ?? 'orchestrator'} onValueChange={(v) => void talkTo(v === 'orchestrator' ? null : v)}>
           <SelectTrigger className={CONTROL_WIDTH} aria-label={o.now}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="orchestrator">{o.orchestrator}</SelectItem>
+            <SelectItem value="orchestrator">{s.enabled ? o.orchestrator : o.nobody}</SelectItem>
             {held && !open.some((x) => x.value === held.leaf) && <SelectItem value={held.leaf}>{held.title}</SelectItem>}
             {open.map((x) => (
               <SelectItem key={x.value} value={x.value}>
@@ -411,6 +414,102 @@ function DirectSection({ settings: s, patch, overview }: SectionProps & { overvi
 
 // ---------------------------------------------------------------------------
 
+// As `patchTerminalSettings`: shown at once, written when the typing pauses.
+let voiceTimer: number | null = null;
+function patchVoice(change: Partial<TerminalConfig>) {
+  const { settings: all } = useAppStore.getState();
+  if (!all) return;
+  const before = { ...DEFAULT_ORCHESTRATOR, ...all.orchestrator };
+  useAppStore.setState({ settings: { ...all, orchestrator: { ...before, voice: { ...before.voice, ...change } } } });
+  if (voiceTimer !== null) window.clearTimeout(voiceTimer);
+  voiceTimer = window.setTimeout(flushVoice, 250);
+}
+function flushVoice() {
+  if (voiceTimer === null) return;
+  window.clearTimeout(voiceTimer);
+  voiceTimer = null;
+  const { settings, updateSettings } = useAppStore.getState();
+  if (!settings) return;
+  writing = writing.then(() => updateSettings(settings)).catch((e) => toast.error(msg().orchestrator.saveFailed, { description: String(e) }));
+}
+
+/** The voice settings it uses: those of Agents > Voice, or its own. */
+function VoiceSection({ settings: s, patch }: SectionProps) {
+  const t = useT();
+  const o = t.orchestrator.voice;
+  const vo = t.settings.terminal.voice;
+  const all = useAppStore((st) => st.settings);
+  const own = s.ownVoice && !!s.voice;
+  const terminal = useMemo(() => orchestratorVoice(all), [all]);
+  const handle = useMemo<TerminalSettingsHandle>(() => ({ terminal, patch: patchVoice }), [terminal]);
+  useEffect(() => flushVoice, []);
+  const mode = terminal?.voiceInput === 'offline' ? 'offline' : 'realtime';
+  const lang = terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE;
+  const choose = (v: 'same' | 'own') => {
+    if (v === 'same') return patch({ ownVoice: false });
+    // The first time, from where Agents > Voice stands.
+    const from = all && !s.voice ? Object.fromEntries(ORCHESTRATOR_VOICE_KEYS.map((k) => [k, all.terminal[k]])) : undefined;
+    patch({ ownVoice: true, ...(from ? { voice: { ...from, voiceInput: from.voiceInput === 'offline' ? 'offline' : 'realtime' } as Partial<TerminalConfig> } : {}) });
+  };
+  return (
+    <Section id="orchestrator-voice" title={o.title} description={o.description}>
+      <SettingRow label={o.source} hint={own ? o.ownHint : o.sameHint}>
+        <Segmented<'same' | 'own'>
+          size="sm"
+          value={own ? 'own' : 'same'}
+          onChange={choose}
+          options={[
+            { value: 'same', label: o.same },
+            { value: 'own', label: o.own },
+          ]}
+        />
+      </SettingRow>
+      {own && (
+        <TerminalSettingsContext.Provider value={handle}>
+          <SettingField k="voiceInput" label={vo.dictation} hint={o.modeHints[mode]}>
+            <Segmented<'realtime' | 'offline'>
+              size="sm"
+              value={mode}
+              onChange={(v) => patchVoice({ voiceInput: v })}
+              options={[
+                { value: 'realtime', label: o.modes.realtime },
+                { value: 'offline', label: o.modes.offline },
+              ]}
+            />
+          </SettingField>
+          <SettingField k="voiceLanguage" label={vo.language}>
+            <Select value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE} onValueChange={(v) => patchVoice({ voiceLanguage: v })}>
+              <SelectTrigger className="w-40" aria-label={vo.languageLabel}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {VOICE_LANGUAGES.map((l) => (
+                  <SelectItem key={l.tag} value={l.tag}>
+                    {l.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingField>
+          <LocalVoiceSettings key={mode} mode={mode} ear />
+          <VoiceCleanupSettings offline={false} />
+          <SwitchField
+            k="voiceTagDictated"
+            id="orchestrator-tag-dictated"
+            label={vo.tag}
+            hint={vo.tagHint}
+            checked={terminal?.voiceTagDictated !== false}
+            onChange={(v) => patchVoice({ voiceTagDictated: v ? undefined : false })}
+          />
+          <SpokenVoiceSettings />
+        </TerminalSettingsContext.Provider>
+      )}
+    </Section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
 type Recording = { kind: WordKind; step: 'word' | 'gap' | 'speech' | 'working'; n: number };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -418,6 +517,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function EarSection({ settings: s, patch }: SectionProps) {
   const t = useT();
   const o = t.orchestrator.ear;
+  const held = useVoiceHeld();
   const [status, setStatus] = useState<EarStatus | null>(null);
   const [installing, setInstalling] = useState(false);
   const [recording, setRecording] = useState<Recording | null>(null);
@@ -501,7 +601,7 @@ function EarSection({ settings: s, patch }: SectionProps) {
     );
   };
 
-  const quickWrite = !!status?.quickWrite && s.engine !== 'local';
+  const quickWrite = !!status?.quickWrite && s.engine === 'claude';
   return (
     <Section id="orchestrator-ear" title={o.title} description={o.description}>
       <SettingRow label={o.models} hint={o.modelsHint}>
@@ -518,10 +618,10 @@ function EarSection({ settings: s, patch }: SectionProps) {
         )}
       </SettingRow>
       {word('wake', o.word, o.wordHint)}
-      <SettingRow label={o.wake} hint={o.wakeHint} htmlFor="orchestrator-wake" disabled={!s.enabled}>
-        <Switch id="orchestrator-wake" checked={s.wake} disabled={!s.enabled || !status?.wake.usable} onCheckedChange={(v) => patch({ wake: v })} />
+      <SettingRow label={o.wake} hint={o.wakeHint} htmlFor="orchestrator-wake">
+        <Switch id="orchestrator-wake" checked={s.wake} disabled={!status?.wake.usable} onCheckedChange={(v) => patch({ wake: v })} />
       </SettingRow>
-      {s.enabled && s.wake && (
+      {(s.enabled || held) && s.wake && (
         <>
           <SliderRow
             id="orchestrator-sensitivity"
@@ -537,23 +637,23 @@ function EarSection({ settings: s, patch }: SectionProps) {
           <WakeTest label={o.test} hint={o.testHint} />
         </>
       )}
-      {s.enabled && status?.error && <SectionNote tone="warning">{status.error}</SectionNote>}
+      {(s.enabled || held) && status?.error && <SectionNote tone="warning">{status.error}</SectionNote>}
       <SettingRow label={o.hotkey} hint={o.hotkeyHint}>
         <HotkeyInput value={s.hotkey ?? ''} defaultCombo="CmdOrCtrl+Alt+Space" onChange={(v) => patch({ hotkey: v || undefined })} />
-        <Button variant="outline" size="sm" disabled={!s.enabled || !status?.installed} onClick={() => void listenNow()}>
+        <Button variant="outline" size="sm" disabled={(!s.enabled && !held) || !status?.installed} onClick={() => void listenNow()}>
           <Mic />
           {o.listen}
         </Button>
       </SettingRow>
       {status?.quickWrite && (
-        <SettingRow label={o.engine} hint={o.engineHints[s.engine]}>
-          <Segmented<'quickWrite' | 'local'>
+        <SettingRow label={o.engine} hint={quickWrite ? o.engineHints.claude : o.engineHints.local}>
+          <Segmented<'local' | 'claude'>
             size="sm"
-            value={s.engine}
+            value={quickWrite ? 'claude' : 'local'}
             onChange={(v) => patch({ engine: v })}
             options={[
-              { value: 'quickWrite', label: o.quickWrite },
               { value: 'local', label: o.local },
+              { value: 'claude', label: o.quickWrite },
             ]}
           />
         </SettingRow>

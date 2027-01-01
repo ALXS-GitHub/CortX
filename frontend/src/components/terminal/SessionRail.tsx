@@ -28,13 +28,14 @@ import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import { useAppStore } from '@/stores/appStore';
 import { TERMINAL_WINDOW_ID, useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import { RAIL_WIDTH_COLLAPSED, useTerminalWindowPrefsStore } from '@/stores/terminalWindowPrefsStore';
-import { collectLeaves, type TerminalTab } from '@/lib/terminalLayout';
+import { collectLeaves, isOrchestratorTab, type TerminalTab } from '@/lib/terminalLayout';
 import { comboLabelFor, tabShortcutNumber } from '@/lib/keybindings';
 import { cn } from '@/lib/utils';
 import { useT } from '@/i18n';
 import { TerminalStatusGlyph } from './TerminalStatusGlyph';
 import { closeTabAndRelease, closeWorkspaceTabs, openNewTerminal, tabsElsewhere, tabsOfWorkspace } from './actions';
 import { describeCloseReach } from '@/lib/closeReach';
+import { OrchestratorTab, VoiceHeldMark } from './OrchestratorTab';
 import { CloseConfirmDialog } from './CloseConfirmDialog';
 import {
   describeItem,
@@ -305,6 +306,7 @@ function SessionRow({
         // pane count sharing it (`dense`).
         <TabRowBody icon={icon} title={headline} secondary={secondary} dense={grouped} />
       )}
+      <VoiceHeldMark tab={tab} />
       {tab.pinned && <Pin className="pointer-events-none size-3 shrink-0 text-faint" aria-label={t.terminal.tabStrip.pinned} />}
       {/* Only the rows a Ctrl+N actually reaches get a number (ticket
           #34): 1…8, then 9 on the last one, where Ctrl+9 goes. */}
@@ -752,7 +754,8 @@ export function SessionRail() {
   const keybindings = useAppStore((s) => s.settings?.terminal.keybindings);
   // Selectors must return stable references: derive the scoped list here.
   const win = useTerminalLayoutStore((s) => s.doc.window);
-  const scopedTabs = useScopedTabs(win);
+  const inScope = useScopedTabs(win);
+  const scopedTabs = useMemo(() => inScope.filter((x) => !isOrchestratorTab(x)), [inScope]);
   const display = useTabDisplay();
   const activeTabId = win.activeTabId;
   const setActiveTab = useTerminalLayoutStore((s) => s.setActiveTab);
@@ -905,6 +908,11 @@ export function SessionRail() {
         >
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
         </RailIconButton>
+      </div>
+
+      {/* Its own place, whatever the project: not one session among the others. */}
+      <div className={cn('flex shrink-0 justify-center empty:hidden', collapsed ? 'px-1.5 pb-1' : 'px-2 pb-1')}>
+        <OrchestratorTab shape={collapsed ? 'icon' : 'row'} />
       </div>
 
       {/* Sessions */}

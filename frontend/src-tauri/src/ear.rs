@@ -8,14 +8,15 @@
 //! the wake word.
 //!
 //! **Taking down.** Two engines:
-//! - *Quick write* (Claude Desktop, Windows): its key is held for you as long
+//! - *CortX's dictation*: the orchestrator's own model (Settings >
+//!   Orchestrator), its words shown as you say them when it is a live one.
+//! - *Quick write* (Claude Desktop, Windows), not the default: its key is held for you as long
 //!   as you speak. Its text goes where the cursor is, or to the clipboard
 //!   when there is nowhere to type. So: when a text field has the focus, the
 //!   bubble takes the keyboard for the time of the dictation and gives it
 //!   back; when none has, nothing takes the focus and the text is read off the
 //!   clipboard, which then gets back what it held.
-//! - *CortX's dictation*: the sound is written out by your local model. Also
-//!   what takes over when quick write gives nothing back.
+//!   CortX's dictation takes over when it gives nothing back.
 //!
 //! **Pauses.** A silence of `pause_ms` ends a passage. What was understood is
 //! shown, and listening goes on for `continue_ms`: speak again and it is added;
@@ -430,16 +431,47 @@ fn order(o: Order) {
     }
 }
 
+/// The orchestrator is on, or your voice goes straight to a session.
+pub fn wanted(app: &AppHandle) -> bool {
+    crate::orchestrator::settings(app).enabled || crate::orchestrator::held_session().is_some()
+}
+
+fn word_ready(kind: &str) -> bool {
+    load_word(kind).is_some_and(|w| w.usable())
+}
+
+/// Before a session is given your voice: why it would not hear you.
+pub fn ready(app: &AppHandle) -> Result<(), String> {
+    let s = crate::orchestrator::settings(app);
+    if !installed(app) {
+        return Err("no-ear".into());
+    }
+    if !word_ready("wake") && s.hotkey.as_deref().is_none_or(|k| k.trim().is_empty()) {
+        return Err("no-word".into());
+    }
+    if !s.quick_write() && !voice_local::can_transcribe(app) {
+        return Err("no-model".into());
+    }
+    Ok(())
+}
+
 /// Start, stop or restart the ear, as the settings say.
 pub fn apply(app: &AppHandle) {
-    let s = crate::orchestrator::settings(app);
-    register_hotkey(app, &s);
+    let mut s = crate::orchestrator::settings(app);
+    let on = wanted(app);
+    register_hotkey(app, &s, on);
+    // A session given your voice while the orchestrator is off: that is
+    // asking for the wake word, unless a shortcut is what you use.
+    s.wake = s.wake || (!s.enabled && word_ready("wake") && s.hotkey.as_deref().is_none_or(|k| k.trim().is_empty()));
+    // What the ear reads when it needs it does not start it again (the
+    // microphone would close at each letter typed in the settings).
+    let s = OrchestratorSettings { voice: None, prompt: None, projects: Default::default(), codes: Vec::new(), model: None, effort: None, folder: None, ..s };
     let mut current = running().lock().unwrap();
-    if current.as_ref().is_some_and(|r| s.enabled && r.settings == s && !r.thread.is_finished()) {
+    if current.as_ref().is_some_and(|r| on && r.settings == s && !r.thread.is_finished()) {
         return;
     }
     halt(&mut current);
-    if !s.enabled {
+    if !on {
         drop(current);
         hide_bubble(app);
         return;
@@ -483,7 +515,10 @@ pub fn ear_listen() {
     order(Order::Listen);
 }
 #[tauri::command]
-pub fn ear_cancel() {
+pub fn ear_cancel(app: AppHandle) {
+    // At once, whatever the ear is doing; the answer being read stops too.
+    hide_bubble(&app);
+    let _ = app.emit("ear-hush", ());
     order(Order::Cancel);
 }
 #[tauri::command]
@@ -514,14 +549,14 @@ pub fn is_hotkey(id: u32) -> bool {
     id != 0 && HOTKEY.load(Ordering::Relaxed) == id
 }
 
-pub fn register_hotkey(app: &AppHandle, s: &OrchestratorSettings) {
+pub fn register_hotkey(app: &AppHandle, s: &OrchestratorSettings, on: bool) {
     static LAST: Mutex<Option<Shortcut>> = Mutex::new(None);
     let mut last = LAST.lock().unwrap();
     if let Some(old) = last.take() {
         let _ = app.global_shortcut().unregister(old);
     }
     HOTKEY.store(0, Ordering::Relaxed);
-    let Some(combo) = s.hotkey.as_deref().map(str::trim).filter(|c| s.enabled && !c.is_empty()) else { return };
+    let Some(combo) = s.hotkey.as_deref().map(str::trim).filter(|c| on && !c.is_empty()) else { return };
     match combo.parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|k| app.global_shortcut().register(k).map_err(|e| e.to_string()).map(|_| k)) {
         Ok(k) => {
             HOTKEY.store(k.id(), Ordering::Relaxed);
@@ -579,8 +614,13 @@ struct Capture {
     local: bool,
     pieces: Vec<String>,
     endpoint: Endpoint,
-    /// The sound of this passage, for the local model (quick write may fail).
+    /// Quick write: the sound of this passage, for the local model if it fails.
+    /// CortX's dictation: what is said while the passage before is written out.
     sound: Vec<f32>,
+    /// How much voice there was in that (ms).
+    sound_voice: u32,
+    /// CortX's dictation, at work on this passage.
+    live: Option<voice_local::Live>,
     hold: Option<desktop::Hold>,
     catch: Catch,
     clipboard: Option<String>,
@@ -716,12 +756,8 @@ impl Ear {
                 }
             }
             Order::Cancel => {
-                if self.capture.is_some() {
-                    self.drop_capture();
-                    self.state("cancelled", "", "");
-                } else {
-                    hide_bubble(&self.app);
-                }
+                self.drop_capture();
+                hide_bubble(&self.app);
             }
             Order::SendNow => {
                 let Some(c) = &mut self.capture else { return };
@@ -735,7 +771,8 @@ impl Ear {
                 }
             }
             Order::Text { passage, text } => {
-                if passage == PASSAGE.load(Ordering::Relaxed) && self.capture.as_ref().is_some_and(|c| c.waiting.is_some()) {
+                // A model that does not load says so while you still speak.
+                if passage == PASSAGE.load(Ordering::Relaxed) && self.capture.as_ref().is_some_and(|c| c.waiting.is_some() || text.is_err()) {
                     match text {
                         Ok(t) => self.got(t),
                         Err(e) => self.end_with_error(&e),
@@ -779,8 +816,13 @@ impl Ear {
             }
             self.vad_rest.extend_from_slice(part);
             self.since_hop += part.len();
-            if let Some(c) = self.capture.as_mut().filter(|c| c.waiting.is_none()) {
-                c.sound.extend_from_slice(part);
+            if let Some(c) = &mut self.capture {
+                match &c.live {
+                    Some(live) if c.waiting.is_none() => live.feed(part),
+                    // Said too early is not lost: it opens the next passage.
+                    _ if c.local || c.waiting.is_none() => c.sound.extend_from_slice(part),
+                    _ => {}
+                }
             }
             if self.vad_rest.len() >= VAD_STEP {
                 let step: Vec<f32> = self.vad_rest.drain(..VAD_STEP).collect();
@@ -803,6 +845,9 @@ impl Ear {
     fn follow(&mut self, level: f32) {
         let Some(c) = &mut self.capture else { return };
         if c.waiting.is_some() {
+            if c.local && self.voice {
+                c.sound_voice += (VAD_STEP / 16) as u32;
+            }
             return;
         }
         let end = c.endpoint.push(self.voice, (VAD_STEP / 16) as u32);
@@ -881,11 +926,16 @@ impl Ear {
     fn begin(&mut self) {
         let _ = self.app.emit("ear-hush", ());
         let local = !self.s.quick_write();
+        if local && !voice_local::can_transcribe(&self.app) {
+            return self.state("error", "", "no-model");
+        }
         let mut c = Capture {
             local,
             pieces: Vec::new(),
             endpoint: Endpoint::new(self.s.pause_ms, START_MS),
             sound: Vec::new(),
+            sound_voice: 0,
+            live: None,
             hold: None,
             catch: Catch::Clipboard,
             clipboard: None,
@@ -918,7 +968,14 @@ impl Ear {
         let Some(c) = &mut self.capture else { return };
         c.endpoint = Endpoint::new(self.s.pause_ms, start_ms);
         c.waiting = None;
-        c.sound.clear();
+        let early = std::mem::take(&mut c.sound);
+        let early_voice = std::mem::take(&mut c.sound_voice);
+        if c.local {
+            if early_voice >= 160 {
+                c.endpoint.push(true, early_voice);
+            }
+            c.live = Some(write_out(&self.app, early));
+        }
         let text = c.pieces.join(" ");
         let more = !c.pieces.is_empty();
         if !c.local {
@@ -937,13 +994,15 @@ impl Ear {
 
     /// You paused: the key goes up, the text comes.
     fn close_passage(&mut self, end: End) {
-        let passage = PASSAGE.load(Ordering::Relaxed);
         let Some(c) = &mut self.capture else { return };
         c.hold = None;
         c.waiting = Some((Instant::now() + if c.local { MODEL_WAIT } else { QUICK_WRITE_WAIT }, end));
         if c.local {
-            let (app, sound) = (self.app.clone(), std::mem::take(&mut c.sound));
-            std::thread::spawn(move || order(Order::Text { passage, text: voice_local::transcribe_samples(&app, &sound) }));
+            // Without one, quick write gave nothing: its sound, all at once.
+            let live = c.live.take().unwrap_or_else(|| write_out(&self.app, std::mem::take(&mut c.sound)));
+            live.finish();
+            c.live = Some(live);
+            c.sound_voice = 0;
         }
         let text = c.pieces.join(" ");
         // Said as such: you would not know that quick write failed otherwise.
@@ -1001,6 +1060,8 @@ impl Ear {
     fn finish(&mut self) {
         let Some(c) = &self.capture else { return };
         let whole = c.pieces.join(" ");
+        // Quick write tidies up by itself.
+        let tidy = c.local;
         self.drop_capture();
         match closing_word(&whole, &self.s.send_word, &self.s.cancel_word) {
             Heard::Nothing => self.state("nothing", "", ""),
@@ -1011,7 +1072,7 @@ impl Ear {
                 // Its session may take a while to wake.
                 std::thread::spawn(move || {
                     use crate::orchestrator::Spoken;
-                    let (state, message) = match crate::orchestrator::spoken(&app, &text, true) {
+                    let (state, message) = match crate::orchestrator::spoken(&app, &text, true, tidy) {
                         Ok(Spoken::Sent(None)) => ("sent", String::new()),
                         Ok(Spoken::Sent(Some(title))) => ("sent-to", title),
                         Ok(Spoken::Held(title)) => ("held", title),
@@ -1023,7 +1084,7 @@ impl Ear {
                         }
                     };
                     let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": state, "text": text, "message": message, "passage": 0, "catch": false }));
-                    hide_later(&app, if state == "not-sent" { 12_000 } else { 2_500 });
+                    hide_later(&app, if state == "not-sent" { 12_000 } else { 4_000 });
                 });
             }
         }
@@ -1038,6 +1099,9 @@ impl Ear {
     fn drop_capture(&mut self) {
         let Some(mut c) = self.capture.take() else { return };
         c.hold = None;
+        if let Some(live) = c.live.take() {
+            live.drop_text();
+        }
         PASSAGE.fetch_add(1, Ordering::Relaxed);
         if let Catch::Bubble(before) = &c.catch {
             take_keyboard(&self.app, false);
@@ -1053,6 +1117,26 @@ impl Ear {
 // ---------------------------------------------------------------------------
 // The bubble
 // ---------------------------------------------------------------------------
+
+/// CortX's dictation on the passage that opens: its words in the bubble as
+/// they come, its text to the ear in the end.
+fn write_out(app: &AppHandle, sound: Vec<f32>) -> voice_local::Live {
+    let passage = PASSAGE.load(Ordering::Relaxed);
+    let bubble = app.clone();
+    voice_local::Live::start(
+        app,
+        sound,
+        move |text| {
+            let _ = bubble.emit_to(BUBBLE, "ear-partial", json!({ "passage": passage, "text": text }));
+        },
+        move |text| order(Order::Text { passage, text }),
+    )
+}
+
+/// What you said is being tidied up by Claude, before it goes.
+pub fn tidying(app: &AppHandle, text: &str) {
+    let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": "tidying", "text": text, "message": "", "passage": 0, "catch": false }));
+}
 
 const BUBBLE_SIZE: (f64, f64) = (460.0, 190.0);
 
@@ -1101,8 +1185,9 @@ fn show_bubble(app: &AppHandle) {
 static HIDE: AtomicU64 = AtomicU64::new(0);
 
 fn hide_bubble(app: &AppHandle) {
+    HIDE.fetch_add(1, Ordering::Relaxed);
     if let Some(w) = app.get_webview_window(BUBBLE) {
-        let _ = w.hide();
+        desktop::hide(&w);
     }
 }
 
@@ -1131,7 +1216,8 @@ fn take_keyboard(app: &AppHandle, on: bool) {
 #[tauri::command]
 pub fn ear_bubble(app: AppHandle, keep: bool) {
     if keep {
-        HIDE.fetch_add(1, Ordering::Relaxed);
+        // Not for good: the pointer may just have been there already.
+        hide_later(&app, 12_000);
     } else {
         hide_later(&app, 1_500);
     }
@@ -1144,7 +1230,7 @@ pub fn said(app: &AppHandle, text: &str) {
     }
     show_bubble(app);
     let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": "said", "text": text, "message": "", "passage": 0, "catch": false }));
-    hide_later(app, (3_500 + text.chars().count() as u64 * 55).min(20_000));
+    hide_later(app, (3_500 + text.chars().count() as u64 * 55).min(12_000));
 }
 
 // ---------------------------------------------------------------------------
@@ -1162,7 +1248,7 @@ mod desktop {
         VK_RMENU, VK_RSHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetForegroundWindow, SetForegroundWindow, SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+        GetForegroundWindow, SetForegroundWindow, SetWindowPos, HWND_TOPMOST, SET_WINDOW_POS_FLAGS, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
     };
 
     pub struct Window(isize);
@@ -1198,11 +1284,29 @@ mod desktop {
         rx.recv_timeout(std::time::Duration::from_millis(400)).unwrap_or(false)
     }
 
+    /// The bubble is shown and hidden here, not by Tauri: its `show` takes the
+    /// focus. But Tauri keeps its own idea of what is visible, and does
+    /// nothing when asked for what it thinks is so already; it also puts that
+    /// idea back with each change of style (`set_focusable`). So it is told
+    /// once that the bubble is visible (the first time, it shows a window built
+    /// without focus without giving it any), and not again.
     pub fn show_quietly(w: &tauri::WebviewWindow) {
-        let shown = w.clone();
+        static TOLD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !TOLD.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            let _ = w.show();
+        }
+        place(w, SWP_SHOWWINDOW);
+    }
+
+    pub fn hide(w: &tauri::WebviewWindow) {
+        place(w, SWP_HIDEWINDOW);
+    }
+
+    fn place(w: &tauri::WebviewWindow, how: SET_WINDOW_POS_FLAGS) {
+        let window = w.clone();
         let _ = w.run_on_main_thread(move || {
-            if let Ok(hwnd) = shown.hwnd() {
-                let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW) };
+            if let Ok(hwnd) = window.hwnd() {
+                let _ = unsafe { SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | how) };
             }
         });
     }
@@ -1268,6 +1372,51 @@ mod desktop {
             }
         }
 
+        /// A real bubble: shown without the focus, hidden, shown again, given
+        /// the keyboard and hidden again.
+        #[test]
+        #[ignore]
+        fn the_bubble_shows_and_closes() {
+            use tauri::Manager;
+            let app = tauri::Builder::default()
+                .any_thread()
+                .build(tauri::test::mock_context(tauri::test::noop_assets()))
+                .unwrap();
+            let handle = app.handle().clone();
+            let checks = std::thread::spawn(move || {
+                let wait = || std::thread::sleep(std::time::Duration::from_millis(700));
+                wait();
+                let visible = || handle.get_webview_window(super::super::BUBBLE).is_some_and(|w| w.is_visible().unwrap());
+                let ours = || handle.get_webview_window(super::super::BUBBLE).unwrap().hwnd().unwrap().0 as isize == front().0;
+                let mut seen = Vec::new();
+                for _ in 0..2 {
+                    super::super::show_bubble(&handle);
+                    wait();
+                    seen.push(("shown", visible()));
+                    seen.push(("no focus", !ours()));
+                    super::super::hide_bubble(&handle);
+                    wait();
+                    seen.push(("hidden", !visible()));
+                }
+                super::super::show_bubble(&handle);
+                wait();
+                super::super::take_keyboard(&handle, true);
+                wait();
+                seen.push(("shown with the keyboard", visible()));
+                super::super::take_keyboard(&handle, false);
+                wait();
+                super::super::hide_bubble(&handle);
+                wait();
+                seen.push(("hidden after the keyboard", !visible()));
+                handle.exit(0);
+                seen
+            });
+            app.run_return(|_, _| {});
+            let seen = checks.join().unwrap();
+            eprintln!("{seen:?}");
+            assert!(seen.iter().all(|(_, ok)| *ok), "{seen:?}");
+        }
+
         #[test]
         #[ignore]
         fn the_clipboard_says_it_changed() {
@@ -1311,6 +1460,9 @@ mod desktop {
     }
     pub fn show_quietly(w: &tauri::WebviewWindow) {
         let _ = w.show();
+    }
+    pub fn hide(w: &tauri::WebviewWindow) {
+        let _ = w.hide();
     }
     pub struct Hold;
     impl Hold {

@@ -61,6 +61,8 @@ Object.assign(settings.terminal, {
   ...JSON.parse(params.get('terminal') ?? '{}'),
 });
 
+settings.orchestrator = JSON.parse(params.get('orchestrator') ?? '{}');
+
 const THEMES = generated.themes as Record<string, any>;
 const wallpaper = (key: string) => {
   const img = THEMES[key]?.background_image;
@@ -247,6 +249,14 @@ mockIPC(
         };
       case 'ear_status':
         return { installed: true, downloadBytes: 0, quickWrite: true, wake: { recorded: true, usable: true }, send: { recorded: false, usable: false }, listening: true, error: null };
+      case 'speech_models':
+        return [
+          { id: 'supertonic-3', name: 'Supertonic 3', maker: 'Supertone', language: null, voices: ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'], installed: true, installing: false, downloadBytes: 0, diskBytes: 401000000 },
+          { id: 'pocket-fr', name: 'Pocket TTS', maker: 'Kyutai', language: 'fr', voices: ['cosette', 'eponine', 'fantine', 'azelma', 'alba', 'jean', 'marius', 'javert'], installed: false, installing: false, downloadBytes: 178000000, diskBytes: 0 },
+          { id: 'supertonic-2', name: 'Supertonic 2', maker: 'Supertone', language: null, voices: ['F1', 'M1'], installed: false, installing: false, downloadBytes: 267000000, diskBytes: 0 },
+        ];
+      case 'voice_held':
+        return null;
       case 'cursor_status':
         return { supported: true, applied: true, hasBackup: true, folder: 'C:\\Users\\demo\\AppData\\Local\\CortX\\cursors' };
       case 'cursor_companion_config':

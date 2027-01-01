@@ -37,6 +37,12 @@ pub struct VoiceLocal {
     /// The realtime model in memory (Nemotron, Voxtral Realtime): realtime
     /// dictation's, or offline dictation's preview — both can be loaded.
     realtime: Arc<Mutex<Option<Loaded>>>,
+    /// The orchestrator's, when its settings choose another model than the
+    /// above: both stay in memory, neither makes the other load again.
+    ear: Arc<Mutex<Option<Loaded>>>,
+    /// Its preview's (offline dictation).
+    ear_preview: Arc<Mutex<Option<Loaded>>>,
+    ear_last_used: Arc<Mutex<Option<Instant>>>,
     /// One load at a time.
     loading: Arc<tokio::sync::Mutex<()>>,
     recorder: Mutex<Option<Recorder>>,
@@ -322,7 +328,7 @@ pub fn voice_local_downloads(voice_state: State<'_, VoiceLocal>) -> Vec<String> 
 /// Delete a model's files (unloading it first).
 #[tauri::command]
 pub fn voice_local_remove(app: AppHandle, voice_state: State<'_, VoiceLocal>, id: String) -> Result<(), String> {
-    for slot in [&voice_state.engine, &voice_state.realtime] {
+    for slot in [&voice_state.engine, &voice_state.realtime, &voice_state.ear, &voice_state.ear_preview] {
         let mut engine = slot.lock().unwrap();
         if engine.as_ref().is_some_and(|l| l.id == id) {
             *engine = None;
@@ -566,9 +572,13 @@ fn load_request_for(app_dir: &Path, settings: &cortx_core::models::AppSettings, 
 /// Have the chosen model in memory (loading it if it is not, or if the
 /// processor setting changed).
 async fn ensure_loaded(app: &AppHandle, vs: &VoiceLocal, req: LoadRequest) -> Result<(), String> {
-    let _one = vs.loading.lock().await;
     // A realtime model in its own slot: offline dictation can have both.
-    let slot = if voice::model_realtime(&req.model) { &vs.realtime } else { &vs.engine };
+    let slot = if voice::model_realtime(&req.model) { vs.realtime.clone() } else { vs.engine.clone() };
+    ensure_loaded_in(app, vs, &slot, req).await
+}
+
+async fn ensure_loaded_in(app: &AppHandle, vs: &VoiceLocal, slot: &Arc<Mutex<Option<Loaded>>>, req: LoadRequest) -> Result<(), String> {
+    let _one = vs.loading.lock().await;
     {
         let engine = slot.lock().unwrap();
         if engine.as_ref().is_some_and(|l| l.id == req.model.id && l.processor == req.processor) {
@@ -614,14 +624,20 @@ pub struct StatusView {
 pub fn voice_local_status(voice_state: State<'_, VoiceLocal>) -> StatusView {
     let view = |slot: &Mutex<Option<Loaded>>| slot.lock().unwrap().as_ref().map(|l| LoadedView { id: l.id.clone(), device: l.device.clone(), ram_mb: l.ram_mb });
     StatusView {
-        loaded: [view(&voice_state.engine), view(&voice_state.realtime)].into_iter().flatten().collect(),
+        loaded: [&voice_state.engine, &voice_state.realtime, &voice_state.ear, &voice_state.ear_preview].into_iter().filter_map(|s| view(s)).collect(),
         recording: voice_state.recorder.lock().unwrap().is_some(),
     }
 }
 
 /// Load the chosen model now (Settings: "Load"), rather than at the first dictation.
 #[tauri::command]
-pub async fn voice_local_load(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>) -> Result<(), String> {
+pub async fn voice_local_load(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>, orchestrator: Option<bool>) -> Result<(), String> {
+    if orchestrator.unwrap_or(false) {
+        let plan = ear_plan(&app, &voice_state)?;
+        ensure_loaded_in(&app, &voice_state, &plan.slot, plan.request).await?;
+        *voice_state.ear_last_used.lock().unwrap() = Some(Instant::now());
+        return Ok(());
+    }
     let settings = state.storage.get_settings();
     let app_dir = state.storage.app_dir();
     if dictation_mode(app_dir, &settings) == "realtime" {
@@ -640,6 +656,8 @@ pub async fn voice_local_load(app: AppHandle, state: State<'_, AppState>, voice_
 pub fn voice_local_unload(app: AppHandle, voice_state: State<'_, VoiceLocal>) {
     *voice_state.engine.lock().unwrap() = None;
     *voice_state.realtime.lock().unwrap() = None;
+    *voice_state.ear.lock().unwrap() = None;
+    *voice_state.ear_preview.lock().unwrap() = None;
     let _ = app.emit("voice-local-model", ());
 }
 
@@ -649,7 +667,17 @@ pub fn spawn_idle_unloader(app: AppHandle) {
         loop {
             tokio::time::sleep(Duration::from_secs(30)).await;
             let (Some(vs), Some(state)) = (app.try_state::<VoiceLocal>(), app.try_state::<AppState>()) else { continue };
-            let minutes = state.storage.get_settings().terminal.voice_local_unload_minutes.unwrap_or(10);
+            let settings = state.storage.get_settings();
+            let own = cortx_core::orchestrator::with_own_voice(&settings).terminal.voice_local_unload_minutes.unwrap_or(10);
+            let rested = own != 0 && vs.ear_last_used.lock().unwrap().is_some_and(|t| t.elapsed() >= Duration::from_secs(own as u64 * 60));
+            if rested && vs.loading.try_lock().is_ok() {
+                let had = vs.ear.lock().unwrap().take().is_some() | vs.ear_preview.lock().unwrap().take().is_some();
+                *vs.ear_last_used.lock().unwrap() = None;
+                if had {
+                    let _ = app.emit("voice-local-model", ());
+                }
+            }
+            let minutes = settings.terminal.voice_local_unload_minutes.unwrap_or(10);
             if minutes == 0 || vs.recorder.lock().unwrap().is_some() {
                 continue;
             }
@@ -1036,30 +1064,122 @@ fn transcribe_long(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dictatio
     Ok(tidy(&parts.join(" ")))
 }
 
-/// Is a model there for [`transcribe_samples`]?
-pub(crate) fn can_transcribe(app: &AppHandle) -> bool {
-    let state = app.state::<AppState>();
-    let settings = state.storage.get_settings();
-    [false, true].iter().any(|&realtime| load_request_for(state.storage.app_dir(), &settings, realtime).is_ok())
+// --- the orchestrator's dictation (`ear.rs`) ---
+
+/// What its settings choose: the model, where it is kept, how it writes.
+struct EarPlan {
+    request: LoadRequest,
+    slot: Arc<Mutex<Option<Loaded>>>,
+    realtime: bool,
+    /// Offline: the realtime model that shows the words meanwhile.
+    preview: Option<(LoadRequest, Arc<Mutex<Option<Loaded>>>)>,
+    d: DictationSettings,
 }
 
-/// 16 kHz audio to text with the model the settings choose (the orchestrator's
-/// ear, with CortX's own dictation). Blocking.
-pub(crate) fn transcribe_samples(app: &AppHandle, audio16: &[f32]) -> Result<String, String> {
+fn ear_plan(app: &AppHandle, vs: &VoiceLocal) -> Result<EarPlan, String> {
     let state = app.state::<AppState>();
-    let vs = app.state::<VoiceLocal>();
-    let settings = state.storage.get_settings();
-    // The offline model writes better; the realtime one will do.
-    let offline = load_request_for(state.storage.app_dir(), &settings, false);
-    let realtime = offline.is_err();
-    let req = match offline {
-        Ok(r) => r,
-        Err(e) => load_request_for(state.storage.app_dir(), &settings, true).map_err(|_| e)?,
+    let app_dir = state.storage.app_dir();
+    let all = state.storage.get_settings();
+    let settings = cortx_core::orchestrator::with_own_voice(&all);
+    // The way chosen, else the other one: a model that is there is better
+    // than none. Live first when neither is chosen (the web dictation is).
+    let realtime_first = settings.terminal.voice_input.as_deref() != Some("offline");
+    let (request, realtime) = match load_request_for(app_dir, &settings, realtime_first) {
+        Ok(r) => (r, realtime_first),
+        Err(e) => (load_request_for(app_dir, &settings, !realtime_first).map_err(|_| e.replace("Agents > Voice", "Orchestrator"))?, !realtime_first),
     };
-    tauri::async_runtime::block_on(ensure_loaded(app, &vs, req))?;
-    let slot = if realtime { vs.realtime.clone() } else { vs.engine.clone() };
-    let text = transcribe_long(&slot, audio16, &dictation_settings(&settings));
-    *vs.last_used.lock().unwrap() = Some(Instant::now());
+    // The same model as Agents > Voice's: one copy in memory for both.
+    let slot_for = |req: &LoadRequest, realtime: bool, own: &Arc<Mutex<Option<Loaded>>>| {
+        let same = load_request_for(app_dir, &all, realtime).is_ok_and(|o| o.model.id == req.model.id && o.processor == req.processor);
+        match (same, realtime) {
+            (true, true) => vs.realtime.clone(),
+            (true, false) => vs.engine.clone(),
+            _ => own.clone(),
+        }
+    };
+    let preview = (!realtime && settings.terminal.voice_preview.as_deref() == Some("local"))
+        .then(|| load_request_for(app_dir, &settings, true).ok())
+        .flatten()
+        .map(|r| {
+            let slot = slot_for(&r, true, &vs.ear_preview);
+            (r, slot)
+        });
+    Ok(EarPlan { slot: slot_for(&request, realtime, &vs.ear), request, realtime, preview, d: dictation_settings(&settings) })
+}
+
+/// Is there a model for the orchestrator's dictation?
+pub(crate) fn can_transcribe(app: &AppHandle) -> bool {
+    ear_plan(app, &app.state::<VoiceLocal>()).is_ok()
+}
+
+/// One passage being written out while it is said. The ear gives the sound
+/// (16 kHz); dropped without `finish`, its text is not given.
+pub(crate) struct Live {
+    samples: Arc<Mutex<Vec<f32>>>,
+    shared: Arc<Shared>,
+    wanted: Arc<AtomicBool>,
+}
+
+impl Live {
+    /// `partial`: the words so far, as they come. `done`: the text, once finished.
+    pub(crate) fn start(app: &AppHandle, sound: Vec<f32>, partial: impl Fn(String) + Clone + Send + 'static, done: impl FnOnce(Result<String, String>) + Send + 'static) -> Self {
+        let live = Live { samples: Arc::new(Mutex::new(sound)), shared: Arc::new(Shared::default()), wanted: Arc::new(AtomicBool::new(true)) };
+        let (app, samples, shared, wanted) = (app.clone(), live.samples.clone(), live.shared.clone(), live.wanted.clone());
+        std::thread::spawn(move || {
+            let text = live_blocking(&app, samples, shared, partial);
+            if wanted.load(Ordering::Relaxed) {
+                done(text);
+            }
+        });
+        live
+    }
+
+    pub(crate) fn feed(&self, sound: &[f32]) {
+        self.samples.lock().unwrap().extend_from_slice(sound);
+    }
+
+    /// The passage is over: its text is on its way to `done`.
+    pub(crate) fn finish(&self) {
+        self.shared.stop.store(true, Ordering::Relaxed);
+    }
+
+    pub(crate) fn drop_text(&self) {
+        self.wanted.store(false, Ordering::Relaxed);
+        self.finish();
+    }
+}
+
+fn live_blocking(app: &AppHandle, samples: Arc<Mutex<Vec<f32>>>, shared: Arc<Shared>, partial: impl Fn(String) + Clone + Send + 'static) -> Result<String, String> {
+    let vs = app.state::<VoiceLocal>();
+    let used = vs.ear_last_used.clone();
+    let show = move |event: &'static str, t: LiveText| {
+        if event == "voice-local-partial" {
+            partial(t.text);
+        }
+    };
+    let plan = ear_plan(app, &vs)?;
+    if let Some((request, slot)) = plan.preview {
+        let (app, samples, shared, used, show, d) = (app.clone(), samples.clone(), shared.clone(), used.clone(), show.clone(), plan.d.clone());
+        std::thread::spawn(move || {
+            if tauri::async_runtime::block_on(ensure_loaded_in(&app, &app.state::<VoiceLocal>(), &slot, request)).is_ok() {
+                realtime_blocking(show, &slot, &samples, 16_000, &shared, true, &used, &d);
+            }
+        });
+    }
+    tauri::async_runtime::block_on(ensure_loaded_in(app, &vs, &plan.slot, plan.request))?;
+    *used.lock().unwrap() = Some(Instant::now());
+    if plan.realtime {
+        if let Some(text) = realtime_blocking(show, &plan.slot, &samples, 16_000, &shared, false, &used, &plan.d) {
+            return Ok(text);
+        }
+    }
+    // Offline, or a realtime model whose stream did not run: all of it, at the end.
+    while !shared.stop.load(Ordering::Relaxed) {
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    let sound = samples.lock().unwrap().clone();
+    let text = transcribe_long(&plan.slot, &sound, &plan.d);
+    *used.lock().unwrap() = Some(Instant::now());
     text
 }
 
@@ -1087,14 +1207,25 @@ fn tidy(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// What Nemotron takes at a time (560 ms at 16 kHz): given more at once, it
+/// reads that much only and lets the rest go, and the last words are lost.
+const NEMOTRON_STEP: usize = 8_960;
+
+/// All of `audio`, however late the model is; `after` each step, its text so far.
+fn nemotron_feed(m: &mut parakeet_rs::Nemotron, audio: &[f32], text: &mut String, mut after: impl FnMut(&str)) -> Result<(), String> {
+    for piece in audio.chunks(NEMOTRON_STEP) {
+        text.push_str(&m.transcribe_chunk(piece).map_err(|e| e.to_string())?);
+        after(text);
+    }
+    Ok(())
+}
+
 /// A realtime model over a whole recording (when its live loop could not run).
 fn nemotron_whole(m: &mut parakeet_rs::Nemotron, audio16: &[f32], locale: &str) -> Result<String, String> {
     nemotron_start(m, locale);
     let mut text = String::new();
-    for piece in audio16.chunks(8_960) {
-        text.push_str(&m.transcribe_chunk(piece).map_err(|e| e.to_string())?);
-    }
-    text.push_str(&m.transcribe_chunk(&vec![0.0f32; REALTIME_FLUSH]).map_err(|e| e.to_string())?);
+    nemotron_feed(m, audio16, &mut text, |_| {})?;
+    nemotron_feed(m, &[0.0f32; REALTIME_FLUSH], &mut text, |_| {})?;
     Ok(tidy(&text))
 }
 
@@ -1264,7 +1395,7 @@ fn realtime_blocking(
                     audio.extend(std::iter::repeat_n(0.0f32, REALTIME_FLUSH));
                 }
                 if !audio.is_empty() {
-                    text.push_str(&m.transcribe_chunk(&audio).ok()?);
+                    nemotron_feed(m, &audio, &mut text, |t| show(t, &mut shown, gen)).ok()?;
                     *last_used.lock().unwrap() = Some(Instant::now());
                 }
                 if done {

@@ -13,6 +13,7 @@ import { msg } from '@/i18n';
 import { agentGuiRunning, writeTerminal } from '@/lib/tauri';
 import { allWindowLeaves, mapLeaves, type LeafNode, type TerminalTab } from '@/lib/terminalLayout';
 import { focusInTerminalWindow } from '@/lib/terminalWindowBridge';
+import { orchestratorVoice } from '@/lib/orchestrator';
 import { restoreTerminalSessions } from '@/lib/terminalRestore';
 import { hushQueue, speakQueued, DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
@@ -98,7 +99,8 @@ async function ownLeaf(folder: string | null): Promise<LeafNode> {
   if (there) return there.leaf;
   const terminalId = await openTab(null, folder);
   const store = useTerminalLayoutStore.getState();
-  store.setLeafView(terminalId, 'agent', null);
+  // The conversation it had when its pane was closed goes on.
+  store.setLeafView(terminalId, 'agent', lastConversation());
   store.commit((doc) => ({
     ...doc,
     window: {
@@ -106,11 +108,40 @@ async function ownLeaf(folder: string | null): Promise<LeafNode> {
       tabs: doc.window.tabs.map((t) => {
         const layout = mapLeaves(t.layout, (l) => (l.terminalId === terminalId ? { ...l, role: 'orchestrator' as const } : l));
         // Its tab stays out of every project, wherever its shell goes.
-        return layout === t.layout ? t : { ...t, layout, title: msg().orchestrator.tab, pinned: true, workspacePinned: true };
+        return layout === t.layout ? t : { ...t, layout, title: msg().orchestrator.tab, workspacePinned: true };
       }),
     },
   }));
   return findLeaf((l) => l.role === 'orchestrator')!.leaf;
+}
+
+// Its conversation, kept for when its pane is closed then opened again.
+const CONVERSATION = 'cortx-orchestrator-conversation';
+function lastConversation(): string | null {
+  try {
+    return localStorage.getItem(CONVERSATION);
+  } catch {
+    return null;
+  }
+}
+function keepConversation() {
+  let last = lastConversation();
+  useTerminalLayoutStore.subscribe((s) => {
+    const id = allWindowLeaves(s.doc.window).find(({ leaf }) => leaf.role === 'orchestrator')?.leaf.agentSession;
+    if (!id || id === last) return;
+    last = id;
+    try {
+      localStorage.setItem(CONVERSATION, id);
+    } catch {
+      // It starts a new one then.
+    }
+  });
+}
+
+/** Its pane in front of you, opened if it was closed. */
+export async function openOrchestrator(): Promise<void> {
+  const leaf = await ownLeaf(text(useAppStore.getState().settings?.orchestrator?.folder));
+  focusInTerminalWindow(leaf.terminalId);
 }
 
 async function run(op: string, p: Ask['params']): Promise<unknown> {
@@ -118,7 +149,7 @@ async function run(op: string, p: Ask['params']): Promise<unknown> {
   if (op === 'open') return open(p);
   if (op === 'orchestrator') {
     const body = text(p.text) ?? '';
-    const tagged = p.dictated === true && useAppStore.getState().settings?.terminal.voiceTagDictated !== false;
+    const tagged = p.dictated === true && orchestratorVoice(useAppStore.getState().settings)?.voiceTagDictated !== false;
     await prompt(await ownLeaf(text(p.folder)), tagged ? `${DICTATED_OPEN}${body}${DICTATED_CLOSE}` : body, text(p.folder));
     return null;
   }
@@ -169,12 +200,15 @@ export function startOrchestratorHost(): void {
     })
     .catch(() => {});
   if (WINDOW_LABEL !== 'main') return;
+  keepConversation();
   const say = (words: string) => {
     const settings = useAppStore.getState().settings;
-    if (!settings?.orchestrator?.enabled || !settings.orchestrator.speak) return;
+    const voice = orchestratorVoice(settings);
+    // Spoken from a session you talk to, too: the orchestrator may be off then.
+    if (!voice || settings?.orchestrator?.speak === false) return;
     speakQueued(
       words,
-      { voice: settings.terminal.voiceOutputVoice, rate: settings.terminal.voiceOutputRate, lang: settings.terminal.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE },
+      { voice: voice.voiceOutputVoice, rate: voice.voiceOutputRate, lang: voice.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE },
       (on) => void invoke('ear_speaking', { on }).catch(() => {})
     );
   };

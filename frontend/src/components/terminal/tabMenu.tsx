@@ -4,6 +4,7 @@ import { AgentProviderIcon } from '@/components/agents/AgentProviderIcon';
 import {
   AppWindow,
   AudioLines,
+  MicOff,
   Check,
   Columns2,
   Copy,
@@ -44,8 +45,8 @@ import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { tabPalette } from './tabSurfaces';
 import { patchTerminalSettings } from './settings/useTerminalSettings';
 import { cn } from '@/lib/utils';
-import { holdVoice } from '@/lib/orchestrator';
-import { toast } from 'sonner';
+import { useVoiceHeld } from '@/lib/orchestrator';
+import { talkTo } from '@/lib/talkTo';
 import { FREE_WORKSPACE_ID } from '@/lib/terminalLayout';
 import {
   closeOtherTabs,
@@ -276,8 +277,8 @@ function TabContextMenuBody({ tab, open, onOpenChange, pos, onRename, onClose, p
   const setTabProject = useTerminalLayoutStore((s) => s.setTabProject);
   const keybindings = useAppStore((s) => s.settings?.terminal.keybindings);
   const projects = useAppStore((s) => s.projects);
-  // The orchestrator is on: what you say can go straight to this session.
-  const voiceOn = useAppStore((s) => s.settings?.orchestrator?.enabled === true);
+  // What you say can go straight to this session, the orchestrator on or off.
+  const held = useVoiceHeld();
   const leaf = pane?.leaf ?? activeLeafOf(tab);
   const terminalId = leaf.terminalId;
   // Read at open time only: the cwd is live state, the menu a snapshot.
@@ -369,12 +370,15 @@ function TabContextMenuBody({ tab, open, onOpenChange, pos, onRename, onClose, p
               <AgentProviderIcon provider={agent.provider} plain />
               {tm.openInAgents}
             </DropdownMenuItem>
-            {voiceOn && leaf.role !== 'orchestrator' && (
-              <DropdownMenuItem onClick={() => void holdVoice(leaf.id).catch((e) => toast.error(String(e)))}>
-                <AudioLines />
-                {tm.talkTo}
-              </DropdownMenuItem>
-            )}
+          </>
+        )}
+        {(agent || leaf.view === 'agent') && leaf.role !== 'orchestrator' && (
+          <>
+            {!agent?.sessionId && <DropdownMenuSeparator />}
+            <DropdownMenuItem onClick={() => void talkTo(held?.leaf === leaf.id ? null : leaf.id)}>
+              {held?.leaf === leaf.id ? <MicOff /> : <AudioLines />}
+              {held?.leaf === leaf.id ? tm.stopTalkingTo : tm.talkTo}
+            </DropdownMenuItem>
           </>
         )}
         <DropdownMenuSeparator />

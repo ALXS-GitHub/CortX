@@ -663,6 +663,7 @@ export const terminal = {
     unpin: 'Unpin',
     duplicate: 'Duplicate tab',
     talkTo: 'Talk to this session',
+    stopTalkingTo: 'Stop talking to this session',
     openInAgents: 'Open in Agents',
     shellIntegration: 'Shell integration here',
     subshellRunning: (what: string) => `${what} is running here. Wait for its prompt, then pick its shell.`,
