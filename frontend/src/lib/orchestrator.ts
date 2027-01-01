@@ -16,6 +16,7 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
   speak: true,
   delegateOnly: true,
   followUp: true,
+  directSpeech: 'reply',
   wake: false,
   wakeSensitivity: 50,
   engine: 'local',

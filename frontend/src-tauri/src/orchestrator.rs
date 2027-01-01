@@ -698,6 +698,31 @@ impl Watch {
     }
 }
 
+/// The answer that ended a session's turn, whole (what is known of its agent
+/// holds one line of it). `since`: when it was written to. An answer from
+/// before is another question's: its transcript may be written a little late.
+fn last_reply(app: &AppHandle, terminal: &str, since: i64) -> Option<String> {
+    if let Some(text) = crate::agent_gui::whole_reply(terminal) {
+        return Some(text);
+    }
+    let id = sessions(app).into_iter().flat_map(|g| g.sessions).find(|s| s.terminal_id == terminal)?.session_id?;
+    for _ in 0..8 {
+        std::thread::sleep(Duration::from_millis(500));
+        let Ok(page) = app.state::<AppState>().agents.transcript(&id, &AgentTranscriptQuery { end: None, limit: 12 }) else { continue };
+        let said = page
+            .messages
+            .iter()
+            .rev()
+            .filter(|m| !m.is_sidechain && m.timestamp.timestamp_millis() >= since && matches!(m.role, AgentRole::Assistant))
+            .map(|m| m.parts.iter().filter_map(|p| if let AgentPart::Text { text } = p { Some(text.trim()) } else { None }).collect::<Vec<_>>().join("\n"))
+            .find(|t| !t.trim().is_empty());
+        if said.is_some() {
+            return said;
+        }
+    }
+    None
+}
+
 /// The agents changed (`refresh_terminal_agents`).
 pub fn on_agents(app: &AppHandle, agents: &[TerminalAgent]) {
     let_go_of_closed(app);
@@ -713,35 +738,52 @@ pub fn on_agents(app: &AppHandle, agents: &[TerminalAgent]) {
             let found = w.look(a);
             if let Some(n) = found.as_ref().filter(|_| w.direct) {
                 let finished = *n == News::Finished;
-                direct.push(json!({ "title": w.title, "finished": finished }));
+                direct.push((terminal.clone(), w.sent_at, w.title.clone(), finished, a.details.last_reply.clone()));
                 return !finished;
             }
             match found {
                 Some(News::Finished) => {
-                    let reply = a.details.last_reply.as_deref().map(|r| single_line(r, 400)).unwrap_or_else(|| "(no text)".into());
-                    news.push(format!("[CortX] The session \"{}\" ({}) has finished its turn. Its last message: {}", w.title, w.id, reply));
+                    news.push((terminal.clone(), w.sent_at, w.title.clone(), w.id.clone(), true, a.details.last_reply.clone()));
                     false
                 }
                 Some(News::NeedsYou) => {
-                    news.push(format!("[CortX] The session \"{}\" ({}) has stopped: it needs the person to answer it in CortX.", w.title, w.id));
+                    news.push((terminal.clone(), w.sent_at, w.title.clone(), w.id.clone(), false, None));
                     true
                 }
                 None => true,
             }
         });
     }
-    if (news.is_empty() && direct.is_empty()) || !settings(app).follow_up {
-        return;
+    let s = settings(app);
+    if !direct.is_empty() && s.direct_speech != "off" {
+        let (app, whole) = (app.clone(), s.direct_speech == "reply");
+        std::thread::spawn(move || {
+            for (terminal, since, title, finished, brief) in direct {
+                let text = (finished && whole).then(|| last_reply(&app, &terminal, since).or(brief)).flatten();
+                if let Some(t) = &text {
+                    crate::ear::reading(&app, &title, t);
+                }
+                let _ = app.emit("voice-news", json!({ "title": title, "finished": finished, "text": text }));
+            }
+        });
     }
-    for d in direct {
-        let _ = app.emit("voice-news", d);
-    }
-    if news.is_empty() {
+    if news.is_empty() || !s.follow_up {
         return;
     }
     // Asking a window waits for it: not on the thread that found out.
     let app = app.clone();
     std::thread::spawn(move || {
+        // A session's news is one line each (`sessionNote.ts` reads them).
+        let news: Vec<String> = news
+            .into_iter()
+            .map(|(terminal, since, title, id, finished, brief)| {
+                if !finished {
+                    return format!("[CortX] The session \"{title}\" ({id}) has stopped: it needs the person to answer it in CortX.");
+                }
+                let reply = last_reply(&app, &terminal, since).or(brief).map(|r| single_line(&r, 6000)).unwrap_or_else(|| "(no text)".into());
+                format!("[CortX] The session \"{title}\" ({id}) has finished its turn. Its last message: {reply}")
+            })
+            .collect();
         if let Err(e) = hear(&app, &news.join("\n"), false) {
             log::warn!("orchestrator: a follow-up was not delivered: {e}");
         }

@@ -881,6 +881,8 @@ export interface OrchestratorSettings {
   speak: boolean;
   delegateOnly: boolean;
   followUp: boolean;
+  /** Aloud, when a session you spoke to straight has finished: its whole answer, only that it has, nothing. */
+  directSpeech: 'reply' | 'news' | 'off';
   model?: string;
   effort?: string;
   prompt?: string;

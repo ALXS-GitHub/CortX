@@ -204,20 +204,23 @@ export function startOrchestratorHost(): void {
   const say = (words: string) => {
     const settings = useAppStore.getState().settings;
     const voice = orchestratorVoice(settings);
-    // Spoken from a session you talk to, too: the orchestrator may be off then.
-    if (!voice || settings?.orchestrator?.speak === false) return;
+    if (!voice) return;
     speakQueued(
       words,
       { voice: voice.voiceOutputVoice, rate: voice.voiceOutputRate, lang: voice.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE },
       (on) => void invoke('ear_speaking', { on }).catch(() => {})
     );
   };
-  void here.listen<{ text: string }>('orchestrator-said', ({ payload }) => say(payload.text)).catch(() => {});
+  void here.listen<{ text: string }>('orchestrator-said', ({ payload }) => {
+    const o = useAppStore.getState().settings?.orchestrator;
+    if (o?.enabled && o.speak !== false) say(payload.text);
+  }).catch(() => {});
   // A session you spoke to straight: the orchestrator does not know of it.
   void here
-    .listen<{ title: string; finished: boolean }>('voice-news', ({ payload }) => {
+    .listen<{ title: string; finished: boolean; text?: string | null }>('voice-news', ({ payload }) => {
       const news = msg().orchestrator.news;
-      say(payload.finished ? news.finished(payload.title) : news.needsYou(payload.title));
+      if (payload.text) say(`${payload.title}.\n${payload.text}`);
+      else say(payload.finished ? news.finished(payload.title) : news.needsYou(payload.title));
     })
     .catch(() => {});
   void here.listen('ear-hush', hushQueue).catch(() => {});

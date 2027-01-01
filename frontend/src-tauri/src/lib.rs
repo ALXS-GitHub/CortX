@@ -1040,6 +1040,7 @@ pub fn run() {
             ear::ear_cancel,
             ear::ear_send_now,
             ear::ear_caught,
+            ear::ear_failed,
             ear::ear_bubble,
             cursors::cursor_status,
             cursors::cursor_apply,

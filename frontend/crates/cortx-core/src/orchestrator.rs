@@ -67,6 +67,9 @@ pub struct OrchestratorSettings {
     pub delegate_only: bool,
     /// Tell it when a session it wrote to has finished or needs you.
     pub follow_up: bool,
+    /// What is said aloud when a session you spoke to straight has finished:
+    /// `reply` (its answer, whole), `news` (that it has finished) or `off`.
+    pub direct_speech: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -122,6 +125,7 @@ impl Default for OrchestratorSettings {
             speak: true,
             delegate_only: true,
             follow_up: true,
+            direct_speech: "reply".into(),
             model: None,
             effort: None,
             prompt: None,

@@ -1,5 +1,17 @@
 # Nouveautés
 
+## 1.0.43 — 2027-01-01
+
+### Ajouts
+
+- **La réponse d’une session à qui vous parlez est lue en entier**, au lieu de « … a terminé ». Elle s’affiche dans la bulle pendant la lecture, et la croix l’arrête. Au choix dans Réglages › Orchestrateur › Droit dans une session : sa réponse, juste « terminé », ou rien.
+- **Dictée et voix** de l’orchestrateur : les modes **Web** et **Intégrée**, comme dans Agents › Voix, et l’aperçu web du mode Locale hors ligne. Si l’un d’eux ne donne rien, votre modèle local prend le relais.
+
+### Corrections
+
+- L’orchestrateur reçoit la réponse entière d’une session, au lieu de ses 200 premiers caractères.
+- Voix naturelles : les nombres, versions et noms de fichiers sont mieux lus (en français et en anglais), et Pocket TTS ne coupe plus la fin de certaines phrases.
+
 ## 1.0.42 — 2027-01-01
 
 ### Ajouts

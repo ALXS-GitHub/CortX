@@ -118,7 +118,7 @@ function chosenModel(
   return old && models?.some((m) => m.id === old && m.realtime === realtime) ? old : undefined;
 }
 
-/** `ear`: for what the orchestrator hears, which has no web preview nor background passes. */
+/** `ear`: for what the orchestrator hears, which has no background passes: each pause is one. */
 export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | 'offline'; ear?: boolean }) {
   const { terminal, patch } = useTerminalSettings();
   const t = useT();
@@ -129,7 +129,7 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | '
   const [loading, setLoading] = useState(false);
   const realtime = mode === 'realtime';
   const selected = chosenModel(terminal ?? undefined, catalog?.models, realtime);
-  const preview = ear ? (terminal?.voicePreview === 'local' ? 'local' : 'off') : (terminal?.voicePreview ?? 'web');
+  const preview = terminal?.voicePreview ?? (ear ? 'off' : 'web');
   const processor = terminal?.voiceLocalProcessor ?? 'auto';
 
   const refresh = useCallback(() => {
@@ -378,9 +378,9 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | '
             <Segmented<'web' | 'local' | 'off'>
               size="sm"
               value={preview}
-              onChange={(v) => patch({ voicePreview: v === 'web' ? undefined : v })}
+              onChange={(v) => patch({ voicePreview: v === (ear ? 'off' : 'web') ? undefined : v })}
               options={[
-                ...(ear ? [] : [{ value: 'web' as const, label: lv.web, title: lv.webTitle }]),
+                { value: 'web', label: lv.web, title: lv.webTitle },
                 { value: 'local', label: lv.realtimeModel, title: lv.realtimeModelTitle },
                 { value: 'off', label: lv.off },
               ]}

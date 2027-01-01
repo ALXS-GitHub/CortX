@@ -7,6 +7,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
+import { numbersInWords } from './spokenNumbers';
 import { spokenPieces } from './spokenText';
 
 export interface SpeechModel {
@@ -86,7 +87,7 @@ export function naturalVoice(models: SpeechModel[], chosen: string | undefined, 
 export async function playNatural(text: string, v: { model: string; voice: string }, rate: number, lang: string, signal: AbortSignal): Promise<void> {
   const make = (piece: string) =>
     invoke<ArrayBuffer>('speech_make', { modelId: v.model, voice: v.voice, text: piece, language: lang.split('-')[0], rate });
-  const pieces = spokenPieces(text);
+  const pieces = spokenPieces(text).map((p) => numbersInWords(p, lang));
   let next = pieces.length ? make(pieces[0]) : null;
   for (let i = 0; next && !signal.aborted; i++) {
     const wav = await next;

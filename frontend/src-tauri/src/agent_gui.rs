@@ -78,6 +78,8 @@ struct GuiLive {
     pending: Vec<PendingRequest>,
     last_prompt: Option<String>,
     last_reply: Option<String>,
+    /// The last text of this turn, whole (`last_reply` is one line of it): read aloud.
+    whole_reply: Option<String>,
     last_activity: Option<i64>,
     /// Sub-agents and workflows still at work, by task id — those sent to
     /// the background go on after the turn's `result`. They keep the
@@ -107,6 +109,15 @@ fn now_ms() -> i64 {
 }
 
 /// The text blocks of a message's `content` (a string, or an array of blocks).
+fn whole_text(content: Option<&serde_json::Value>) -> Option<String> {
+    let text = match content? {
+        serde_json::Value::String(s) => s.clone(),
+        serde_json::Value::Array(blocks) => blocks.iter().filter_map(|b| b.get("text").and_then(|t| t.as_str())).collect::<Vec<_>>().join("\n"),
+        _ => return None,
+    };
+    (!text.trim().is_empty()).then(|| text.trim().to_string())
+}
+
 fn text_of(content: Option<&serde_json::Value>) -> Option<String> {
     let text = match content? {
         serde_json::Value::String(s) => s.clone(),
@@ -225,6 +236,7 @@ impl GuiLive {
                 self.busy = true;
                 if reply.is_some() {
                     self.last_reply = reply;
+                    self.whole_reply = whole_text(message.pointer("/message/content"));
                     self.last_activity = Some(now_ms());
                 }
                 changed
@@ -304,6 +316,7 @@ impl GuiLive {
                 if let Some(prompt) = text_of(message.get("message").and_then(|m| m.get("content"))) {
                     // Dictated passages' tags are for the agent, not for the grid.
                     self.last_prompt = Some(prompt.replace("<dictated>", "").replace("</dictated>", ""));
+                    self.whole_reply = None;
                 }
                 self.last_activity = Some(now_ms());
                 true
@@ -340,6 +353,11 @@ impl GuiLive {
             needs_input: self.needs_input(),
         }
     }
+}
+
+/// What a pane's agent last wrote in this turn, whole.
+pub fn whole_reply(key: &str) -> Option<String> {
+    processes().lock().ok()?.get(key)?.live.whole_reply.clone()
 }
 
 /// The agents of the panes in GUI mode, reported with the terminals' own

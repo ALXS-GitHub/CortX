@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.43 — 2027-01-01
+
+### Added
+
+- **The answer of a session you talk to is read whole**, instead of “… has finished”. It shows in the bubble while it is read, and the cross stops it. To choose in Settings › Orchestrator › Straight to a session: its answer, only “finished”, or nothing.
+- The orchestrator's **Dictation and voice**: the **Web** and **Built-in** modes, as in Agents › Voice, and the web preview of the Local offline mode. If one of them gives nothing, your local model takes over.
+
+### Fixed
+
+- The orchestrator gets a session's whole answer, instead of its first 200 characters.
+- Natural voices: numbers, versions and file names are read better (in French and English), and Pocket TTS no longer cuts the end of some sentences.
+
 ## 1.0.42 — 2027-01-01
 
 ### Added

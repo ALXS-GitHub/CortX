@@ -7,7 +7,7 @@
 //! is kept and nothing leaves the computer: no speech is written down before
 //! the wake word.
 //!
-//! **Taking down.** Two engines:
+//! **Taking down**, one of:
 //! - *CortX's dictation*: the orchestrator's own model (Settings >
 //!   Orchestrator), its words shown as you say them when it is a live one.
 //! - *Quick write* (Claude Desktop, Windows), not the default: its key is held for you as long
@@ -16,7 +16,10 @@
 //!   bubble takes the keyboard for the time of the dictation and gives it
 //!   back; when none has, nothing takes the focus and the text is read off the
 //!   clipboard, which then gets back what it held.
-//!   CortX's dictation takes over when it gives nothing back.
+//! - *Web*: the webview's recognition, run by the bubble. *Built-in*: the
+//!   system's dictation, typing into the bubble's field.
+//!
+//! CortX's dictation takes over when one of the last three gives nothing back.
 //!
 //! **Pauses.** A silence of `pause_ms` ends a passage. What was understood is
 //! shown, and listening goes on for `continue_ms`: speak again and it is added;
@@ -421,6 +424,8 @@ fn running() -> &'static Mutex<Option<Running>> {
 }
 
 static SPEAKING: AtomicBool = AtomicBool::new(false);
+/// The bubble shows an answer, not what you say.
+static TOLD: AtomicBool = AtomicBool::new(false);
 static WATCHED: AtomicBool = AtomicBool::new(false);
 /// The passage being taken down (the bubble answers with it).
 static PASSAGE: AtomicU64 = AtomicU64::new(0);
@@ -449,7 +454,7 @@ pub fn ready(app: &AppHandle) -> Result<(), String> {
     if !word_ready("wake") && s.hotkey.as_deref().is_none_or(|k| k.trim().is_empty()) {
         return Err("no-word".into());
     }
-    if !s.quick_write() && !voice_local::can_transcribe(app) {
+    if way(app) == Way::Local && !voice_local::can_transcribe(app) {
         return Err("no-model".into());
     }
     Ok(())
@@ -530,10 +535,23 @@ pub fn ear_send_now() {
 pub fn ear_caught(passage: u64, text: String) {
     order(Order::Text { passage, text: Ok(text) });
 }
+/// The bubble's recognition did not work, and why.
+#[tauri::command]
+pub fn ear_failed(passage: u64, error: String) {
+    order(Order::Text { passage, text: Err(error) });
+}
 /// An answer is being read aloud: the ear does not listen to it.
 #[tauri::command]
-pub fn ear_speaking(on: bool) {
+pub fn ear_speaking(app: AppHandle, on: bool) {
     SPEAKING.store(on, Ordering::Relaxed);
+    // What is read stays in the bubble as long as it is read, its cross stops it.
+    if TOLD.load(Ordering::Relaxed) {
+        if on {
+            HIDE.fetch_add(1, Ordering::Relaxed);
+        } else {
+            hide_later(&app, 1_500);
+        }
+    }
 }
 /// The settings page shows how close what is heard comes to the word.
 #[tauri::command]
@@ -602,7 +620,33 @@ impl Mic {
     }
 }
 
-/// Where quick write's text will land.
+/// What writes down what you say (`Capture::local` takes over when the others
+/// give nothing).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Local,
+    QuickWrite,
+    /// The webview's own recognition, run by the bubble (`ear-web`).
+    Web,
+    /// The system's dictation, which types into the bubble's field.
+    Typing,
+}
+
+/// As the settings say: quick write, or the way of dictating of its voice settings.
+fn way(app: &AppHandle) -> Way {
+    let Some(state) = app.try_state::<AppState>() else { return Way::Local };
+    let all = state.storage.get_settings();
+    if all.orchestrator.quick_write() {
+        return Way::QuickWrite;
+    }
+    match cortx_core::orchestrator::with_own_voice(&all).terminal.voice_input.as_deref() {
+        Some("web") => Way::Web,
+        Some("native") if cfg!(any(windows, target_os = "macos")) => Way::Typing,
+        _ => Way::Local,
+    }
+}
+
+/// Where quick write's text will land, or the system's dictation types.
 enum Catch {
     Clipboard,
     /// The bubble has the keyboard; this is the window to give it back to.
@@ -622,6 +666,7 @@ struct Capture {
     /// CortX's dictation, at work on this passage.
     live: Option<voice_local::Live>,
     hold: Option<desktop::Hold>,
+    way: Way,
     catch: Catch,
     clipboard: Option<String>,
     sequence: u32,
@@ -775,7 +820,7 @@ impl Ear {
                 if passage == PASSAGE.load(Ordering::Relaxed) && self.capture.as_ref().is_some_and(|c| c.waiting.is_some() || text.is_err()) {
                     match text {
                         Ok(t) => self.got(t),
-                        Err(e) => self.end_with_error(&e),
+                        Err(e) => self.failed(&e),
                     }
                 }
             }
@@ -912,6 +957,7 @@ impl Ear {
     // --- taking down ---
 
     fn state(&self, state: &str, text: &str, message: &str) {
+        TOLD.store(false, Ordering::Relaxed);
         if state != "error" || self.networks.is_some() {
             show_bubble(&self.app);
         }
@@ -925,7 +971,8 @@ impl Ear {
 
     fn begin(&mut self) {
         let _ = self.app.emit("ear-hush", ());
-        let local = !self.s.quick_write();
+        let way = way(&self.app);
+        let local = way == Way::Local;
         if local && !voice_local::can_transcribe(&self.app) {
             return self.state("error", "", "no-model");
         }
@@ -937,13 +984,19 @@ impl Ear {
             sound_voice: 0,
             live: None,
             hold: None,
+            way,
             catch: Catch::Clipboard,
             clipboard: None,
             sequence: 0,
             waiting: None,
             now: false,
         };
-        if !local {
+        if way == Way::Typing {
+            show_bubble(&self.app);
+            c.catch = Catch::Bubble(desktop::front());
+            take_keyboard(&self.app, true);
+        }
+        if way == Way::QuickWrite {
             c.clipboard = self.app.clipboard().read_text().ok();
             let bubble = match self.s.quick_write_capture.as_str() {
                 "bubble" => true,
@@ -958,6 +1011,14 @@ impl Ear {
             }
         }
         self.capture = Some(c);
+        if way == Way::Typing {
+            let _ = self.app.emit_to(BUBBLE, "ear-catch", PASSAGE.load(Ordering::Relaxed) + 1);
+            // The field has the focus before the system looks for one.
+            std::thread::sleep(Duration::from_millis(120));
+            if let Err(e) = system_dictation(&self.app) {
+                return self.end_with_error(&e);
+            }
+        }
         self.open_passage(START_MS);
     }
 
@@ -978,7 +1039,17 @@ impl Ear {
         }
         let text = c.pieces.join(" ");
         let more = !c.pieces.is_empty();
-        if !c.local {
+        match c.way {
+            Way::Web if !c.local => web(&self.app, true, false),
+            // Your words by the web while an offline model waits for the end.
+            Way::Local if web_preview(&self.app) => web(&self.app, true, true),
+            // The same field goes on: from where this passage starts.
+            Way::Typing if !c.local => {
+                let _ = self.app.emit_to(BUBBLE, "ear-typing", json!({ "passage": PASSAGE.load(Ordering::Relaxed), "on": true }));
+            }
+            _ => {}
+        }
+        if !c.local && c.way == Way::QuickWrite {
             if matches!(c.catch, Catch::Bubble(_)) {
                 let _ = self.app.emit_to(BUBBLE, "ear-catch", PASSAGE.load(Ordering::Relaxed));
                 std::thread::sleep(Duration::from_millis(90));
@@ -1004,9 +1075,17 @@ impl Ear {
             c.live = Some(live);
             c.sound_voice = 0;
         }
+        match c.way {
+            Way::Web => web(&self.app, false, false),
+            Way::Local => web(&self.app, false, true),
+            Way::Typing if !c.local => {
+                let _ = self.app.emit_to(BUBBLE, "ear-typing", json!({ "passage": PASSAGE.load(Ordering::Relaxed), "on": false }));
+            }
+            _ => {}
+        }
         let text = c.pieces.join(" ");
         // Said as such: you would not know that quick write failed otherwise.
-        let rescued = self.s.quick_write() && self.capture.as_ref().is_some_and(|c| c.local);
+        let rescued = self.capture.as_ref().is_some_and(|c| c.local && c.way != Way::Local);
         self.state(if rescued { "writing-local" } else { "writing" }, &text, "");
     }
 
@@ -1014,7 +1093,7 @@ impl Ear {
     fn look_for_text(&mut self) {
         let Some(c) = &mut self.capture else { return };
         let Some((until, end)) = c.waiting else { return };
-        if !c.local {
+        if !c.local && c.way == Way::QuickWrite {
             let sequence = desktop::clipboard_sequence();
             if sequence != c.sequence {
                 c.sequence = sequence;
@@ -1043,6 +1122,26 @@ impl Ear {
         }
     }
 
+    /// The web recognition or a model did not do it. What you said is not
+    /// lost when a local model can write it down.
+    fn failed(&mut self, e: &str) {
+        let rescue = self.s.local_fallback && voice_local::can_transcribe(&self.app);
+        match &mut self.capture {
+            Some(c) if matches!(c.way, Way::Web | Way::Typing) && !c.local && rescue => {
+                log::warn!("ear: the dictation failed ({e}), on to the local model");
+                c.local = true;
+                match c.waiting {
+                    Some((_, end)) => self.close_passage(end),
+                    // Still speaking: it takes it from the start.
+                    None => c.live = Some(write_out(&self.app, std::mem::take(&mut c.sound))),
+                }
+            }
+            // What was understood before it is worth sending.
+            Some(c) if !c.pieces.is_empty() => self.finish(),
+            _ => self.end_with_error(e),
+        }
+    }
+
     fn got(&mut self, text: String) {
         let Some(c) = &mut self.capture else { return };
         let long = matches!(c.waiting, Some((_, End::Long)));
@@ -1061,7 +1160,7 @@ impl Ear {
         let Some(c) = &self.capture else { return };
         let whole = c.pieces.join(" ");
         // Quick write tidies up by itself.
-        let tidy = c.local;
+        let tidy = c.local || c.way != Way::QuickWrite;
         self.drop_capture();
         match closing_word(&whole, &self.s.send_word, &self.s.cancel_word) {
             Heard::Nothing => self.state("nothing", "", ""),
@@ -1102,6 +1201,7 @@ impl Ear {
         if let Some(live) = c.live.take() {
             live.drop_text();
         }
+        web(&self.app, false, true);
         PASSAGE.fetch_add(1, Ordering::Relaxed);
         if let Catch::Bubble(before) = &c.catch {
             take_keyboard(&self.app, false);
@@ -1131,6 +1231,32 @@ fn write_out(app: &AppHandle, sound: Vec<f32>) -> voice_local::Live {
         },
         move |text| order(Order::Text { passage, text }),
     )
+}
+
+/// The bubble's recognition on this passage, or its end. `preview`: its words
+/// are only shown.
+fn web(app: &AppHandle, on: bool, preview: bool) {
+    let language = app
+        .try_state::<AppState>()
+        .and_then(|s| cortx_core::orchestrator::with_own_voice(&s.storage.get_settings()).terminal.voice_language)
+        .filter(|l| !l.trim().is_empty())
+        .unwrap_or_else(|| "fr-FR".into());
+    let _ = app.emit_to(BUBBLE, "ear-web", json!({ "passage": PASSAGE.load(Ordering::Relaxed), "on": on, "preview": preview, "language": language }));
+}
+
+fn web_preview(app: &AppHandle) -> bool {
+    let Some(state) = app.try_state::<AppState>() else { return false };
+    let t = cortx_core::orchestrator::with_own_voice(&state.storage.get_settings()).terminal;
+    t.voice_input.as_deref() == Some("offline") && t.voice_preview.as_deref() == Some("web")
+}
+
+/// The system's own dictation, for the field that has the focus.
+fn system_dictation(app: &AppHandle) -> Result<(), String> {
+    if cfg!(windows) {
+        crate::voice::voice_windows_typing()
+    } else {
+        crate::voice::voice_system_dictation(app.clone())
+    }
 }
 
 /// What you said is being tidied up by Claude, before it goes.
@@ -1225,11 +1351,21 @@ pub fn ear_bubble(app: AppHandle, keep: bool) {
 
 /// The orchestrator answered: shown for the time it takes to read.
 pub fn said(app: &AppHandle, text: &str) {
+    tell(app, "said", "", text);
+}
+
+/// The answer of a session you spoke to, as it is read aloud.
+pub fn reading(app: &AppHandle, title: &str, text: &str) {
+    tell(app, "reading", title, text);
+}
+
+fn tell(app: &AppHandle, state: &str, title: &str, text: &str) {
     if running().lock().unwrap().is_none() || app.get_webview_window(BUBBLE).is_none() {
         return;
     }
     show_bubble(app);
-    let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": "said", "text": text, "message": "", "passage": 0, "catch": false }));
+    TOLD.store(true, Ordering::Relaxed);
+    let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": state, "text": text, "message": title, "passage": 0, "catch": false }));
     hide_later(app, (3_500 + text.chars().count() as u64 * 55).min(12_000));
 }
 

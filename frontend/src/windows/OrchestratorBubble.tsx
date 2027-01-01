@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { resolveLocale, setLocale, useT } from '@/i18n';
 import { cancelListening, sendNow } from '@/lib/orchestrator';
 import { applyThemeMode, bootstrapThemeStyle, type ThemeMode } from '@/lib/theme';
+import { WebPassage } from '@/lib/webPassage';
 import { cn } from '@/lib/utils';
 import '@/styles/orchestrator-bubble.css';
 
-type State = 'tidying' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
+type State = 'tidying' | 'reading' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
 
 interface Shown {
   state: State;
@@ -29,8 +30,8 @@ const BARS = 5;
 /**
  * The `orchestrator-bubble` window: that CortX listens, what it understood,
  * what the orchestrator answers. `src-tauri/src/ear.rs` shows, places and
- * hides it. It never has the keyboard, except while quick write types into
- * its hidden field.
+ * hides it. It never has the keyboard, except while quick write or the system's
+ * dictation types into its hidden field. It also runs the web dictation.
  */
 export function OrchestratorBubble() {
   const t = useT();
@@ -41,6 +42,20 @@ export function OrchestratorBubble() {
   const field = useRef<HTMLTextAreaElement>(null);
   const passage = useRef(0);
   const settle = useRef<number | null>(null);
+  /** The system's dictation types into the field, one passage after the other: where this one starts. */
+  const typing = useRef<{ passage: number; from: number; on: boolean } | null>(null);
+  const web = useRef<WebPassage | null>(null);
+
+  /** What was typed of this passage, once nothing more has come for a moment. */
+  const settleTyping = (ms: number) => {
+    if (settle.current !== null) window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => {
+      const at = typing.current;
+      if (!at || at.on) return;
+      const text = (field.current?.value ?? '').slice(at.from).trim();
+      void (text ? invoke('ear_caught', { passage: at.passage, text }) : invoke('ear_failed', { passage: at.passage, error: 'no-typing' })).catch(() => {});
+    }, ms);
+  };
 
   useEffect(() => {
     document.documentElement.classList.add('orchestrator-bubble');
@@ -61,15 +76,50 @@ export function OrchestratorBubble() {
       here.listen<number>('ear-level', (e) => setLevels((l) => [...l.slice(1), Math.min(1, e.payload * 9)])),
       here.listen<number>('ear-catch', (e) => {
         passage.current = e.payload;
+        typing.current = null;
         if (!field.current) return;
         field.current.value = '';
         field.current.focus();
       }),
+      here.listen<{ passage: number; on: boolean }>('ear-typing', ({ payload: p }) => {
+        if (p.on) typing.current = { passage: p.passage, from: field.current?.value.length ?? 0, on: true };
+        else if (typing.current) {
+          typing.current.on = false;
+          settleTyping(1200);
+        }
+      }),
+      here.listen<{ passage: number; on: boolean; preview: boolean; language: string }>('ear-web', ({ payload: p }) => {
+        if (!p.on) {
+          if (p.preview) web.current?.cancel();
+          else web.current?.stop();
+          return;
+        }
+        web.current?.cancel();
+        web.current = new WebPassage(p.language, {
+          onText: (text) => setPartial({ passage: p.passage, text }),
+          onDone: (text) => {
+            if (!p.preview) void (text ? invoke('ear_caught', { passage: p.passage, text }) : invoke('ear_failed', { passage: p.passage, error: 'no-web' })).catch(() => {});
+          },
+          onError: (error) => {
+            // A preview that fails is only missing.
+            if (!p.preview) void invoke('ear_failed', { passage: p.passage, error }).catch(() => {});
+          },
+        });
+      }),
     ];
-    return () => offs.forEach((off) => void off.then((f) => f()));
+    return () => {
+      web.current?.cancel();
+      offs.forEach((off) => void off.then((f) => f()));
+    };
   }, []);
 
   const caught = () => {
+    if (typing.current) {
+      const at = typing.current;
+      setPartial({ passage: at.passage, text: (field.current?.value ?? '').slice(at.from).trim() });
+      if (!at.on) settleTyping(700);
+      return;
+    }
     if (settle.current !== null) window.clearTimeout(settle.current);
     const at = passage.current;
     settle.current = window.setTimeout(() => {
@@ -83,7 +133,8 @@ export function OrchestratorBubble() {
   const busy = state === 'writing' || state === 'writing-local' || state === 'tidying' || state === 'sending';
   const failed = state === 'error' || state === 'not-sent';
   const title = shown ? t.orchestrator.bubble[shown.state] : '';
-  const named = state === 'sent-to' || state === 'held';
+  const told = state === 'said' || state === 'reading';
+  const named = state === 'sent-to' || state === 'held' || state === 'reading';
   const message = shown?.message && !named ? (t.orchestrator.ear.errors[shown.message] ?? shown.message) : '';
 
   // While a passage is said and written out, its words come after those before it.
@@ -116,7 +167,7 @@ export function OrchestratorBubble() {
               <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
             ) : failed ? (
               <AlertCircle className="size-4 shrink-0 text-st-blocked" />
-            ) : state === 'sent' || named || state === 'released' ? (
+            ) : state === 'sent' || (named && !told) || state === 'released' ? (
               <Check className="size-4 shrink-0 text-st-done" />
             ) : (
               <Mic className="size-4 shrink-0 text-muted-foreground" />
@@ -144,7 +195,7 @@ export function OrchestratorBubble() {
                 <p className={cn('text-sm break-words', live ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
               </div>
             ) : (
-              <p className={cn('mt-1 line-clamp-4 text-sm break-words', state === 'said' ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
+              <p className={cn('mt-1 line-clamp-4 text-sm break-words', told ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
             ))}
         </div>
       )}

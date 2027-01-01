@@ -85,7 +85,8 @@ impl Pocket {
         step(&mut self.main, &self.b.flow_lm_state_manifest, &mut state, vec![("sequence", (&no_sound).into()), ("text_embeddings", (&meaning).into())])?;
 
         // What is left unsaid after the model says it has finished.
-        let after = if text.split_whitespace().count() <= 4 { 5 } else { 3 };
+        // (Kyutai's own count, 3 or 5, cuts some last syllables.)
+        let after = if text.split_whitespace().count() <= 4 { 7 } else { 6 };
         let most = ((n as f32 / 3.0 + 2.0) * self.b.sample_rate as f32 / self.b.samples_per_frame as f32).ceil() as usize;
         let (mut last, mut sound) = (vec![f32::NAN; dim], Vec::new());
         let mut ended = None;
