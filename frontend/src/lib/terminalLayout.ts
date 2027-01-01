@@ -79,6 +79,8 @@ export interface LeafNode {
   view?: 'agent';
   /** The Claude Code session of the GUI mode, to resume it (restore, switch). */
   agentSession?: string;
+  /** The orchestrator's pane (alpha): its agent starts with its tools and instructions. */
+  role?: 'orchestrator';
 }
 
 export interface SplitNode {

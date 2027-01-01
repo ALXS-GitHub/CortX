@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.41 — 2027-01-01
+
+### Added
+
+- **Orchestrator** (alpha, off by default; Settings › Orchestrator): one agent you talk to. It finds the right session from the names of your projects, hands your request to it, and tells you when it is done. Everything happens in the background, without bringing a window to the front.
+  - **Wake word**: record your own, then say it followed by your request. It is recognised on your computer; nothing is written down before it. A global shortcut does the same.
+  - **Dictation** with Claude Desktop's **quick write** (Windows), its key held for you while you speak, or with CortX's own local model. After a pause you can go on: what you add joins your request. A word said last sends at once, another cancels.
+  - **Short answers**, read aloud, or those of a normal agent. The instructions can be changed, and each project can have its own guidance and its main session.
+  - **Straight to a session**: say a code word first (“Penguin, add a jump”), or keep your voice on one session for a while, without the orchestrator. Also in a tab's menu: **Talk to this session**.
+  - It is a Claude Code session like any other, in a tab of its own. It never answers a permission request for you.
+- `cortx session` and `cortx orchestrator`: list, read, write to and open the sessions of the running app from a terminal or a script (with the orchestrator on).
+
+### Fixed
+
+- Agent view on Windows: a folder added with `/add-dir` whose path holds a space is passed on correctly.
+
 ## 1.0.40 — 2026-12-31
 
 ### Added

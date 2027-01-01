@@ -845,6 +845,37 @@ The opacity only counts for Tinted, Blurred and Frosted, the blur only for Blurr
   - **Read answers aloud**: **System voices** (free, offline) puts a **Read** button under each answer (Stop while it reads), with the **Voice**, its **Speed**, and **Read each answer as it ends**. Only the prose is read: code blocks and tables are named. Better voices download in the system's settings.
 - **Agent prompt**, **Grid** and **Dot colours**: see above.
 
+## The orchestrator (alpha)
+
+One agent you talk to, that hands your requests to the sessions of your projects. Off by default: **Settings › Orchestrator**. It is a Claude Code session of its own, in a tab named **Orchestrator** in the Terminal, where you can read it and write to it like any other. It works in the background: no window comes to the front, and the Terminal does not have to be open.
+
+- **How it finds the session**: it sees the open sessions by CortX project, with their title, state, last prompt and last answer. It picks the project by its name, then the session that fits; else the project's **main session** (Settings › Orchestrator › Projects), else the one used last. With none open, it opens one. **Guidance** you write for a project is part of what it is told.
+- **Answers**: **Short** (a sentence or two, made to be heard) or **Full** (a normal agent). **Read its answers aloud** uses the voice of Agents › Voice. **Only hand work over**, on by default, keeps it from editing files or running commands. Its **instructions** can be replaced by yours. These apply at its next start (**Restart it**).
+- **Follow up**: it tells you when a session it wrote to has finished, or needs you. It never answers a permission request or a question for you.
+
+**The wake word**
+
+1. Download the listening models (about 5 MB, plus ONNX Runtime if you do not have it).
+2. Record your word: four times, then fifteen seconds of ordinary speech. Two or three words you never say by chance work best. CortX says when a word is too close to ordinary speech.
+3. Turn on **Listen for the wake word**. Say it, then your request.
+
+Your recordings stay on this computer as numbers, outside the data folder. Before the wake word nothing is written down, and no sound leaves the computer. A **shortcut** starts listening without the word; pressed again, it sends.
+
+**Dictation**
+
+- **Claude's quick write** (Windows): CortX holds its key while you speak. Claude Desktop must be running with **Dictate anywhere** on (Settings › Desktop app). Its text comes through the clipboard, which then gets back the text it held. When your cursor is in a text field, quick write would type there: the bubble takes the keyboard for the time of the dictation, then gives it back. **Where its text goes** changes that. If nothing comes back, the local model takes over, when you have one.
+- **CortX**: the local model of Agents › Voice. Nothing takes the focus.
+
+A pause (2 s) ends a passage; you then have 2.5 s to go on, and what you add joins the request. “envoie” said last sends at once, “annule” cancels; both words can be changed. You can also record a **sending word**, recognised at once.
+
+**Straight to a session**, without the orchestrator:
+
+- A **code word** said first sends the rest to its project or session: “Penguin, add a jump”.
+- **Your voice goes to** keeps it on one session: from the settings, a tab's menu (**Talk to this session**), or aloud, “stay on” (“reste sur”) and a code word. Say your wake word before each message as usual. “stop direct” (“fin du direct”) ends it, and so does restarting CortX; “orchestrator, …” still reaches the orchestrator meanwhile.
+- When the session is closed, or waits for you to answer it, the orchestrator gets the message instead.
+
+From a terminal or a script: `cortx session list`, `read`, `send`, `open`, `interrupt`, `rename`, `show`, `voice`, and `cortx orchestrator "…"` (see `cortx docs`).
+
 ## Settings
 
 Open **Settings** from the sidebar. Pages are listed on the left, with a search field that finds any setting by name. Changes apply instantly and are saved on their own. Terminal pages show how many settings you changed, with a reset (which lists what it would change before doing it); changed settings are marked.

@@ -380,6 +380,13 @@ export function ensurePaneAgent(key: string, cwd: string, sessionId: string | nu
   }
 }
 
+/** The orchestrator's pane: its agent gets its tools and instructions (`src-tauri/src/orchestrator.rs`). */
+function isOrchestratorPane(key: string): boolean {
+  return useTerminalLayoutStore
+    .getState()
+    .doc.window.tabs.some((t) => collectLeaves(t.layout).some((l) => l.terminalId === key && l.role === 'orchestrator'));
+}
+
 /** Start (or restart) the pane's agent, resuming its session if it has one. */
 export async function startPaneAgent(key: string): Promise<boolean> {
   const pane = useAgentGuiStore.getState().panes[key];
@@ -402,7 +409,8 @@ export async function startPaneAgent(key: string): Promise<boolean> {
       !!pane.fork,
       pane.chrome ?? null,
       pane.addDirs ?? [],
-      pane.agent ?? null
+      pane.agent ?? null,
+      isOrchestratorPane(key)
     );
     const generation = started.generation;
     // Forked once: a restart resumes the copy itself (its id comes with `init`).

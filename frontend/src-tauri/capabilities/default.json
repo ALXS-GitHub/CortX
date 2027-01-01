@@ -6,7 +6,8 @@
     "main",
     "terminal",
     "terminal-*",
-    "screen-overlay"
+    "screen-overlay",
+    "orchestrator-bubble"
   ],
   "permissions": [
     "core:default",

@@ -717,9 +717,10 @@ export async function agentGuiStart(
   fork = false,
   chrome: boolean | null = null,
   addDirs: string[] = [],
-  agent: string | null = null
+  agent: string | null = null,
+  orchestrator = false
 ): Promise<AgentGuiStarted> {
-  return invoke('agent_gui_start', { key, cwd, command, resume, permissionMode, resumeAt, taskList, fork, chrome, addDirs, agent });
+  return invoke('agent_gui_start', { key, cwd, command, resume, permissionMode, resumeAt, taskList, fork, chrome, addDirs, agent, orchestrator });
 }
 
 /** Claude Code's own choice for Claude in Chrome (`/chrome` › Enabled by default). */

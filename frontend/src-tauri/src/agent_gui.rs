@@ -476,6 +476,23 @@ pub fn command_line_at(
     Ok(line)
 }
 
+/// The command without the flags that skip every permission.
+fn without_bypass(command: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let mut words = command.split_whitespace();
+    while let Some(w) = words.next() {
+        match w {
+            "--dangerously-skip-permissions" => {}
+            "--permission-mode" => {
+                words.next();
+            }
+            _ if w.starts_with("--permission-mode=") => {}
+            _ => out.push(w),
+        }
+    }
+    out.join(" ")
+}
+
 /// The permission mode a command line starts Claude Code in, when it says
 /// one (`--dangerously-skip-permissions`, `--permission-mode X`) — what the
 /// view shows before the agent reports its own mode at the first prompt.
@@ -528,7 +545,10 @@ pub(crate) fn shell_command(line: &str) -> Command {
     {
         use std::os::windows::process::CommandExt;
         let mut cmd = Command::new("cmd");
-        cmd.args(["/D", "/S", "/C", line]);
+        // As is: `args` would escape the quotes around a path with a space,
+        // and the program would read them as part of it. `/S` takes the outer
+        // pair off and leaves the rest alone.
+        cmd.raw_arg(format!("/D /S /C \"{line}\""));
         cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
         cmd
     }
@@ -849,8 +869,10 @@ pub fn agent_gui_start(
     chrome: Option<bool>,
     add_dirs: Option<Vec<String>>,
     agent: Option<String>,
+    orchestrator: Option<bool>,
 ) -> Result<AgentGuiStarted, String> {
     stop(&key);
+    let launch = orchestrator.unwrap_or(false).then(|| crate::orchestrator::launch(&app, &key)).transpose()?;
     // A session nobody wrote in yet cannot be resumed (CORT-66): Claude Code
     // stops on "No conversation found". A new one is started instead.
     let resume = resume.filter(|id| {
@@ -871,6 +893,12 @@ pub fn agent_gui_start(
             .find(|a| a.name == name && a.alias_type == "function" && !a.command.contains('\n'))
             .map(|a| a.command.clone())
     });
+    // The orchestrator asks before anything but its own tools, whatever the
+    // command and the settings start the other agents with.
+    let (command, permission_mode, chrome) = match &launch {
+        Some(_) => (without_bypass(&command), Some("default".to_string()), Some(false)),
+        None => (command, permission_mode, chrome),
+    };
     // Resuming up to a message only makes sense with the session it is in.
     let resume_at = resume_at.filter(|_| resume.is_some());
     let mut line = command_line_at(&command, resume.as_deref(), resume_at.as_deref(), permission_mode.as_deref(), fork.unwrap_or(false))?;
@@ -900,6 +928,9 @@ pub fn agent_gui_start(
         line.push_str(" --agent ");
         line.push_str(&name);
     }
+    if let Some(l) = &launch {
+        line.push_str(&l.flags);
+    }
     let mut cmd = shell_command(&line);
     if !cwd.trim().is_empty() {
         cmd.current_dir(&cwd);
@@ -928,6 +959,9 @@ pub fn agent_gui_start(
     // at start-up only with --chrome or with CLAUDE_CODE_ENABLE_CFC=1").
     if chrome_on {
         cmd.env("CLAUDE_CODE_ENABLE_CFC", "1");
+    }
+    for (name, value) in launch.iter().flat_map(|l| &l.env) {
+        cmd.env(name, value);
     }
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
 
@@ -976,6 +1010,9 @@ pub fn agent_gui_start(
                                 _ => (false, None),
                             })
                             .unwrap_or((false, None));
+                        if crate::orchestrator::is_own(&key) {
+                            crate::orchestrator::observe(&app, message);
+                        }
                         if changed {
                             if let Some(id) = &session {
                                 remember_gui_session(&app, id);
@@ -1296,6 +1333,13 @@ mod tests {
         assert_eq!(launch_mode("claude --permission-mode plan").as_deref(), Some("plan"));
         assert_eq!(launch_mode("claude --permission-mode=acceptEdits").as_deref(), Some("acceptEdits"));
         assert_eq!(launch_mode(&command_line("claude", None, None).unwrap()), None);
+    }
+
+    #[test]
+    fn the_orchestrator_never_starts_in_bypass() {
+        assert_eq!(without_bypass("claude --dangerously-skip-permissions --debug"), "claude --debug");
+        assert_eq!(without_bypass("claude --permission-mode bypassPermissions -v"), "claude -v");
+        assert_eq!(without_bypass("claude"), "claude");
     }
 
     #[test]

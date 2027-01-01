@@ -845,6 +845,37 @@ L’opacité ne compte que pour Teinté, Flouté et Givré, le flou que pour Flo
   - **Lire les réponses à voix haute** : **Voix du système** (gratuites, hors ligne) ajoute un bouton **Lire** sous chaque réponse (Arrêter pendant la lecture), avec la **Voix**, sa **Vitesse**, et **Lire chaque réponse à la fin**. Seule la prose est lue : les blocs de code et les tableaux sont simplement nommés. De meilleures voix se téléchargent dans les réglages du système.
 - **Prompt d’agent**, **Grille** et **Couleurs des points** : voir plus haut.
 
+## L’orchestrateur (alpha)
+
+Un agent à qui vous parlez, et qui confie vos demandes aux sessions de vos projets. Désactivé par défaut : **Réglages › Orchestrateur**. C’est une session Claude Code à lui, dans un onglet **Orchestrateur** du Terminal, où vous pouvez la lire et lui écrire comme aux autres. Il travaille en arrière-plan : aucune fenêtre ne passe devant, et le Terminal n’a pas besoin d’être ouvert.
+
+- **Comment il trouve la session** : il voit les sessions ouvertes par projet CortX, avec leur titre, leur état, la dernière demande et la dernière réponse. Il choisit le projet par son nom, puis la session qui convient ; sinon la **session principale** du projet (Réglages › Orchestrateur › Projets), sinon la dernière utilisée. S’il n’y en a pas, il en ouvre une. Les **indications** que vous écrivez pour un projet font partie de ce qu’on lui dit.
+- **Réponses** : **Courtes** (une phrase ou deux, faites pour être entendues) ou **Complètes** (un agent normal). **Lire ses réponses à voix haute** utilise la voix de Agents › Voix. **Seulement confier le travail**, activé par défaut, l’empêche de modifier des fichiers ou de lancer des commandes. Ses **consignes** peuvent être remplacées par les vôtres. Tout cela s’applique à son prochain démarrage (**Le redémarrer**).
+- **Suivi** : il vous dit quand une session à qui il a écrit a terminé, ou a besoin de vous. Il ne répond jamais à une demande d’autorisation ou à une question à votre place.
+
+**Le mot magique**
+
+1. Téléchargez les modèles d’écoute (environ 5 Mo, plus ONNX Runtime si vous ne l’avez pas).
+2. Enregistrez votre mot : quatre fois, puis quinze secondes de parole ordinaire. Deux ou trois mots que vous ne dites jamais par hasard marchent le mieux. CortX vous dit quand un mot est trop proche de votre façon de parler.
+3. Activez **Écouter le mot magique**. Dites-le, puis votre demande.
+
+Vos enregistrements restent sur cet ordinateur sous forme de nombres, hors du dossier de données. Avant le mot magique, rien n’est transcrit et aucun son ne quitte l’ordinateur. Un **raccourci** lance l’écoute sans le mot ; pressé de nouveau, il envoie.
+
+**La dictée**
+
+- **Quick write de Claude** (Windows) : CortX maintient sa touche pendant que vous parlez. Claude Desktop doit être ouvert, avec la dictée partout (**Dictate anywhere**) activée dans ses réglages. Son texte passe par le presse-papiers, qui retrouve ensuite le texte qu’il contenait. Quand votre curseur est dans un champ de texte, quick write écrirait là : la bulle prend le clavier le temps de la dictée, puis le rend. **Où va son texte** change cela. Si rien ne revient, le modèle local prend le relais, quand vous en avez un.
+- **CortX** : le modèle local de Agents › Voix. Rien ne prend le focus.
+
+Une pause (2 s) termine un passage ; vous avez ensuite 2,5 s pour continuer, et la suite rejoint la demande. « envoie » dit en dernier envoie aussitôt, « annule » annule ; ces mots se changent. Vous pouvez aussi enregistrer un **mot d’envoi**, reconnu immédiatement.
+
+**Droit dans une session**, sans l’orchestrateur :
+
+- Un **mot de code** dit en premier envoie la suite à son projet ou à sa session : « Pingouin, ajoute un saut ».
+- **Votre voix va à** la garde sur une session : depuis les réglages, le menu d’un onglet (**Parler à cette session**), ou à voix haute, « reste sur » et un mot de code. Dites votre mot magique avant chaque message, comme d’habitude. « fin du direct » y met fin, redémarrer CortX aussi ; « orchestrateur, … » s’adresse quand même à lui entre-temps.
+- Quand la session est fermée, ou attend une réponse de votre part, c’est l’orchestrateur qui reçoit le message.
+
+Depuis un terminal ou un script : `cortx session list`, `read`, `send`, `open`, `interrupt`, `rename`, `show`, `voice`, et `cortx orchestrator "…"` (voir `cortx docs`).
+
 ## Réglages
 
 Ouvrez **Réglages** depuis la barre latérale. Les pages sont listées à gauche, avec un champ de recherche qui trouve n’importe quel réglage par son nom. Les changements s’appliquent aussitôt et s’enregistrent tout seuls. Les pages Terminal indiquent combien de réglages vous avez modifiés, avec une réinitialisation (qui liste ce qu’elle changerait avant de le faire) ; les réglages modifiés sont signalés.

@@ -364,7 +364,7 @@ fn ort_library_name() -> &'static str {
 }
 
 /// Load ONNX Runtime from the downloaded component (once per run).
-fn ensure_ort(runtime_dir: &Path) -> Result<(), String> {
+pub(crate) fn ensure_ort(runtime_dir: &Path) -> Result<(), String> {
     let mut loaded = ORT_LOADED.lock().unwrap();
     if loaded.is_some() {
         return Ok(());
@@ -684,6 +684,51 @@ struct Recorder {
 /// At most this much audio is kept (10 min at 48 kHz): past it, the rest is dropped.
 const MAX_SAMPLES: usize = 48_000 * 600;
 
+/// The default microphone, its sound given as one channel; and its rate. The
+/// stream must stay on the thread that opened it.
+pub(crate) fn open_microphone(
+    mut push: impl FnMut(&mut dyn Iterator<Item = f32>) + Send + 'static,
+    err: impl FnMut(cpal::StreamError) + Send + 'static,
+) -> Result<(cpal::Stream, u32), String> {
+    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+    let host = cpal::default_host();
+    let device = host.default_input_device().ok_or("No microphone found.")?;
+    let config = device.default_input_config().map_err(|e| format!("Microphone: {e}"))?;
+    let rate = config.sample_rate().0;
+    let channels = config.channels() as usize;
+    let stream_config: cpal::StreamConfig = config.clone().into();
+    let stream = match config.sample_format() {
+        cpal::SampleFormat::F32 => device.build_input_stream(
+            &stream_config,
+            move |data: &[f32], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().sum::<f32>() / channels as f32)),
+            err,
+            None,
+        ),
+        cpal::SampleFormat::I16 => device.build_input_stream(
+            &stream_config,
+            move |data: &[i16], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().map(|&s| s as f32 / 32768.0).sum::<f32>() / channels as f32)),
+            err,
+            None,
+        ),
+        cpal::SampleFormat::U16 => device.build_input_stream(
+            &stream_config,
+            move |data: &[u16], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().map(|&s| (s as f32 - 32768.0) / 32768.0).sum::<f32>() / channels as f32)),
+            err,
+            None,
+        ),
+        cpal::SampleFormat::I32 => device.build_input_stream(
+            &stream_config,
+            move |data: &[i32], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().map(|&s| s as f32 / 2_147_483_648.0).sum::<f32>() / channels as f32)),
+            err,
+            None,
+        ),
+        other => return Err(format!("Unsupported microphone format ({other:?}).")),
+    }
+    .map_err(|e| format!("Microphone: {e}"))?;
+    stream.play().map_err(|e| format!("Microphone: {e}"))?;
+    Ok((stream, rate))
+}
+
 fn start_recorder(app: AppHandle) -> Result<Recorder, String> {
     let (stop_tx, stop_rx) = mpsc::channel::<()>();
     let (ready_tx, ready_rx) = mpsc::channel::<Result<u32, String>>();
@@ -691,58 +736,23 @@ fn start_recorder(app: AppHandle) -> Result<Recorder, String> {
     let sink = samples.clone();
     // cpal's stream must stay on the thread that made it.
     let thread = std::thread::spawn(move || {
-        use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
         let build = || -> Result<(cpal::Stream, u32), String> {
-            let host = cpal::default_host();
-            let device = host.default_input_device().ok_or("No microphone found.")?;
-            let config = device.default_input_config().map_err(|e| format!("Microphone: {e}"))?;
-            let rate = config.sample_rate().0;
-            let channels = config.channels() as usize;
             let mut last_level = Instant::now();
             let app = app.clone();
-            let mut push = move |mono: &mut dyn Iterator<Item = f32>| {
-                let mut buf = sink.lock().unwrap();
-                let start = buf.len();
-                buf.extend(mono.take(MAX_SAMPLES.saturating_sub(start)));
-                if last_level.elapsed() >= Duration::from_millis(60) && buf.len() > start {
-                    last_level = Instant::now();
-                    let chunk = &buf[start..];
-                    let rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
-                    let _ = app.emit("voice-local-level", rms);
-                }
-            };
-            let err = |e| log::warn!("voice: microphone stream error: {e}");
-            let stream_config: cpal::StreamConfig = config.clone().into();
-            let stream = match config.sample_format() {
-                cpal::SampleFormat::F32 => device.build_input_stream(
-                    &stream_config,
-                    move |data: &[f32], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().sum::<f32>() / channels as f32)),
-                    err,
-                    None,
-                ),
-                cpal::SampleFormat::I16 => device.build_input_stream(
-                    &stream_config,
-                    move |data: &[i16], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().map(|&s| s as f32 / 32768.0).sum::<f32>() / channels as f32)),
-                    err,
-                    None,
-                ),
-                cpal::SampleFormat::U16 => device.build_input_stream(
-                    &stream_config,
-                    move |data: &[u16], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().map(|&s| (s as f32 - 32768.0) / 32768.0).sum::<f32>() / channels as f32)),
-                    err,
-                    None,
-                ),
-                cpal::SampleFormat::I32 => device.build_input_stream(
-                    &stream_config,
-                    move |data: &[i32], _: &_| push(&mut data.chunks(channels).map(|c| c.iter().map(|&s| s as f32 / 2_147_483_648.0).sum::<f32>() / channels as f32)),
-                    err,
-                    None,
-                ),
-                other => return Err(format!("Unsupported microphone format ({other:?}).")),
-            }
-            .map_err(|e| format!("Microphone: {e}"))?;
-            stream.play().map_err(|e| format!("Microphone: {e}"))?;
-            Ok((stream, rate))
+            open_microphone(
+                move |mono: &mut dyn Iterator<Item = f32>| {
+                    let mut buf = sink.lock().unwrap();
+                    let start = buf.len();
+                    buf.extend(mono.take(MAX_SAMPLES.saturating_sub(start)));
+                    if last_level.elapsed() >= Duration::from_millis(60) && buf.len() > start {
+                        last_level = Instant::now();
+                        let chunk = &buf[start..];
+                        let rms = (chunk.iter().map(|s| s * s).sum::<f32>() / chunk.len() as f32).sqrt();
+                        let _ = app.emit("voice-local-level", rms);
+                    }
+                },
+                |e| log::warn!("voice: microphone stream error: {e}"),
+            )
         };
         match build() {
             Ok((stream, rate)) => {
@@ -1024,6 +1034,33 @@ fn transcribe_long(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dictatio
     }
     parts.push(transcribe_blocking(engine, &audio16[((start * 16_000.0) as usize).min(audio16.len())..], d)?);
     Ok(tidy(&parts.join(" ")))
+}
+
+/// Is a model there for [`transcribe_samples`]?
+pub(crate) fn can_transcribe(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    let settings = state.storage.get_settings();
+    [false, true].iter().any(|&realtime| load_request_for(state.storage.app_dir(), &settings, realtime).is_ok())
+}
+
+/// 16 kHz audio to text with the model the settings choose (the orchestrator's
+/// ear, with CortX's own dictation). Blocking.
+pub(crate) fn transcribe_samples(app: &AppHandle, audio16: &[f32]) -> Result<String, String> {
+    let state = app.state::<AppState>();
+    let vs = app.state::<VoiceLocal>();
+    let settings = state.storage.get_settings();
+    // The offline model writes better; the realtime one will do.
+    let offline = load_request_for(state.storage.app_dir(), &settings, false);
+    let realtime = offline.is_err();
+    let req = match offline {
+        Ok(r) => r,
+        Err(e) => load_request_for(state.storage.app_dir(), &settings, true).map_err(|_| e)?,
+    };
+    tauri::async_runtime::block_on(ensure_loaded(app, &vs, req))?;
+    let slot = if realtime { vs.realtime.clone() } else { vs.engine.clone() };
+    let text = transcribe_long(&slot, audio16, &dictation_settings(&settings));
+    *vs.last_used.lock().unwrap() = Some(Instant::now());
+    text
 }
 
 /// How often a realtime model is given what the microphone heard since.

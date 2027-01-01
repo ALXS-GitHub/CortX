@@ -98,6 +98,7 @@ CortX ships a `cortx` command that reads and writes the same data as the app; a 
 | `cortx` | An interactive TUI: projects, scripts, tools, aliases, apps |
 | `cortx run <script> [args]` | Runs a global script (`--preset`, `--detach`) |
 | `cortx terminal [--project P] [--layout L]` | Opens the Terminal window |
+| `cortx session list` / `send` / `open` | The sessions open in the running app (alpha, with the orchestrator on) |
 | `cortx init <shell>` | The shell integration and your aliases, for your profile |
 | `cortx agents list` | Claude Code and Codex sessions |
 | `cortx theme list \| set \| import` | Terminal themes |

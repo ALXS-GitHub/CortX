@@ -191,7 +191,7 @@ export async function openAgentSession(
  * Resolves once shell integration reports the terminal at its prompt, or
  * after `AGENT_PROMPT_TIMEOUT_MS` for a shell without integration.
  */
-function shellPrompt(terminalId: string): Promise<void> {
+export function shellPrompt(terminalId: string): Promise<void> {
   const atPrompt = () => useAppStore.getState().terminalStates.get(terminalId)?.phase === 'idle';
   if (atPrompt()) return Promise.resolve();
   return new Promise((resolve) => {

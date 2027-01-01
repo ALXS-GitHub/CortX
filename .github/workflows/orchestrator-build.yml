@@ -1,0 +1,56 @@
+name: 'Orchestrator (Windows)'
+
+# The orchestrator's ear holds quick write's key, reads the clipboard and asks
+# Windows which field has the focus: only a real Windows desktop can say that
+# it works. Also downloads its models the way the app does, and runs them.
+on:
+  push:
+    paths:
+      - 'frontend/src-tauri/src/ear.rs'
+      - 'frontend/src-tauri/src/orchestrator.rs'
+      - 'frontend/crates/cortx-core/src/wake.rs'
+      - '.github/workflows/orchestrator-build.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: orchestrator-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same toolchain as release.yml (see the note there).
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.99.1'
+
+      # As in voice-build.yml: ggml's nested projects and MSVC's path limit.
+      - name: Short target folder
+        shell: bash
+        run: echo "CARGO_TARGET_DIR=D:\\t" >> "$GITHUB_ENV"
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './frontend -> ../../../../t'
+
+      # Tauri checks that the sidecars and the built frontend are there.
+      - name: Placeholders
+        shell: bash
+        working-directory: frontend
+        run: |
+          mkdir -p dist src-tauri/binaries
+          for b in cortx cortx-mcp cortx-shim cortx-cursor; do touch "src-tauri/binaries/$b-x86_64-pc-windows-msvc.exe"; done
+
+      - name: Unit tests
+        working-directory: frontend/src-tauri
+        run: cargo test --lib -- orchestrator ear:: agent_gui
+
+      - name: On the desktop
+        working-directory: frontend/src-tauri
+        run: cargo test --lib ear:: -- --ignored --nocapture --test-threads 1 --skip words_on_real_speech

@@ -2,6 +2,7 @@ mod mcp_emitter;
 mod params;
 mod process_state;
 mod server;
+mod sessions;
 
 use rmcp::transport::stdio;
 use rmcp::ServiceExt;
@@ -17,6 +18,12 @@ async fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .init();
+
+    // The orchestrator's tools only (`sessions.rs`).
+    if std::env::args().any(|a| a == "--sessions") {
+        sessions::SessionsMcp::new()?.serve(stdio()).await?.waiting().await?;
+        return Ok(());
+    }
 
     tracing::info!("Starting CortX MCP server...");
 

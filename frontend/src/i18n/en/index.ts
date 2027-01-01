@@ -9,6 +9,7 @@ import { agentPanels } from './agentPanels.ts';
 import { lib } from './lib.ts';
 import { screen } from './screen.ts';
 import { cursors } from './cursors.ts';
+import { orchestrator } from './orchestrator.ts';
 
 export const en = {
   common,
@@ -21,4 +22,5 @@ export const en = {
   lib,
   screen,
   cursors,
+  orchestrator,
 };

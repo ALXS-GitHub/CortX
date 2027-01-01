@@ -39,6 +39,7 @@ import { initTerminalThemeStore } from '@/stores/terminalThemeStore';
 import { IS_TERMINAL_WINDOW, TERMINAL_WINDOW_ID } from '@/stores/terminalLayoutStore';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { startOrchestratorHost } from '@/lib/orchestratorHost';
 import type { LogEntry } from '@/types';
 
 /**
@@ -104,6 +105,9 @@ export function useAppBootstrap() {
       visibleIds: terminalWindowVisibleIds,
     });
   }, []);
+
+  // What the orchestrator asks of the windows (alpha, off by default).
+  useEffect(() => startOrchestratorHost(), []);
 
   // Load initial data
   useEffect(() => {

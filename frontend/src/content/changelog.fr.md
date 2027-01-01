@@ -1,5 +1,21 @@
 # Nouveautés
 
+## 1.0.41 — 2027-01-01
+
+### Ajouts
+
+- **Orchestrateur** (alpha, désactivé par défaut ; Réglages › Orchestrateur) : un agent à qui vous parlez. Il trouve la bonne session grâce aux noms de vos projets, lui transmet votre demande et vous dit quand c’est fini. Tout se passe en arrière-plan, sans faire passer de fenêtre devant.
+  - **Mot magique** : enregistrez le vôtre, puis dites-le suivi de votre demande. Il est reconnu sur votre ordinateur ; rien n’est transcrit avant lui. Un raccourci global fait la même chose.
+  - **Dictée** avec **quick write** de Claude Desktop (Windows), dont la touche est maintenue pour vous pendant que vous parlez, ou avec le modèle local de CortX. Après une pause, vous pouvez continuer : la suite rejoint votre demande. Un mot dit en dernier envoie aussitôt, un autre annule.
+  - **Réponses courtes**, lues à voix haute, ou celles d’un agent normal. Les consignes se modifient, et chaque projet peut avoir ses indications et sa session principale.
+  - **Droit dans une session** : dites un mot de code en premier (« Pingouin, ajoute un saut »), ou gardez votre voix sur une session pendant un moment, sans l’orchestrateur. Aussi dans le menu d’un onglet : **Parler à cette session**.
+  - C’est une session Claude Code comme les autres, dans son propre onglet. Il ne répond jamais à une demande d’autorisation à votre place.
+- `cortx session` et `cortx orchestrator` : lister, lire, ouvrir les sessions de l’application et leur écrire depuis un terminal ou un script (avec l’orchestrateur activé).
+
+### Corrections
+
+- Vue agent sous Windows : un dossier ajouté avec `/add-dir` dont le chemin contient une espace est transmis correctement.
+
 ## 1.0.40 — 2026-12-31
 
 ### Ajouts

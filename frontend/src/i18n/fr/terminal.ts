@@ -641,6 +641,7 @@ export const terminal: typeof en = {
     pin: 'Épingler',
     unpin: 'Désépingler',
     duplicate: 'Dupliquer l’onglet',
+    talkTo: 'Parler à cette session',
     openInAgents: 'Ouvrir dans Agents',
     shellIntegration: 'Intégration shell ici',
     subshellRunning: (what: string) => `${what} tourne ici. Attendez son prompt, puis choisissez son shell.`,

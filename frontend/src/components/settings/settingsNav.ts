@@ -41,6 +41,8 @@ export interface SettingsPageDef {
   description: string;
   icon?: LucideIcon;
   beta?: boolean;
+  /** Newer still than beta: off until you turn it on, and bound to change. */
+  alpha?: boolean;
   /** Indented under this parent in the list. Consecutive pages share one heading. */
   parent?: SettingsNavParent;
   sections: SettingsSectionDef[];

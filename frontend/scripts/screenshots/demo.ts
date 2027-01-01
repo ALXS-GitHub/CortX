@@ -232,6 +232,21 @@ mockIPC(
         return { providers: [], indexing: false };
       case 'get_shim_status':
         return { dir: '/Users/demo/.cortx/bin', onPath: true, count: 4, names: [] };
+      case 'orchestrator_overview':
+        return {
+          defaultInstructions: 'You are the orchestrator of CortX, the app this person runs their coding agents in.',
+          fullInstructions: 'You are the orchestrator of CortX, the app this person runs their coding agents in.',
+          sessions: PROJECTS.slice(0, 2).map((p, i) => ({
+            projectId: p.id,
+            project: p.name,
+            sessions: [
+              { id: `a${i}f3`, title: 'Favorites album', agent: 'claude', state: 'working', leafId: `leaf-a${i}` },
+              ...(i === 0 ? [{ id: 'b1c9', title: 'Release', agent: 'codex', state: 'waiting', leafId: 'leaf-b' }] : []),
+            ],
+          })),
+        };
+      case 'ear_status':
+        return { installed: true, downloadBytes: 0, quickWrite: true, wake: { recorded: true, usable: true }, send: { recorded: false, usable: false }, listening: true, error: null };
       case 'cursor_status':
         return { supported: true, applied: true, hasBackup: true, folder: 'C:\\Users\\demo\\AppData\\Local\\CortX\\cursors' };
       case 'cursor_companion_config':

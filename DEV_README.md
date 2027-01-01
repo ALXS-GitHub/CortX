@@ -58,6 +58,14 @@ macOS releases target 10.15 at least (`bundle.macOS.minimumSystemVersion`): the 
 
 An end-to-end test (network, models on disk) runs with `CORTX_VOICE_TEST_MODELS=<folder with parakeet/, whisper/ and fr16.wav> cargo test --lib voice_local -- --ignored` in `src-tauri`.
 
+## The orchestrator (alpha)
+
+- `crates/cortx-core/src/orchestrator.rs`: settings, instructions, the sessions by project, where something said goes, the client of the control channel. `wake.rs`: the wake word and the end of speech, without any sound or model.
+- `src-tauri/src/orchestrator.rs`: the control channel (loopback, token in `runtime/control.json`), writing to sessions, following up. `ear.rs`: microphone, models, quick write, the bubble.
+- `src/lib/orchestratorHost.ts`: what the windows do for it, none shown.
+
+`.github/workflows/orchestrator-build.yml` runs on a real Windows desktop what Linux cannot: the key held, the clipboard, the focused field. The wake word over recordings: `CORTX_EAR=<folder> cargo test --lib words_on_real_speech -- --ignored --nocapture` (layout in `ear.rs`).
+
 ## Releasing a version
 
 Releases are built by `.github/workflows/release.yml`, for macOS (Apple Silicon and Intel) and Windows.

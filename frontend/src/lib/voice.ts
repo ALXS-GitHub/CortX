@@ -445,3 +445,49 @@ export function speakAnswer(key: string, markdown: string, opts: { voice?: strin
   setSpeaking(key);
   speechSynthesis.speak(u);
 }
+
+// What the orchestrator says: one answer after the other, none cut short by the next.
+const queued = new Set<SpeechSynthesisUtterance>();
+let queueWatch: number | null = null;
+let queueSpeaking: ((on: boolean) => void) | null = null;
+
+function queueEnded() {
+  if (queueWatch !== null) window.clearInterval(queueWatch);
+  queueWatch = null;
+  queued.clear();
+  queueSpeaking?.(false);
+  queueSpeaking = null;
+}
+
+/** Read `markdown` after what is being read; `speaking` says when sound starts and stops. */
+export function speakQueued(markdown: string, opts: { voice?: string; rate?: number; lang?: string }, speaking: (on: boolean) => void) {
+  const text = speechAvailable() ? speakableText(markdown) : '';
+  if (!text) return;
+  const u = new SpeechSynthesisUtterance(text);
+  const voice = opts.voice ? speechSynthesis.getVoices().find((v) => v.name === opts.voice) : undefined;
+  if (voice) u.voice = voice;
+  else if (opts.lang) u.lang = opts.lang;
+  u.rate = Math.min(2, Math.max(0.5, (opts.rate ?? 100) / 100));
+  // Kept until it is read: a collected utterance never says it ended.
+  const done = () => {
+    queued.delete(u);
+    if (queued.size === 0) queueEnded();
+  };
+  u.onend = done;
+  u.onerror = done;
+  if (queued.size === 0) speaking(true);
+  queueSpeaking = speaking;
+  queued.add(u);
+  speechSynthesis.speak(u);
+  // A voice that fails silently must not leave the ear closed.
+  queueWatch ??= window.setInterval(() => {
+    if (!speechSynthesis.speaking && !speechSynthesis.pending) queueEnded();
+  }, 1500);
+}
+
+/** You are about to speak: it stops. */
+export function hushQueue() {
+  if (queued.size === 0) return;
+  speechSynthesis.cancel();
+  queueEnded();
+}

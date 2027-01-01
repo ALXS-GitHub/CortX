@@ -115,7 +115,7 @@ export function SettingsLayout({
                     >
                       {Icon && !parent && <Icon className="size-4 shrink-0" />}
                       <span className="truncate">{p.title}</span>
-                      {p.beta && <BetaBadge className="ml-auto" />}
+                      {(p.beta || p.alpha) && <BetaBadge className="ml-auto" label={p.alpha ? 'alpha' : undefined} />}
                     </button>
                   </li>
                 </Fragment>

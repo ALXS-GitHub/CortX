@@ -17,6 +17,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import {
   Bell,
   Bot,
+  AudioLines,
   Check,
   ChevronDown,
   ChevronUp,
@@ -63,6 +64,7 @@ import {
 } from '@/components/ui/dialog';
 import { TagDefinitionManager } from '@/components/global-scripts/TagDefinitionManager';
 import { StatusDefinitionManager } from '@/components/settings/StatusDefinitionManager';
+import { OrchestratorSections } from '@/components/settings/OrchestratorSections';
 import { HotkeyInput } from '@/components/settings/HotkeyInput';
 import { LanguageSection } from '@/components/settings/LanguageSection';
 import { UpdatesSection } from '@/components/settings/UpdatesSection';
@@ -169,6 +171,20 @@ function buildPages(t: Messages): SettingsPageDef[] {
         { id: 'agent-sources', title: p.agents.sources.title, keywords: p.agents.sources.keywords },
         { id: 'agent-keep-awake', title: p.agents.keepAwake.title, keywords: p.agents.keepAwake.keywords },
         ...agentTerminalSections(t),
+      ],
+    },
+    {
+      id: 'orchestrator',
+      title: t.orchestrator.page.title,
+      description: t.orchestrator.page.description,
+      icon: AudioLines,
+      alpha: true,
+      sections: [
+        { id: 'orchestrator-main', title: t.orchestrator.main.title, keywords: t.orchestrator.main.keywords },
+        { id: 'orchestrator-ear', title: t.orchestrator.ear.title, keywords: t.orchestrator.ear.keywords },
+        { id: 'orchestrator-direct', title: t.orchestrator.direct.title, keywords: t.orchestrator.direct.keywords },
+        { id: 'orchestrator-projects', title: t.orchestrator.projects.title, keywords: t.orchestrator.projects.keywords },
+        { id: 'orchestrator-instructions', title: t.orchestrator.instructions.title, keywords: t.orchestrator.instructions.keywords },
       ],
     },
     notificationsPage(t, Bell),
@@ -727,6 +743,8 @@ export function Settings() {
             </Section>
           </>
         );
+      case 'orchestrator':
+        return <OrchestratorSections />;
       case 'agents':
         return (
           <>

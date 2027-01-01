@@ -856,6 +856,47 @@ export interface AppSettings {
   language?: 'system' | 'en' | 'fr';
   /** The screen tools' global shortcuts (Utilities). */
   screenTools?: ScreenToolsSettings;
+  /** The orchestrator (alpha): off by default. */
+  orchestrator?: OrchestratorSettings;
+}
+
+/** What you told the orchestrator about a project. */
+export interface ProjectGuidance {
+  note?: string;
+  /** Its main session: the id of its pane in the layout. */
+  mainSession?: string;
+}
+
+/** Said first, it sends the rest straight to its session: a project's (main, else last used) or one pane. */
+export interface CodeWord {
+  word: string;
+  project?: string;
+  session?: string;
+}
+
+/** Settings > Orchestrator (`cortx_core::orchestrator::OrchestratorSettings`). */
+export interface OrchestratorSettings {
+  enabled: boolean;
+  replyMode: 'short' | 'full';
+  speak: boolean;
+  delegateOnly: boolean;
+  followUp: boolean;
+  model?: string;
+  effort?: string;
+  prompt?: string;
+  folder?: string;
+  projects?: Record<string, ProjectGuidance>;
+  codes?: CodeWord[];
+  wake: boolean;
+  wakeSensitivity: number;
+  hotkey?: string;
+  engine: 'quickWrite' | 'local';
+  quickWriteKey: 'rightCtrl' | 'rightAlt' | 'rightShift';
+  quickWriteCapture: 'auto' | 'bubble' | 'clipboard';
+  pauseMs: number;
+  continueMs: number;
+  sendWord: string;
+  cancelWord: string;
 }
 
 /** A screen tool's shortcut: absent = its default, '' = none. `frozen`, per

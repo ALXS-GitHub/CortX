@@ -1,0 +1,13 @@
+/* The orchestrator's bubble: a window with nothing but it, the screen shows around. */
+html.orchestrator-bubble,
+html.orchestrator-bubble body,
+html.orchestrator-bubble #root {
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+html.orchestrator-bubble body::before,
+html.orchestrator-bubble body::after {
+  display: none !important;
+}

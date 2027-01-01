@@ -63,6 +63,7 @@ futures-util = "0.3"
 sha2 = "0.10"
 flate2 = "1"
 sysinfo = "0.32"
+uuid = { version = "1.11", features = ["v4"] }
 regex = "1"
 # A local web page opens in the default browser, not with the program `.html`
 # is associated with (often an editor): `commands::open_in_browser`.
@@ -116,7 +117,7 @@ transcribe-cpp = { version = "=0.5.2", default-features = false, features = ["me
 
 [target.'cfg(windows)'.dependencies]
 # Media_Ocr…: the text extractor (`src/screen_tools.rs`), Windows' own OCR.
-windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections"] }
+windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_DataExchange", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections"] }
 # A toast with a click handler (the notification plugin's has none on Windows).
 tauri-winrt-notification = "0.7"
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "ort-directml"] }

@@ -74,6 +74,13 @@ CortX manages ten types of entities:
 | `cortx ps` | Every process CortX runs now (services, project scripts, global scripts), whoever started it. |
 | `cortx <name> [args]` | Shortcut for `cortx run <name> [args]` (defaults only: no flag of `run` is read, they go to the script) |
 | `cortx terminal [-p PROJECT] [-l LAYOUT]` | Open the app's Terminal window (starts the app), scoped to a project, or running a launch configuration. |
+| `cortx session list [-p PROJECT]` | Alpha, with Settings > Orchestrator on and the app running: the sessions open in its terminals, by project (id, state, title, last prompt). `--json` gives everything. |
+| `cortx session read ID [-n N]` | A session's last messages, or its screen. |
+| `cortx session send ID TEXT…` | Hands a prompt to a session (`-`: from stdin). Nothing comes to the front. Refused while the agent waits for a permission or an answer. |
+| `cortx session open -p PROJECT [-a claude\|codex] [-m gui\|cli] [-t TITLE] [TEXT…]` | Opens a session in the background, with its first prompt; prints its id. `--in DIR`: a folder instead of a project. |
+| `cortx session interrupt\|rename\|show ID` | Stops its turn; gives its tab a title; brings it to the front. |
+| `cortx session voice [ID]` | What you say goes straight to this session, without the orchestrator; with no id, to the orchestrator again. |
+| `cortx orchestrator TEXT…` | Tells the orchestrator something, as if said aloud. |
 | `cortx mcp serve` | Run the MCP server on stdio (what an MCP client launches). |
 | `cortx init <shell>` | Generate shell init script (aliases + setup). Shells: `powershell`, `pwsh`, `ps`, `bash`, `zsh`, `fish`. |
 | `cortx shim <list\|sync\|path\|install>` | Manage alias shims — launcher files that make aliases callable from any process (agents, tasks). See `cortx shim`. |

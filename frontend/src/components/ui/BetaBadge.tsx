@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
-/** Tiny accent pill flagging a section still in beta. */
-export function BetaBadge({ className }: { className?: string }) {
+/** Tiny accent pill flagging a section still in beta (or alpha). */
+export function BetaBadge({ className, label = 'beta' }: { className?: string; label?: string }) {
   return (
     <span
       className={cn(
@@ -9,7 +9,7 @@ export function BetaBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      beta
+      {label}
     </span>
   );
 }

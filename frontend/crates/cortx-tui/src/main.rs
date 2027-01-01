@@ -286,6 +286,20 @@ enum Command {
         action: AgentsAction,
     },
 
+    /// The sessions open in the running app's terminals, by project: list,
+    /// read, write to one, open one (Settings > Orchestrator on) — alpha
+    Session {
+        #[command(subcommand)]
+        action: SessionAction,
+    },
+
+    /// Talk to the orchestrator: what you write is handled as if you had said it — alpha
+    Orchestrator {
+        /// What to tell it
+        #[arg(required = true, trailing_var_arg = true)]
+        text: Vec<String>,
+    },
+
     /// Print full CLI documentation — if you're an AI agent, read this first
     Docs {
         /// Print the app's complete user guide instead (every screen and setting)
@@ -1224,6 +1238,61 @@ enum TagAction {
 // ---------------------------------------------------------------------------
 
 #[derive(Subcommand)]
+enum SessionAction {
+    /// List the open sessions with their project, state and last prompt
+    #[command(visible_aliases = ["ls"])]
+    List {
+        /// Only this project (name or id)
+        #[arg(short, long)]
+        project: Option<String>,
+    },
+    /// Show a session's last messages (or its screen)
+    Read {
+        /// Session id (`cortx session list`)
+        session: String,
+        /// How many messages
+        #[arg(short = 'n', long, default_value_t = 6)]
+        messages: u32,
+    },
+    /// Hand a prompt to a session; `-` reads it from stdin
+    Send {
+        /// Session id
+        session: String,
+        #[arg(required = true, trailing_var_arg = true)]
+        text: Vec<String>,
+    },
+    /// Open a session in the background, with its first prompt if one is given
+    Open {
+        /// Project (name or id)
+        #[arg(short, long, required_unless_present = "dir")]
+        project: Option<String>,
+        /// A folder instead of a project
+        #[arg(long = "in", value_name = "DIR")]
+        dir: Option<String>,
+        /// claude or codex
+        #[arg(short, long, default_value = "claude")]
+        agent: String,
+        /// gui or cli (default: as "New agent" opens them)
+        #[arg(short, long)]
+        mode: Option<String>,
+        /// The tab's title
+        #[arg(short, long)]
+        title: Option<String>,
+        /// The first prompt
+        text: Vec<String>,
+    },
+    /// Stop what a session is doing, as Esc does
+    Interrupt { session: String },
+    /// Give a session's tab a title
+    Rename { session: String, title: String },
+    /// Bring a session to the front
+    Show { session: String },
+    /// Send what you say straight to this session; without one, to the
+    /// orchestrator again
+    Voice { session: Option<String> },
+}
+
+#[derive(Subcommand)]
 enum McpAction {
     /// Spawn the cortx-mcp binary on stdio for MCP clients.
     Serve,
@@ -1745,6 +1814,19 @@ fn run(cli: Cli, json: bool) -> anyhow::Result<()> {
             AgentsAction::Show { id, limit } => cmd_agents_show(&storage, &id, limit, json),
         },
         Some(Command::Ps) => cmd_ps(&storage, json),
+        Some(Command::Session { action }) => cmd_session(&storage, action, json),
+        Some(Command::Orchestrator { text }) => {
+            let answer = session_request(&storage, "orchestrator.say", serde_json::json!({ "text": text.join(" ") }))?;
+            if !json {
+                match (answer["to"].as_str(), answer["voice"].as_str()) {
+                    (Some(to), _) => println!("Sent to {to}."),
+                    (_, voice) => println!("What you say now goes to {}.", voice.unwrap_or("the orchestrator")),
+                }
+            } else {
+                println!("{}", serde_json::to_string_pretty(&answer)?);
+            }
+            Ok(())
+        }
         Some(Command::Mcp { action }) => match action {
             McpAction::Serve => cmd_mcp_serve(),
         },
@@ -5274,6 +5356,75 @@ fn cmd_init(storage: &Storage, shell_name: &str) -> anyhow::Result<()> {
 }
 
 // ============================================================================
+// `cortx session` — the sessions open in the running app (the orchestrator's channel)
+// ============================================================================
+
+fn session_request(storage: &Storage, method: &str, params: serde_json::Value) -> anyhow::Result<serde_json::Value> {
+    cortx_core::orchestrator::request(storage.app_dir(), method, params).map_err(|e| anyhow::anyhow!(e))
+}
+
+fn cmd_session(storage: &Storage, action: SessionAction, json: bool) -> anyhow::Result<()> {
+    use serde_json::json as j;
+    let prompt = |words: Vec<String>| -> anyhow::Result<String> {
+        if words.len() == 1 && words[0] == "-" {
+            return Ok(std::io::read_to_string(std::io::stdin())?);
+        }
+        Ok(words.join(" "))
+    };
+    let (method, params) = match action {
+        SessionAction::List { project } => ("sessions.list", j!({ "project": project })),
+        SessionAction::Read { session, messages } => ("sessions.read", j!({ "session": session, "messages": messages })),
+        SessionAction::Send { session, text } => ("sessions.send", j!({ "session": session, "text": prompt(text)? })),
+        SessionAction::Open { project, dir, agent, mode, title, text } => {
+            // The app is somewhere else: it needs the whole path.
+            let dir = dir.map(std::path::absolute).transpose()?;
+            ("sessions.open", j!({ "project": project, "folder": dir, "agent": agent, "mode": mode, "title": title, "text": prompt(text)? }))
+        }
+        SessionAction::Interrupt { session } => ("sessions.interrupt", j!({ "session": session })),
+        SessionAction::Rename { session, title } => ("sessions.rename", j!({ "session": session, "title": title })),
+        SessionAction::Voice { session } => ("voice.hold", j!({ "session": session })),
+        SessionAction::Show { session } => ("sessions.show", j!({ "session": session })),
+    };
+    let answer = session_request(storage, method, params)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&answer)?);
+        return Ok(());
+    }
+    match method {
+        "sessions.list" => {
+            let groups: Vec<cortx_core::orchestrator::ProjectSessions> = serde_json::from_value(answer)?;
+            let mut any = false;
+            for g in groups.iter().filter(|g| !g.sessions.is_empty()) {
+                any = true;
+                println!("{}", g.project);
+                for s in &g.sessions {
+                    let marks = [(s.main, " (main)"), (s.orchestrator, " (orchestrator)")].iter().filter(|m| m.0).map(|m| m.1).collect::<String>();
+                    println!("  {:<8} {:<17} {}{}", s.id, s.state, s.title, marks);
+                    if let Some(p) = &s.last_prompt {
+                        println!("           > {}", cortx_core::agents::single_line(p, 100));
+                    }
+                }
+            }
+            if !any {
+                println!("No session is open.");
+            }
+        }
+        "sessions.read" => {
+            for m in answer["messages"].as_array().into_iter().flatten() {
+                println!("{}: {}\n", m["from"].as_str().unwrap_or(""), m["text"].as_str().unwrap_or(""));
+            }
+            if let Some(screen) = answer["screen"].as_str() {
+                println!("{screen}");
+            }
+        }
+        "sessions.send" => println!("Sent to {} ({}).", answer["title"].as_str().unwrap_or(""), answer["session"].as_str().unwrap_or("")),
+        "sessions.open" => println!("{}", answer["opened"].as_str().unwrap_or("")),
+        _ => println!("Done."),
+    }
+    Ok(())
+}
+
+// ============================================================================
 // `cortx terminal` — open the Terminal window of the GUI (DEV-13 P1)
 // ============================================================================
 
@@ -5390,6 +5541,17 @@ mod tests {
     fn parse(args: &[&str]) -> Cli {
         Cli::try_parse_from(std::iter::once("cortx").chain(args.iter().copied()))
             .unwrap_or_else(|e| panic!("{:?} should parse: {}", args, e))
+    }
+
+    #[test]
+    fn session_commands() {
+        let Some(Command::Session { action: SessionAction::Send { session, text } }) = parse(&["session", "send", "ab12", "fix", "--it"]).command else {
+            panic!("session send")
+        };
+        assert_eq!((session.as_str(), text.join(" ").as_str()), ("ab12", "fix --it"));
+        assert!(matches!(parse(&["session", "open", "-p", "Zorg", "hello"]).command, Some(Command::Session { action: SessionAction::Open { .. } })));
+        assert!(Cli::try_parse_from(["cortx", "session", "open", "hello"]).is_err(), "a project or a folder is needed");
+        assert!(matches!(parse(&["orchestrator", "what", "runs"]).command, Some(Command::Orchestrator { .. })));
     }
 
     #[test]

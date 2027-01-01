@@ -23,6 +23,11 @@ const ScreenOverlay = lazy(() =>
   import('./windows/screen-overlay/ScreenOverlay.tsx').then((m) => ({ default: m.ScreenOverlay })),
 )
 
+// What the orchestrator hears and answers, in a small window over the others.
+const OrchestratorBubble = lazy(() =>
+  import('./windows/OrchestratorBubble.tsx').then((m) => ({ default: m.OrchestratorBubble })),
+)
+
 // The dedicated Terminal window (DEV-13) loads the same bundle; the window
 // label decides which root renders.
 const isTerminalWindow = (() => {
@@ -46,6 +51,14 @@ const isScreenOverlay = (() => {
   }
 })();
 
+const isBubble = (() => {
+  try {
+    return getCurrentWindow().label === 'orchestrator-bubble';
+  } catch {
+    return false;
+  }
+})();
+
 // WebKit's webview (macOS, Linux) needs its blurred surfaces on layers of
 // their own (`styles/webkit-backdrop.css`); Chromium's (Windows) does not.
 if (/AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg\//.test(navigator.userAgent)) {
@@ -60,6 +73,10 @@ createRoot(document.getElementById('root')!).render(
     {isScreenOverlay ? (
       <Suspense fallback={null}>
         <ScreenOverlay />
+      </Suspense>
+    ) : isBubble ? (
+      <Suspense fallback={null}>
+        <OrchestratorBubble />
       </Suspense>
     ) : isTerminalWindow ? <TerminalWindow /> : <App />}
   </StrictMode>,

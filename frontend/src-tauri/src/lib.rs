@@ -4,10 +4,12 @@ mod agent_git;
 mod archives;
 mod commands;
 mod cursors;
+mod ear;
 mod ffmpeg_manager;
 mod keep_awake;
 mod screen_tools;
 mod models;
+mod orchestrator;
 mod pdf_compress;
 mod process_manager;
 mod storage;
@@ -90,6 +92,7 @@ pub fn refresh_terminal_agents(app: &AppHandle) {
     }
     *previous = current.clone();
     drop(previous);
+    orchestrator::on_agents(app, &current);
     let _ = app.emit("terminal-agents", current);
 }
 
@@ -421,6 +424,7 @@ pub fn register_hotkey(app: &AppHandle, combo: &str) -> Result<(), String> {
             }
             status.push(screen_tools::HotkeyStatus { tool, combo, error: outcome.err() });
         }
+        ear::register_hotkey(app, &state.storage.get_settings().orchestrator);
     }
     *screen_tools::hotkey_status().lock().unwrap() = status;
     result
@@ -537,7 +541,7 @@ pub fn run() {
                 // every launch.
                 .skip_initial_state("main")
                 // Placed on the monitor under the cursor each time.
-                .with_denylist(&[screen_tools::OVERLAY_LABEL])
+                .with_denylist(&[screen_tools::OVERLAY_LABEL, ear::BUBBLE])
                 .build(),
         )
         .plugin(
@@ -545,6 +549,10 @@ pub fn run() {
                 .with_handler(|app, shortcut, event| {
                     use tauri_plugin_global_shortcut::ShortcutState;
                     if event.state != ShortcutState::Pressed {
+                        return;
+                    }
+                    if ear::is_hotkey(shortcut.id()) {
+                        ear::listen(app);
                         return;
                     }
                     let tool = screen_tools::hotkey_map().lock().unwrap().get(&shortcut.id()).copied();
@@ -770,6 +778,10 @@ pub fn run() {
                 log::warn!("Could not register global hotkey '{}': {}", combo, e);
             }
 
+            // The orchestrator, when it is on.
+            let orch = app.handle().clone();
+            std::thread::spawn(move || orchestrator::apply(&orch));
+
             // System tray icon — keeps the app alive after the window is
             // hidden via X, and provides Show / Open Palette / Quit actions.
             let show_item = MenuItem::with_id(app, "tray-show", "Show CortX", true, None::<&str>)?;
@@ -822,6 +834,11 @@ pub fn run() {
                 if window.label() == screen_tools::OVERLAY_LABEL {
                     api.prevent_close();
                     screen_tools::close(&app_handle);
+                    return;
+                }
+                if window.label() == ear::BUBBLE {
+                    api.prevent_close();
+                    ear::cancel();
                     return;
                 }
                 let is_quitting = app_handle
@@ -884,6 +901,7 @@ pub fn run() {
                         }
                         log::info!("Stopping all services...");
                         state.process_manager.stop_all();
+                        ear::stop();
                         agent_gui::stop_all();
                         agent_gui::release_gui_sessions(&app_handle);
                         log::info!("All services stopped, closing window...");
@@ -998,6 +1016,25 @@ pub fn run() {
             commands::get_settings,
             commands::update_settings,
             commands::set_global_hotkey,
+            orchestrator::orchestrator_answer,
+            orchestrator::orchestrator_overview,
+            orchestrator::orchestrator_apply,
+            orchestrator::orchestrator_say,
+            orchestrator::voice_held,
+            orchestrator::voice_hold,
+            ear::ear_status,
+            ear::ear_install,
+            ear::ear_record_word,
+            ear::ear_record_speech,
+            ear::ear_save_word,
+            ear::ear_forget_word,
+            ear::ear_watch,
+            ear::ear_speaking,
+            ear::ear_listen,
+            ear::ear_cancel,
+            ear::ear_send_now,
+            ear::ear_caught,
+            ear::ear_bubble,
             cursors::cursor_status,
             cursors::cursor_apply,
             cursors::cursor_restore,

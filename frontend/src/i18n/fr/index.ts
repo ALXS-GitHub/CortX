@@ -9,6 +9,7 @@ import { agentPanels } from './agentPanels.ts';
 import { lib } from './lib.ts';
 import { screen } from './screen.ts';
 import { cursors } from './cursors.ts';
+import { orchestrator } from './orchestrator.ts';
 
 import type { en } from '../en/index.ts';
 
@@ -23,4 +24,5 @@ export const fr: typeof en = {
   lib,
   screen,
   cursors,
+  orchestrator,
 };

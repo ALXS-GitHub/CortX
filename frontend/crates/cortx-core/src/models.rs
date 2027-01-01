@@ -1991,6 +1991,10 @@ pub struct AppSettings {
     /// picker, screen ruler, region capture).
     #[serde(default)]
     pub screen_tools: ScreenToolsSettings,
+    /// The orchestrator (alpha): one agent you talk to, that hands your
+    /// requests to the sessions of your projects. Off by default.
+    #[serde(default)]
+    pub orchestrator: crate::orchestrator::OrchestratorSettings,
 }
 
 /// A screen tool's global shortcut: `None` is its default combination

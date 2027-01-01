@@ -1,0 +1,190 @@
+/**
+ * What the orchestrator asks of CortX's windows (`src-tauri/src/orchestrator.rs`):
+ * writing to an agent in GUI mode, opening a session, waking its own. A pane's
+ * window is asked when it is there, the main window otherwise — it lives as
+ * long as CortX, shown or not. Nothing here shows a window or takes the
+ * focus, except `show`, which is asked for by name.
+ *
+ * The main window also reads its answers aloud.
+ */
+import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+import { msg } from '@/i18n';
+import { agentGuiRunning, writeTerminal } from '@/lib/tauri';
+import { allWindowLeaves, mapLeaves, type LeafNode, type TerminalTab } from '@/lib/terminalLayout';
+import { focusInTerminalWindow } from '@/lib/terminalWindowBridge';
+import { restoreTerminalSessions } from '@/lib/terminalRestore';
+import { hushQueue, speakQueued, DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
+import { useAppStore } from '@/stores/appStore';
+import { useTerminalLayoutStore, WINDOW_LABEL } from '@/stores/terminalLayoutStore';
+import { ensurePaneAgent, interruptPaneAgent, sendPanePrompt, startPaneAgent, useAgentGuiStore } from '@/components/terminal/agent-view/agentGuiStore';
+import { DICTATED_CLOSE, DICTATED_OPEN } from '@/components/terminal/agent-view/dictationText';
+import { shellPrompt } from '@/components/terminal/actions';
+
+interface Ask {
+  id: number;
+  op: string;
+  params: Record<string, unknown>;
+}
+
+const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null);
+
+function findLeaf(match: (leaf: LeafNode) => boolean): { tab: TerminalTab; leaf: LeafNode } | undefined {
+  return allWindowLeaves(useTerminalLayoutStore.getState().doc.window).find(({ leaf }) => match(leaf));
+}
+
+/** The layout and the settings are read at boot: a request can come first. */
+async function ready(): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    if (useTerminalLayoutStore.getState().loaded && useAppStore.getState().settings) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  // Last time's terminals come back before one of them is written to: they
+  // get new ids as they do (once per run, shared with the Terminal windows).
+  await restoreTerminalSessions();
+}
+
+/** The pane's agent, as this window knows it — also when another one started it. */
+async function adopt(leaf: LeafNode, folder?: string | null): Promise<string> {
+  const key = leaf.terminalId;
+  ensurePaneAgent(key, leaf.cwd ?? folder ?? '', leaf.agentSession ?? null);
+  if (useAgentGuiStore.getState().panes[key]?.status !== 'running') {
+    const generation = await agentGuiRunning(key);
+    if (generation !== null) useAgentGuiStore.getState().patch(key, (p) => ({ ...p, generation, status: 'running' }));
+  }
+  return key;
+}
+
+async function prompt(leaf: LeafNode, body: string, folder?: string | null): Promise<void> {
+  const key = await adopt(leaf, folder);
+  if (!(await sendPanePrompt(key, { text: body, images: [], files: [] }))) {
+    throw new Error(useAgentGuiStore.getState().panes[key]?.error ?? 'The session did not take the prompt.');
+  }
+}
+
+/** A new terminal in the Terminal window's tabs, behind the one you are on. */
+async function openTab(projectId: string | null, folder: string | null): Promise<string> {
+  const shell = await useAppStore.getState().openShell({ projectId: projectId ?? undefined, cwd: folder ?? undefined, surface: 'window' });
+  const terminalId = `shell:${shell}`;
+  useTerminalLayoutStore.getState().addTerminalToWindow(terminalId, { projectId, activate: false });
+  return terminalId;
+}
+
+function titleTab(terminalId: string, title: string | null) {
+  const at = findLeaf((l) => l.terminalId === terminalId);
+  if (at && title) useTerminalLayoutStore.getState().renameTab(at.tab.id, title);
+}
+
+async function open(p: Ask['params']): Promise<unknown> {
+  const folder = text(p.folder);
+  const terminalId = await openTab(text(p.projectId), folder);
+  titleTab(terminalId, text(p.title));
+  if (p.mode === 'gui') {
+    useTerminalLayoutStore.getState().setLeafView(terminalId, 'agent', null);
+    const leaf = findLeaf((l) => l.terminalId === terminalId)!.leaf;
+    const body = text(p.text);
+    if (body) await prompt(leaf, body, folder);
+    else await startPaneAgent(await adopt(leaf, folder));
+  } else {
+    await shellPrompt(terminalId);
+    await writeTerminal(terminalId, `${text(p.command) ?? 'claude'}\r`);
+  }
+  return { terminalId, leafId: findLeaf((l) => l.terminalId === terminalId)?.leaf.id };
+}
+
+/** The orchestrator's pane, opened the first time. */
+async function ownLeaf(folder: string | null): Promise<LeafNode> {
+  const there = findLeaf((l) => l.role === 'orchestrator');
+  if (there) return there.leaf;
+  const terminalId = await openTab(null, folder);
+  const store = useTerminalLayoutStore.getState();
+  store.setLeafView(terminalId, 'agent', null);
+  store.commit((doc) => ({
+    ...doc,
+    window: {
+      ...doc.window,
+      tabs: doc.window.tabs.map((t) => {
+        const layout = mapLeaves(t.layout, (l) => (l.terminalId === terminalId ? { ...l, role: 'orchestrator' as const } : l));
+        // Its tab stays out of every project, wherever its shell goes.
+        return layout === t.layout ? t : { ...t, layout, title: msg().orchestrator.tab, pinned: true, workspacePinned: true };
+      }),
+    },
+  }));
+  return findLeaf((l) => l.role === 'orchestrator')!.leaf;
+}
+
+async function run(op: string, p: Ask['params']): Promise<unknown> {
+  await ready();
+  if (op === 'open') return open(p);
+  if (op === 'orchestrator') {
+    const body = text(p.text) ?? '';
+    const tagged = p.dictated === true && useAppStore.getState().settings?.terminal.voiceTagDictated !== false;
+    await prompt(await ownLeaf(text(p.folder)), tagged ? `${DICTATED_OPEN}${body}${DICTATED_CLOSE}` : body, text(p.folder));
+    return null;
+  }
+  const at = findLeaf((l) => l.id === p.leafId);
+  if (!at) throw new Error('This session has been closed.');
+  switch (op) {
+    case 'prompt':
+      await prompt(at.leaf, text(p.text) ?? '');
+      return null;
+    case 'interrupt':
+      await interruptPaneAgent(await adopt(at.leaf));
+      return null;
+    case 'rename':
+      useTerminalLayoutStore.getState().renameTab(at.tab.id, text(p.title));
+      return null;
+    case 'show':
+      focusInTerminalWindow(at.leaf.terminalId);
+      return null;
+    default:
+      throw new Error(`This window does not know how to '${op}'.`);
+  }
+}
+
+// One at a time: two first requests must not open two orchestrators.
+let queue: Promise<unknown> = Promise.resolve();
+let started = false;
+
+/** Answer the orchestrator's requests, in every window but its bubble. Once. */
+export function startOrchestratorHost(): void {
+  if (started) return;
+  started = true;
+  let here: ReturnType<typeof getCurrentWebviewWindow>;
+  try {
+    here = getCurrentWebviewWindow();
+  } catch {
+    return; // not in Tauri
+  }
+  // On this window, not `listen`: that one hears what is meant for the others too.
+  void here
+    .listen<Ask>('orchestrator-ask', ({ payload }) => {
+      queue = queue.then(async () => {
+        const answer = await run(payload.op, payload.params).then(
+          (result) => ({ result: result ?? null, error: null }),
+          (e: unknown) => ({ result: null, error: e instanceof Error ? e.message : String(e) })
+        );
+        await invoke('orchestrator_answer', { id: payload.id, ...answer }).catch(() => {});
+      });
+    })
+    .catch(() => {});
+  if (WINDOW_LABEL !== 'main') return;
+  const say = (words: string) => {
+    const settings = useAppStore.getState().settings;
+    if (!settings?.orchestrator?.enabled || !settings.orchestrator.speak) return;
+    speakQueued(
+      words,
+      { voice: settings.terminal.voiceOutputVoice, rate: settings.terminal.voiceOutputRate, lang: settings.terminal.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE },
+      (on) => void invoke('ear_speaking', { on }).catch(() => {})
+    );
+  };
+  void here.listen<{ text: string }>('orchestrator-said', ({ payload }) => say(payload.text)).catch(() => {});
+  // A session you spoke to straight: the orchestrator does not know of it.
+  void here
+    .listen<{ title: string; finished: boolean }>('voice-news', ({ payload }) => {
+      const news = msg().orchestrator.news;
+      say(payload.finished ? news.finished(payload.title) : news.needsYou(payload.title));
+    })
+    .catch(() => {});
+  void here.listen('ear-hush', hushQueue).catch(() => {});
+}
