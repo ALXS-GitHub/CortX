@@ -49,8 +49,10 @@ jobs:
 
       - name: Unit tests
         working-directory: frontend/src-tauri
-        run: cargo test --lib -- orchestrator ear:: agent_gui
+        run: |
+          cargo test --lib -- orchestrator ear:: agent_gui
 
       - name: On the desktop
         working-directory: frontend/src-tauri
-        run: cargo test --lib ear:: -- --ignored --nocapture --test-threads 1 --skip words_on_real_speech
+        run: |
+          cargo test --lib ear:: -- --ignored --nocapture --test-threads 1 --skip words_on_real_speech
