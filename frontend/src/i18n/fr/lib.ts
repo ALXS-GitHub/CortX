@@ -191,10 +191,6 @@ export const lib: typeof en = {
       noNative: 'Pas de dictée intégrée sur ce système\u00a0: essayez le mode web.',
       off: 'La dictée est désactivée (Réglages > Agents > Voix).',
     },
-    spoken: {
-      codeBlock: 'Bloc de code.',
-      table: 'Tableau.',
-    },
   },
   links: {
     open: 'Ouvrir',

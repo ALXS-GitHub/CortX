@@ -81,7 +81,7 @@ import { projectIndex } from './projectIndex';
 import { pathExists, resolveCandidate } from '@/lib/terminalLinks';
 import { useCurrentTerminalTheme } from '@/stores/terminalThemeStore';
 import { ImageLightbox } from './AgentImages';
-import { AgentCwdContext, QuoteImageContext } from './agentImageStore';
+import { AgentCwdContext, AgentPaneContext, QuoteImageContext } from './agentImageStore';
 import { McpAppsContext } from './turnActions';
 import { AgentSideArea } from './AgentSideArea';
 import { openAgentTab, openSideChatTab, openWork, toggleInfo, toggleWork, usePaneSide, useSideAreaStore } from './sideArea';
@@ -743,6 +743,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
   const empty = messages.length === 0 && pane?.historyState !== 'loading';
 
   return (
+    <AgentPaneContext.Provider value={terminalId}>
     <AgentCwdContext.Provider value={workDir}>
       <QuoteImageContext.Provider value={(image) => quoteImageInComposer(terminalId, image.src)}>
       <SubagentOpenerContext.Provider value={openSubagent}>
@@ -1086,6 +1087,7 @@ export function AgentView({ terminalId, cwd, sessionId, active, onShowTerminal, 
       </SubagentOpenerContext.Provider>
       </QuoteImageContext.Provider>
     </AgentCwdContext.Provider>
+    </AgentPaneContext.Provider>
   );
 }
 

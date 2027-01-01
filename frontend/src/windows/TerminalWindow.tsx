@@ -51,6 +51,7 @@ import {
   REVEAL_SIBLINGS_EVENT,
   siblingWindowsWithTabs,
 } from '@/components/terminal/terminalWindows';
+import { OpenOrchestratorButton } from '@/components/terminal/OrchestratorTab';
 import { OtherWindowsMenu } from '@/components/terminal/OtherWindowsMenu';
 import { restoreTerminalSessions } from '@/lib/terminalRestore';
 import { DetachDropHint as DetachDropHintComponent } from '@/components/terminal/DetachDropHint';
@@ -473,6 +474,7 @@ export function TerminalWindow() {
           center={ready ? <ScopeSwitcher /> : undefined}
           trailing={
             <>
+              {ready && <OpenOrchestratorButton />}
               {IS_PRIMARY_WINDOW && ready && <OtherWindowsMenu />}
               {/* Agent mode (opt-in, per window): the counter and its inbox,
                   the grid, and the way back to it. Off, the Terminal is the

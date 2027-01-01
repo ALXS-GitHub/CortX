@@ -1539,7 +1539,7 @@ export const settings: typeof en = {
       test: 'Tester',
       speed: 'Vitesse',
       auto: 'Lire chaque réponse à la fin',
-      autoHint: 'Sa prose seulement\u00a0: les blocs de code et les tableaux sont nommés, pas lus.',
+      autoHint: 'Sa prose seulement\u00a0: sans les blocs de code ni les tableaux.',
       note:
         'Expérimental\u00a0: ce qui fonctionne dépend du système et de ses réglages. CortX lui-même n’envoie rien nulle part — la dictée web (et l’aperçu web du mode Locale hors ligne) et la saisie vocale de Windows utilisent le service en ligne de leur système\u00a0; la dictée de macOS et les voix sont celles d’Apple et de Microsoft. Les modes Locale restent sur cette machine\u00a0: seuls leurs modèles sont téléchargés (Hugging Face, NuGet). Mettre au propre avec Claude envoie le texte dicté à Claude.',
     },

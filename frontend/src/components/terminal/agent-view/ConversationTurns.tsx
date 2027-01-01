@@ -59,7 +59,8 @@ import { untagDictated } from './dictationText';
 import { sessionNotes } from './sessionNote';
 import { SessionNotes } from './SessionNotes';
 import { codeHighlighter } from './codeHighlighter';
-import { AgentCwdContext, dataUrl, useLightbox } from './agentImageStore';
+import { AgentCwdContext, dataUrl, useLightbox, AgentPaneContext } from './agentImageStore';
+import { readByEar } from '@/lib/readByEar';
 import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { msg, useT } from '@/i18n';
@@ -914,12 +915,14 @@ function AssistantTurn({
   const read = () => speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
   // Read as the turn ends, when asked to: the answer that was live, once.
   const wasLive = useRef(live);
+  const paneId = useContext(AgentPaneContext);
   useEffect(() => {
-    if (wasLive.current && !live && voiceOut === 'system' && voiceAuto && text) {
+    // Not twice: the ear reads the sessions you talk to.
+    if (wasLive.current && !live && voiceOut === 'system' && voiceAuto && text && !readByEar(paneId)) {
       speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
     }
     wasLive.current = live;
-  }, [live, voiceOut, voiceAuto, text, turn.id, voiceName, voiceRate, voiceLang]);
+  }, [live, voiceOut, voiceAuto, text, paneId, turn.id, voiceName, voiceRate, voiceLang]);
 
   return (
     <div className="group/answer flex flex-col gap-3">

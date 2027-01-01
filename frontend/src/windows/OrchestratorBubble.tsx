@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { resolveLocale, setLocale, useT } from '@/i18n';
 import { cancelListening, sendNow } from '@/lib/orchestrator';
 import { applyThemeMode, bootstrapThemeStyle, type ThemeMode } from '@/lib/theme';
+import { speakableText } from '@/lib/speakable';
 import { WebPassage } from '@/lib/webPassage';
 import { cn } from '@/lib/utils';
 import '@/styles/orchestrator-bubble.css';
@@ -132,14 +133,16 @@ export function OrchestratorBubble() {
   const open = state === 'listening' || state === 'more';
   const busy = state === 'writing' || state === 'writing-local' || state === 'tidying' || state === 'sending';
   const failed = state === 'error' || state === 'not-sent';
-  const title = shown ? t.orchestrator.bubble[shown.state] : '';
+  const title = !shown ? '' : shown.state === 'reading' && !shown.message ? t.orchestrator.bubble.answer : t.orchestrator.bubble[shown.state];
   const told = state === 'said' || state === 'reading';
-  const named = state === 'sent-to' || state === 'held' || state === 'reading';
+  // Whose answer it is goes without saying for the session you stay on.
+  const named = state === 'sent-to' || state === 'held' || (state === 'reading' && !!shown?.message);
   const message = shown?.message && !named ? (t.orchestrator.ear.errors[shown.message] ?? shown.message) : '';
 
   // While a passage is said and written out, its words come after those before it.
   const live = shown && (open || state === 'writing') && partial.passage === shown.passage ? partial.text : '';
-  const text = [shown?.text, live].filter(Boolean).join(' ');
+  // An answer as it is read, without its marks.
+  const text = told ? speakableText(shown?.text ?? '') : [shown?.text, live].filter(Boolean).join(' ');
 
   return (
     <div className="flex h-screen w-screen flex-col justify-end p-3">
@@ -195,7 +198,7 @@ export function OrchestratorBubble() {
                 <p className={cn('text-sm break-words', live ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
               </div>
             ) : (
-              <p className={cn('mt-1 line-clamp-4 text-sm break-words', told ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
+              <p className={cn('mt-1 text-sm break-words', told ? 'max-h-24 overflow-y-auto whitespace-pre-line' : 'line-clamp-4', told ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
             ))}
         </div>
       )}

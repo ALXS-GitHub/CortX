@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.44 — 2027-01-02
+
+### Changed
+
+- Aloud, CortX says only the visible text of the answer and adds nothing: no session name before it, no “Code block.” or “Table.”. The name is only said to announce the end of a session reached with a code word.
+- Closed, the orchestrator takes no place in the list of sessions: a small icon in the Terminal's title bar opens it again.
+
+### Fixed
+
+- The bubble shows the answer without its formatting marks (`**`), and scrolls when it is long.
+- The parts of an answer that are not shown (comments, tags, link definitions) are no longer read.
+- The answer of a session you talk to is no longer read twice when **Read each answer as it ends** is on.
+
 ## 1.0.43 — 2027-01-01
 
 ### Added

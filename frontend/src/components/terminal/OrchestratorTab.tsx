@@ -1,11 +1,12 @@
 /**
  * The orchestrator's own place in the Terminal: above the sessions in the
- * rail, first in the tab strip, whatever project you are on. It opens its
- * pane, brings it in front, and closes it, as any other.
+ * rail, first in the tab strip, whatever project you are on. Only while its
+ * pane is open: closed, a small button of the title bar opens it.
  */
 import { useState } from 'react';
 import { AudioLines, Loader2, Mic, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { openOrchestrator } from '@/lib/orchestratorHost';
 import { useVoiceHeld } from '@/lib/orchestrator';
@@ -41,16 +42,8 @@ export function VoiceHeldMark({ tab }: { tab: TerminalTab }) {
   );
 }
 
-export function OrchestratorTab({ shape }: { shape: 'row' | 'icon' | 'tab' }) {
-  const t = useT();
-  const o = t.orchestrator.pane;
-  const enabled = useAppStore((s) => s.settings?.orchestrator?.enabled === true);
-  const tab = useTerminalLayoutStore((s) => s.doc.window.tabs.find(isOrchestratorTab));
-  const active = useTerminalLayoutStore((s) => !!tab && s.doc.window.activeTabId === tab.id);
-  const items = useItemMap();
+function useOpen() {
   const [opening, setOpening] = useState(false);
-  // Turned off, its pane stays until you close it: the conversation is there.
-  if (!enabled && !tab) return null;
   const open = () => {
     if (opening) return;
     setOpening(true);
@@ -58,9 +51,34 @@ export function OrchestratorTab({ shape }: { shape: 'row' | 'icon' | 'tab' }) {
       .catch((e) => toast.error(String(e)))
       .finally(() => setOpening(false));
   };
-  const close = () => tab && closeOrchestrator(tab, tabLiveState(tab, items).agent?.state === 'running');
+  return { opening, open };
+}
+
+/** In the title bar, while it is on and its pane closed. */
+export function OpenOrchestratorButton() {
+  const o = useT().orchestrator.pane;
+  const enabled = useAppStore((s) => s.settings?.orchestrator?.enabled === true);
+  const there = useTerminalLayoutStore((s) => s.doc.window.tabs.some(isOrchestratorTab));
+  const { opening, open } = useOpen();
+  if (!enabled || there) return null;
+  return (
+    <Button variant="ghost" size="xs" onClick={open} title={o.open} aria-label={o.open}>
+      {opening ? <Loader2 className="animate-spin" /> : <AudioLines />}
+    </Button>
+  );
+}
+
+export function OrchestratorTab({ shape }: { shape: 'row' | 'icon' | 'tab' }) {
+  const t = useT();
+  const o = t.orchestrator.pane;
+  const tab = useTerminalLayoutStore((s) => s.doc.window.tabs.find(isOrchestratorTab));
+  const active = useTerminalLayoutStore((s) => !!tab && s.doc.window.activeTabId === tab.id);
+  const items = useItemMap();
+  const { opening, open } = useOpen();
+  if (!tab) return null;
+  const close = () => closeOrchestrator(tab, tabLiveState(tab, items).agent?.state === 'running');
   const glyph = opening ? <Loader2 className="size-4 shrink-0 animate-spin" /> : <AudioLines className="size-4 shrink-0 text-accent-text" />;
-  const label = tab ? t.orchestrator.tab : o.open;
+  const label = t.orchestrator.tab;
   const surface = active ? 'bg-accent-text/15 text-foreground' : 'bg-accent-text/8 text-foreground hover:bg-accent-text/15';
 
   if (shape === 'icon') {
@@ -69,7 +87,7 @@ export function OrchestratorTab({ shape }: { shape: 'row' | 'icon' | 'tab' }) {
         <TooltipTrigger asChild>
           <button type="button" onClick={open} aria-label={label} aria-current={active || undefined} className={cn('relative grid size-8 place-items-center rounded-md transition-colors', surface)}>
             {glyph}
-            {tab && <TerminalStatusGlyph live={tabLiveState(tab, items)} className="absolute -top-0.5 -right-0.5 scale-90" />}
+            <TerminalStatusGlyph live={tabLiveState(tab, items)} className="absolute -top-0.5 -right-0.5 scale-90" />
           </button>
         </TooltipTrigger>
         <TooltipContent side="right">{label}</TooltipContent>
@@ -91,23 +109,21 @@ export function OrchestratorTab({ shape }: { shape: 'row' | 'icon' | 'tab' }) {
         type="button"
         onClick={open}
         aria-current={active || undefined}
-        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 text-left text-[13px] font-medium', shape === 'row' ? 'pl-2' : 'pl-3', tab ? 'pr-1' : 'pr-3')}
+        className={cn('flex h-full min-w-0 flex-1 items-center gap-2 text-left text-[13px] font-medium', shape === 'row' ? 'pl-2' : 'pl-3', 'pr-1')}
       >
         {glyph}
         <span className="min-w-0 flex-1 truncate">{t.orchestrator.tab}</span>
-        {tab ? <TerminalStatusGlyph live={tabLiveState(tab, items)} /> : <span className="text-xs font-normal text-muted-foreground">{o.closed}</span>}
+        <TerminalStatusGlyph live={tabLiveState(tab, items)} />
       </button>
-      {tab && (
-        <button
-          type="button"
-          onClick={close}
-          title={o.close}
-          aria-label={o.close}
-          className="mr-2 grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-surface-muted hover:text-foreground"
-        >
-          <X className="size-3.5" />
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={close}
+        title={o.close}
+        aria-label={o.close}
+        className="mr-2 grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-surface-muted hover:text-foreground"
+      >
+        <X className="size-3.5" />
+      </button>
     </div>
   );
 }

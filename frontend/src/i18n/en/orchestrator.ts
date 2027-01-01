@@ -11,7 +11,6 @@ export const orchestrator = {
   pane: {
     open: 'Open the orchestrator',
     close: 'Close the orchestrator',
-    closed: 'Closed',
     held: 'Your voice goes to this session. Click to stop.',
   },
   /** What CortX tells it, in its conversation (`SessionNotes.tsx`). */
@@ -94,7 +93,7 @@ export const orchestrator = {
     speeches: { reply: 'Its answer', news: 'Only “finished”', off: 'Nothing' },
     speechHints: {
       reply: 'Read whole, except code blocks and tables. The bubble’s cross stops it.',
-      news: 'The session’s name, and that it has finished or needs you.',
+      news: 'Only that it has finished, or needs you.',
       off: 'You read its answer in its terminal.',
     },
     codes: 'Code words',
@@ -108,6 +107,8 @@ export const orchestrator = {
     remove: (word: string) => `Remove ${word}`,
   },
   news: {
+    done: 'It’s done.',
+    waiting: 'I need you.',
     finished: (title: string) => `${title} has finished.`,
     needsYou: (title: string) => `${title} needs you.`,
   },
@@ -214,6 +215,7 @@ export const orchestrator = {
     error: 'That did not work',
     said: 'Orchestrator',
     reading: 'Answer from',
+    answer: 'Answer',
     cancel: 'Cancel',
     sendNow: 'Send now',
     close: 'Close',

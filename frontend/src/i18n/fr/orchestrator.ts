@@ -12,7 +12,6 @@ export const orchestrator: typeof en = {
   pane: {
     open: 'Ouvrir l’orchestrateur',
     close: 'Fermer l’orchestrateur',
-    closed: 'Fermé',
     held: 'Votre voix va à cette session. Cliquez pour arrêter.',
   },
   notes: {
@@ -94,7 +93,7 @@ export const orchestrator: typeof en = {
     speeches: { reply: 'Sa réponse', news: 'Juste « terminé »', off: 'Rien' },
     speechHints: {
       reply: 'Lue en entier, sauf les blocs de code et les tableaux. La croix de la bulle arrête la lecture.',
-      news: 'Le nom de la session, et qu’elle a terminé ou qu’elle a besoin de vous.',
+      news: 'Seulement qu’elle a terminé, ou qu’elle a besoin de vous.',
       off: 'Vous lisez sa réponse dans son terminal.',
     },
     codes: 'Mots de code',
@@ -108,6 +107,8 @@ export const orchestrator: typeof en = {
     remove: (word: string) => `Supprimer ${word}`,
   },
   news: {
+    done: 'C’est terminé.',
+    waiting: 'J’ai besoin de vous.',
     finished: (title: string) => `${title} a terminé.`,
     needsYou: (title: string) => `${title} a besoin de vous.`,
   },
@@ -214,6 +215,7 @@ export const orchestrator: typeof en = {
     error: 'Ça n’a pas marché',
     said: 'Orchestrateur',
     reading: 'Réponse de',
+    answer: 'Réponse',
     cancel: 'Annuler',
     sendNow: 'Envoyer maintenant',
     close: 'Fermer',

@@ -185,10 +185,6 @@ export const lib = {
       off: 'Dictation is off (Settings > Agents > Voice).',
     },
     /** What is said in place of what is not read aloud. */
-    spoken: {
-      codeBlock: 'Code block.',
-      table: 'Table.',
-    },
   },
   /** Links and paths in the terminal and in pages. */
   links: {

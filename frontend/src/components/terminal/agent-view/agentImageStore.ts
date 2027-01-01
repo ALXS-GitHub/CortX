@@ -43,6 +43,8 @@ export function dataUrl(image: AgentImage): string {
 export const QuoteImageContext = createContext<((image: ViewerImage) => void) | null>(null);
 
 /** The directory relative image paths are read from (the agent's cwd). */
+/** The pane a conversation is in (its terminal's id). */
+export const AgentPaneContext = createContext<string>('');
 export const AgentCwdContext = createContext<string>('');
 
 /** Each file read, with the modification time it had then. */

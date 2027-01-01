@@ -1257,7 +1257,7 @@ export const settings = {
       test: 'Test',
       speed: 'Speed',
       auto: 'Read each answer as it ends',
-      autoHint: 'Its prose only: code blocks and tables are named, not read.',
+      autoHint: 'Its prose only: without code blocks and tables.',
       note:
         "Experimental: what works depends on the system and its settings. Nothing is sent anywhere by CortX itself — the web dictation (and the Local offline mode's web preview) and Windows voice typing use their system's online service; macOS dictation and the voices are Apple's and Microsoft's own. The Local modes stay on this machine: only their models are downloaded (Hugging Face, NuGet). Tidy up with Claude sends the dictated text to Claude.",
     },

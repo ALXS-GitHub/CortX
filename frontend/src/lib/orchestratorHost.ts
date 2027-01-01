@@ -217,9 +217,11 @@ export function startOrchestratorHost(): void {
   }).catch(() => {});
   // A session you spoke to straight: the orchestrator does not know of it.
   void here
-    .listen<{ title: string; finished: boolean; text?: string | null }>('voice-news', ({ payload }) => {
+    .listen<{ title: string; finished: boolean; text?: string | null; known?: boolean }>('voice-news', ({ payload }) => {
       const news = msg().orchestrator.news;
-      if (payload.text) say(`${payload.title}.\n${payload.text}`);
+      // The answer alone: the bubble shows whose it is.
+      if (payload.text) say(payload.text);
+      else if (payload.known) say(payload.finished ? news.done : news.waiting);
       else say(payload.finished ? news.finished(payload.title) : news.needsYou(payload.title));
     })
     .catch(() => {});

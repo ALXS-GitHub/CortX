@@ -109,6 +109,7 @@ export const holdVoice = (leaf: string | null) => invoke<void>('voice_hold', { l
 /** The session your voice goes straight to now, kept up to date. */
 const useHeldStore = create<{ held: HeldSession | null }>()(() => ({ held: null }));
 let watchingHeld = false;
+export const voiceHeldNow = () => useHeldStore.getState().held;
 export function useVoiceHeld(): HeldSession | null {
   // Each row of the rail asks: one listener for them all.
   useEffect(() => {

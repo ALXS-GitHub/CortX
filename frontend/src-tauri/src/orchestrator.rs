@@ -758,12 +758,15 @@ pub fn on_agents(app: &AppHandle, agents: &[TerminalAgent]) {
     if !direct.is_empty() && s.direct_speech != "off" {
         let (app, whole) = (app.clone(), s.direct_speech == "reply");
         std::thread::spawn(move || {
+            // Which one it is goes without saying when it is the one you stay on.
+            let held = held_session().map(|h| h.leaf);
             for (terminal, since, title, finished, brief) in direct {
+                let known = held.is_some() && sessions(&app).iter().flat_map(|g| &g.sessions).any(|s| s.terminal_id == terminal && Some(&s.leaf_id) == held.as_ref());
                 let text = (finished && whole).then(|| last_reply(&app, &terminal, since).or(brief)).flatten();
                 if let Some(t) = &text {
-                    crate::ear::reading(&app, &title, t);
+                    crate::ear::reading(&app, if known { "" } else { &title }, t);
                 }
-                let _ = app.emit("voice-news", json!({ "title": title, "finished": finished, "text": text }));
+                let _ = app.emit("voice-news", json!({ "title": title, "finished": finished, "text": text, "known": known }));
             }
         });
     }

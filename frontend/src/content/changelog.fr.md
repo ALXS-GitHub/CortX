@@ -1,5 +1,18 @@
 # Nouveautés
 
+## 1.0.44 — 2027-01-02
+
+### Modifications
+
+- À voix haute, CortX ne dit que le texte visible de la réponse, sans rien ajouter : plus de nom de session devant, plus de « Bloc de code. » ni de « Tableau. ». Le nom n’est dit que pour annoncer la fin d’une session jointe par un mot de code.
+- Fermé, l’orchestrateur n’occupe plus de place dans la liste des sessions : une petite icône de la barre de titre du Terminal le rouvre.
+
+### Corrections
+
+- La bulle montre la réponse sans les signes de mise en forme (`**`), et défile quand elle est longue.
+- Les parties d’une réponse qui ne s’affichent pas (commentaires, balises, définitions de liens) ne sont plus lues.
+- La réponse d’une session à qui vous parlez n’est plus lue deux fois quand **Lire chaque réponse à la fin** est activé.
+
 ## 1.0.43 — 2027-01-01
 
 ### Ajouts
