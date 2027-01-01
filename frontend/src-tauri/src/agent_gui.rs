@@ -1335,6 +1335,18 @@ mod tests {
         assert_eq!(launch_mode(&command_line("claude", None, None).unwrap()), None);
     }
 
+    /// A path with a space reaches the program whole, its quotes not part of it.
+    #[cfg(windows)]
+    #[test]
+    fn a_quoted_path_goes_through_cmd_as_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("say.cmd");
+        std::fs::write(&script, "@echo [%~1] [%~2]\r\n").unwrap();
+        let mut cmd = shell_command("say.cmd --add-dir \"C:\\My Folder\\x\"");
+        let out = cmd.current_dir(dir.path()).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "[--add-dir] [C:\\My Folder\\x]");
+    }
+
     #[test]
     fn the_orchestrator_never_starts_in_bypass() {
         assert_eq!(without_bypass("claude --dangerously-skip-permissions --debug"), "claude --debug");

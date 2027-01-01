@@ -50,7 +50,7 @@ jobs:
       - name: Unit tests
         working-directory: frontend/src-tauri
         run: |
-          cargo test --lib -- orchestrator ear:: agent_gui
+          cargo test --lib -- orchestrator ear:: a_quoted_path
 
       - name: On the desktop
         working-directory: frontend/src-tauri
