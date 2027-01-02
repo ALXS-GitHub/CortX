@@ -1,5 +1,28 @@
 # Nouveautés
 
+## 1.0.46 — 2027-01-02
+
+### Ajouts
+
+- **Arrêter une lecture, toujours** : un bouton **Arrêter** dans la bulle, et **Arrêter la lecture** dans la barre de titre de CortX, quelle que soit la fenêtre qui lit.
+- **Votre mot magique coupe la lecture** et vous écoute. Si vous ne dites rien, elle reprend où elle en était.
+- **Recommencer un message** : pendant que vous dictez, dites le mot magique seul, entre deux silences. Pendant la mise au propre, il rattrape le message avant qu’il parte, pour le compléter.
+- **Parler avec une touche** (Réglages › Orchestrateur › Commencer à parler) : Ctrl droit seul sous Windows, ou une combinaison. À maintenir, à presser, ou les deux.
+- **Envoyer seulement quand vous le dites** : le message reste affiché jusqu’à votre accord.
+- **La bulle s’affiche pendant toute la lecture**, toujours, seulement hors de CortX, ou jamais.
+
+### Modifications
+
+- **Les réglages de l’orchestrateur sont rangés** dans l’ordre d’une conversation : à qui vous parlez, commencer, la fin du message, les réponses à voix haute, la dictée, puis l’orchestrateur. Les réglages rares sont repliés. Ceux de Agents › Voix sont aussi découpés en parties.
+- La réponse d’une session à qui vous parlez directement n’est plus lue par défaut. Si vous avez déjà modifié les réglages de l’orchestrateur, votre choix est gardé.
+- Il n’y a plus de mot d’envoi par défaut : le silence suffit. « annule » marche aussi quand il est écrit « annulez » ou « annuler ».
+
+### Corrections
+
+- Ce que vous dites droit dans une session est balisé comme dicté.
+- Le message précédent, en partant, ne remplace plus dans la bulle ce que vous êtes en train de dire.
+- La bulle ne disparaît plus pendant une lecture quand la souris passe dessus.
+
 ## 1.0.45 — 2027-01-02
 
 ### Ajouts

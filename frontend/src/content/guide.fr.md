@@ -850,7 +850,7 @@ L’opacité ne compte que pour Teinté, Flouté et Givré, le flou que pour Flo
 Un agent à qui vous parlez, et qui confie vos demandes aux sessions de vos projets. Désactivé par défaut : **Réglages › Orchestrateur**. C’est une session Claude Code à lui. Sa place est en haut du Terminal, au-dessus des projets : un clic l’amène devant vous, la croix la ferme. Fermée, elle quitte la liste, et une petite icône de la barre de titre la rouvre ; sa conversation reprend à la prochaine ouverture ou à votre prochaine demande. Il travaille en arrière-plan : aucune fenêtre ne passe devant, et le Terminal n’a pas besoin d’être ouvert.
 
 - **Comment il trouve la session** : il voit les sessions ouvertes par projet CortX (pas les terminaux sans agent), avec leur titre, leur état, la dernière demande et la dernière réponse. Il choisit le projet par son nom, puis la session qui convient ; sinon la **session principale** du projet (Réglages › Orchestrateur › Projets), sinon la dernière utilisée. S’il n’y en a pas, il en ouvre une. Les **indications** que vous écrivez pour un projet font partie de ce qu’on lui dit.
-- **Réponses** : **Courtes** (une phrase ou deux, faites pour être entendues) ou **Complètes** (un agent normal). **Lire ses réponses à voix haute** utilise la voix choisie dans **Dictée et voix**. **Seulement confier le travail**, activé par défaut, l’empêche de modifier des fichiers ou de lancer des commandes. Ses **consignes** peuvent être remplacées par les vôtres. Tout cela s’applique à son prochain démarrage (**Le redémarrer**).
+- **Réponses** : **Courtes** (une phrase ou deux, faites pour être entendues) ou **Complètes** (un agent normal). **Lire les réponses de l’orchestrateur** utilise la voix choisie dans **Réponses à voix haute**. **Seulement confier le travail**, activé par défaut, l’empêche de modifier des fichiers ou de lancer des commandes. Ses **consignes** peuvent être remplacées par les vôtres. Tout cela s’applique à son prochain démarrage (**Le redémarrer**).
 - **Suivi** : il vous dit quand une session à qui il a écrit a terminé, ou a besoin de vous. Dans sa conversation, ces nouvelles de CortX s’affichent à part, pas comme vos messages. Il ne répond jamais à une demande d’autorisation ou à une question à votre place.
 
 **Le mot magique**
@@ -859,24 +859,41 @@ Un agent à qui vous parlez, et qui confie vos demandes aux sessions de vos proj
 2. Enregistrez votre mot : quatre fois, puis quinze secondes de parole ordinaire. Deux ou trois mots que vous ne dites jamais par hasard marchent le mieux. CortX vous dit quand un mot est trop proche de votre façon de parler.
 3. Activez **Écouter le mot magique**. Dites-le, puis votre demande.
 
-Vos enregistrements restent sur cet ordinateur sous forme de nombres, hors du dossier de données. Avant le mot magique, rien n’est transcrit et aucun son ne quitte l’ordinateur. Un **raccourci** lance l’écoute sans le mot ; pressé de nouveau, il envoie.
+Vos enregistrements restent sur cet ordinateur sous forme de nombres, hors du dossier de données. Avant le mot magique, rien n’est transcrit et aucun son ne quitte l’ordinateur. Un **raccourci** fait la même chose sans le mot : **Ctrl droit** seul (sous Windows ; avec une autre touche, il reste un Ctrl ordinaire) ou une **combinaison**. **Façon de s’en servir** : **Maintenir** (vous parlez tant que la touche est enfoncée, silences compris ; lâchée, le message part), **Appuyer** (un appui pour parler, un autre pour envoyer), ou **Les deux**.
+
+**Le mot magique reprend la main** (activé par défaut) :
+
+- **Pendant une lecture**, elle s’arrête et vous écoute. Si vous ne dites rien, elle reprend où elle en était. Sous Windows, CortX écoute aussi ce que jouent vos haut-parleurs, pour ne pas se couper lui-même quand une réponse contient votre mot.
+- **Pendant que vous dictez ou qu’il transcrit**, dit seul entre deux silences, il recommence votre message. Dans une phrase, c’est un mot comme un autre. Sans rien dire ensuite, le message est annulé.
+- **Pendant la mise au propre**, le message revient au lieu de partir : complétez-le, dites « annule », ou redites le mot seul pour le recommencer. Si vous ne dites rien, il part tel quel.
 
 **La dictée**
 
 - **CortX** (par défaut) : un modèle sur cet ordinateur. Rien ne prend le focus. Avec un modèle **en direct**, vos mots s’affichent dans la bulle pendant que vous parlez.
 - **Quick write de Claude** (Windows, expérimental) : ne marche pas encore sur certains ordinateurs, où Claude Desktop ignore la touche simulée. CortX maintient sa touche pendant que vous parlez. Claude Desktop doit être ouvert, avec la dictée partout (**Dictate anywhere**) activée dans ses réglages. Son texte passe par le presse-papiers, qui retrouve ensuite le texte qu’il contenait. Quand votre curseur est dans un champ de texte, quick write écrirait là : la bulle prend le clavier le temps de la dictée, puis le rend. **Où va son texte** change cela. Si rien ne revient, le modèle local prend le relais, quand vous en avez un, et la bulle le dit ; **Basculer sur le modèle local** permet de le désactiver.
 
-**Dictée et voix** : les réglages de Agents › Voix, ou **Les siens**, séparés : **Web**, **Intégrée**, **Locale temps réel** ou **Locale hors ligne** (les mêmes que dans Agents › Voix), modèle, aperçu, langue, mots à corriger, mise au propre avec Claude, voix qui répond. Par exemple un modèle léger en direct ici, et un plus gros dans vos terminaux. Deux modèles différents restent tous deux en mémoire. Avec **Locale hors ligne**, l’aperçu **Web** (par défaut) montre vos mots dans la bulle pendant que vous parlez ; le texte du modèle prend sa place. Avec **Web**, c’est la bulle qui écoute ; avec **Intégrée**, la dictée du système écrit dans la bulle, qui prend le clavier pendant que vous parlez, puis le rend. Si l’une des deux ne donne rien, votre modèle local transcrit ce que vous avez dit (**Basculer sur le modèle local**).
+**Réglages de dictée et de voix** : les réglages de Agents › Voix, ou **Les siens**, séparés : **Web**, **Intégrée**, **Locale temps réel** ou **Locale hors ligne** (les mêmes que dans Agents › Voix), modèle, aperçu, langue, mots à corriger, mise au propre avec Claude, voix qui répond. Par exemple un modèle léger en direct ici, et un plus gros dans vos terminaux. Deux modèles différents restent tous deux en mémoire. Avec **Locale hors ligne**, l’aperçu **Web** (par défaut) montre vos mots dans la bulle pendant que vous parlez ; le texte du modèle prend sa place. Avec **Web**, c’est la bulle qui écoute ; avec **Intégrée**, la dictée du système écrit dans la bulle, qui prend le clavier pendant que vous parlez, puis le rend. Si l’une des deux ne donne rien, votre modèle local transcrit ce que vous avez dit (**Basculer sur le modèle local**).
 
 La bulle disparaît seule, quatre secondes après l’envoi. Sa croix la ferme tout de suite et annule ce qui n’est pas parti.
 
-Une pause (2 s) termine un passage ; vous avez ensuite 2,5 s pour continuer, et la suite rejoint la demande. « envoie » dit en dernier envoie aussitôt, « annule » annule ; ces mots se changent. Vous pouvez aussi enregistrer un **mot d’envoi**, reconnu immédiatement.
+**Quand il part**
+
+- Un silence (2 s) termine un passage, qui est transcrit et affiché. Vous avez ensuite 2,5 s pour reprendre, et la suite rejoint la demande. Les deux s’additionnent, plus le temps de transcription. Ce que vous dites pendant la transcription n’est pas perdu : c’est ajouté.
+- **Votre message part** : **Tout seul** (par défaut), ou **Quand vous le dites** : il reste affiché jusqu’à « envoie », le raccourci ou le bouton de la bulle. Sans réponse au bout d’une minute et demie, il n’est pas envoyé et son texte va dans le presse-papiers.
+- **Mots qui envoient tout de suite** (aucun par défaut) et **mots qui annulent** (« annule ») : ils ne comptent que dits en dernier, après une pause. « annule la dernière modification » reste une demande. Vous pouvez en mettre plusieurs, séparés par des virgules. Un **mot d’envoi** peut aussi être enregistré et reconnu au son.
+- Si vous parlez déjà d’autre chose quand le message précédent part, la bulle garde ce que vous dites, et dit sur une ligne à part ce qu’il est devenu.
+
+**Les réponses à voix haute**
+
+- Celles de l’orchestrateur sont lues (**Lire les réponses de l’orchestrateur**). Pour une session à qui vous parlez directement, rien n’est lu par défaut ; vous pouvez choisir **Juste « terminé »** ou **Lire sa réponse** (sans les blocs de code ni les tableaux).
+- Pour arrêter une lecture, d’où qu’elle vienne : **Arrêter** dans la bulle, **Arrêter la lecture** dans la barre de titre de CortX, ou votre mot magique.
+- **Bulle pendant la lecture** : **Toujours** (par défaut), **Hors de CortX** (quand aucune de ses fenêtres n’est devant) ou **Jamais**.
 
 **Droit dans une session**, sans l’orchestrateur. Marche aussi quand il est désactivé : le micro n’est alors ouvert que tant que votre voix va à une session, et se ferme avec elle.
 
 - Un **mot de code** dit en premier envoie la suite à son projet ou à sa session : « Pingouin, ajoute un saut ».
 - **Votre voix va à** la garde sur une session : depuis les réglages, le menu d’un onglet (clic droit, **Parler à cette session**), ou à voix haute, « reste sur » et un mot de code. Dites votre mot magique avant chaque message, comme d’habitude. « fin du direct » y met fin, un clic sur le micro de son onglet et redémarrer CortX aussi ; « orchestrateur, … » s’adresse quand même à lui entre-temps.
-- **À voix haute, quand elle a terminé** : **Sa réponse**, lue en entier (par défaut ; sans les blocs de code ni les tableaux), **Juste « terminé »**, ou **Rien**. La réponse s’affiche dans la bulle pendant la lecture, et sa croix l’arrête. La session répond comme d’habitude : elle ne sait pas que vous lui avez parlé.
+- Vos mots lui arrivent entre des balises `<dictated>`, comme depuis le composeur, pour qu’elle sache qu’ils ont pu être mal entendus (**Baliser le texte dicté** ; pas dans une session en mode terminal).
 - Quand la session est fermée, ou attend une réponse de votre part, c’est l’orchestrateur qui reçoit le message. S’il est désactivé, la bulle le dit et votre texte est dans le presse-papiers.
 
 Depuis un terminal ou un script : `cortx session list`, `read`, `send`, `open`, `interrupt`, `rename`, `show`, `voice`, et `cortx orchestrator "…"` (voir `cortx docs`).

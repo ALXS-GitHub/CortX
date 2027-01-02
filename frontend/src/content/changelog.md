@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.0.46 — 2027-01-02
+
+### Added
+
+- **Stop a reading, always**: a **Stop** button in the bubble, and **Stop reading** in CortX's title bar, whichever window reads.
+- **Your wake word cuts a reading short** and listens to you. Say nothing and it goes on from where it was.
+- **Start a message over**: while you dictate, say the wake word alone, between two silences. While it is tidied up, it catches the message before it goes, to add to it.
+- **Talk with a key** (Settings › Orchestrator › Starting to talk): Right Ctrl on its own on Windows, or a combination. To hold, to press, or both.
+- **Send only when you say so**: the message stays in the bubble until you agree.
+- **The bubble shows for the whole reading**: always, only outside CortX, or never.
+
+### Changed
+
+- **The orchestrator's settings are sorted** in the order of a conversation: who you talk to, starting, the end of the message, the answers read aloud, the dictation, then the orchestrator. Rare settings are folded. Those of Agents › Voice are also split into parts.
+- The answer of a session you talk to directly is no longer read by default. If you have already changed the orchestrator's settings, your choice is kept.
+- There is no sending word by default any more: silence is enough. “annule” also works when it is written “annulez” or “annuler”.
+
+### Fixed
+
+- What you say straight to a session is tagged as dictated.
+- The message before, as it goes, no longer takes the place of what you are saying in the bubble.
+- The bubble no longer goes away during a reading when the mouse passes over it.
+
 ## 1.0.45 — 2027-01-02
 
 ### Added

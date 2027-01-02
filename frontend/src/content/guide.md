@@ -850,7 +850,7 @@ The opacity only counts for Tinted, Blurred and Frosted, the blur only for Blurr
 One agent you talk to, that hands your requests to the sessions of your projects. Off by default: **Settings › Orchestrator**. It is a Claude Code session of its own. Its place is at the top of the Terminal, above the projects: a click brings it in front, the cross closes it. Closed, it leaves the list, and a small icon in the title bar opens it again; its conversation goes on when you open it again or at your next request. It works in the background: no window comes to the front, and the Terminal does not have to be open.
 
 - **How it finds the session**: it sees the open sessions by CortX project (not the terminals without an agent), with their title, state, last prompt and last answer. It picks the project by its name, then the session that fits; else the project's **main session** (Settings › Orchestrator › Projects), else the one used last. With none open, it opens one. **Guidance** you write for a project is part of what it is told.
-- **Answers**: **Short** (a sentence or two, made to be heard) or **Full** (a normal agent). **Read its answers aloud** uses the voice chosen in **Dictation and voice**. **Only hand work over**, on by default, keeps it from editing files or running commands. Its **instructions** can be replaced by yours. These apply at its next start (**Restart it**).
+- **Answers**: **Short** (a sentence or two, made to be heard) or **Full** (a normal agent). **Read the orchestrator's answers** uses the voice chosen in **Answers read aloud**. **Only hand work over**, on by default, keeps it from editing files or running commands. Its **instructions** can be replaced by yours. These apply at its next start (**Restart it**).
 - **Follow up**: it tells you when a session it wrote to has finished, or needs you. In its conversation, this news from CortX shows apart, not as your messages. It never answers a permission request or a question for you.
 
 **The wake word**
@@ -859,24 +859,41 @@ One agent you talk to, that hands your requests to the sessions of your projects
 2. Record your word: four times, then fifteen seconds of ordinary speech. Two or three words you never say by chance work best. CortX says when a word is too close to ordinary speech.
 3. Turn on **Listen for the wake word**. Say it, then your request.
 
-Your recordings stay on this computer as numbers, outside the data folder. Before the wake word nothing is written down, and no sound leaves the computer. A **shortcut** starts listening without the word; pressed again, it sends.
+Your recordings stay on this computer as numbers, outside the data folder. Before the wake word nothing is written down, and no sound leaves the computer. A **shortcut** does the same without the word: **Right Ctrl** on its own (on Windows; with another key it is still an ordinary Ctrl) or a **combination**. **How you use it**: **Hold** (you talk as long as the key is down, silences included; let go, the message goes), **Press** (once to talk, once more to send), or **Both**.
+
+**The wake word takes over** (on by default):
+
+- **While an answer is read**, it stops and listens to you. Say nothing and it goes on from where it was. On Windows, CortX also listens to what your speakers play, so that it does not cut itself off when an answer holds your word.
+- **While you dictate, or it writes you down**, said alone between two silences, it starts your message over. In a sentence it is a word like any other. Say nothing after it and the message is cancelled.
+- **While your message is tidied up**, it comes back instead of going: add to it, say “annule”, or say the word alone again to start it over. Say nothing and it goes as it is.
 
 **Dictation**
 
 - **CortX** (the default): a model on this computer. Nothing takes the focus. With a **live** model, your words show in the bubble as you say them.
 - **Claude's quick write** (Windows, experimental): does not work yet on some computers, where Claude Desktop ignores the simulated key. CortX holds its key while you speak. Claude Desktop must be running with **Dictate anywhere** on (Settings › Desktop app). Its text comes through the clipboard, which then gets back the text it held. When your cursor is in a text field, quick write would type there: the bubble takes the keyboard for the time of the dictation, then gives it back. **Where its text goes** changes that. If nothing comes back, the local model takes over, when you have one, and the bubble says so; **Fall back to the local model** turns that off.
 
-**Dictation and voice**: the settings of Agents › Voice, or **Its own**, separate: **Web**, **Built-in**, **Local realtime** or **Local offline** (the same as in Agents › Voice), model, preview, language, words to correct, tidying up with Claude, the voice that answers. For example a light, live model here and a bigger one in your terminals. Two different models both stay in memory. With **Local offline**, the **Web** preview (the default) shows your words in the bubble while you speak; the model's text takes its place. With **Web**, the bubble listens; with **Built-in**, the system's dictation types into the bubble, which takes the keyboard while you speak, then gives it back. If either gives nothing, your local model writes down what you said (**Fall back to the local model**).
+**Dictation and voice settings**: the settings of Agents › Voice, or **Its own**, separate: **Web**, **Built-in**, **Local realtime** or **Local offline** (the same as in Agents › Voice), model, preview, language, words to correct, tidying up with Claude, the voice that answers. For example a light, live model here and a bigger one in your terminals. Two different models both stay in memory. With **Local offline**, the **Web** preview (the default) shows your words in the bubble while you speak; the model's text takes its place. With **Web**, the bubble listens; with **Built-in**, the system's dictation types into the bubble, which takes the keyboard while you speak, then gives it back. If either gives nothing, your local model writes down what you said (**Fall back to the local model**).
 
 The bubble goes by itself, four seconds after your request is sent. Its cross closes it at once and cancels what has not gone.
 
-A pause (2 s) ends a passage; you then have 2.5 s to go on, and what you add joins the request. “envoie” said last sends at once, “annule” cancels; both words can be changed. You can also record a **sending word**, recognised at once.
+**When it goes**
+
+- A silence (2 s) ends a passage, which is written down and shown. You then have 2.5 s to go on, and what you add joins the request. The two add up, plus the time to write it down. What you say while it is being written down is not lost: it is added.
+- **Your message goes**: **By itself** (the default), or **When you say so**: it stays in the bubble until “send”, the shortcut or the bubble's button. Without an answer after a minute and a half, it is not sent and its text goes to the clipboard.
+- **Words that send at once** (none by default) and **words that cancel** (“annule”): they count only when said last, after a pause. “cancel the last change” is still a request. You can have several, with commas between them. A **sending word** can also be recorded and known by its sound.
+- If you are already saying something else when the message before goes, the bubble keeps what you say, and tells what became of the other on a line of its own.
+
+**Answers read aloud**
+
+- Those of the orchestrator are read (**Read the orchestrator's answers**). For a session you talk to directly, nothing is read by default; you can choose **Only “finished”** or **Read its answer** (without code blocks and tables).
+- To stop a reading, wherever it comes from: **Stop** in the bubble, **Stop reading** in CortX's title bar, or your wake word.
+- **Bubble while reading**: **Always** (the default), **Outside CortX** (when none of its windows is in front) or **Never**.
 
 **Straight to a session**, without the orchestrator. Also works with it off: the microphone is then open only while your voice goes to a session, and closes with it.
 
 - A **code word** said first sends the rest to its project or session: “Penguin, add a jump”.
 - **Your voice goes to** keeps it on one session: from the settings, a tab's menu (right-click, **Talk to this session**), or aloud, “stay on” (“reste sur”) and a code word. Say your wake word before each message as usual. “stop direct” (“fin du direct”) ends it, and so do a click on the microphone of its tab and restarting CortX; “orchestrator, …” still reaches the orchestrator meanwhile.
-- **Aloud, when it has finished**: **Its answer**, read whole (the default; without code blocks and tables), **Only “finished”**, or **Nothing**. The answer shows in the bubble while it is read, and its cross stops it. The session answers as usual: it does not know that you spoke.
+- Your words reach it between `<dictated>` tags, as from the composer, so that it knows they may have been misheard (**Tag dictated text**; not in a session in terminal mode).
 - When the session is closed, or waits for you to answer it, the orchestrator gets the message instead. With it off, the bubble says so and your text is on the clipboard.
 
 From a terminal or a script: `cortx session list`, `read`, `send`, `open`, `interrupt`, `rename`, `show`, `voice`, and `cortx orchestrator "…"` (see `cortx docs`).
