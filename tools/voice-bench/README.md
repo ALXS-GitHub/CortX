@@ -57,3 +57,4 @@ uv run voice_bench.py --clean                    # deletes the models and the en
 - Models that imitate a voice all imitate the same two: [Kyutai's samples](https://huggingface.co/kyutai/tts-voices) from CML-TTS and VCTK, under CC BY 4.0.
 - The phrases are in `phrases.json`, the default list of words in `vocabulary.json`.
 - Published scores come from the model cards and the transcribe.cpp catalog. For voices, each author uses another test: compare them loosely.
+- The bench gives Whisper the bare list of words, which makes it drop its full stops (Turbo: 3 phrases out of 17 ended by one). CortX adds a short, punctuated sentence before it: 17 out of 17, and no more mistakes. Scores ignore punctuation, so read the texts too.

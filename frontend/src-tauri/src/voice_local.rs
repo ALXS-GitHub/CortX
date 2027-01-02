@@ -1074,9 +1074,19 @@ fn ggml_options(session: &transcribe_cpp::Session, d: &DictationSettings, words:
     let knows = caps.as_ref().is_some_and(|c| c.languages.iter().any(|l| l == &d.language));
     // Word times where the model gives them (Whisper gives segments only).
     let timed = caps.as_ref().is_some_and(|c| matches!(c.max_timestamp_kind, transcribe_cpp::TimestampKind::Word | transcribe_cpp::TimestampKind::Token));
+    let vocabulary = if model.supports(transcribe_cpp::Feature::Vocabulary) { d.vocabulary.clone() } else { Vec::new() };
+    // A bare list of words makes Whisper write like one, without full stops
+    // (Turbo: 3 sentences out of 17 ended by one, 17 with this line).
+    let prompt = match d.language.as_str() {
+        _ if vocabulary.is_empty() || !model.supports(transcribe_cpp::Feature::ContextPrompt) => None,
+        "fr" => Some("Bonjour. Voici une dictée, bien ponctuée.".to_string()),
+        "en" => Some("Hello. Here is a dictation, with its punctuation.".to_string()),
+        _ => None,
+    };
     transcribe_cpp::RunOptions {
         language: knows.then(|| d.language.clone()),
-        vocabulary: if model.supports(transcribe_cpp::Feature::Vocabulary) { d.vocabulary.clone() } else { Vec::new() },
+        vocabulary,
+        prompt,
         timestamps: if words && timed { transcribe_cpp::TimestampKind::Word } else { transcribe_cpp::TimestampKind::Auto },
         ..Default::default()
     }
