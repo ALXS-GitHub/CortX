@@ -74,7 +74,7 @@ pub struct OrchestratorSettings {
     /// window of CortX is in front) or `never`.
     pub reading_bubble: String,
     /// The wake word also works while an answer is read, and, said alone
-    /// while you dictate, starts your message over.
+    /// while you dictate, keeps your message and gives you time to go on.
     pub interrupt: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
@@ -569,6 +569,24 @@ pub fn closing_passages(passages: &[String], send: &str, cancel: &str) -> Heard 
     closing_word(&whole, send, cancel)
 }
 
+/// What comes before `word`, when `text` ends with it.
+fn before_last<'a>(text: &'a str, word: &str) -> Option<Vec<&'a str>> {
+    let word: Vec<String> = word.split_whitespace().map(closing_stem).filter(|w| !w.is_empty()).collect();
+    // French puts a space before "!": a sign alone is no word.
+    let mut words: Vec<&str> = text.split_whitespace().filter(|w| w.chars().any(char::is_alphanumeric)).collect();
+    if word.is_empty() || words.len() < word.len() {
+        return None;
+    }
+    let last = words.split_off(words.len() - word.len());
+    last.iter().map(|w| closing_stem(w)).eq(word).then_some(words)
+}
+
+/// The wake word and a word or two were said in one breath, after a silence:
+/// is it "Claude, annule"? However it is punctuated, and "Claude" misheard.
+pub fn called_off(passage: &str, cancel: &str) -> bool {
+    cancel.split(',').any(|word| before_last(passage, word).is_some())
+}
+
 /// Read the send and cancel words off the end of a dictation. Only a last
 /// word that stands apart counts, after a comma or a full stop: "annule la
 /// dernière modification" and "dis-lui que le client annule" are requests.
@@ -580,20 +598,9 @@ pub fn closing_word(dictated: &str, send: &str, cancel: &str) -> Heard {
         return Heard::Nothing;
     }
     let ends_with = |word: &str| -> Option<String> {
-        let word: Vec<String> = word.split_whitespace().map(closing_stem).filter(|w| !w.is_empty()).collect();
-        if word.is_empty() {
-            return None;
-        }
-        let count = word.len();
-        // French puts a space before "!": a sign alone is no word.
-        let words: Vec<&str> = whole.split_whitespace().filter(|w| !bare(w).is_empty()).collect();
-        if words.len() < count {
-            return None;
-        }
-        let (rest, last) = words.split_at(words.len() - count);
-        let last: Vec<String> = last.iter().map(|w| closing_stem(w)).collect();
+        let rest = before_last(whole, word)?;
         let apart = rest.last().is_none_or(|w| w.ends_with(['.', ',', ';', ':', '!', '?', '…']));
-        (last == word && apart).then(|| rest.join(" ").trim_end_matches([',', ';', ':', ' ']).to_string())
+        apart.then(|| rest.join(" ").trim_end_matches([',', ';', ':', ' ']).to_string())
     };
     let any = |words: &str| words.split(',').find_map(ends_with);
     if any(cancel).is_some() {
@@ -955,6 +962,17 @@ mod tests {
         }
         assert_eq!(read("Corrige la carte, annulation."), say("Corrige la carte, annulation.", false));
         assert_eq!(closing_word("Fais ça. Laisse tomber.", "", "annule, laisse tomber"), Heard::Cancelled);
+    }
+
+    #[test]
+    fn the_wake_word_then_a_cancel_word() {
+        for heard in ["Claude annule.", "Claude, annulez !", "Cloud annuler", "Corrige la carte. Claude annule"] {
+            assert!(called_off(heard, "stop, annule"), "{heard}");
+        }
+        for heard in ["Claude.", "Claude annule ça", ""] {
+            assert!(!called_off(heard, "stop, annule"), "{heard}");
+        }
+        assert!(!called_off("Claude annule", ""));
     }
 
     #[test]

@@ -195,6 +195,11 @@ impl Endpoint {
         self.spoken >= SPEECH_MIN_MS
     }
 
+    /// Was the last run of voice, `run_ms` long, all that was said?
+    pub fn only(&self, run_ms: u32) -> bool {
+        self.spoken < run_ms + SPEECH_MIN_MS
+    }
+
     pub fn push(&mut self, speech: bool, ms: u32) -> Option<End> {
         self.elapsed += ms;
         if speech {
@@ -229,6 +234,20 @@ pub struct Aloneness {
     quiet: u32,
 }
 
+/// How your word was said, while you were already talking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Said {
+    /// Between two silences: you want to go on.
+    Alone,
+    /// In one breath with a word or two: "Claude, annule".
+    WithAWord,
+    /// A word like any other.
+    InASentence,
+}
+
+/// How much longer than the word a breath that also holds a closing word is.
+const WITH_A_WORD_MS: u32 = 1_100;
+
 /// Silence before the word, and after it.
 pub const APART_MS: u32 = 700;
 pub const AFTER_MS: u32 = 800;
@@ -250,14 +269,25 @@ impl Aloneness {
         self.quiet
     }
 
+    /// The last run of voice.
+    pub fn run_ms(&self) -> u32 {
+        self.clock - self.quiet - self.began
+    }
+
     /// A word of about `word_ms` was just heard: None while it is too early
-    /// to tell, then whether it was alone.
-    pub fn alone(&self, word_ms: u32) -> Option<bool> {
-        let run = self.clock - self.quiet - self.began;
-        if run > word_ms + 120 {
-            return Some(false);
+    /// to tell, then how it was said.
+    pub fn said(&self, word_ms: u32) -> Option<Said> {
+        let so_far = self.so_far(word_ms);
+        (so_far == Said::InASentence || self.quiet >= AFTER_MS).then_some(so_far)
+    }
+
+    /// The same, were nothing more to come.
+    pub fn so_far(&self, word_ms: u32) -> Said {
+        match self.run_ms() {
+            run if run <= word_ms + 120 => Said::Alone,
+            run if run <= word_ms + WITH_A_WORD_MS => Said::WithAWord,
+            _ => Said::InASentence,
         }
-        (self.quiet >= AFTER_MS).then_some(true)
     }
 }
 
@@ -310,16 +340,18 @@ mod tests {
                     a.push(speech, 32);
                 }
             }
-            a.alone(500)
+            a.said(500)
         };
         // "Corrige la carte. Claude."
-        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 900)]), Some(true));
+        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 900)]), Some(Said::Alone));
         assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 300)]), None);
-        // "Claude a fini" and "demande à Claude".
-        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 100), (true, 600)]), Some(false));
-        assert_eq!(after(&[(false, 900), (true, 1000), (false, 900)]), Some(false));
+        // "Claude, annule.": known once you stop there.
+        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 100), (true, 600)]), None);
+        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 100), (true, 600), (false, 900)]), Some(Said::WithAWord));
+        // "Claude a fini de corriger la carte".
+        assert_eq!(after(&[(false, 900), (true, 2000)]), Some(Said::InASentence));
         // No silence before it.
-        assert_eq!(after(&[(true, 2000), (false, 200), (true, 500), (false, 900)]), Some(false));
+        assert_eq!(after(&[(true, 2000), (false, 200), (true, 500), (false, 900)]), Some(Said::InASentence));
     }
 
     fn run(e: &mut Endpoint, parts: &[(bool, u32)]) -> Option<(End, u32)> {
@@ -341,6 +373,16 @@ mod tests {
         assert_eq!(run(&mut e, &[(false, 1000), (true, 1500), (false, 1500), (true, 800)]), None);
         let (end, _) = run(&mut e, &[(false, 2100)]).unwrap();
         assert_eq!(end, End::Pause);
+    }
+
+    #[test]
+    fn a_passage_that_holds_only_the_word() {
+        let mut e = Endpoint::new(2000, 6000);
+        run(&mut e, &[(false, 500), (true, 512), (false, 900)]);
+        assert!(e.only(512));
+        let mut e = Endpoint::new(2000, 6000);
+        run(&mut e, &[(true, 1500), (false, 900), (true, 512), (false, 900)]);
+        assert!(!e.only(512));
     }
 
     #[test]

@@ -29,7 +29,9 @@
 //! **Taking it back.** The wake word is the one thing to remember. Over an
 //! answer read aloud, the reading waits while you speak: it stops if you said
 //! something and goes on if you did not. While you dictate, said alone between
-//! two silences, your message starts over. While a message is being tidied up
+//! two silences, it means "I go on": all is kept and you have more time. It
+//! never throws anything away: only a cancel word does, said last, after a
+//! pause or right after the wake word. While a message is being tidied up
 //! or sent, it comes back before you, to add to it (`LEAVING`). What is read
 //! can hold your word too: on Windows, the speakers are listened to as well,
 //! and a word that comes from them is not you (`Echo`).
@@ -37,9 +39,9 @@
 use crate::commands::AppState;
 use crate::voice_download;
 use crate::voice_local::{self, to_16k};
-use cortx_core::orchestrator::{closing_passages, Heard, OrchestratorSettings, RIGHT_CTRL};
+use cortx_core::orchestrator::{called_off, closing_passages, Heard, OrchestratorSettings, RIGHT_CTRL};
 use cortx_core::voice::{self, VoiceFile};
-use cortx_core::wake::{Aloneness, End, Endpoint, Frame, WakeWord, HOP, WINDOW};
+use cortx_core::wake::{Aloneness, End, Endpoint, Frame, Said, WakeWord, HOP, WINDOW};
 use ort::session::Session;
 use ort::value::Tensor;
 use serde::Serialize;
@@ -836,6 +838,8 @@ struct Called {
     send: bool,
     word_ms: u32,
     at: Instant,
+    /// The passage it is in.
+    passage: u64,
 }
 
 /// What writes down what you say (`Capture::local` takes over when the others
@@ -892,6 +896,14 @@ struct Capture {
     waiting: Option<(Instant, End)>,
     /// Send as soon as the text is there.
     now: bool,
+    /// This passage holds your wake word and nothing else: not a part of the message.
+    only_word: bool,
+    /// You said your wake word to go on: more time for it, once the text is there.
+    longer: bool,
+    /// The passage that ends with your wake word and a word or two.
+    with_a_word: Option<u64>,
+    /// "Claude, annule."
+    off: bool,
 }
 
 struct Ear {
@@ -919,7 +931,7 @@ struct Ear {
     begun: Instant,
     /// Your shortcut is down since then: no pause ends what you say.
     held: Option<Instant>,
-    /// How the bubble first shows this dictation: new, started over, taken back.
+    /// How the bubble first shows a passage: new, going on, taken back.
     opening: &'static str,
     voice: bool,
     last_voice: Option<Instant>,
@@ -1227,19 +1239,54 @@ impl Ear {
             }
             return;
         }
-        match self.alone.alone(c.word_ms) {
-            None if c.at.elapsed() < Duration::from_secs(3) => {}
-            Some(true) => {
-                self.called = None;
-                if self.capture.is_some() {
-                    self.drop_capture();
-                    self.open(Vec::new(), Vec::new(), "again");
-                } else {
-                    // It has just gone: taken back if it still can be.
-                    self.begin(Vec::new());
+        match self.alone.said(c.word_ms) {
+            None if c.at.elapsed() < Duration::from_secs(4) => {}
+            Some(said) => self.called_as(said),
+            None => self.called = None,
+        }
+    }
+
+    /// Your wake word while you dictate. Nothing is lost by it.
+    fn called_as(&mut self, said: Said) {
+        let Some(called) = self.called.take() else { return };
+        let run = self.alone.run_ms();
+        let confirm = self.s.confirm;
+        let Some(c) = &mut self.capture else {
+            // It has just gone: taken back if it still can be.
+            if said == Said::Alone {
+                self.begin(Vec::new());
+            }
+            return;
+        };
+        match said {
+            Said::InASentence => {}
+            Said::WithAWord => c.with_a_word = Some(called.passage),
+            Said::Alone if c.waiting.is_some() => {
+                // Said while the passage before is written down.
+                c.longer = true;
+                if c.local && c.sound_voice < run + 160 {
+                    c.sound.clear();
+                    c.sound_voice = 0;
                 }
             }
-            _ => self.called = None,
+            Said::Alone if !c.endpoint.only(run) => c.longer = true,
+            // Listening starts again, without the word.
+            Said::Alone if c.local || c.way == Way::Web => {
+                if let Some(live) = c.live.take() {
+                    live.drop_text();
+                }
+                c.sound.clear();
+                c.sound_voice = 0;
+                let wait = if confirm && !c.pieces.is_empty() { CONFIRM_MS } else { START_MS };
+                web(&self.app, false, true);
+                self.opening = "go-on";
+                self.open_passage(wait);
+            }
+            // The others write where they write: their text is left out.
+            Said::Alone => {
+                c.only_word = true;
+                c.longer = true;
+            }
         }
     }
 
@@ -1287,7 +1334,8 @@ impl Ear {
             }
             self.near.clear();
             if capturing {
-                self.called = Some(Called { send: is_send, word_ms: word.typical_ms(), at: Instant::now() });
+                let later = self.capture.as_ref().is_some_and(|c| c.waiting.is_some()) as u64;
+                self.called = Some(Called { send: is_send, word_ms: word.typical_ms(), at: Instant::now(), passage: PASSAGE.load(Ordering::Relaxed) + later });
             } else if over_answer {
                 self.over.get_or_insert_with(Instant::now);
             } else {
@@ -1307,9 +1355,9 @@ impl Ear {
         }
         let passage = PASSAGE.load(Ordering::Relaxed);
         let catch = self.capture.as_ref().is_some_and(|c| matches!(c.catch, Catch::Bubble(_)));
-        // That the word said alone starts over, where there is time to read it.
-        let again = self.s.interrupt && self.wake.is_some();
-        show(&self.app, json!({ "state": state, "text": text, "message": message, "passage": passage, "catch": catch, "again": again, "to": crate::orchestrator::held_session().map(|h| h.title) }));
+        // What throws it away, where there is time to read it.
+        let undo = self.s.cancel_word.split(',').next().unwrap_or_default().trim();
+        show(&self.app, json!({ "state": state, "text": text, "message": message, "passage": passage, "catch": catch, "undo": undo, "to": crate::orchestrator::held_session().map(|h| h.title) }));
         if matches!(state, "error" | "cancelled" | "nothing" | "sent" | "kept") {
             hide_later(&self.app, match state { "error" => 9_000, "kept" => 6_000, _ => 1_800 });
         }
@@ -1350,6 +1398,10 @@ impl Ear {
             sequence: 0,
             waiting: None,
             now: false,
+            only_word: false,
+            longer: false,
+            with_a_word: None,
+            off: false,
         };
         if way == Way::Typing {
             show_bubble(&self.app);
@@ -1421,22 +1473,33 @@ impl Ear {
             }
         }
         // The first time, how it opened; then, that it goes on.
-        let opening = self.opening;
-        if opening != "again" {
-            self.opening = "listening";
-        }
+        let opening = std::mem::replace(&mut self.opening, "listening");
         let first = self.begun.elapsed() < Duration::from_millis(1_000);
         let word = self.s.closing_send().split(',').next().unwrap_or_default().trim().to_string();
         match more {
-            false => self.state(opening, &text, ""),
+            false => self.state("listening", &text, ""),
             true if opening == "back" && first => self.state("back", &text, ""),
             true if self.s.confirm => self.state("confirm", &text, &word),
+            true if opening == "go-on" => self.state("go-on", &text, ""),
             true => self.state("more", &text, ""),
         }
     }
 
     /// You paused: the key goes up, the text comes.
     fn close_passage(&mut self, end: End) {
+        // A short pause, and it is over before the word is judged.
+        let called = self.called.as_ref().filter(|c| !c.send && c.passage == PASSAGE.load(Ordering::Relaxed)).map(|c| c.word_ms);
+        if let (Some(word_ms), Some(c)) = (called, &mut self.capture) {
+            match self.alone.so_far(word_ms) {
+                Said::Alone => {
+                    c.only_word = c.endpoint.only(self.alone.run_ms());
+                    c.longer = true;
+                }
+                Said::WithAWord => c.with_a_word = Some(PASSAGE.load(Ordering::Relaxed)),
+                Said::InASentence => {}
+            }
+            self.called = None;
+        }
         let Some(c) = &mut self.capture else { return };
         c.hold = None;
         c.waiting = Some((Instant::now() + if c.local { MODEL_WAIT } else { QUICK_WRITE_WAIT }, end));
@@ -1517,15 +1580,23 @@ impl Ear {
     fn got(&mut self, text: String) {
         let Some(c) = &mut self.capture else { return };
         let long = matches!(c.waiting, Some((_, End::Long)));
-        if !text.trim().is_empty() {
-            c.pieces.push(text.trim().to_string());
-        }
-        let whole = c.pieces.join(" ");
-        let closed = !matches!(closing_passages(&c.pieces, self.s.closing_send(), &self.s.cancel_word), Heard::Say { now: false, .. });
-        if c.now || (closed && !whole.is_empty()) || (self.s.continue_ms == 0 && !long && !self.s.confirm) {
+        if c.with_a_word == Some(PASSAGE.load(Ordering::Relaxed)) && called_off(&text, &self.s.cancel_word) {
+            c.off = true;
             return self.finish();
         }
-        self.open_passage(if self.s.confirm && !whole.is_empty() { CONFIRM_MS } else if long { START_MS } else { self.s.continue_ms });
+        if !std::mem::take(&mut c.only_word) && !text.trim().is_empty() {
+            c.pieces.push(text.trim().to_string());
+        }
+        let longer = std::mem::take(&mut c.longer);
+        let whole = c.pieces.join(" ");
+        let closed = !matches!(closing_passages(&c.pieces, self.s.closing_send(), &self.s.cancel_word), Heard::Say { now: false, .. });
+        if c.now || (closed && !whole.is_empty()) || (self.s.continue_ms == 0 && !long && !longer && !self.s.confirm) {
+            return self.finish();
+        }
+        if longer {
+            self.opening = "go-on";
+        }
+        self.open_passage(if self.s.confirm && !whole.is_empty() { CONFIRM_MS } else if long || longer { START_MS } else { self.s.continue_ms });
     }
 
     /// Nobody said to send it: it is not lost for all that.
@@ -1541,13 +1612,13 @@ impl Ear {
 
     fn finish(&mut self) {
         let Some(c) = &self.capture else { return };
-        let heard = closing_passages(&c.pieces, self.s.closing_send(), &self.s.cancel_word);
+        let heard = if c.off { Heard::Cancelled } else { closing_passages(&c.pieces, self.s.closing_send(), &self.s.cancel_word) };
         // Quick write tidies up by itself.
         let tidy = c.local || c.way != Way::QuickWrite;
         self.drop_capture();
         match heard {
             Heard::Nothing => {
-                self.state(if self.opening == "again" { "cancelled" } else { "nothing" }, "", "");
+                self.state("nothing", "", "");
                 reading(&self.app, "voice-resume");
             }
             Heard::Cancelled => {

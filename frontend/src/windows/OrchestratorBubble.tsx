@@ -12,7 +12,7 @@ import { WebPassage } from '@/lib/webPassage';
 import { cn } from '@/lib/utils';
 import '@/styles/orchestrator-bubble.css';
 
-type State = 'again' | 'back' | 'confirm' | 'kept' | 'tidying' | 'reading' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
+type State = 'go-on' | 'back' | 'confirm' | 'kept' | 'tidying' | 'reading' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
 
 interface Shown {
   state: State;
@@ -24,7 +24,8 @@ interface Shown {
   /** The session what you say goes straight to, if any. */
   to?: string | null;
   /** The wake word, said alone, starts over. */
-  again?: boolean;
+  /** The word that throws the message away. */
+  undo?: string;
 }
 
 /** What became of the message before, while you say another. */
@@ -150,7 +151,7 @@ export function OrchestratorBubble() {
   };
 
   const state = shown?.state;
-  const open = state === 'listening' || state === 'again' || state === 'back' || state === 'more' || state === 'confirm';
+  const open = state === 'listening' || state === 'go-on' || state === 'back' || state === 'more' || state === 'confirm';
   const busy = state === 'writing' || state === 'writing-local' || state === 'tidying' || state === 'sending';
   const failed = state === 'error' || state === 'not-sent';
   const b = t.orchestrator.bubble;
@@ -229,7 +230,7 @@ export function OrchestratorBubble() {
             ) : (
               <p className={cn('mt-1 text-sm break-words', told ? 'max-h-24 overflow-y-auto whitespace-pre-line' : 'line-clamp-4', told ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
             ))}
-          {open && shown.again && !live && state !== 'listening' && state !== 'again' && <p className="mt-1 text-xs text-faint">{b.tip}</p>}
+          {open && shown.undo && !live && state !== 'listening' && <p className="mt-1 text-xs text-faint">{b.tip(shown.undo)}</p>}
           {(open || busy) && aside && (
             <p className={cn('mt-1.5 flex items-center gap-1.5 border-t border-border pt-1.5 text-xs', aside.state === 'not-sent' ? 'text-st-blocked' : 'text-muted-foreground')}>
               {aside.state === 'not-sent' ? <AlertCircle className="size-3.5 shrink-0" /> : <Check className="size-3.5 shrink-0 text-st-done" />}
