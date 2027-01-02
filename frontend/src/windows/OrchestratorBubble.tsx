@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { AlertCircle, Check, Loader2, Mic, Send, X } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Mic, Send, Square, Volume2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { resolveLocale, setLocale, useT } from '@/i18n';
 import { cancelListening, sendNow } from '@/lib/orchestrator';
+import { stopReading } from '@/lib/reading';
 import { applyThemeMode, bootstrapThemeStyle, type ThemeMode } from '@/lib/theme';
 import { speakableText } from '@/lib/speakable';
 import { WebPassage } from '@/lib/webPassage';
 import { cn } from '@/lib/utils';
 import '@/styles/orchestrator-bubble.css';
 
-type State = 'tidying' | 'reading' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
+type State = 'again' | 'back' | 'confirm' | 'kept' | 'tidying' | 'reading' | 'listening' | 'writing' | 'writing-local' | 'more' | 'sending' | 'sent' | 'sent-to' | 'held' | 'released' | 'not-sent' | 'nothing' | 'cancelled' | 'error' | 'said';
 
 interface Shown {
   state: State;
@@ -22,7 +23,16 @@ interface Shown {
   catch: boolean;
   /** The session what you say goes straight to, if any. */
   to?: string | null;
+  /** The wake word, said alone, starts over. */
+  again?: boolean;
 }
+
+/** What became of the message before, while you say another. */
+interface Aside {
+  state: State;
+  message: string;
+}
+const ASIDE_MS = 6_000;
 
 /** Text typed at once arrives in pieces: it is whole when none has come for this long. */
 const SETTLED_MS = 350;
@@ -39,6 +49,7 @@ export function OrchestratorBubble() {
   const [shown, setShown] = useState<Shown | null>(null);
   /** What the model has written of this passage so far. */
   const [partial, setPartial] = useState({ passage: -1, text: '' });
+  const [aside, setAside] = useState<Aside | null>(null);
   const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0));
   const field = useRef<HTMLTextAreaElement>(null);
   const passage = useRef(0);
@@ -70,9 +81,15 @@ export function OrchestratorBubble() {
         .catch(() => {});
     void look();
     const here = getCurrentWebviewWindow();
+    let asideTimer = 0;
     const offs = [
       here.listen('data-changed', () => void look()),
       here.listen<Shown>('ear-state', (e) => setShown(e.payload)),
+      here.listen<Aside>('ear-aside', (e) => {
+        setAside(e.payload);
+        window.clearTimeout(asideTimer);
+        asideTimer = window.setTimeout(() => setAside(null), e.payload.state === 'not-sent' ? ASIDE_MS * 2 : ASIDE_MS);
+      }),
       here.listen<{ passage: number; text: string }>('ear-partial', (e) => setPartial(e.payload)),
       here.listen<number>('ear-level', (e) => setLevels((l) => [...l.slice(1), Math.min(1, e.payload * 9)])),
       here.listen<number>('ear-catch', (e) => {
@@ -108,7 +125,10 @@ export function OrchestratorBubble() {
         });
       }),
     ];
+    // Said while this window was opening.
+    void invoke<Shown | null>('ear_shown').then((s) => s && setShown((now) => now ?? s)).catch(() => {});
     return () => {
+      window.clearTimeout(asideTimer);
       web.current?.cancel();
       offs.forEach((off) => void off.then((f) => f()));
     };
@@ -130,14 +150,16 @@ export function OrchestratorBubble() {
   };
 
   const state = shown?.state;
-  const open = state === 'listening' || state === 'more';
+  const open = state === 'listening' || state === 'again' || state === 'back' || state === 'more' || state === 'confirm';
   const busy = state === 'writing' || state === 'writing-local' || state === 'tidying' || state === 'sending';
   const failed = state === 'error' || state === 'not-sent';
-  const title = !shown ? '' : shown.state === 'reading' && !shown.message ? t.orchestrator.bubble.answer : t.orchestrator.bubble[shown.state];
+  const b = t.orchestrator.bubble;
+  const title = !shown ? '' : shown.state === 'confirm' ? b.confirm(shown.message) : shown.state === 'reading' && !shown.message ? b.answer : b[shown.state];
+  const reading = state === 'reading';
   const told = state === 'said' || state === 'reading';
   // Whose answer it is goes without saying for the session you stay on.
   const named = state === 'sent-to' || state === 'held' || (state === 'reading' && !!shown?.message);
-  const message = shown?.message && !named ? (t.orchestrator.ear.errors[shown.message] ?? shown.message) : '';
+  const message = shown?.message && !named && state !== 'confirm' ? (t.orchestrator.ear.errors[shown.message] ?? shown.message) : '';
 
   // While a passage is said and written out, its words come after those before it.
   const live = shown && (open || state === 'writing') && partial.passage === shown.passage ? partial.text : '';
@@ -170,6 +192,8 @@ export function OrchestratorBubble() {
               <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
             ) : failed ? (
               <AlertCircle className="size-4 shrink-0 text-st-blocked" />
+            ) : reading ? (
+              <Volume2 className="size-4 shrink-0 text-accent-text" />
             ) : state === 'sent' || (named && !told) || state === 'released' ? (
               <Check className="size-4 shrink-0 text-st-done" />
             ) : (
@@ -181,7 +205,12 @@ export function OrchestratorBubble() {
                 <Send />
               </Button>
             )}
-            <Button
+            {reading ? (
+              <Button variant="outline" size="xs" onClick={() => void stopReading()}>
+                <Square className="fill-current" />
+                {b.stop}
+              </Button>
+            ) : <Button
               variant="ghost"
               size="icon-xs"
               title={open || busy ? t.orchestrator.bubble.cancel : t.orchestrator.bubble.close}
@@ -189,7 +218,7 @@ export function OrchestratorBubble() {
               onClick={() => void cancelListening()}
             >
               <X />
-            </Button>
+            </Button>}
           </div>
           {(text || message) &&
             (open || busy ? (
@@ -200,6 +229,13 @@ export function OrchestratorBubble() {
             ) : (
               <p className={cn('mt-1 text-sm break-words', told ? 'max-h-24 overflow-y-auto whitespace-pre-line' : 'line-clamp-4', told ? 'text-foreground' : 'text-muted-foreground')}>{message || text}</p>
             ))}
+          {open && shown.again && !live && state !== 'listening' && state !== 'again' && <p className="mt-1 text-xs text-faint">{b.tip}</p>}
+          {(open || busy) && aside && (
+            <p className={cn('mt-1.5 flex items-center gap-1.5 border-t border-border pt-1.5 text-xs', aside.state === 'not-sent' ? 'text-st-blocked' : 'text-muted-foreground')}>
+              {aside.state === 'not-sent' ? <AlertCircle className="size-3.5 shrink-0" /> : <Check className="size-3.5 shrink-0 text-st-done" />}
+              <span className="truncate">{b.before(aside.state === 'sent-to' || aside.state === 'held' ? `${b[aside.state]} ${aside.message}` : b[aside.state as 'sent'])}</span>
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -37,6 +37,8 @@ import { create } from 'zustand';
 import { speakableText } from './speakable';
 import { chosenVoice, naturalVoice, type SpokenSettings } from './naturalVoice';
 import { playNatural, Unsaid, useSpeechStore, warmSpeech, watchSpeech } from './speech';
+import { holdReading, released, whileHeld } from './readingHold';
+import { ReadingQueue } from './readingQueue';
 import { spokenLanguage, type SpokenLanguage } from './spokenLanguage';
 import { msg } from '../i18n/index.ts';
 
@@ -430,6 +432,7 @@ export function stopSpeaking() {
   reading?.abort();
   reading = null;
   setSpeaking(null);
+  tellReading('answer', null);
 }
 
 /** The language you speak, for a text that does not tell its own. */
@@ -464,11 +467,14 @@ async function readAloud(text: string, settings: SpokenSettings, signal: AbortSi
   else u.lang = speaks === 'fr' ? 'fr-FR' : 'en-US';
   u.rate = rate;
   let watch = 0;
+  const follow = whileHeld((held) => (held ? speechSynthesis.pause() : speechSynthesis.resume()));
   await new Promise<void>((resolve) => {
     u.onend = () => resolve();
     u.onerror = () => resolve();
     signal.addEventListener('abort', () => {
       speechSynthesis.cancel();
+      // Cancelled while it waited, it would hold the next one.
+      speechSynthesis.resume();
       resolve();
     });
     speechSynthesis.speak(u);
@@ -477,7 +483,10 @@ async function readAloud(text: string, settings: SpokenSettings, signal: AbortSi
     watch = window.setInterval(() => {
       if (!speechSynthesis.speaking && !speechSynthesis.pending) resolve();
     }, 1500);
-  }).finally(() => window.clearInterval(watch));
+  }).finally(() => {
+    window.clearInterval(watch);
+    follow();
+  });
 }
 
 /**
@@ -492,44 +501,80 @@ export function speakAnswer(key: string, markdown: string, settings: SpokenSetti
   const mine = new AbortController();
   reading = mine;
   setSpeaking(key, true);
+  tellReading('answer', { text: markdown, title: '', bubble: !key.startsWith('settings-test') });
   const heard = () => {
     if (reading === mine) setSpeaking(key);
   };
-  void readAloud(text, settings, mine.signal, heard, language).finally(() => {
+  void released(mine.signal)
+    .then(() => (mine.signal.aborted ? undefined : readAloud(text, settings, mine.signal, heard, language)))
+    .finally(() => {
     if (reading === mine) stopSpeaking();
   });
 }
 
 // What the orchestrator says: one answer after the other, none cut short by the next.
-let queue: Promise<unknown> = Promise.resolve();
-let run: { stop: AbortController; over: () => void } | null = null;
+const queue = new ReadingQueue(() => tellReading('queue', null));
 
-/** Read `markdown` after what is being read; `speaking` says when sound starts and stops (the first of a run is told). */
-export function speakQueued(markdown: string, settings: SpokenSettings, speaking: (on: boolean) => void) {
+/** Read `markdown` after what is being read. `title`: whose answer it is, when it has to be said. */
+export function speakQueued(markdown: string, settings: SpokenSettings, title = '') {
   const text = speakableText(markdown);
   if (!text) return;
-  if (!run) {
-    run = { stop: new AbortController(), over: () => speaking(false) };
-    speaking(true);
-  }
-  const mine = run;
-  const turn = queue.then(() => (mine.stop.signal.aborted ? undefined : readAloud(text, settings, mine.stop.signal))).catch(() => {});
-  queue = turn;
-  void turn.then(() => {
-    // The last one: nothing was added behind it, and it was not hushed.
-    if (queue !== turn || run !== mine) return;
-    run = null;
-    mine.over();
+  queue.add(async (signal) => {
+    await released(signal);
+    if (signal.aborted) return;
+    tellReading('queue', { text: markdown, title, bubble: true });
+    await readAloud(text, settings, signal);
   });
 }
 
 /** An answer to read is on its way: the voice gets ready. */
 export const expectAnswer = (settings: SpokenSettings) => void warmSpeech(settings, ownLanguage(settings));
 
-/** You are about to speak: it stops. */
-export function hushQueue() {
-  const last = run;
-  run = null;
-  last?.stop.abort();
-  last?.over();
+// ---------------------------------------------------------------------------
+// What the ear asks (`src-tauri/src/ear.rs`), in every window
+// ---------------------------------------------------------------------------
+
+interface Told {
+  text: string;
+  title: string;
+  /** Worth a bubble: not a voice being tried in the settings. */
+  bubble: boolean;
+}
+const told = new Map<'queue' | 'answer', Told>();
+let telling: Promise<unknown> = Promise.resolve();
+
+/** The ear, the bubble and the other windows know what this one reads. */
+function tellReading(by: 'queue' | 'answer', what: Told | null) {
+  if (what) {
+    told.delete(by);
+    told.set(by, what);
+  } else if (!told.delete(by)) return;
+  tellAgain();
+}
+function tellAgain() {
+  const last = [...told.values()].at(-1);
+  // In order: they are heard by several threads.
+  telling = telling.then(() => invoke('ear_speaking', last ? { on: true, ...last } : { on: false })).catch(() => {});
+}
+
+/** You begin to speak: what is read waits. */
+export function pauseReading() {
+  queue.mark();
+  holdReading(true);
+}
+/** You said nothing: it goes on, and the bubble shows it again. */
+export function resumeReading() {
+  holdReading(false);
+  if (told.size) tellAgain();
+}
+/** You said something: what was being read is over; what came since is read. */
+export function endPausedReading() {
+  queue.hush(false);
+  stopSpeaking();
+  holdReading(false);
+}
+/** Stop: nothing more is read. */
+export function hushReading() {
+  queue.hush(true);
+  stopSpeaking();
 }

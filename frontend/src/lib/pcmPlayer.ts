@@ -44,6 +44,7 @@ export class PcmPlayer {
   private until = 0;
   private playing = 0;
   private closed = false;
+  private held = false;
   private waiters = new Set<() => void>();
   private heard?: () => void;
 
@@ -141,11 +142,22 @@ export class PcmPlayer {
     return this.when(() => this.closed || this.until - this.context.currentTime < ENOUGH);
   }
 
+  /** Wait where it is, or go on from there. */
+  hold(on: boolean) {
+    if (this.closed || this.held === on) return;
+    this.held = on;
+    void (on ? this.context.suspend() : this.context.resume()).catch(() => {});
+  }
+
   /** Resolves when all of it has been heard, sound card stuck or not. */
   async finished(): Promise<void> {
-    const late = window.setTimeout(() => this.stop(), (Math.max(0, this.until - this.context.currentTime) + 4) * 1000);
+    // Its clock stands still while it is held; otherwise, that is a stuck card.
+    let left = (Math.max(0, this.until - this.context.currentTime) + 4) * 2;
+    const late = window.setInterval(() => {
+      if (!this.held && (left -= 1) <= 0) this.stop();
+    }, 500);
     await this.when(() => this.closed || this.playing === 0);
-    window.clearTimeout(late);
+    window.clearInterval(late);
   }
 
   /** At once, without a click; and it lets the sound card go. */

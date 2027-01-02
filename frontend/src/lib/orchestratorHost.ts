@@ -13,9 +13,9 @@ import { msg } from '@/i18n';
 import { agentGuiRunning, writeTerminal } from '@/lib/tauri';
 import { allWindowLeaves, mapLeaves, type LeafNode, type TerminalTab } from '@/lib/terminalLayout';
 import { focusInTerminalWindow } from '@/lib/terminalWindowBridge';
-import { orchestratorVoice } from '@/lib/orchestrator';
+import { orchestratorVoice, voiceHeld } from '@/lib/orchestrator';
 import { restoreTerminalSessions } from '@/lib/terminalRestore';
-import { expectAnswer, hushQueue, speakQueued } from '@/lib/voice';
+import { endPausedReading, expectAnswer, hushReading, pauseReading, resumeReading, speakQueued } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore, WINDOW_LABEL } from '@/stores/terminalLayoutStore';
 import { ensurePaneAgent, interruptPaneAgent, sendPanePrompt, startPaneAgent, useAgentGuiStore } from '@/components/terminal/agent-view/agentGuiStore';
@@ -144,20 +144,25 @@ export async function openOrchestrator(): Promise<void> {
   focusInTerminalWindow(leaf.terminalId);
 }
 
+/** What you said aloud, marked as such for the agent, as the composer does. */
+function dictated(body: string, p: Ask['params']): string {
+  const tagged = p.dictated === true && body && orchestratorVoice(useAppStore.getState().settings)?.voiceTagDictated !== false;
+  return tagged ? `${DICTATED_OPEN}${body}${DICTATED_CLOSE}` : body;
+}
+
 async function run(op: string, p: Ask['params']): Promise<unknown> {
   await ready();
   if (op === 'open') return open(p);
   if (op === 'orchestrator') {
     const body = text(p.text) ?? '';
-    const tagged = p.dictated === true && orchestratorVoice(useAppStore.getState().settings)?.voiceTagDictated !== false;
-    await prompt(await ownLeaf(text(p.folder)), tagged ? `${DICTATED_OPEN}${body}${DICTATED_CLOSE}` : body, text(p.folder));
+    await prompt(await ownLeaf(text(p.folder)), dictated(body, p), text(p.folder));
     return null;
   }
   const at = findLeaf((l) => l.id === p.leafId);
   if (!at) throw new Error('This session has been closed.');
   switch (op) {
     case 'prompt':
-      await prompt(at.leaf, text(p.text) ?? '');
+      await prompt(at.leaf, dictated(text(p.text) ?? '', p));
       return null;
     case 'interrupt':
       await interruptPaneAgent(await adopt(at.leaf));
@@ -199,39 +204,38 @@ export function startOrchestratorHost(): void {
       });
     })
     .catch(() => {});
+  // Any window can be reading: each waits while you speak, goes on or stops.
+  const on = (event: string, then: () => void) => void here.listen(event, then).catch(() => {});
+  on('voice-pause', pauseReading);
+  on('voice-resume', resumeReading);
+  on('voice-over', endPausedReading);
+  on('ear-hush', hushReading);
   if (WINDOW_LABEL !== 'main') return;
   keepConversation();
-  const say = (words: string) => {
-    const settings = useAppStore.getState().settings;
-    const voice = orchestratorVoice(settings);
-    if (!voice) return;
-    speakQueued(
-      words,
-      voice,
-      (on) => void invoke('ear_speaking', { on }).catch(() => {})
-    );
+  const say = (words: string, title?: string) => {
+    const voice = orchestratorVoice(useAppStore.getState().settings);
+    if (voice) speakQueued(words, voice, title);
   };
   void here.listen<{ text: string }>('orchestrator-said', ({ payload }) => {
     const o = useAppStore.getState().settings?.orchestrator;
-    if (o?.enabled && o.speak !== false) say(payload.text);
+    if (o?.enabled && o.speak !== false) say(payload.text, msg().orchestrator.bubble.theOrchestrator);
   }).catch(() => {});
   // A session you spoke to straight: the orchestrator does not know of it.
   void here
     .listen<{ title: string; finished: boolean; text?: string | null; known?: boolean }>('voice-news', ({ payload }) => {
       const news = msg().orchestrator.news;
       // The answer alone: the bubble shows whose it is.
-      if (payload.text) say(payload.text);
+      if (payload.text) say(payload.text, payload.known ? '' : payload.title);
       else if (payload.known) say(payload.finished ? news.done : news.waiting);
       else say(payload.finished ? news.finished(payload.title) : news.needsYou(payload.title));
     })
     .catch(() => {});
-  void here
-    .listen('ear-hush', () => {
-      hushQueue();
-      // You are speaking: what answers gets ready meanwhile.
-      const settings = useAppStore.getState().settings;
-      const voice = orchestratorVoice(settings);
-      if (voice && settings?.orchestrator?.speak !== false) expectAnswer(voice);
-    })
-    .catch(() => {});
+  on('voice-pause', async () => {
+    // You are speaking: what answers gets ready meanwhile, if it will be heard.
+    const settings = useAppStore.getState().settings;
+    const o = settings?.orchestrator;
+    const voice = orchestratorVoice(settings);
+    const held = await voiceHeld().catch(() => null);
+    if (voice && (held ? o?.directSpeech === 'reply' : o?.speak !== false)) expectAnswer(voice);
+  });
 }

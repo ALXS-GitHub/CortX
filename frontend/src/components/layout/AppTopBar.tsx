@@ -14,6 +14,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useViewPrefsStore } from '@/stores/viewPrefsStore';
 import { IconClose, IconMaximize, IconMinimize, IconRestore, WinButton } from './TitleBar';
 import { appWindow, isMac } from './windowChrome';
+import { StopReadingButton } from './StopReadingButton';
 import { useT } from '@/i18n';
 
 /** Width of the collapsed sidebar (icon rail), shared with `AppSidebar`. */
@@ -97,6 +98,9 @@ export function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
 
       {/* App menu + window controls */}
       <div className="flex h-full shrink-0 items-stretch">
+        <div className="flex items-center pr-1">
+          <StopReadingButton />
+        </div>
         <DropdownMenu>
           <DropdownMenuTrigger
             className="grid h-full w-10 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground focus:outline-none"

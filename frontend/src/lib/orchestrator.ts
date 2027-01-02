@@ -16,7 +16,10 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
   speak: true,
   delegateOnly: true,
   followUp: true,
-  directSpeech: 'reply',
+  directSpeech: 'off',
+  readingBubble: 'always',
+  interrupt: true,
+  hotkeyMode: 'both',
   wake: false,
   wakeSensitivity: 50,
   engine: 'local',
@@ -26,7 +29,8 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
   localFallback: true,
   pauseMs: 2000,
   continueMs: 2500,
-  sendWord: 'envoie',
+  confirm: false,
+  sendWord: '',
   cancelWord: 'annule',
 };
 

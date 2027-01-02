@@ -9,6 +9,7 @@ import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
 import { chosenVoice, naturalVoice, type NaturalVoice, type SpeechModel, type SpokenSettings } from './naturalVoice';
 import { PCM_RATE, PcmPlayer } from './pcmPlayer';
+import { readingHeld, whileHeld } from './readingHold';
 import type { SpokenLanguage } from './spokenLanguage';
 import { numbersInWords } from './spokenNumbers';
 import { spokenPieces } from './spokenText';
@@ -96,8 +97,10 @@ export async function playNatural(text: string, v: NaturalVoice, rate: number, s
   const player = new PcmPlayer(heard);
   const stop = () => player.stop();
   signal.addEventListener('abort', stop);
+  let follow = () => {};
   try {
     const live = await player.allowed();
+    follow = whileHeld((held) => player.hold(held));
     for (let i = 0; i < pieces.length && !signal.aborted; i++) {
       const whole: ArrayBuffer[] = [];
       try {
@@ -120,6 +123,7 @@ export async function playNatural(text: string, v: NaturalVoice, rate: number, s
     }
     if (live) await player.finished();
   } finally {
+    follow();
     signal.removeEventListener('abort', stop);
     player.stop();
   }
@@ -151,13 +155,21 @@ function play(file: Blob, signal: AbortSignal): Promise<void> {
   // Its length says when it should be over, sound card stuck or not.
   const seconds = (file.size - 44) / (PCM_RATE * 2);
   let late = 0;
+  let follow = () => {};
   return new Promise<void>((resolve, reject) => {
-    late = window.setTimeout(resolve, seconds * 1000 + 4000);
+    follow = whileHeld((held) => {
+      window.clearTimeout(late);
+      if (held) return audio.pause();
+      late = window.setTimeout(resolve, (seconds - audio.currentTime) * 1000 + 4000);
+      void audio.play().catch(() => {});
+    });
+    if (!readingHeld()) late = window.setTimeout(resolve, seconds * 1000 + 4000);
     signal.addEventListener('abort', () => resolve());
     audio.onended = () => resolve();
     audio.onerror = () => reject(new Error('The sound did not play.'));
-    audio.play().catch((e) => (signal.aborted ? resolve() : reject(e)));
+    if (!readingHeld()) audio.play().catch((e) => (signal.aborted ? resolve() : reject(e)));
   }).finally(() => {
+    follow();
     window.clearTimeout(late);
     audio.pause();
     URL.revokeObjectURL(url);

@@ -894,6 +894,10 @@ export interface OrchestratorSettings {
   followUp: boolean;
   /** Aloud, when a session you spoke to straight has finished: its whole answer, only that it has, nothing. */
   directSpeech: 'reply' | 'news' | 'off';
+  /** The bubble while something is read aloud; `away`: when no window of CortX is in front. */
+  readingBubble: 'always' | 'away' | 'never';
+  /** The wake word cuts a reading short, and starts over what you dictate. */
+  interrupt: boolean;
   model?: string;
   effort?: string;
   prompt?: string;
@@ -902,7 +906,9 @@ export interface OrchestratorSettings {
   codes?: CodeWord[];
   wake: boolean;
   wakeSensitivity: number;
+  /** `RightCtrl`: that key on its own (Windows). */
   hotkey?: string;
+  hotkeyMode: 'both' | 'hold' | 'toggle';
   /** `local`: CortX's dictation. `claude`: Claude Desktop's quick write (Windows). */
   engine: 'local' | 'claude';
   /** It has voice settings of its own (`voice`), else those of Agents > Voice. */
@@ -914,6 +920,9 @@ export interface OrchestratorSettings {
   localFallback: boolean;
   pauseMs: number;
   continueMs: number;
+  /** Messages wait for the send word. */
+  confirm: boolean;
+  /** Several: between commas. */
   sendWord: string;
   cancelWord: string;
 }
