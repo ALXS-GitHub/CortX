@@ -21,7 +21,7 @@ import { openInExplorer } from '@/lib/tauri';
 import { cn } from '@/lib/utils';
 import { msg, useT } from '@/i18n';
 import { SettingField, SwitchField } from './controls';
-import { Interleave } from '@/components/settings/SettingsPrimitives';
+import { Interleave, MoreSettings } from '@/components/settings/SettingsPrimitives';
 import { benchOf, byWeight, mistakes, recommendedFor, serves, shortlisted, speaks, type DictationMode, type ModelView } from '@/lib/voiceModels';
 import { askForMicrophone, DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
 import { ModelStats } from './ModelStats';
@@ -194,7 +194,6 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: DictationMode;
     lv.gpuNemotron(catalog.gpuOnnx === 'DirectML'),
     lv.gpuWhisper(catalog.gpuWhisper),
   ].join(' · ');
-  const replacements = terminal?.voiceLocalReplacements ?? [];
   const modelCard = (kind: DictationMode, chosen: string | undefined, m: ModelView) => {
     const p = progress[m.id];
     const isSelected = chosen === m.id;
@@ -326,15 +325,13 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: DictationMode;
     );
   };
 
-  const setReplacements = (list: { from: string; to: string }[]) => patch({ voiceLocalReplacements: list.length ? list : undefined });
-
   return (
     <>
       <SettingField
         k="voiceLocalModel"
         label={lv.model}
         indent
-        wide
+      wide
         hint={`${realtime ? lv.modelHintRealtime : lv.modelHintOffline}${lv.modelHintEnd}`}
       >
         <div className="flex w-full flex-col gap-1.5">
@@ -420,104 +417,115 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: DictationMode;
         </>
       )}
 
-      <SettingField
-        k="voiceLocalProcessor"
-        label={lv.runsOn}
-        indent
-        hint={lv.runsOnHint(gpuNote)}
-      >
-        <div className="flex flex-col items-end gap-1.5">
-          <Segmented<'auto' | 'gpu' | 'cpu'>
-            size="sm"
-            value={processor}
-            onChange={(v) => patch({ voiceLocalProcessor: v === 'auto' ? undefined : v })}
-            options={[
-              { value: 'auto', label: lv.automatic },
-              { value: 'gpu', label: 'GPU' },
-              { value: 'cpu', label: 'CPU' },
-            ]}
-          />
-          {/* One model a line, in a narrow column: the label and its hint keep their width. */}
-          <div className="flex max-w-64 items-start justify-end gap-2 text-[11px] text-muted-foreground">
-            {loaded.length > 0 ? (
-              <>
-                <ul className="min-w-0 text-right">
-                  {loaded.map((l) => (
-                    <li key={l.id} className="break-words">
-                      <span className="text-foreground">{catalog.models.find((m) => m.id === l.id)?.name ?? l.id}</span>
-                      {lv.loadedOn(l.device)}
-                      {l.ramMb ? ` · ${formatMb(l.ramMb)}` : ''}
-                    </li>
-                  ))}
-                </ul>
-                <Button variant="ghost" size="xs" className="shrink-0" onClick={() => void invoke('voice_local_unload').then(refresh)}>
-                  {lv.unload}
-                </Button>
-              </>
-            ) : (
-              current?.installed && (
-                <Button variant="ghost" size="xs" onClick={load} disabled={loading}>
-                  {loading ? <Loader2 className="animate-spin" /> : null} {lv.loadNow}
-                </Button>
-              )
-            )}
-          </div>
-        </div>
-      </SettingField>
-
-      <SettingField k="voiceLocalUnloadMinutes" label={lv.unloadAfter} indent hint={lv.unloadAfterHint}>
-        <Select
-          value={String(terminal?.voiceLocalUnloadMinutes ?? 10)}
-          onValueChange={(v) => patch({ voiceLocalUnloadMinutes: Number(v) === 10 ? undefined : Number(v) })}
+      <MoreSettings>
+        <SettingField
+          k="voiceLocalProcessor"
+          label={lv.runsOn}
+          indent
+          hint={lv.runsOnHint(gpuNote)}
         >
-          <SelectTrigger className="w-40" aria-label={lv.unloadAfterLabel}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[2, 5, 10, 30, 60, 0].map((n) => (
-              <SelectItem key={n} value={String(n)}>
-                {n === 0 ? lv.never : lv.minutes(n)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </SettingField>
-
-      <SettingField
-        k="voiceLocalReplacements"
-        label={lv.replacements}
-        indent
-        wide
-        hint={lv.replacementsHint}
-      >
-        <div className="flex w-full flex-col gap-1.5">
-          {replacements.map((r, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <Input
-                value={r.from}
-                placeholder={lv.heard}
-                className="h-7 flex-1 text-xs"
-                onChange={(e) => setReplacements(replacements.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
-              />
-              <span className="text-faint">→</span>
-              <Input
-                value={r.to}
-                placeholder={lv.written}
-                className="h-7 flex-1 text-xs"
-                onChange={(e) => setReplacements(replacements.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
-              />
-              <Button variant="ghost" size="xs" onClick={() => setReplacements(replacements.filter((_, j) => j !== i))} aria-label={t.common.remove}>
-                <X />
-              </Button>
+          <div className="flex flex-col items-end gap-1.5">
+            <Segmented<'auto' | 'gpu' | 'cpu'>
+              size="sm"
+              value={processor}
+              onChange={(v) => patch({ voiceLocalProcessor: v === 'auto' ? undefined : v })}
+              options={[
+                { value: 'auto', label: lv.automatic },
+                { value: 'gpu', label: 'GPU' },
+                { value: 'cpu', label: 'CPU' },
+              ]}
+            />
+            {/* One model a line, in a narrow column: the label and its hint keep their width. */}
+            <div className="flex max-w-64 items-start justify-end gap-2 text-[11px] text-muted-foreground">
+              {loaded.length > 0 ? (
+                <>
+                  <ul className="min-w-0 text-right">
+                    {loaded.map((l) => (
+                      <li key={l.id} className="break-words">
+                        <span className="text-foreground">{catalog.models.find((m) => m.id === l.id)?.name ?? l.id}</span>
+                        {lv.loadedOn(l.device)}
+                        {l.ramMb ? ` · ${formatMb(l.ramMb)}` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button variant="ghost" size="xs" className="shrink-0" onClick={() => void invoke('voice_local_unload').then(refresh)}>
+                    {lv.unload}
+                  </Button>
+                </>
+              ) : (
+                current?.installed && (
+                  <Button variant="ghost" size="xs" onClick={load} disabled={loading}>
+                    {loading ? <Loader2 className="animate-spin" /> : null} {lv.loadNow}
+                  </Button>
+                )
+              )}
             </div>
-          ))}
-          <div>
-            <Button variant="outline" size="xs" onClick={() => setReplacements([...replacements, { from: '', to: '' }])}>
-              <Plus /> {lv.addWord}
+          </div>
+        </SettingField>
+
+        <SettingField k="voiceLocalUnloadMinutes" label={lv.unloadAfter} indent hint={lv.unloadAfterHint}>
+          <Select
+            value={String(terminal?.voiceLocalUnloadMinutes ?? 10)}
+            onValueChange={(v) => patch({ voiceLocalUnloadMinutes: Number(v) === 10 ? undefined : Number(v) })}
+          >
+            <SelectTrigger className="w-40" aria-label={lv.unloadAfterLabel}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[2, 5, 10, 30, 60, 0].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {n === 0 ? lv.never : lv.minutes(n)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </SettingField>
+      </MoreSettings>
+    </>
+  );
+}
+
+/** The words a model always gets wrong, put right after it. */
+export function VoiceReplacements() {
+  const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const lv = t.settings.terminal.localVoice;
+  const replacements = terminal?.voiceLocalReplacements ?? [];
+  const setReplacements = (list: { from: string; to: string }[]) => patch({ voiceLocalReplacements: list.length ? list : undefined });
+  return (
+    <SettingField
+      k="voiceLocalReplacements"
+      label={lv.replacements}
+      wide
+      hint={lv.replacementsHint}
+    >
+      <div className="flex w-full flex-col gap-1.5">
+        {replacements.map((r, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <Input
+              value={r.from}
+              placeholder={lv.heard}
+              className="h-7 flex-1 text-xs"
+              onChange={(e) => setReplacements(replacements.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)))}
+            />
+            <span className="text-faint">→</span>
+            <Input
+              value={r.to}
+              placeholder={lv.written}
+              className="h-7 flex-1 text-xs"
+              onChange={(e) => setReplacements(replacements.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)))}
+            />
+            <Button variant="ghost" size="xs" onClick={() => setReplacements(replacements.filter((_, j) => j !== i))} aria-label={t.common.remove}>
+              <X />
             </Button>
           </div>
+        ))}
+        <div>
+          <Button variant="outline" size="xs" onClick={() => setReplacements([...replacements, { from: '', to: '' }])}>
+            <Plus /> {lv.addWord}
+          </Button>
         </div>
-      </SettingField>
-    </>
+      </div>
+    </SettingField>
   );
 }

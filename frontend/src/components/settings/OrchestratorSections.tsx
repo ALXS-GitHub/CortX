@@ -1,6 +1,8 @@
 /**
- * Settings > Orchestrator (alpha): the agent you talk to, what it is told,
- * your projects, and its ear (`src-tauri/src/orchestrator.rs`, `ear.rs`).
+ * Settings > Orchestrator (alpha), in the order of a conversation: who you
+ * talk to, how you begin, how your message ends, what is read aloud, how you
+ * are written down; then the orchestrator itself, what it is told and your
+ * projects (`src-tauri/src/orchestrator.rs`, `ear.rs`).
  * Every change is written at once, then applied on the Rust side.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -37,6 +39,7 @@ import {
 } from '@/lib/orchestrator';
 import { talkTo } from '@/lib/talkTo';
 import { nativeVoiceKind } from '@/lib/voice';
+import { SpokenVoiceSettings } from '@/components/terminal/settings/SpokenVoiceSettings';
 import { VoiceSettings } from '@/components/terminal/settings/VoiceSettings';
 import { TerminalSettingsContext, type TerminalSettingsHandle } from '@/components/terminal/settings/useTerminalSettings';
 import { allWindowLeaves } from '@/lib/terminalLayout';
@@ -45,7 +48,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore } from '@/stores/terminalLayoutStore';
 import type { CodeWord, OrchestratorSettings, ProjectGuidance, TerminalConfig } from '@/types';
 import { HotkeyInput } from './HotkeyInput';
-import { CONTROL_WIDTH, Section, SectionBody, SectionNote, SettingRow } from './SettingsPrimitives';
+import { CONTROL_WIDTH, MoreSettings, Section, SectionBody, SectionNote, SettingRow } from './SettingsPrimitives';
 
 const WORD_TIMES = 4;
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -112,10 +115,12 @@ export function OrchestratorSections() {
   }, [settings]);
   return (
     <>
-      <MainSection settings={settings} patch={patch} />
-      <DirectSection settings={settings} patch={patch} overview={overview} />
+      <WhoSection settings={settings} patch={patch} overview={overview} />
       <EarSection settings={settings} patch={patch} />
+      <EndSection settings={settings} patch={patch} />
+      <AloudSection settings={settings} patch={patch} />
       <VoiceSection settings={settings} patch={patch} />
+      {settings.enabled && <AgentSection settings={settings} patch={patch} />}
       <ProjectsSection settings={settings} patch={patch} overview={overview} />
       <InstructionsSection settings={settings} patch={patch} overview={overview} />
     </>
@@ -129,7 +134,7 @@ interface SectionProps {
 
 // ---------------------------------------------------------------------------
 
-function MainSection({ settings: s, patch }: SectionProps) {
+function AgentSection({ settings: s, patch }: SectionProps) {
   const o = useT().orchestrator.main;
   const [say, setSay] = useState('');
   const [sending, setSending] = useState(false);
@@ -151,18 +156,13 @@ function MainSection({ settings: s, patch }: SectionProps) {
     if (at) await stopPaneAgent(at.leaf.terminalId);
     toast.success(o.restarted);
   };
-  const toggle = (key: 'speak' | 'delegateOnly' | 'followUp', label: string, hint: string) => (
+  const toggle = (key: 'delegateOnly' | 'followUp', label: string, hint: string) => (
     <SettingRow label={label} hint={hint} htmlFor={`orchestrator-${key}`}>
       <Switch id={`orchestrator-${key}`} checked={s[key]} onCheckedChange={(v) => patch({ [key]: v })} />
     </SettingRow>
   );
   return (
-    <Section id="orchestrator-main" title={o.title} description={o.description}>
-      <SettingRow label={o.enable} hint={o.enableHint} htmlFor="orchestrator-enabled">
-        <Switch id="orchestrator-enabled" checked={s.enabled} onCheckedChange={(v) => patch({ enabled: v })} />
-      </SettingRow>
-      {s.enabled && (
-        <>
+    <Section id="orchestrator-agent" title={o.title} description={o.description}>
           <SettingRow label={o.say} hint={o.sayHint} htmlFor="orchestrator-say" wide>
             <div className="flex gap-2">
               <Input
@@ -191,7 +191,6 @@ function MainSection({ settings: s, patch }: SectionProps) {
               ]}
             />
           </SettingRow>
-          {toggle('speak', o.speak, o.speakHint)}
           {toggle('delegateOnly', o.delegate, o.delegateHint)}
           {toggle('followUp', o.followUp, o.followUpHint)}
           <SettingRow label={o.model} hint={o.modelHint} htmlFor="orchestrator-model">
@@ -222,8 +221,6 @@ function MainSection({ settings: s, patch }: SectionProps) {
               {o.restart}
             </Button>
           </SectionBody>
-        </>
-      )}
     </Section>
   );
 }
@@ -342,7 +339,7 @@ function ProjectsSection({ settings: s, patch, overview }: SectionProps & { over
 
 // ---------------------------------------------------------------------------
 
-function DirectSection({ settings: s, patch, overview }: SectionProps & { overview: OrchestratorOverview | null }) {
+function WhoSection({ settings: s, patch, overview }: SectionProps & { overview: OrchestratorOverview | null }) {
   const o = useT().orchestrator.direct;
   const held = useVoiceHeld();
   const groups = (overview?.sessions ?? []).map((g) => ({ ...g, sessions: g.sessions.filter((x) => x.agent && !x.orchestrator) }));
@@ -351,7 +348,10 @@ function DirectSection({ settings: s, patch, overview }: SectionProps & { overvi
   const set = (i: number, change: CodeWord | null) =>
     patch({ codes: change ? codes.map((c, j) => (j === i ? change : c)) : codes.filter((_, j) => j !== i) });
   return (
-    <Section id="orchestrator-direct" title={o.title} description={o.description}>
+    <Section id="orchestrator-main" title={o.title} description={o.description}>
+      <SettingRow label={o.enable} hint={o.enableHint} htmlFor="orchestrator-enabled">
+        <Switch id="orchestrator-enabled" checked={s.enabled} onCheckedChange={(v) => patch({ enabled: v })} />
+      </SettingRow>
       <SettingRow label={o.now} hint={s.enabled ? o.nowHint : o.nowHintAlone}>
         <Select value={held?.leaf ?? 'orchestrator'} onValueChange={(v) => void talkTo(v === 'orchestrator' ? null : v)}>
           <SelectTrigger className={CONTROL_WIDTH} aria-label={o.now}>
@@ -367,14 +367,6 @@ function DirectSection({ settings: s, patch, overview }: SectionProps & { overvi
             ))}
           </SelectContent>
         </Select>
-      </SettingRow>
-      <SettingRow label={o.speech} hint={o.speechHints[s.directSpeech]}>
-        <Segmented<OrchestratorSettings['directSpeech']>
-          size="sm"
-          value={s.directSpeech}
-          onChange={(v) => patch({ directSpeech: v })}
-          options={(['reply', 'news', 'off'] as const).map((v) => ({ value: v, label: o.speeches[v] }))}
-        />
       </SettingRow>
       <SettingRow label={o.codes} hint={o.codesHint} wide>
         <div className="space-y-2">
@@ -438,16 +430,25 @@ function flushVoice() {
   writing = writing.then(() => updateSettings(settings)).catch((e) => toast.error(msg().orchestrator.saveFailed, { description: String(e) }));
 }
 
-/** The voice settings it uses: those of Agents > Voice, or its own. */
-function VoiceSection({ settings: s, patch }: SectionProps) {
-  const t = useT();
-  const o = t.orchestrator.voice;
+/** The voice settings it goes by, written through `TerminalSettingsContext`. */
+function OwnVoice({ children }: { children: ReactNode }) {
   const all = useAppStore((st) => st.settings);
-  const own = s.ownVoice && !!s.voice;
   const terminal = useMemo(() => orchestratorVoice(all), [all]);
   const handle = useMemo<TerminalSettingsHandle>(() => ({ terminal, patch: patchVoice }), [terminal]);
   useEffect(() => flushVoice, []);
-  const input = terminal?.voiceInput;
+  return <TerminalSettingsContext.Provider value={handle}>{children}</TerminalSettingsContext.Provider>;
+}
+
+/** How you are written down: with the settings of Agents > Voice, or its own. */
+function VoiceSection({ settings: s, patch }: SectionProps) {
+  const t = useT();
+  const o = t.orchestrator.voice;
+  const e = t.orchestrator.ear;
+  const all = useAppStore((st) => st.settings);
+  const { status } = useEar(s);
+  const own = s.ownVoice && !!s.voice;
+  const quickWrite = !!status?.quickWrite && s.engine === 'claude';
+  const input = orchestratorVoice(all)?.voiceInput;
   const mode = input === 'offline' || input === 'web' || (input === 'native' && nativeVoiceKind() !== 'none') ? input : 'realtime';
   const local = mode === 'realtime' || mode === 'offline';
   const choose = (v: 'same' | 'own') => {
@@ -470,14 +471,91 @@ function VoiceSection({ settings: s, patch }: SectionProps) {
         />
       </SettingRow>
       {own && (
-        <TerminalSettingsContext.Provider value={handle}>
+        <OwnVoice>
           <VoiceSettings ear />
-        </TerminalSettingsContext.Provider>
+        </OwnVoice>
       )}
-      {!local && s.engine !== 'claude' && (
-        <SettingRow label={t.orchestrator.ear.fallback} hint={t.orchestrator.ear.fallbackHint} htmlFor="orchestrator-voice-fallback">
+      {(!local || quickWrite) && (
+        <SettingRow label={e.fallback} hint={e.fallbackHint} htmlFor="orchestrator-voice-fallback">
           <Switch id="orchestrator-voice-fallback" checked={s.localFallback} onCheckedChange={(v) => patch({ localFallback: v })} />
         </SettingRow>
+      )}
+      {status?.quickWrite && (
+        <MoreSettings label={e.quickWrite}>
+        <SettingRow label={e.engine} hint={quickWrite ? e.engineHints.claude : e.engineHints.local}>
+          <Segmented<'local' | 'claude'>
+            size="sm"
+            value={quickWrite ? 'claude' : 'local'}
+            onChange={(v) => patch({ engine: v })}
+            options={[
+              { value: 'local', label: e.local },
+              { value: 'claude', label: e.quickWrite },
+            ]}
+          />
+        </SettingRow>
+        {quickWrite && (
+        <>
+          <SettingRow label={e.key} hint={e.keyHint} indent>
+            <Select value={s.quickWriteKey} onValueChange={(v) => patch({ quickWriteKey: v as OrchestratorSettings['quickWriteKey'] })}>
+              <SelectTrigger className="w-40" aria-label={e.key}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(['rightCtrl', 'rightAlt', 'rightShift'] as const).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {e.keys[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </SettingRow>
+          <SettingRow label={e.capture} hint={e.captureHints[s.quickWriteCapture]} indent>
+            <Segmented<OrchestratorSettings['quickWriteCapture']>
+              size="sm"
+              value={s.quickWriteCapture}
+              onChange={(v) => patch({ quickWriteCapture: v })}
+              options={(['auto', 'bubble', 'clipboard'] as const).map((v) => ({ value: v, label: e.captures[v] }))}
+            />
+          </SettingRow>
+        </>
+      )}
+        </MoreSettings>
+      )}
+    </Section>
+  );
+}
+
+/** What is read aloud, where it shows, and with which voice. */
+function AloudSection({ settings: s, patch }: SectionProps) {
+  const o = useT().orchestrator.aloud;
+  const own = s.ownVoice && !!s.voice;
+  return (
+    <Section id="orchestrator-aloud" title={o.title} description={o.description}>
+      <SettingRow label={o.speak} hint={o.speakHint} htmlFor="orchestrator-speak">
+        <Switch id="orchestrator-speak" checked={s.speak} disabled={!s.enabled} onCheckedChange={(v) => patch({ speak: v })} />
+      </SettingRow>
+      <SettingRow label={o.direct} hint={o.directHints[s.directSpeech]}>
+        <Segmented<OrchestratorSettings['directSpeech']>
+          size="sm"
+          value={s.directSpeech}
+          onChange={(v) => patch({ directSpeech: v })}
+          options={(['off', 'news', 'reply'] as const).map((v) => ({ value: v, label: o.directs[v] }))}
+        />
+      </SettingRow>
+      <SettingRow label={o.bubble} hint={o.bubbleHints[s.readingBubble]}>
+        <Segmented<OrchestratorSettings['readingBubble']>
+          size="sm"
+          value={s.readingBubble}
+          onChange={(v) => patch({ readingBubble: v })}
+          options={(['always', 'away', 'never'] as const).map((v) => ({ value: v, label: o.bubbles[v] }))}
+        />
+      </SettingRow>
+      {own ? (
+        <OwnVoice>
+          <SpokenVoiceSettings />
+        </OwnVoice>
+      ) : (
+        <SectionNote>{o.sameVoice}</SectionNote>
       )}
     </Section>
   );
@@ -485,28 +563,96 @@ function VoiceSection({ settings: s, patch }: SectionProps) {
 
 // ---------------------------------------------------------------------------
 
-type Recording = { kind: WordKind; step: 'word' | 'gap' | 'speech' | 'working'; n: number };
+type Recording = { step: 'word' | 'gap' | 'speech' | 'working'; n: number };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function EarSection({ settings: s, patch }: SectionProps) {
-  const t = useT();
-  const o = t.orchestrator.ear;
-  const held = useVoiceHeld();
+/** What the ear is at, asked again when the settings or itself change. */
+function useEar(s: OrchestratorSettings) {
   const [status, setStatus] = useState<EarStatus | null>(null);
-  const [installing, setInstalling] = useState(false);
-  const [recording, setRecording] = useState<Recording | null>(null);
-  const [level, setLevel] = useState(0);
   const look = useCallback(() => void earStatus().then(setStatus).catch(() => {}), []);
-
   useEffect(() => {
     void writing.then(look);
   }, [look, s]);
   useEffect(() => {
-    const offs = [listen('ear-changed', look), listen<number>('ear-level', (e) => setLevel(Math.min(1, e.payload * 9)))];
-    return () => offs.forEach((off) => void off.then((f) => f()));
+    const off = listen('ear-changed', look);
+    return () => void off.then((f) => f());
   }, [look]);
+  return { status, look };
+}
 
+/** A word of yours: recorded, recorded again, forgotten. */
+function WordRow({ kind, label, hint, status, look }: { kind: WordKind; label: string; hint: string; status: EarStatus | null; look: () => void }) {
+  const o = useT().orchestrator.ear;
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [level, setLevel] = useState(0);
+  useEffect(() => {
+    const off = listen<number>('ear-level', (e) => setLevel(Math.min(1, e.payload * 9)));
+    return () => void off.then((f) => f());
+  }, []);
+  const learn = async () => {
+    try {
+      for (let n = 1; n <= WORD_TIMES; n++) {
+        setRecording({ step: 'word', n });
+        await recordWord(kind, n === 1);
+        setRecording({ step: 'gap', n });
+        await sleep(700);
+      }
+      setRecording({ step: 'speech', n: 0 });
+      await recordSpeech();
+      setRecording({ step: 'working', n: 0 });
+      if (await saveWord(kind)) toast.success(o.saved);
+      else toast.warning(o.weak);
+    } catch (e) {
+      toast.error(String(e));
+    } finally {
+      setRecording(null);
+      look();
+    }
+  };
+  const w = status?.[kind];
+  return (
+    <SettingRow label={label} hint={hint} wide>
+      {recording ? (
+        <div className="flex items-center gap-3 rounded-sm bg-surface-muted px-3 py-2.5" role="status">
+          {recording.step === 'working' ? <Loader2 className="size-4 animate-spin" /> : <Mic className={cn('size-4', recording.step === 'gap' ? 'text-faint' : 'text-accent-text')} />}
+          <span className="min-w-0 flex-1 text-sm font-medium">
+            {recording.step === 'word' ? o.sayWord(recording.n, WORD_TIMES) : recording.step === 'gap' ? o.sayNext : recording.step === 'speech' ? o.speakNow : o.working}
+          </span>
+          <Meter value={level} />
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" disabled={!status?.installed} onClick={() => void learn()}>
+            <Mic />
+            {w?.recorded ? o.again : o.record}
+          </Button>
+          {w?.recorded && (
+            <>
+              <Button variant="ghost" size="icon-sm" title={o.forget} aria-label={`${o.forget} (${label})`} onClick={() => void forgetWord(kind).then(look)}>
+                <Trash2 />
+              </Button>
+              <span className={cn('inline-flex items-center gap-1.5 text-xs', w.usable ? 'text-st-done' : 'text-st-progress')}>
+                {w.usable && <Check className="size-3.5" />}
+                {w.usable ? o.recorded : o.weak}
+              </span>
+            </>
+          )}
+        </div>
+      )}
+    </SettingRow>
+  );
+}
+
+const RIGHT_CTRL = 'RightCtrl';
+const DEFAULT_HOTKEY = 'CmdOrCtrl+Alt+V';
+
+/** How you begin: your word, or a key. */
+function EarSection({ settings: s, patch }: SectionProps) {
+  const o = useT().orchestrator.ear;
+  const held = useVoiceHeld();
+  const { status, look } = useEar(s);
+  const [installing, setInstalling] = useState(false);
   const install = async () => {
     setInstalling(true);
     try {
@@ -518,65 +664,8 @@ function EarSection({ settings: s, patch }: SectionProps) {
       look();
     }
   };
-
-  const learn = async (kind: WordKind) => {
-    try {
-      for (let n = 1; n <= WORD_TIMES; n++) {
-        setRecording({ kind, step: 'word', n });
-        await recordWord(kind, n === 1);
-        setRecording({ kind, step: 'gap', n });
-        await sleep(700);
-      }
-      setRecording({ kind, step: 'speech', n: 0 });
-      await recordSpeech();
-      setRecording({ kind, step: 'working', n: 0 });
-      if (await saveWord(kind)) toast.success(o.saved);
-      else toast.warning(o.weak);
-    } catch (e) {
-      toast.error(String(e));
-    } finally {
-      setRecording(null);
-      look();
-    }
-  };
-
-  const word = (kind: WordKind, label: string, hint: string): ReactNode => {
-    const w = status?.[kind];
-    const mine = recording?.kind === kind ? recording : null;
-    return (
-      <SettingRow label={label} hint={hint} wide>
-        {mine ? (
-          <div className="flex items-center gap-3 rounded-sm bg-surface-muted px-3 py-2.5" role="status">
-            {mine.step === 'working' ? <Loader2 className="size-4 animate-spin" /> : <Mic className={cn('size-4', mine.step === 'gap' ? 'text-faint' : 'text-accent-text')} />}
-            <span className="min-w-0 flex-1 text-sm font-medium">
-              {mine.step === 'word' ? o.sayWord(mine.n, WORD_TIMES) : mine.step === 'gap' ? o.sayNext : mine.step === 'speech' ? o.speakNow : o.working}
-            </span>
-            <Meter value={level} />
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" disabled={!status?.installed || !!recording} onClick={() => void learn(kind)}>
-              <Mic />
-              {w?.recorded ? o.again : o.record}
-            </Button>
-            {w?.recorded && (
-              <>
-                <Button variant="ghost" size="icon-sm" title={o.forget} aria-label={`${o.forget} (${label})`} onClick={() => void forgetWord(kind).then(look)}>
-                  <Trash2 />
-                </Button>
-                <span className={cn('inline-flex items-center gap-1.5 text-xs', w.usable ? 'text-st-done' : 'text-st-progress')}>
-                  {w.usable && <Check className="size-3.5" />}
-                  {w.usable ? o.recorded : o.weak}
-                </span>
-              </>
-            )}
-          </div>
-        )}
-      </SettingRow>
-    );
-  };
-
-  const quickWrite = !!status?.quickWrite && s.engine === 'claude';
+  const key = !s.hotkey ? 'none' : s.hotkey === RIGHT_CTRL ? 'ctrl' : 'keys';
+  const on = s.enabled || !!held;
   return (
     <Section id="orchestrator-ear" title={o.title} description={o.description}>
       <SettingRow label={o.models} hint={o.modelsHint}>
@@ -592,11 +681,11 @@ function EarSection({ settings: s, patch }: SectionProps) {
           </Button>
         )}
       </SettingRow>
-      {word('wake', o.word, o.wordHint)}
+      <WordRow kind="wake" label={o.word} hint={o.wordHint} status={status} look={look} />
       <SettingRow label={o.wake} hint={o.wakeHint} htmlFor="orchestrator-wake">
         <Switch id="orchestrator-wake" checked={s.wake} disabled={!status?.wake.usable} onCheckedChange={(v) => patch({ wake: v })} />
       </SettingRow>
-      {(s.enabled || held) && s.wake && (
+      {on && s.wake && (
         <>
           <SliderRow
             id="orchestrator-sensitivity"
@@ -606,81 +695,93 @@ function EarSection({ settings: s, patch }: SectionProps) {
             min={0}
             max={100}
             step={5}
+            indent
             show={(v) => (v < 35 ? o.strict : v > 65 ? o.lenient : `${v} %`)}
             onCommit={(v) => patch({ wakeSensitivity: v })}
           />
           <WakeTest label={o.test} hint={o.testHint} />
         </>
       )}
-      {(s.enabled || held) && status?.error && <SectionNote tone="warning">{status.error}</SectionNote>}
-      <SettingRow label={o.hotkey} hint={o.hotkeyHint}>
-        <HotkeyInput value={s.hotkey ?? ''} defaultCombo="CmdOrCtrl+Alt+Space" onChange={(v) => patch({ hotkey: v || undefined })} />
-        <Button variant="outline" size="sm" disabled={(!s.enabled && !held) || !status?.installed} onClick={() => void listenNow()}>
-          <Mic />
-          {o.listen}
-        </Button>
+      {s.wake && (
+        <SettingRow label={o.interrupt} hint={o.interruptHint} htmlFor="orchestrator-interrupt" indent>
+          <Switch id="orchestrator-interrupt" checked={s.interrupt} onCheckedChange={(v) => patch({ interrupt: v })} />
+        </SettingRow>
+      )}
+      {on && status?.error && <SectionNote tone="warning">{status.error}</SectionNote>}
+      <SettingRow label={o.hotkey} hint={key === 'ctrl' ? o.hotkeyCtrlHint : o.hotkeyHint}>
+        <Segmented<typeof key>
+          size="sm"
+          value={key}
+          onChange={(v) => patch({ hotkey: v === 'none' ? undefined : v === 'ctrl' ? RIGHT_CTRL : DEFAULT_HOTKEY })}
+          options={[{ value: 'none', label: o.hotkeys.none }, ...(status?.quickWrite || key === 'ctrl' ? [{ value: 'ctrl' as const, label: o.hotkeys.ctrl }] : []), { value: 'keys', label: o.hotkeys.keys }]}
+        />
       </SettingRow>
-      {status?.quickWrite && (
-        <SettingRow label={o.engine} hint={quickWrite ? o.engineHints.claude : o.engineHints.local}>
-          <Segmented<'local' | 'claude'>
+      {key === 'keys' && (
+        <SettingRow label={o.combo} indent>
+          <HotkeyInput value={s.hotkey ?? ''} defaultCombo={DEFAULT_HOTKEY} onChange={(v) => patch({ hotkey: v || undefined })} />
+        </SettingRow>
+      )}
+      {key !== 'none' && (
+        <SettingRow label={o.hotkeyMode} hint={o.hotkeyModeHints[s.hotkeyMode]} indent>
+          <Segmented<OrchestratorSettings['hotkeyMode']>
             size="sm"
-            value={quickWrite ? 'claude' : 'local'}
-            onChange={(v) => patch({ engine: v })}
-            options={[
-              { value: 'local', label: o.local },
-              { value: 'claude', label: o.quickWrite },
-            ]}
+            value={s.hotkeyMode}
+            onChange={(v) => patch({ hotkeyMode: v })}
+            options={(['both', 'hold', 'toggle'] as const).map((v) => ({ value: v, label: o.hotkeyModes[v] }))}
           />
         </SettingRow>
       )}
-      {quickWrite && (
+      <SettingRow label={o.listen} hint={o.listenHint}>
+        <Button variant="outline" size="sm" disabled={!on || !status?.installed} onClick={() => void listenNow()}>
+          <Mic />
+          {o.listenButton}
+        </Button>
+      </SettingRow>
+    </Section>
+  );
+}
+
+/** How your message ends: it goes, waits, or is thrown away. */
+function EndSection({ settings: s, patch }: SectionProps) {
+  const t = useT();
+  const o = t.orchestrator.end;
+  const { status, look } = useEar(s);
+  return (
+    <Section id="orchestrator-end" title={o.title} description={o.description}>
+      <SettingRow label={o.when} hint={s.confirm ? o.whenHints.word : o.whenHints.auto}>
+        <Segmented<'auto' | 'word'>
+          size="sm"
+          value={s.confirm ? 'word' : 'auto'}
+          onChange={(v) => patch({ confirm: v === 'word' })}
+          options={(['auto', 'word'] as const).map((v) => ({ value: v, label: o.whens[v] }))}
+        />
+      </SettingRow>
+      <SliderRow id="orchestrator-pause" label={o.pause} hint={o.pauseHint} value={s.pauseMs} min={800} max={5000} step={200} show={seconds} onCommit={(v) => patch({ pauseMs: v })} />
+      {!s.confirm && (
         <>
-          <SettingRow label={o.key} hint={o.keyHint} indent>
-            <Select value={s.quickWriteKey} onValueChange={(v) => patch({ quickWriteKey: v as OrchestratorSettings['quickWriteKey'] })}>
-              <SelectTrigger className="w-40" aria-label={o.key}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(['rightCtrl', 'rightAlt', 'rightShift'] as const).map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {o.keys[k]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </SettingRow>
-          <SettingRow label={o.capture} hint={o.captureHints[s.quickWriteCapture]} indent>
-            <Segmented<OrchestratorSettings['quickWriteCapture']>
-              size="sm"
-              value={s.quickWriteCapture}
-              onChange={(v) => patch({ quickWriteCapture: v })}
-              options={(['auto', 'bubble', 'clipboard'] as const).map((v) => ({ value: v, label: o.captures[v] }))}
-            />
-          </SettingRow>
-          <SettingRow label={o.fallback} hint={o.fallbackHint} htmlFor="orchestrator-fallback" indent>
-            <Switch id="orchestrator-fallback" checked={s.localFallback} onCheckedChange={(v) => patch({ localFallback: v })} />
-          </SettingRow>
+          <SliderRow
+            id="orchestrator-go-on"
+            label={o.goOn}
+            hint={o.goOnHint}
+            value={s.continueMs}
+            min={0}
+            max={8000}
+            step={500}
+            show={(v) => (v === 0 ? t.orchestrator.off : seconds(v))}
+            onCommit={(v) => patch({ continueMs: v })}
+          />
+          <SectionNote>{o.total(seconds(s.pauseMs), s.continueMs ? seconds(s.continueMs) : '', seconds(s.pauseMs + s.continueMs))}</SectionNote>
         </>
       )}
-      <SliderRow id="orchestrator-pause" label={o.pause} value={s.pauseMs} min={800} max={5000} step={200} show={seconds} onCommit={(v) => patch({ pauseMs: v })} />
-      <SliderRow
-        id="orchestrator-go-on"
-        label={o.goOn}
-        hint={o.goOnHint}
-        value={s.continueMs}
-        min={0}
-        max={8000}
-        step={500}
-        show={(v) => (v === 0 ? t.orchestrator.off : seconds(v))}
-        onCommit={(v) => patch({ continueMs: v })}
-      />
-      <SettingRow label={o.sendText} hint={o.closingHint} htmlFor="orchestrator-send-text">
-        <DraftInput id="orchestrator-send-text" className="w-40" value={s.sendWord} onCommit={(v) => patch({ sendWord: v })} />
+      <SettingRow label={o.sendText} hint={s.confirm ? o.sendTextHints.word : o.sendTextHints.auto} htmlFor="orchestrator-send-text">
+        <DraftInput id="orchestrator-send-text" className={CONTROL_WIDTH} value={s.sendWord} placeholder={s.confirm ? o.sendDefault : o.none} onCommit={(v) => patch({ sendWord: v })} />
       </SettingRow>
-      <SettingRow label={o.cancelText} htmlFor="orchestrator-cancel-text">
-        <DraftInput id="orchestrator-cancel-text" className="w-40" value={s.cancelWord} onCommit={(v) => patch({ cancelWord: v })} />
+      <SettingRow label={o.cancelText} hint={o.cancelTextHint} htmlFor="orchestrator-cancel-text">
+        <DraftInput id="orchestrator-cancel-text" className={CONTROL_WIDTH} value={s.cancelWord} placeholder={o.none} onCommit={(v) => patch({ cancelWord: v })} />
       </SettingRow>
-      {word('send', o.sendWord, o.sendWordHint)}
+      <MoreSettings>
+        <WordRow kind="send" label={o.sendWord} hint={o.sendWordHint} status={status} look={look} />
+      </MoreSettings>
     </Section>
   );
 }
@@ -717,20 +818,20 @@ function WakeTest({ label, hint }: { label: string; hint: string }) {
     };
   }, []);
   return (
-    <SettingRow label={label} hint={hint}>
+    <SettingRow label={label} hint={hint} indent>
       <Meter value={near.value} mark={near.mark} />
     </SettingRow>
   );
 }
 
-function SliderRow({ id, label, hint, value, min, max, step, show, onCommit }: { id: string; label: string; hint?: string; value: number; min: number; max: number; step: number; show: (v: number) => string; onCommit: (v: number) => void }) {
+function SliderRow({ id, label, hint, indent, value, min, max, step, show, onCommit }: { id: string; indent?: boolean; label: string; hint?: string; value: number; min: number; max: number; step: number; show: (v: number) => string; onCommit: (v: number) => void }) {
   const [draft, setDraft] = useState<number | null>(null);
   const commit = () => {
     if (draft !== null && draft !== value) onCommit(draft);
     setDraft(null);
   };
   return (
-    <SettingRow label={label} hint={hint} htmlFor={id}>
+    <SettingRow label={label} hint={hint} htmlFor={id} indent={indent}>
       <input
         id={id}
         type="range"

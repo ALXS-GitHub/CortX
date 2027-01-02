@@ -301,6 +301,8 @@ export const settings: typeof en = {
     downloadAndInstall: 'Télécharger et installer',
   },
 
+  more: { more: 'Plus de réglages', fewer: 'Moins de réglages' },
+
   hotkeyInput: {
     capturing: 'Appuyez sur une combinaison… (Échap pour annuler, Retour arrière pour effacer)',
     disabled: 'Désactivé. Cliquez pour définir un raccourci',
@@ -1478,6 +1480,7 @@ export const settings: typeof en = {
       tileInfoHint: 'En plus de son nom et de son point. Aussi dans le menu Affichage de la grille.',
     },
     voice: {
+      parts: { dictation: 'Dictée', corrections: 'Corriger ce qui est transcrit', reading: 'Lire les réponses' },
       inputHints: {
         off: 'Pas de micro dans la zone de saisie.',
         realtime:

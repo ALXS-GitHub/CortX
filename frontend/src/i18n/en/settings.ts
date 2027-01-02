@@ -290,6 +290,8 @@ export const settings = {
     downloadAndInstall: 'Download and install',
   },
 
+  more: { more: 'More settings', fewer: 'Fewer settings' },
+
   hotkeyInput: {
     capturing: 'Press a key combo… (Esc to cancel, Backspace to clear)',
     disabled: 'Disabled. Click to set a shortcut',
@@ -1199,6 +1201,7 @@ export const settings = {
     },
     /** Agents › Voice (AgentVoiceSettings.tsx). */
     voice: {
+      parts: { dictation: 'Dictation', corrections: 'Putting right what is written', reading: 'Reading the answers' },
       inputHints: {
         off: 'No microphone in the composer.',
         realtime:

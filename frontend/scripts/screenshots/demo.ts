@@ -279,6 +279,10 @@ mockIPC(
             tones: [],
           },
         ];
+      case 'ear_shown':
+        return JSON.parse(params.get('bubble') ?? 'null');
+      case 'ear_is_speaking':
+        return params.get('reading') === '1';
       case 'voice_held':
         return null;
       case 'cursor_status':

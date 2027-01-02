@@ -20,10 +20,12 @@
  * The terminal wrappers in `components/terminal/settings/controls.tsx` add
  * the "changed" dot and the reset gesture on top of `SettingRow`.
  */
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useContext, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { useSectionVisible } from './settingsNav';
+import { useT } from '@/i18n';
+import { SectionFilterContext, useSectionVisible } from './settingsNav';
 
 /** Width of a short control in a row (select, text input, colour field). */
 export const CONTROL_WIDTH = 'w-56';
@@ -146,6 +148,31 @@ export function SectionSubheading({ children, action }: { children: ReactNode; a
       <span className="eyebrow">{children}</span>
       {action}
     </div>
+  );
+}
+
+/**
+ * The settings of a card few people touch, folded at its end. Always open in
+ * the results of a search: what was looked for must be in sight.
+ */
+export function MoreSettings({ label, children }: { label?: string; children: ReactNode }) {
+  const t = useT().settings.more;
+  const searching = useContext(SectionFilterContext) !== null;
+  const [open, setOpen] = useState(false);
+  if (searching) return <>{children}</>;
+  return (
+    <>
+      {open && children}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-1.5 px-4 py-2.5 text-left text-xs text-muted-foreground hover:text-foreground"
+      >
+        {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+        {label ?? (open ? t.fewer : t.more)}
+      </button>
+    </>
   );
 }
 

@@ -6,13 +6,13 @@
  */
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { SectionNote } from '@/components/settings/SettingsPrimitives';
+import { MoreSettings, SectionNote, SectionSubheading } from '@/components/settings/SettingsPrimitives';
 import { askForMicrophone, DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, VOICE_LANGUAGES, stopSpeaking, webDictationAvailable } from '@/lib/voice';
 import { cn } from '@/lib/utils';
 import { useT, type Messages } from '@/i18n';
 import { Group, SettingField, SwitchField } from './controls';
 import { useTerminalSettings } from './useTerminalSettings';
-import { LocalVoiceSettings } from './LocalVoiceSettings';
+import { LocalVoiceSettings, VoiceReplacements } from './LocalVoiceSettings';
 import { SpokenVoiceSettings } from './SpokenVoiceSettings';
 import { VoiceCleanupSettings, VoiceWords } from './VoiceCleanupSettings';
 
@@ -49,8 +49,8 @@ export function AgentVoiceSettings() {
 
 /**
  * `ear`: the orchestrator's, read and written through `TerminalSettingsContext`.
- * It always listens, in a bubble without a composer, and whether it answers
- * aloud is set with the rest of it.
+ * It always listens, in a bubble without a composer, and the voice that
+ * answers is set with what is read aloud.
  */
 export function VoiceSettings({ ear = false }: { ear?: boolean }) {
   const { terminal, patch } = useTerminalSettings();
@@ -64,8 +64,11 @@ export function VoiceSettings({ ear = false }: { ear?: boolean }) {
   const output = terminal?.voiceOutput ?? 'system';
   const lang = terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE;
 
+  const texts = ear || (input !== 'off' && input !== 'native');
+
   return (
     <>
+      {!ear && <SectionSubheading>{vo.parts.dictation}</SectionSubheading>}
       <SettingField k="voiceInput" label={vo.dictation} hint={inputHint(t, input, ear)}>
         <div className={cn(off && 'pointer-events-none opacity-50')}>
           <Segmented<InputMode>
@@ -113,10 +116,12 @@ export function VoiceSettings({ ear = false }: { ear?: boolean }) {
         </Select>
       </SettingField>
       {local && <LocalVoiceSettings key={input} mode={input} ear={ear} />}
-      {(local || (input !== 'off' && input !== 'native' && terminal?.voiceCleanup === true)) && <VoiceWords />}
-      {(ear || (input !== 'off' && input !== 'native')) && <VoiceCleanupSettings offline={!ear && input === 'offline'} />}
-      {(ear || (input !== 'off' && input !== 'native')) && (
-        <>
+      {(local || texts) && <SectionSubheading>{vo.parts.corrections}</SectionSubheading>}
+      {(local || (texts && terminal?.voiceCleanup === true)) && <VoiceWords />}
+      {texts && <VoiceCleanupSettings offline={!ear && input === 'offline'} />}
+      {local && <VoiceReplacements />}
+      {texts && (
+        <MoreSettings>
           {!ear && (
             <SwitchField
               k="voiceVersions"
@@ -155,9 +160,10 @@ export function VoiceSettings({ ear = false }: { ear?: boolean }) {
               />
             </SettingField>
           )}
-        </>
+        </MoreSettings>
       )}
 
+      {!ear && <SectionSubheading>{vo.parts.reading}</SectionSubheading>}
       {!ear && (
         <SettingField
           k="voiceOutput"
@@ -180,21 +186,19 @@ export function VoiceSettings({ ear = false }: { ear?: boolean }) {
           </div>
         </SettingField>
       )}
-      {(ear || output === 'system') && (
+      {!ear && output === 'system' && (
         <>
+          <SwitchField
+            k="voiceOutputAuto"
+            id="voice-output-auto"
+            label={vo.auto}
+            hint={vo.autoHint}
+            checked={terminal?.voiceOutputAuto === true}
+            onChange={(v) => patch({ voiceOutputAuto: v })}
+            disabled={off}
+            indent
+          />
           <SpokenVoiceSettings />
-          {!ear && (
-            <SwitchField
-              k="voiceOutputAuto"
-              id="voice-output-auto"
-              label={vo.auto}
-              hint={vo.autoHint}
-              checked={terminal?.voiceOutputAuto === true}
-              onChange={(v) => patch({ voiceOutputAuto: v })}
-              disabled={off}
-              indent
-            />
-          )}
         </>
       )}
     </>
