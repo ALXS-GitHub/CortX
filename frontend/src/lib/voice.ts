@@ -33,8 +33,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 import { speakableText } from './speakable';
-import { naturalVoice, playNatural, useSpeechStore, watchSpeech } from './speech';
+import { chosenVoice, naturalVoice, type SpokenSettings } from './naturalVoice';
+import { playNatural, Unsaid, useSpeechStore, warmSpeech, watchSpeech } from './speech';
+import { spokenLanguage, type SpokenLanguage } from './spokenLanguage';
 import { msg } from '../i18n/index.ts';
 
 export type VoiceInputMode = 'off' | 'web' | 'native' | 'realtime' | 'offline';
@@ -406,21 +409,13 @@ function systemSpeech(): boolean {
 
 let reading: AbortController | null = null;
 
-let speakingKey: string | null = null;
-const speakListeners = new Set<(key: string | null) => void>();
-function setSpeaking(key: string | null) {
-  speakingKey = key;
-  speakListeners.forEach((l) => l(key));
-}
+/** What is being read (its key), and whether it is still to be heard: the model loads. */
+const useSpeakingStore = create<{ key: string | null; waiting: boolean }>()(() => ({ key: null, waiting: false }));
+const setSpeaking = (key: string | null, waiting = false) => useSpeakingStore.setState({ key, waiting });
 
-/** What is being read now (its key), to show a Stop instead of a Read. */
-export function useSpeakingKey(): string | null {
-  const [key, setKey] = useState(speakingKey);
-  useEffect(() => {
-    speakListeners.add(setKey);
-    return () => void speakListeners.delete(setKey);
-  }, []);
-  return key;
+/** Whether `key` is being read now, to show a Stop instead of a Read. */
+export function useSpeaking(key: string): 'no' | 'waiting' | 'yes' {
+  return useSpeakingStore((s) => (s.key !== key ? 'no' : s.waiting ? 'waiting' : 'yes'));
 }
 
 export function stopSpeaking() {
@@ -429,31 +424,36 @@ export function stopSpeaking() {
   setSpeaking(null);
 }
 
-interface SpeakOptions {
-  voice?: string;
-  rate?: number;
-  lang?: string;
-}
+/** The language you speak, for a text that does not tell its own. */
+export const ownLanguage = (settings: SpokenSettings): SpokenLanguage =>
+  (settings.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE).toLowerCase().startsWith('en') ? 'en' : 'fr';
 
-/** Read aloud to the end, or until `signal`: with a natural voice when there is one (`speech.ts`), else the system's. */
-async function readAloud(text: string, opts: SpeakOptions, signal: AbortSignal): Promise<void> {
-  const rate = Math.min(2, Math.max(0.5, (opts.rate ?? 100) / 100));
-  const lang = opts.lang ?? DEFAULT_VOICE_LANGUAGE;
+/**
+ * Read aloud to the end, or until `signal`, with the voice of the text's
+ * language: a natural one when there is one (`speech.ts`), else the system's.
+ * `heard` is told when sound starts.
+ */
+async function readAloud(text: string, settings: SpokenSettings, signal: AbortSignal, heard?: () => void, language?: SpokenLanguage): Promise<void> {
+  const rate = Math.min(2, Math.max(0.5, (settings.voiceOutputRate ?? 100) / 100));
+  const speaks = language ?? spokenLanguage(text, ownLanguage(settings));
+  const chosen = chosenVoice(settings, speaks);
   await watchSpeech();
-  const natural = naturalVoice(useSpeechStore.getState().models, opts.voice, lang);
+  const natural = naturalVoice(useSpeechStore.getState().models, chosen, speaks);
   if (natural) {
     try {
-      return await playNatural(text, natural, rate, lang, signal);
+      return await playNatural(text, natural, rate, signal, heard);
     } catch (e) {
-      // The system's voice rather than silence.
+      // The system's voice rather than silence, from where it stopped.
       console.warn('voice: the natural voice failed', e);
+      if (e instanceof Unsaid) text = e.rest;
     }
   }
   if (signal.aborted || !systemSpeech()) return;
+  heard?.();
   const u = new SpeechSynthesisUtterance(text);
-  const voice = opts.voice ? speechSynthesis.getVoices().find((v) => v.name === opts.voice) : undefined;
+  const voice = chosen?.voice ? speechSynthesis.getVoices().find((v) => v.name === chosen.voice) : undefined;
   if (voice) u.voice = voice;
-  else u.lang = lang;
+  else u.lang = speaks === 'fr' ? 'fr-FR' : 'en-US';
   u.rate = rate;
   let watch = 0;
   await new Promise<void>((resolve) => {
@@ -473,17 +473,21 @@ async function readAloud(text: string, opts: SpeakOptions, signal: AbortSignal):
 }
 
 /**
- * Read an answer (markdown) aloud with the chosen voice and speed; `key`
- * names it (one answer at a time: a new one stops the last).
+ * Read an answer (markdown) aloud with the chosen voices and speed; `key`
+ * names it (one answer at a time: a new one stops the last). `language`: when
+ * it is known, rather than found in the text.
  */
-export function speakAnswer(key: string, markdown: string, opts: SpeakOptions = {}) {
+export function speakAnswer(key: string, markdown: string, settings: SpokenSettings, language?: SpokenLanguage) {
   const text = speakableText(markdown);
   stopSpeaking();
   if (!text) return;
   const mine = new AbortController();
   reading = mine;
-  setSpeaking(key);
-  void readAloud(text, opts, mine.signal).finally(() => {
+  setSpeaking(key, true);
+  const heard = () => {
+    if (reading === mine) setSpeaking(key);
+  };
+  void readAloud(text, settings, mine.signal, heard, language).finally(() => {
     if (reading === mine) stopSpeaking();
   });
 }
@@ -493,7 +497,7 @@ let queue: Promise<unknown> = Promise.resolve();
 let run: { stop: AbortController; over: () => void } | null = null;
 
 /** Read `markdown` after what is being read; `speaking` says when sound starts and stops (the first of a run is told). */
-export function speakQueued(markdown: string, opts: SpeakOptions, speaking: (on: boolean) => void) {
+export function speakQueued(markdown: string, settings: SpokenSettings, speaking: (on: boolean) => void) {
   const text = speakableText(markdown);
   if (!text) return;
   if (!run) {
@@ -501,7 +505,7 @@ export function speakQueued(markdown: string, opts: SpeakOptions, speaking: (on:
     speaking(true);
   }
   const mine = run;
-  const turn = queue.then(() => (mine.stop.signal.aborted ? undefined : readAloud(text, opts, mine.stop.signal))).catch(() => {});
+  const turn = queue.then(() => (mine.stop.signal.aborted ? undefined : readAloud(text, settings, mine.stop.signal))).catch(() => {});
   queue = turn;
   void turn.then(() => {
     // The last one: nothing was added behind it, and it was not hushed.
@@ -510,6 +514,9 @@ export function speakQueued(markdown: string, opts: SpeakOptions, speaking: (on:
     mine.over();
   });
 }
+
+/** An answer to read is on its way: the voice gets ready. */
+export const expectAnswer = (settings: SpokenSettings) => void warmSpeech(settings, ownLanguage(settings));
 
 /** You are about to speak: it stops. */
 export function hushQueue() {

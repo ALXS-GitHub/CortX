@@ -1,27 +1,17 @@
 /**
  * The natural voices (`src-tauri/src/speech`): small models on this machine,
- * which make a WAV of each sentence; played here, one after the other, the
- * next being made meanwhile. A voice is named `cortx:<model>:<voice>` in the
- * settings, beside the system's voices.
+ * which make each sentence heard as they write it (`pcmPlayer.ts`). Answers in
+ * French and in English each have their voice, its tone and its pace. A voice
+ * is named `cortx:<model>:<voice>` in the settings, beside the system's.
  */
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
+import { chosenVoice, naturalVoice, type NaturalVoice, type SpeechModel, type SpokenSettings } from './naturalVoice';
+import { PCM_RATE, PcmPlayer } from './pcmPlayer';
+import type { SpokenLanguage } from './spokenLanguage';
 import { numbersInWords } from './spokenNumbers';
 import { spokenPieces } from './spokenText';
-
-export interface SpeechModel {
-  id: string;
-  name: string;
-  maker: string;
-  /** The language it speaks, when it is only one. */
-  language: string | null;
-  voices: string[];
-  installed: boolean;
-  installing: boolean;
-  downloadBytes: number;
-  diskBytes: number;
-}
 
 interface SpeechState {
   models: SpeechModel[];
@@ -64,47 +54,102 @@ export async function installSpeech(id: string): Promise<void> {
 export const cancelSpeechInstall = () => invoke<void>('speech_cancel_install');
 export const removeSpeech = (id: string) => invoke<void>('speech_remove', { id });
 
-export const speechVoice = (model: string, voice: string) => `cortx:${model}:${voice}`;
+const line = (v: NaturalVoice, text: string) => ({ model: v.model.id, voice: v.voice.id, tone: v.tone, pace: v.pace, language: v.language, text });
 
-/**
- * The natural voice to read with: the one chosen, if its model is there; with
- * none chosen, the first installed model that speaks the language. Null: a
- * system voice.
- */
-export function naturalVoice(models: SpeechModel[], chosen: string | undefined, lang: string): { model: string; voice: string } | null {
-  const there = models.filter((m) => m.installed);
-  const [, id, voice] = /^cortx:([^:]+):(.+)$/.exec(chosen ?? '') ?? [];
-  const own = there.find((m) => m.id === id);
-  if (own) return { model: own.id, voice };
-  // A system voice, by its name.
-  if (chosen && !id) return null;
-  const base = lang.split('-')[0].toLowerCase();
-  const first = there.find((m) => !m.language || m.language === base);
-  return first ? { model: first.id, voice: first.voices[0] } : null;
+/** Something will be read soon: its model loads meanwhile. */
+export async function warmSpeech(settings: SpokenSettings, language: SpokenLanguage): Promise<void> {
+  await watchSpeech();
+  const v = naturalVoice(useSpeechStore.getState().models, chosenVoice(settings, language), language);
+  if (v) await invoke('speech_warm', { line: line(v, '') }).catch(() => {});
 }
 
-/** Play it all; resolves when it has been heard, or when `signal` stops it. */
-export async function playNatural(text: string, v: { model: string; voice: string }, rate: number, lang: string, signal: AbortSignal): Promise<void> {
-  const make = (piece: string) =>
-    invoke<ArrayBuffer>('speech_make', { modelId: v.model, voice: v.voice, text: piece, language: lang.split('-')[0], rate });
-  const pieces = spokenPieces(text).map((p) => numbersInWords(p, lang));
-  let next = pieces.length ? make(pieces[0]) : null;
-  for (let i = 0; next && !signal.aborted; i++) {
-    const wav = await next;
-    next = i + 1 < pieces.length ? make(pieces[i + 1]) : null;
-    // Its failure is for its own turn.
-    next?.catch(() => {});
-    if (signal.aborted) return;
-    await play(wav, signal);
+/** The voice failed: `rest` was not said. */
+export class Unsaid extends Error {
+  rest: string;
+  constructor(cause: unknown, rest: string) {
+    super(String(cause), { cause });
+    this.rest = rest;
   }
 }
 
-function play(wav: ArrayBuffer, signal: AbortSignal): Promise<void> {
-  const url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+/** Letters said in a second, about. */
+const LETTERS = 15;
+let lines = 0;
+
+/** Make one piece, `sound` getting it as it comes. */
+async function make(v: NaturalVoice, text: string, rate: number, signal: AbortSignal, sound: (pcm: ArrayBuffer) => void): Promise<void> {
+  const id = `${Date.now()}-${(lines += 1)}`;
+  const channel = new Channel<ArrayBuffer>();
+  channel.onmessage = sound;
+  const stop = () => void invoke('speech_stop', { id }).catch(() => {});
+  signal.addEventListener('abort', stop);
+  try {
+    await invoke('speech_make', { id, line: line(v, numbersInWords(text, v.language)), rate, sound: channel });
+  } finally {
+    signal.removeEventListener('abort', stop);
+  }
+}
+
+/** Play it all; resolves when it has been heard, or when `signal` stops it. `heard`: sound starts. */
+export async function playNatural(text: string, v: NaturalVoice, rate: number, signal: AbortSignal, heard?: () => void): Promise<void> {
+  const pieces = spokenPieces(text);
+  const player = new PcmPlayer(heard);
+  const stop = () => player.stop();
+  signal.addEventListener('abort', stop);
+  try {
+    const live = await player.allowed();
+    for (let i = 0; i < pieces.length && !signal.aborted; i++) {
+      const whole: ArrayBuffer[] = [];
+      try {
+        if (live) player.begin(pieces[i].length / LETTERS / rate);
+        await make(v, pieces[i], rate, signal, (pcm) => void (live ? player.push(pcm) : whole.push(pcm)));
+      } catch (e) {
+        // What is there is heard first.
+        if (live) player.end();
+        await player.finished();
+        throw new Unsaid(e, pieces.slice(i).join('\n'));
+      }
+      if (signal.aborted) return;
+      if (live) {
+        player.end();
+        await player.room();
+      } else {
+        heard?.();
+        await play(wav(whole), signal);
+      }
+    }
+    if (live) await player.finished();
+  } finally {
+    signal.removeEventListener('abort', stop);
+    player.stop();
+  }
+}
+
+/** For a webview that plays nothing but files without a click. */
+function wav(parts: ArrayBuffer[]): Blob {
+  const bytes = parts.reduce((n, p) => n + p.byteLength, 0);
+  const head = new DataView(new ArrayBuffer(44));
+  const word = (at: number, text: string) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  word(0, 'RIFF');
+  head.setUint32(4, 36 + bytes, true);
+  word(8, 'WAVEfmt ');
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, 1, true);
+  head.setUint32(24, PCM_RATE, true);
+  head.setUint32(28, PCM_RATE * 2, true);
+  head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true);
+  word(36, 'data');
+  head.setUint32(40, bytes, true);
+  return new Blob([head.buffer, ...parts], { type: 'audio/wav' });
+}
+
+function play(file: Blob, signal: AbortSignal): Promise<void> {
+  const url = URL.createObjectURL(file);
   const audio = new Audio(url);
-  // 16-bit mono: its length says when it should be over, sound card stuck or
-  // not. Nothing is listened to while an answer is read.
-  const seconds = (wav.byteLength - 44) / (new DataView(wav).getUint32(24, true) * 2);
+  // Its length says when it should be over, sound card stuck or not.
+  const seconds = (file.size - 44) / (PCM_RATE * 2);
   let late = 0;
   return new Promise<void>((resolve, reject) => {
     late = window.setTimeout(resolve, seconds * 1000 + 4000);

@@ -34,7 +34,8 @@ export const DEFAULT_ORCHESTRATOR: OrchestratorSettings = {
 export const ORCHESTRATOR_VOICE_KEYS = [
   'voiceInput',
   'voiceLanguage',
-  'voiceOutputVoice',
+  'voiceOutputFrench',
+  'voiceOutputEnglish',
   'voiceOutputRate',
   'voiceLocalModel',
   'voiceRealtimeModel',

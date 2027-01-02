@@ -364,8 +364,9 @@ export const agent = {
     },
     answer: {
       copy: 'Copy the answer',
-      readAloud: 'Read the answer aloud',
-      readAloudTitle: 'Read aloud (experimental)',
+      readAloud: 'Read aloud',
+      listen: 'Listen',
+      stop: 'Stop',
       stopReading: 'Stop reading',
     },
     report: 'Report',

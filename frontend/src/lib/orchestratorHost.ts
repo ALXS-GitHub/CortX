@@ -15,7 +15,7 @@ import { allWindowLeaves, mapLeaves, type LeafNode, type TerminalTab } from '@/l
 import { focusInTerminalWindow } from '@/lib/terminalWindowBridge';
 import { orchestratorVoice } from '@/lib/orchestrator';
 import { restoreTerminalSessions } from '@/lib/terminalRestore';
-import { hushQueue, speakQueued, DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
+import { expectAnswer, hushQueue, speakQueued } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { useTerminalLayoutStore, WINDOW_LABEL } from '@/stores/terminalLayoutStore';
 import { ensurePaneAgent, interruptPaneAgent, sendPanePrompt, startPaneAgent, useAgentGuiStore } from '@/components/terminal/agent-view/agentGuiStore';
@@ -207,7 +207,7 @@ export function startOrchestratorHost(): void {
     if (!voice) return;
     speakQueued(
       words,
-      { voice: voice.voiceOutputVoice, rate: voice.voiceOutputRate, lang: voice.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE },
+      voice,
       (on) => void invoke('ear_speaking', { on }).catch(() => {})
     );
   };
@@ -225,5 +225,13 @@ export function startOrchestratorHost(): void {
       else say(payload.finished ? news.finished(payload.title) : news.needsYou(payload.title));
     })
     .catch(() => {});
-  void here.listen('ear-hush', hushQueue).catch(() => {});
+  void here
+    .listen('ear-hush', () => {
+      hushQueue();
+      // You are speaking: what answers gets ready meanwhile.
+      const settings = useAppStore.getState().settings;
+      const voice = orchestratorVoice(settings);
+      if (voice && settings?.orchestrator?.speak !== false) expectAnswer(voice);
+    })
+    .catch(() => {});
 }

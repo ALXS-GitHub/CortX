@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Listen to an answer**: a button under each answer of an agent reads it aloud, and stops it. It stays in sight under the last one. It speaks almost at once: the sound is heard while it is made.
+- **A voice for French, a voice for English** (Settings › Agents › Voice, and for the orchestrator): CortX finds the language of each answer. Each language has its voice, its tone and its pace.
+
+### Changed
+
+- **New natural voices**, the two best of a comparison of thirteen: **Libra**, the most natural, with 8 voices and 13 tones, and **Phonon**, light and quick, with 24 voices. They take the place of Supertonic and Pocket TTS, whose files are deleted once you download one. If you had chosen a voice, choose it again.
+- The voices use your graphics card when you have one, and your processor otherwise.
+
 ## 1.0.44 — 2027-01-02
 
 ### Changed

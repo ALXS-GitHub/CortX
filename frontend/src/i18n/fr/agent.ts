@@ -349,8 +349,9 @@ export const agent: typeof en = {
     },
     answer: {
       copy: 'Copier la réponse',
-      readAloud: 'Lire la réponse à voix haute',
-      readAloudTitle: 'Lire à voix haute (expérimental)',
+      readAloud: 'Lire à voix haute',
+      listen: 'Écouter',
+      stop: 'Arrêter',
       stopReading: 'Arrêter la lecture',
     },
     report: 'Rapport',

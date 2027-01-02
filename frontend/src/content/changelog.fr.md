@@ -1,5 +1,17 @@
 # Nouveautés
 
+## À venir
+
+### Ajouts
+
+- **Écouter une réponse** : un bouton sous chaque réponse d’un agent la lit à voix haute, et l’arrête. Il reste visible sous la dernière. La voix part presque aussitôt : le son s’entend pendant qu’il se crée.
+- **Une voix pour le français, une pour l’anglais** (Réglages › Agents › Voix, et pour l’orchestrateur) : CortX reconnaît la langue de chaque réponse. Chaque langue a sa voix, son ton et son rythme.
+
+### Modifications
+
+- **Nouvelles voix naturelles**, les deux meilleures d’un comparatif de treize : **Libra**, la plus naturelle, avec 8 voix et 13 tons, et **Phonon**, légère et rapide, avec 24 voix. Elles remplacent Supertonic et Pocket TTS, dont les fichiers sont supprimés dès que vous en téléchargez une. Si vous aviez choisi une voix, choisissez-la de nouveau.
+- Les voix utilisent votre carte graphique si vous en avez une, sinon votre processeur.
+
 ## 1.0.44 — 2027-01-02
 
 ### Modifications

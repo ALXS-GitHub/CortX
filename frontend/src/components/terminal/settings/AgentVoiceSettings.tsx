@@ -1,6 +1,6 @@
 /**
- * Settings > Agents > Voice (experimental): dictating to an agent and hearing
- * its answers (`lib/voice.ts`). Off by default; each mode says what it uses
+ * Settings > Agents > Voice (experimental): dictating to an agent, off by
+ * default, and hearing its answers (`lib/voice.ts`). Each mode says what it uses
  * on this system and what it needs.
  */
 import { Segmented } from '@/components/ui/Segmented';
@@ -41,7 +41,7 @@ export function AgentVoiceSettings() {
   const vo = t.settings.terminal.voice;
   const off = !terminal;
   const input = terminal?.voiceInput ?? 'off';
-  const output = terminal?.voiceOutput ?? 'off';
+  const output = terminal?.voiceOutput ?? 'system';
   const lang = terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE;
   const nativeOk = nativeVoiceKind() !== 'none';
 

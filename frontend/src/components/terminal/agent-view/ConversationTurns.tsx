@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import {
   Bot,
@@ -61,7 +61,7 @@ import { SessionNotes } from './SessionNotes';
 import { codeHighlighter } from './codeHighlighter';
 import { AgentCwdContext, dataUrl, useLightbox, AgentPaneContext } from './agentImageStore';
 import { readByEar } from '@/lib/readByEar';
-import { DEFAULT_VOICE_LANGUAGE, speakAnswer, stopSpeaking, useSpeakingKey } from '@/lib/voice';
+import { speakAnswer, stopSpeaking, useSpeaking } from '@/lib/voice';
 import { useAppStore } from '@/stores/appStore';
 import { msg, useT } from '@/i18n';
 import { resolveLinkPath } from './agentLinkHover';
@@ -344,13 +344,13 @@ export const ConversationTurns = memo(function ConversationTurns({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, ease: 'easeOut' }}
     >
-      <TurnView turn={turn} live={live && turn.id === lastAssistant} subagents={subagents} />
+      <TurnView turn={turn} live={live && turn.id === lastAssistant} last={turn.id === lastAssistant} subagents={subagents} />
     </motion.div>
   ));
   return directory ? <AgentDirectoryContext.Provider value={directory}>{list}</AgentDirectoryContext.Provider> : <>{list}</>;
 });
 
-function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subagents: Record<string, string> }) {
+function TurnView({ turn, live, last, subagents }: { turn: Turn; live: boolean; last: boolean; subagents: Record<string, string> }) {
   const tr = useT().agent.turns;
   switch (turn.kind) {
     case 'user':
@@ -374,7 +374,7 @@ function TurnView({ turn, live, subagents }: { turn: Turn; live: boolean; subage
       );
     }
     case 'assistant':
-      return <AssistantTurn turn={turn} live={live} subagents={subagents} />;
+      return <AssistantTurn turn={turn} live={live} last={last} subagents={subagents} />;
     case 'peer':
       return <PeerTurn turn={turn} />;
     case 'session':
@@ -886,10 +886,13 @@ function PromptEditor({ initial, onCancel, onSend }: { initial: string; onCancel
 function AssistantTurn({
   turn,
   live,
+  last,
   subagents,
 }: {
   turn: Extract<Turn, { kind: 'assistant' }>;
   live: boolean;
+  /** The conversation ends with it. */
+  last: boolean;
   subagents: Record<string, string>;
 }) {
   const tr = useT().agent.turns;
@@ -905,24 +908,24 @@ function AssistantTurn({
       window.setTimeout(() => setCopied(false), 1200);
     });
   };
-  // Experimental: reading the answer aloud (Settings > Agents > Voice).
-  const voiceOut = useAppStore((s) => s.settings?.terminal?.voiceOutput ?? 'off');
+  // Reading the answer aloud (Settings > Agents > Voice).
+  const voiceOut = useAppStore((s) => s.settings?.terminal?.voiceOutput ?? 'system');
   const voiceAuto = useAppStore((s) => s.settings?.terminal?.voiceOutputAuto === true);
-  const voiceName = useAppStore((s) => s.settings?.terminal?.voiceOutputVoice);
-  const voiceRate = useAppStore((s) => s.settings?.terminal?.voiceOutputRate);
-  const voiceLang = useAppStore((s) => s.settings?.terminal?.voiceLanguage) || DEFAULT_VOICE_LANGUAGE;
-  const speaking = useSpeakingKey() === turn.id;
-  const read = () => speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
+  const speaking = useSpeaking(turn.id);
+  const read = useCallback(() => {
+    const voice = useAppStore.getState().settings?.terminal;
+    if (voice) speakAnswer(turn.id, text, voice);
+  }, [turn.id, text]);
   // Read as the turn ends, when asked to: the answer that was live, once.
   const wasLive = useRef(live);
   const paneId = useContext(AgentPaneContext);
   useEffect(() => {
     // Not twice: the ear reads the sessions you talk to.
     if (wasLive.current && !live && voiceOut === 'system' && voiceAuto && text && !readByEar(paneId)) {
-      speakAnswer(turn.id, text, { voice: voiceName, rate: voiceRate, lang: voiceLang });
+      read();
     }
     wasLive.current = live;
-  }, [live, voiceOut, voiceAuto, text, paneId, turn.id, voiceName, voiceRate, voiceLang]);
+  }, [live, voiceOut, voiceAuto, text, paneId, read]);
 
   return (
     <div className="group/answer flex flex-col gap-3">
@@ -930,7 +933,13 @@ function AssistantTurn({
         <BlockView key={block.key} block={block} live={live && i === lastIndex} subagents={subagents} />
       ))}
       {!live && text && (
-        <div className="-mt-1 flex h-6 items-center gap-1 opacity-0 transition-opacity group-hover/answer:opacity-100">
+        // In sight under the last answer, and while it reads; under the others, when you point at them.
+        <div
+          className={cn(
+            '-mt-1 flex h-6 items-center gap-1 transition-opacity focus-within:opacity-100 group-hover/answer:opacity-100',
+            last || speaking !== 'no' ? 'opacity-100' : 'opacity-0'
+          )}
+        >
           <button
             type="button"
             onClick={copy}
@@ -943,15 +952,21 @@ function AssistantTurn({
           {voiceOut === 'system' && (
             <button
               type="button"
-              onClick={() => (speaking ? stopSpeaking() : read())}
+              onClick={() => (speaking === 'no' ? read() : stopSpeaking())}
               className={cn(
-                'grid size-6 place-items-center rounded-md hover:bg-accent hover:text-foreground',
-                speaking ? 'text-accent-text' : 'text-faint'
+                'flex h-6 items-center gap-1.5 rounded-md px-1.5 text-[11px] hover:bg-accent hover:text-foreground',
+                speaking === 'no' ? 'text-faint' : 'text-accent-text'
               )}
-              title={speaking ? tr.answer.stopReading : tr.answer.readAloudTitle}
-              aria-label={speaking ? tr.answer.stopReading : tr.answer.readAloud}
+              title={speaking === 'no' ? tr.answer.readAloud : tr.answer.stopReading}
             >
-              {speaking ? <Square className="size-3 fill-current" /> : <Volume2 className="size-3.5" />}
+              {speaking === 'no' ? (
+                <Volume2 className="size-3.5" />
+              ) : speaking === 'waiting' ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Square className="size-3 fill-current" />
+              )}
+              {speaking === 'no' ? tr.answer.listen : tr.answer.stop}
             </button>
           )}
           <time className="text-[11px] text-faint" dateTime={turn.timestamp}>

@@ -102,6 +102,16 @@ export type TerminalPreset =
   /** CortX's own Terminal window: "external" launches run in a PTY there. */
   | 'cortxterminal';
 
+/** How answers in one language are read aloud (`lib/speech.ts`). */
+export interface SpokenVoice {
+  /** `cortx:<model>:<voice>`, or a system voice's name. Unset: the best there is. */
+  voice?: string;
+  /** One of the model's tones, or `none`. Unset: its clearest. */
+  tone?: string;
+  /** With a tone. Unset: fast. */
+  pace?: 'slow' | 'normal' | 'fast';
+}
+
 export interface TerminalConfig {
   preset: TerminalPreset;
   customPath: string;
@@ -272,10 +282,11 @@ export interface TerminalConfig {
   voiceInput?: 'off' | 'web' | 'native' | 'realtime' | 'offline';
   /** Dictation and reading language: `fr-FR` (default) or `en-US`. */
   voiceLanguage?: string;
-  /** Experimental: reading answers aloud (`off` default, `system` voices). */
+  /** Reading answers aloud: a button under each (`system`, the default), or `off`. */
   voiceOutput?: 'off' | 'system';
-  /** The voice that reads (its name). Unset: the language's default. */
-  voiceOutputVoice?: string;
+  /** What reads the answers in French, and those in English. Unset: the best voice there is. */
+  voiceOutputFrench?: SpokenVoice;
+  voiceOutputEnglish?: SpokenVoice;
   /** Reading speed, % (50–200). Default 100. */
   voiceOutputRate?: number;
   /** Read each answer aloud as its turn ends. Default off. */
