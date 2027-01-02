@@ -24,7 +24,8 @@ export default defineConfig({
   ],
   server: {
     port: 12321,
-    fs: { allow: [__dirname, ZINC] },
+    // The bench's scores: the screenshots' demo reads them.
+    fs: { allow: [__dirname, ZINC, path.resolve(__dirname, '../tools/voice-bench')] },
     watch: {
       // Cargo's output is rewritten while `tauri dev` compiles; watching it
       // makes Vite crash with EBUSY on Windows.

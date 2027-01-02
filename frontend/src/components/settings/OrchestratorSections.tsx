@@ -36,11 +36,8 @@ import {
   type WordKind,
 } from '@/lib/orchestrator';
 import { talkTo } from '@/lib/talkTo';
-import { VOICE_LANGUAGES, DEFAULT_VOICE_LANGUAGE, nativeVoiceKind } from '@/lib/voice';
-import { LocalVoiceSettings } from '@/components/terminal/settings/LocalVoiceSettings';
-import { SpokenVoiceSettings } from '@/components/terminal/settings/SpokenVoiceSettings';
-import { VoiceCleanupSettings } from '@/components/terminal/settings/VoiceCleanupSettings';
-import { SettingField, SwitchField } from '@/components/terminal/settings/controls';
+import { nativeVoiceKind } from '@/lib/voice';
+import { VoiceSettings } from '@/components/terminal/settings/VoiceSettings';
 import { TerminalSettingsContext, type TerminalSettingsHandle } from '@/components/terminal/settings/useTerminalSettings';
 import { allWindowLeaves } from '@/lib/terminalLayout';
 import { cn } from '@/lib/utils';
@@ -441,19 +438,10 @@ function flushVoice() {
   writing = writing.then(() => updateSettings(settings)).catch((e) => toast.error(msg().orchestrator.saveFailed, { description: String(e) }));
 }
 
-/** The web dictation runs in the bubble, too small for the system's question: asked here. */
-function askForMicrophone() {
-  void navigator.mediaDevices
-    ?.getUserMedia({ audio: true })
-    .then((s) => s.getTracks().forEach((track) => track.stop()))
-    .catch(() => {});
-}
-
 /** The voice settings it uses: those of Agents > Voice, or its own. */
 function VoiceSection({ settings: s, patch }: SectionProps) {
   const t = useT();
   const o = t.orchestrator.voice;
-  const vo = t.settings.terminal.voice;
   const all = useAppStore((st) => st.settings);
   const own = s.ownVoice && !!s.voice;
   const terminal = useMemo(() => orchestratorVoice(all), [all]);
@@ -462,7 +450,6 @@ function VoiceSection({ settings: s, patch }: SectionProps) {
   const input = terminal?.voiceInput;
   const mode = input === 'offline' || input === 'web' || (input === 'native' && nativeVoiceKind() !== 'none') ? input : 'realtime';
   const local = mode === 'realtime' || mode === 'offline';
-  const lang = terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE;
   const choose = (v: 'same' | 'own') => {
     if (v === 'same') return patch({ ownVoice: false });
     // The first time, from where Agents > Voice stands.
@@ -484,47 +471,7 @@ function VoiceSection({ settings: s, patch }: SectionProps) {
       </SettingRow>
       {own && (
         <TerminalSettingsContext.Provider value={handle}>
-          <SettingField k="voiceInput" label={vo.dictation} hint={o.modeHints[mode]}>
-            <Segmented<'web' | 'native' | 'realtime' | 'offline'>
-              size="sm"
-              value={mode}
-              onChange={(v) => {
-                patchVoice({ voiceInput: v });
-                if (v === 'web') askForMicrophone();
-              }}
-              options={[
-                { value: 'web', label: vo.web },
-                ...(nativeVoiceKind() !== 'none' ? [{ value: 'native' as const, label: vo.builtIn }] : []),
-                { value: 'realtime', label: vo.realtime },
-                { value: 'offline', label: vo.offline },
-              ]}
-            />
-          </SettingField>
-          <SettingField k="voiceLanguage" label={vo.language}>
-            <Select value={VOICE_LANGUAGES.some((l) => l.tag === lang) ? lang : DEFAULT_VOICE_LANGUAGE} onValueChange={(v) => patchVoice({ voiceLanguage: v })}>
-              <SelectTrigger className="w-40" aria-label={vo.languageLabel}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {VOICE_LANGUAGES.map((l) => (
-                  <SelectItem key={l.tag} value={l.tag}>
-                    {l.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </SettingField>
-          {local && <LocalVoiceSettings key={mode} mode={mode} ear />}
-          <VoiceCleanupSettings offline={false} />
-          <SwitchField
-            k="voiceTagDictated"
-            id="orchestrator-tag-dictated"
-            label={vo.tag}
-            hint={vo.tagHint}
-            checked={terminal?.voiceTagDictated !== false}
-            onChange={(v) => patchVoice({ voiceTagDictated: v ? undefined : false })}
-          />
-          <SpokenVoiceSettings />
+          <VoiceSettings ear />
         </TerminalSettingsContext.Provider>
       )}
       {!local && s.engine !== 'claude' && (

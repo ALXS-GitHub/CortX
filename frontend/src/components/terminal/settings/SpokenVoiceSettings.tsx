@@ -18,6 +18,7 @@ import { ownLanguage, speakAnswer, stopSpeaking, useSpeaking, useSystemVoices } 
 import { useT } from '@/i18n';
 import type { SpokenVoice } from '@/types';
 import { SettingField, SliderField } from './controls';
+import { ModelStats } from './ModelStats';
 import { useTerminalSettings } from './useTerminalSettings';
 
 const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
@@ -68,8 +69,12 @@ function NaturalVoices() {
           <div key={m.id} className="rounded-md border border-border px-3 py-2">
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-foreground">
-                  {m.name} <span className="font-normal text-faint">{m.maker}</span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-medium text-foreground">
+                  <span>
+                    {m.name} <span className="font-normal text-faint">{m.maker}</span>
+                  </span>
+                  <ModelStats name={m.name} why={v.why[m.id]} recommended={m.recommended} bench={m.bench} kind="voice" license={m.bench?.license} personal={m.personal} />
+                  {m.recommended && <span className="rounded-full bg-st-done/15 px-1.5 py-px text-[10px] font-medium text-st-done">{local.recommended}</span>}
                 </div>
                 <p className="text-xs text-muted-foreground">{[v.about[m.id], voices(m), m.personal && v.personal].filter(Boolean).join(' · ')}</p>
               </div>

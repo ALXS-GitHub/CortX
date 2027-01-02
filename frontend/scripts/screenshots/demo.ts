@@ -13,6 +13,7 @@
  */
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import generated from './fixtures.generated.json';
+import benchScores from '../../../tools/voice-bench/scores.json';
 import { AGENT_SESSIONS, ALIASES, APPS, GLOBAL_SCRIPTS, PROJECTS, STATUSES, TAGS, TOOLS } from './fixtures';
 import { handleScene, SCENE } from './scenes';
 
@@ -23,14 +24,30 @@ const DEMO_ICON = `data:image/svg+xml;utf8,${encodeURIComponent(
 
 /** Local dictation's catalog, as the app reports it (Settings > Agents > Voice). */
 const MB = 1_048_576;
+// As the app's own catalog has them, with what the bench measured.
+const bench = (offline: string | null, realtime: string | null = null, close = false) => {
+  const of = (id: string | null) => (id ? ((benchScores.models as Record<string, unknown>)[id] ?? null) : null);
+  return { offline: of(offline), realtime: of(realtime), close };
+};
+const voiceModel = (id: string, name: string, engine: string, mb: number, more: Record<string, unknown>) => ({
+  id, name, engine, realtime: false, both: false, description: '', languages: ['multilingual'], quantization: 'Q8_0', ramMb: Math.round(mb * 1.1), wer: null, speed: null,
+  recommended: false, recommendedFor: null, license: 'Apache-2.0', personal: false, vocabulary: false, bench: null, source: 'builtin', supported: true, unsupportedReason: null, installed: false,
+  diskBytes: 0, downloadBytes: mb * 1e6, component: null, ...more,
+});
+const EUROPE = ['bg', 'cs', 'da', 'de', 'el', 'en', 'es', 'et', 'fi', 'fr', 'hr', 'hu', 'it', 'lt', 'lv', 'mt', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'uk'];
 const VOICE_CATALOG = {
   platform: 'windows-x86_64',
   models: [
-    { id: 'parakeet-v3', name: 'Parakeet V3', engine: 'parakeet', realtime: false, description: "NVIDIA's Parakeet TDT 0.6B v3. Fast, with punctuation; can stumble on a single word.", languages: ['fr', 'en', 'de', 'es', 'it', 'nl', 'pt', 'pl', 'sv', 'da', 'fi', 'cs', 'sk', 'sl', 'hr', 'hu', 'ro', 'bg', 'el', 'et', 'lv', 'lt', 'mt', 'ru', 'uk'], quantization: 'int8', ramMb: 700, wer: 10.7, speed: 118, recommended: true, source: 'builtin', supported: true, unsupportedReason: null, installed: true, diskBytes: 640 * MB, downloadBytes: 640 * MB, component: 'onnxruntime-1.24.4' },
-    { id: 'whisper-large-v3-turbo', name: 'Whisper Large v3 Turbo', engine: 'whisper', realtime: false, description: "OpenAI's Whisper, the turbo large model. The best punctuation, and your vocabulary as a hint; much faster with a GPU.", languages: ['multilingual'], quantization: null, ramMb: 1700, wer: 10.9, speed: 9, recommended: true, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 1549 * MB, component: null },
-    { id: 'whisper-large-v3-turbo-q5', name: 'Whisper Large v3 Turbo (compact)', engine: 'whisper', realtime: false, description: 'The same model, quantized to a third of its size, at a small cost in accuracy.', languages: ['multilingual'], quantization: 'q5_0', ramMb: 600, wer: null, speed: null, recommended: false, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 547 * MB, component: null },
-    { id: 'nemotron-3.5-streaming-int8', name: 'Nemotron 3.5 Streaming (compact)', engine: 'nemotron', realtime: true, description: "NVIDIA's Nemotron 3.5 ASR streaming 0.6B, quantized. Realtime, with punctuation; the language is set from yours.", languages: ['fr', 'en', 'de', 'es', 'it', 'nl', 'pt', 'pl', 'sv', 'da', 'fi', 'cs', 'sk', 'sl', 'hr', 'hu', 'ro', 'bg', 'el', 'et', 'lv', 'lt', 'mt', 'ru', 'uk', 'ar', 'he', 'hi', 'ja', 'ko', 'no', 'th', 'tr', 'vi', 'zh'], quantization: 'int8', ramMb: 700, wer: null, speed: null, recommended: false, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 650 * MB, component: 'onnxruntime-1.24.4' },
-    { id: 'whisper-small', name: 'Whisper Small', engine: 'whisper', realtime: false, description: 'A middle ground in size and accuracy.', languages: ['multilingual'], quantization: null, ramMb: 850, wer: 15.6, speed: 30, recommended: false, source: 'builtin', supported: true, unsupportedReason: null, installed: false, diskBytes: 0, downloadBytes: 465 * MB, component: null },
+    voiceModel('parakeet-v3', 'Parakeet V3', 'parakeet', 671, { languages: EUROPE, license: 'CC-BY-4.0', bench: bench('parakeet-v3', null, true), installed: true, diskBytes: 671e6, component: 'onnxruntime-1.24.4' }),
+    voiceModel('whisper-large-v3-turbo-q5', 'Whisper Large v3 Turbo (compact)', 'whisper', 574, { vocabulary: true, recommended: true, license: 'MIT', bench: bench('whisper-turbo-q5') }),
+    voiceModel('whisper-large-v3-q5', 'Whisper Large v3 (compact)', 'gguf', 1161, { vocabulary: true, recommended: true, bench: bench('whisper-large-q5') }),
+    voiceModel('whisper-small', 'Whisper Small', 'whisper', 488, { vocabulary: true, license: 'MIT', bench: bench('whisper-small', null, true) }),
+    voiceModel('cohere-transcribe-2', 'Cohere Transcribe 2.0', 'gguf', 2352, { recommended: true, languages: ['ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'vi', 'zh'], bench: bench('cohere2') }),
+    voiceModel('parakeet-ultra', 'Parakeet Ultra', 'gguf', 740, { languages: EUROPE, license: 'CC-BY-4.0', bench: bench('parakeet-ultra') }),
+    voiceModel('fluid-speech-pro', 'Fluid Speech Pro', 'audiocpp', 918, { realtime: true, both: true, recommended: true, languages: EUROPE, license: 'CC-BY-4.0', bench: bench('fluid-pro', 'live-fluid-pro') }),
+    voiceModel('confucius4-r2t2', 'Confucius4-R2T2', 'audiocpp', 2478, { realtime: true, both: true, recommended: true, recommendedFor: 'realtime', vocabulary: true, license: 'NetEase Youdao', languages: ['fr', 'en', 'zh', 'ja', 'ko', 'de', 'es', 'it', 'pt', 'ru'], bench: bench('r2t2', 'live-r2t2') }),
+    voiceModel('kroko-fr', 'Kroko (French)', 'audiocpp', 156, { realtime: true, recommended: true, quantization: null, languages: ['fr'], license: 'CC-BY-SA', bench: bench(null, 'live-kroko') }),
+    voiceModel('nemotron-3.5-streaming-int8', 'Nemotron 3.5 Streaming (compact)', 'nemotron', 681, { realtime: true, languages: [...EUROPE, 'ja', 'ko', 'zh'], license: 'OpenMDW-1.1', bench: bench(null, 'live-nemotron-streaming', true), component: 'onnxruntime-1.24.4' }),
   ],
   components: [{ id: 'onnxruntime-1.24.4', name: 'ONNX Runtime 1.24.4', description: "Microsoft's runtime for the ONNX models (Parakeet, Nemotron). On Windows with DirectML (any DirectX 12 GPU), on macOS with Core ML.", installed: true, diskBytes: 34 * MB, downloadBytes: 34 * MB }],
   totalBytes: 674 * MB,
@@ -252,12 +269,12 @@ mockIPC(
       case 'speech_models':
         return [
           {
-            id: 'libra', name: 'Libra', maker: 'Libra-TTS', personal: false, installed: true, installing: false, downloadBytes: 0,
+            id: 'libra', name: 'Libra', maker: 'Libra-TTS', personal: false, recommended: true, bench: benchScores.models.libra, installed: true, installing: false, downloadBytes: 0,
             voices: [['nina', 'Nina', true], ['aliya', 'Aliya', true], ['sofia', 'Sofia', true], ['omar', 'Omar', false], ['sam', 'Sam', false]].map(([id, name, woman]) => ({ id, name, woman, language: null })),
             tones: ['clear', 'warm', 'cheerful', 'calm', 'serious', 'documentary', 'wry', 'tender', 'excited', 'dramatic', 'whispering', 'sad', 'frightened'],
           },
           {
-            id: 'phonon', name: 'Phonon', maker: 'Gradium', personal: true, installed: false, installing: false, downloadBytes: 197000000,
+            id: 'phonon', name: 'Phonon', maker: 'Gradium', personal: true, recommended: false, bench: benchScores.models.phonon, installed: false, installing: false, downloadBytes: 197000000,
             voices: [['helene', 'Hélène', true, 'fr'], ['arnaud', 'Arnaud', false, 'fr'], ['harper', 'Harper', true, 'en']].map(([id, name, woman, language]) => ({ id, name, woman, language })),
             tones: [],
           },

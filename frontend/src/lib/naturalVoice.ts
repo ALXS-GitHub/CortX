@@ -4,6 +4,7 @@
  */
 import type { SpokenVoice, TerminalConfig } from '../types/index.ts';
 import type { SpokenLanguage } from './spokenLanguage.ts';
+import type { BenchScores } from './voiceModels.ts';
 
 export interface SpeechVoice {
   id: string;
@@ -22,6 +23,9 @@ export interface SpeechModel {
   tones: string[];
   /** Free, but not for business. */
   personal: boolean;
+  recommended: boolean;
+  /** What `tools/voice-bench` measured of it. */
+  bench: BenchScores | null;
   installed: boolean;
   installing: boolean;
   downloadBytes: number;

@@ -14,7 +14,7 @@ function equal(name: string, got: unknown, want: unknown) {
 
 const voice = (id: string, language: string | null = null) => ({ id, name: id, language, woman: true });
 const model = (id: string, voices: SpeechModel['voices'], tones: string[], installed = true): SpeechModel => ({
-  id, name: id, maker: '', voices, tones, personal: false, installed, installing: false, downloadBytes: 0,
+  id, name: id, maker: '', voices, tones, personal: false, recommended: false, bench: null, installed, installing: false, downloadBytes: 0,
 });
 const libra = model('libra', [voice('nina'), voice('omar')], ['clear', 'calm']);
 const phonon = model('phonon', [voice('helene', 'fr'), voice('marius', 'fr'), voice('harper', 'en')], []);

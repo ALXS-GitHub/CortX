@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
-import { Check, Cpu, Download, FolderOpen, HardDrive, Loader2, MemoryStick, Plus, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Cpu, Download, FolderOpen, HardDrive, Loader2, MemoryStick, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,29 +22,11 @@ import { cn } from '@/lib/utils';
 import { msg, useT } from '@/i18n';
 import { SettingField, SwitchField } from './controls';
 import { Interleave } from '@/components/settings/SettingsPrimitives';
+import { benchOf, byWeight, mistakes, recommendedFor, serves, shortlisted, speaks, type DictationMode, type ModelView } from '@/lib/voiceModels';
+import { DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
+import { ModelStats } from './ModelStats';
 import { useTerminalSettings } from './useTerminalSettings';
 
-interface ModelView {
-  id: string;
-  name: string;
-  engine: string;
-  /** Realtime (streaming): writes out speech as it comes; live text always on. */
-  realtime: boolean;
-  description: string;
-  languages: string[];
-  quantization: string | null;
-  ramMb: number | null;
-  wer: number | null;
-  speed: number | null;
-  recommended: boolean;
-  source: 'builtin' | 'user' | 'override';
-  supported: boolean;
-  unsupportedReason: string | null;
-  installed: boolean;
-  diskBytes: number;
-  downloadBytes: number | null;
-  component: string | null;
-}
 interface ComponentView {
   id: string;
   name: string;
@@ -110,16 +92,16 @@ function languagesLabel(langs: string[]): string {
 function chosenModel(
   terminal: { voiceRealtimeModel?: string; voiceOfflineModel?: string; voiceLocalModel?: string } | undefined,
   models: ModelView[] | undefined,
-  realtime: boolean,
+  mode: DictationMode,
 ): string | undefined {
-  const own = realtime ? terminal?.voiceRealtimeModel : terminal?.voiceOfflineModel;
+  const own = mode === 'realtime' ? terminal?.voiceRealtimeModel : terminal?.voiceOfflineModel;
   if (own) return own;
   const old = terminal?.voiceLocalModel;
-  return old && models?.some((m) => m.id === old && m.realtime === realtime) ? old : undefined;
+  return old && models?.some((m) => m.id === old && serves(m, mode)) ? old : undefined;
 }
 
 /** `ear`: for what the orchestrator hears, which has no background passes: each pause is one. */
-export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | 'offline'; ear?: boolean }) {
+export function LocalVoiceSettings({ mode, ear = false }: { mode: DictationMode; ear?: boolean }) {
   const { terminal, patch } = useTerminalSettings();
   const t = useT();
   const lv = t.settings.terminal.localVoice;
@@ -128,7 +110,9 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | '
   const [progress, setProgress] = useState<Record<string, DownloadEvent>>({});
   const [loading, setLoading] = useState(false);
   const realtime = mode === 'realtime';
-  const selected = chosenModel(terminal ?? undefined, catalog?.models, realtime);
+  const selected = chosenModel(terminal ?? undefined, catalog?.models, mode);
+  const language = (terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE).split(/[-_]/)[0].toLowerCase();
+  const [all, setAll] = useState(false);
   const preview = terminal?.voicePreview ?? (ear ? 'off' : 'web');
   const processor = terminal?.voiceLocalProcessor ?? 'auto';
 
@@ -204,113 +188,143 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | '
 
   const current = catalog.models.find((m) => m.id === selected);
   const loaded = status?.loaded ?? [];
-  const select = (kind: 'realtime' | 'offline', id: string) => patch(kind === 'realtime' ? { voiceRealtimeModel: id } : { voiceOfflineModel: id });
+  const select = (kind: DictationMode, id: string) => patch(kind === 'realtime' ? { voiceRealtimeModel: id } : { voiceOfflineModel: id });
   const gpuNote = [
     lv.gpuParakeet(catalog.gpuOnnx),
     lv.gpuNemotron(catalog.gpuOnnx === 'DirectML'),
     lv.gpuWhisper(catalog.gpuWhisper),
   ].join(' · ');
   const replacements = terminal?.voiceLocalReplacements ?? [];
-  const modelCards = (kind: 'realtime' | 'offline', chosen: string | undefined) =>
-    catalog.models
-      .filter((m) => m.realtime === (kind === 'realtime'))
-      .map((m) => {
-            const p = progress[m.id];
-            const isSelected = chosen === m.id;
-            const inMemory = loaded.find((l) => l.id === m.id);
-            const pct = p?.total ? Math.min(100, (p.done / p.total) * 100) : null;
-            return (
-              <div
-                key={m.id}
-                className={cn(
-                  'rounded-md border px-3 py-2 transition-colors',
-                  isSelected ? 'border-accent-text/50 bg-accent-text/5' : 'border-border',
-                  !m.supported && 'opacity-60'
-                )}
-              >
-                <div className="flex items-start gap-3">
-                  <button
-                    type="button"
-                    disabled={!m.installed}
-                    onClick={() => select(kind, m.id)}
-                    className={cn(
-                      'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
-                      isSelected ? 'border-accent-text bg-accent-text text-background' : 'border-border-strong',
-                      !m.installed && 'cursor-not-allowed opacity-40'
-                    )}
-                    title={m.installed ? lv.useThis : lv.downloadFirst}
-                    aria-label={lv.use(m.name)}
-                    aria-pressed={isSelected}
-                  >
-                    {isSelected && <Check className="size-3" />}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-sm font-medium text-foreground">{m.name}</span>
-                      <span
-                        className={cn(
-                          'rounded-full px-1.5 py-px text-[10px] font-medium',
-                          m.realtime ? 'bg-accent-text/12 text-accent-text' : 'bg-surface-muted text-muted-foreground'
-                        )}
-                        title={
-                          m.realtime ? lv.realtimeTitle : lv.offlineTitle
-                        }
-                      >
-                        {m.realtime ? lv.realtime : lv.offline}
-                      </span>
-                      {m.recommended && <span className="rounded-full bg-st-done/15 px-1.5 py-px text-[10px] font-medium text-st-done">{lv.recommended}</span>}
-                      {m.source !== 'builtin' && (
-                        <span className="rounded-full bg-surface-muted px-1.5 py-px text-[10px] text-muted-foreground">{m.source === 'user' ? lv.yours : lv.yoursEdited}</span>
-                      )}
-                      {inMemory && <span className="rounded-full bg-accent-text/12 px-1.5 py-px text-[10px] text-accent-text">{lv.inMemory(inMemory.device)}</span>}
-                    </div>
-                    {m.description && <p className="mt-0.5 text-xs text-muted-foreground">{m.description}</p>}
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-faint">
-                      <span>{lv.engines[m.engine] ?? m.engine}</span>
-                      {m.languages.length > 0 && <span>{languagesLabel(m.languages)}</span>}
-                      <span className="flex items-center gap-1" title={lv.downloadSize}>
-                        <HardDrive className="size-3" /> {formatBytes(m.downloadBytes)}
-                      </span>
-                      <span className="flex items-center gap-1" title={lv.memory}>
-                        <MemoryStick className="size-3" /> {inMemory?.ramMb ? lv.measured(formatMb(inMemory.ramMb)) : `≈ ${formatMb(m.ramMb)}`}
-                      </span>
-                      {m.wer != null && <span title={lv.errorsTitle}>{lv.errors(m.wer)}</span>}
-                      {m.speed != null && <span title={lv.speedTitle}>{lv.speed(m.speed)}</span>}
-                    </div>
-                    {!m.supported && m.unsupportedReason && <p className="mt-1 text-[11px] text-st-blocked">{m.unsupportedReason}</p>}
-                    {p && (
-                      <div className="mt-2 flex items-center gap-2">
-                        {pct != null ? <Progress value={pct} className="h-1.5 flex-1" /> : <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
-                        <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
-                          {p.stage === 'runtime' ? lv.runtime : ''}
-                          {p.total ? `${formatBytes(p.done)} / ${formatBytes(p.total)}` : formatBytes(p.done)}
-                        </span>
-                        <Button variant="ghost" size="xs" onClick={() => void invoke('voice_local_cancel_install', { id: m.id })} title={t.common.cancel} aria-label={lv.cancelDownload}>
-                          <X />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {m.installed ? (
-                      <>
-                        <span className="text-[11px] text-faint">{formatBytes(m.diskBytes)}</span>
-                        <Button variant="ghost" size="xs" onClick={() => remove(m)} title={lv.deleteFiles} aria-label={lv.delete(m.name)}>
-                          <Trash2 />
-                        </Button>
-                      </>
-                    ) : (
-                      !p && (
-                        <Button variant="outline" size="xs" disabled={!m.supported} onClick={() => install(m.id)}>
-                          <Download /> {m.diskBytes > 0 ? lv.resume : lv.download}
-                        </Button>
-                      )
-                    )}
-                  </div>
-                </div>
+  const modelCard = (kind: DictationMode, chosen: string | undefined, m: ModelView) => {
+    const p = progress[m.id];
+    const isSelected = chosen === m.id;
+    const inMemory = loaded.find((l) => l.id === m.id);
+    const bench = benchOf(m, kind);
+    const own = language === 'fr' || language === 'en' ? language : null;
+    const wrong = mistakes(m, kind, language) ?? (bench ? null : m.wer);
+    const late = kind === 'realtime' && own ? bench?.[own]?.word_late_s : undefined;
+    const advised = recommendedFor(m, kind, language);
+    // Ours are said in your language; a model of yours says it its own way.
+    const about = (m.source === 'builtin' && lv.about[m.id]) || m.description;
+    const pct = p?.total ? Math.min(100, (p.done / p.total) * 100) : null;
+    return (
+      <div
+        key={m.id}
+        className={cn(
+          'rounded-md border px-3 py-2 transition-colors',
+          isSelected ? 'border-accent-text/50 bg-accent-text/5' : 'border-border',
+          !m.supported && 'opacity-60'
+        )}
+      >
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            disabled={!m.installed}
+            onClick={() => select(kind, m.id)}
+            className={cn(
+              'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border',
+              isSelected ? 'border-accent-text bg-accent-text text-background' : 'border-border-strong',
+              !m.installed && 'cursor-not-allowed opacity-40'
+            )}
+            title={m.installed ? lv.useThis : lv.downloadFirst}
+            aria-label={lv.use(m.name)}
+            aria-pressed={isSelected}
+          >
+            {isSelected && <Check className="size-3" />}
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="text-sm font-medium text-foreground">{m.name}</span>
+              <ModelStats
+                name={m.name}
+                why={lv.why[m.id] ?? about}
+                recommended={advised}
+                bench={bench}
+                kind={kind}
+                vocabulary={m.vocabulary}
+                license={m.license}
+                personal={m.personal}
+                close={m.bench?.close}
+              />
+              {advised && <span className="rounded-full bg-st-done/15 px-1.5 py-px text-[10px] font-medium text-st-done">{lv.recommended}</span>}
+              {!speaks(m, language) && <span className="rounded-full bg-st-blocked/12 px-1.5 py-px text-[10px] text-st-blocked">{lv.otherLanguage}</span>}
+              {m.source !== 'builtin' && (
+                <span className="rounded-full bg-surface-muted px-1.5 py-px text-[10px] text-muted-foreground">{m.source === 'user' ? lv.yours : lv.yoursEdited}</span>
+              )}
+              {inMemory && <span className="rounded-full bg-accent-text/12 px-1.5 py-px text-[10px] text-accent-text">{lv.inMemory(inMemory.device)}</span>}
+            </div>
+            {about && <p className="mt-0.5 text-xs text-muted-foreground">{about}</p>}
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-faint">
+              <span>{lv.engines[m.engine] ?? m.engine}</span>
+              {m.languages.length > 0 && <span>{languagesLabel(m.languages)}</span>}
+              <span className="flex items-center gap-1" title={lv.downloadSize}>
+                <HardDrive className="size-3" /> {formatBytes(m.downloadBytes)}
+              </span>
+              <span className="flex items-center gap-1" title={lv.memory}>
+                <MemoryStick className="size-3" /> {inMemory?.ramMb ? lv.measured(formatMb(inMemory.ramMb)) : `≈ ${formatMb(m.ramMb)}`}
+              </span>
+              {wrong != null && <span title={lv.errorsTitle}>{lv.errors(wrong)}</span>}
+              {late != null && <span title={lv.stats.late}>{lv.late(late)}</span>}
+            </div>
+            {!m.supported && m.unsupportedReason && <p className="mt-1 text-[11px] text-st-blocked">{m.unsupportedReason}</p>}
+            {p && (
+              <div className="mt-2 flex items-center gap-2">
+                {pct != null ? <Progress value={pct} className="h-1.5 flex-1" /> : <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                <span className="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
+                  {p.stage === 'runtime' ? lv.runtime : ''}
+                  {p.total ? `${formatBytes(p.done)} / ${formatBytes(p.total)}` : formatBytes(p.done)}
+                </span>
+                <Button variant="ghost" size="xs" onClick={() => void invoke('voice_local_cancel_install', { id: m.id })} title={t.common.cancel} aria-label={lv.cancelDownload}>
+                  <X />
+                </Button>
               </div>
-            );
-          });
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {m.installed ? (
+              <>
+                <span className="text-[11px] text-faint">{formatBytes(m.diskBytes)}</span>
+                <Button variant="ghost" size="xs" onClick={() => remove(m)} title={lv.deleteFiles} aria-label={lv.delete(m.name)}>
+                  <Trash2 />
+                </Button>
+              </>
+            ) : (
+              !p && (
+                <Button variant="outline" size="xs" disabled={!m.supported} onClick={() => install(m.id)}>
+                  <Download /> {m.diskBytes > 0 ? lv.resume : lv.download}
+                </Button>
+              )
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+  /** Light, medium, heavy; the recommended and downloaded ones only, until all are asked for. */
+  const modelCards = (kind: DictationMode, chosen: string | undefined) => {
+    const groups = byWeight(catalog.models, kind, language).map((g) => ({ ...g, shown: all ? g.models : g.models.filter((m) => shortlisted(m, kind, chosen, language)) }));
+    const count = groups.reduce((n, g) => n + g.models.length, 0);
+    const hidden = groups.some((g) => g.models.some((m) => !shortlisted(m, kind, chosen, language)));
+    return (
+      <>
+        {groups
+          .filter((g) => g.shown.length > 0)
+          .map((g) => (
+            <div key={g.weight} className="flex flex-col gap-1.5">
+              <p className="pt-1 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{lv.weights[g.weight].label}</span> · {lv.weights[g.weight].hint}
+              </p>
+              {g.shown.map((m) => modelCard(kind, chosen, m))}
+            </div>
+          ))}
+        {hidden && (
+          <Button variant="outline" size="xs" className="self-start" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? <ChevronUp /> : <ChevronDown />} {all ? lv.fewerModels : lv.allModels(count)}
+          </Button>
+        )}
+      </>
+    );
+  };
 
   const setReplacements = (list: { from: string; to: string }[]) => patch({ voiceLocalReplacements: list.length ? list : undefined });
 
@@ -388,7 +402,7 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: 'realtime' | '
           </SettingField>
           {preview === 'local' && (
             <SettingField k="voiceRealtimeModel" label={lv.previewModel} indent wide hint={lv.previewModelHint}>
-              <div className="flex w-full flex-col gap-1.5">{modelCards('realtime', chosenModel(terminal ?? undefined, catalog.models, true))}</div>
+              <div className="flex w-full flex-col gap-1.5">{modelCards('realtime', chosenModel(terminal ?? undefined, catalog.models, 'realtime'))}</div>
             </SettingField>
           )}
           {!ear && <SwitchField

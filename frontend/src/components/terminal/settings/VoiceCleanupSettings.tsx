@@ -35,15 +35,6 @@ export function VoiceCleanupSettings({ offline }: { offline: boolean }) {
     const next = ALL_SOURCES.filter((s) => (s === id ? checked : sources.includes(s)));
     patch({ voiceContext: next.length === ALL_SOURCES.length ? undefined : next });
   };
-  // Typed as text (one per line or comma), kept as a list.
-  const [words, setWords] = useState(() => (terminal?.voiceVocabulary ?? []).join('\n'));
-  const saveWords = (text: string) => {
-    const list = text
-      .split(/[\n,]/)
-      .map((w) => w.trim())
-      .filter(Boolean);
-    patch({ voiceVocabulary: list.length ? list : undefined });
-  };
   const instructions = terminal?.voiceCleanupInstructions ?? defaults?.instructions ?? '';
 
   return (
@@ -121,25 +112,43 @@ export function VoiceCleanupSettings({ offline }: { offline: boolean }) {
               ))}
             </div>
           </SettingField>
-          <SettingField k="voiceVocabulary" label={c.words} indent wide hint={c.wordsHint}>
-            <div className="flex w-full flex-col gap-1.5">
-              <Textarea
-                value={words}
-                rows={3}
-                placeholder={'Zorg\nCortX'}
-                aria-label={c.words}
-                onChange={(e) => setWords(e.currentTarget.value)}
-                onBlur={(e) => saveWords(e.currentTarget.value)}
-              />
-              {words.trim() !== (terminal?.voiceVocabulary ?? []).join('\n').trim() && (
-                <Button size="sm" variant="outline" className="self-start" onClick={() => saveWords(words)}>
-                  {t.common.save}
-                </Button>
-              )}
-            </div>
-          </SettingField>
         </>
       )}
     </>
+  );
+}
+
+/** The names and terms you say: for the models that take a list, and for Claude. */
+export function VoiceWords() {
+  const { terminal, patch } = useTerminalSettings();
+  const t = useT();
+  const c = t.settings.terminal.cleanup;
+  // Typed as text (one per line or comma), kept as a list.
+  const [words, setWords] = useState(() => (terminal?.voiceVocabulary ?? []).join('\n'));
+  const saveWords = (text: string) => {
+    const list = text
+      .split(/[\n,]/)
+      .map((w) => w.trim())
+      .filter(Boolean);
+    patch({ voiceVocabulary: list.length ? list : undefined });
+  };
+  return (
+    <SettingField k="voiceVocabulary" label={c.words} wide hint={c.wordsHint}>
+      <div className="flex w-full flex-col gap-1.5">
+        <Textarea
+          value={words}
+          rows={3}
+          placeholder={'Zorg\nCortX'}
+          aria-label={c.words}
+          onChange={(e) => setWords(e.currentTarget.value)}
+          onBlur={(e) => saveWords(e.currentTarget.value)}
+        />
+        {words.trim() !== (terminal?.voiceVocabulary ?? []).join('\n').trim() && (
+          <Button size="sm" variant="outline" className="self-start" onClick={() => saveWords(words)}>
+            {t.common.save}
+          </Button>
+        )}
+      </div>
+    </SettingField>
   );
 }
