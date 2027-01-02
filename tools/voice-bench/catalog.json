@@ -1,0 +1,2480 @@
+[
+ {
+  "id": "sanotts",
+  "kind": "tts",
+  "name": "sanoTTS fr",
+  "engine": "audiocpp",
+  "repo": "ampixa/sanoTTS",
+  "files": [
+   {
+    "path": "gguf/fr/fr-f32.gguf",
+    "size": 6285472
+   },
+   {
+    "path": "gguf/fr/config.json",
+    "size": 2664
+   }
+  ],
+  "mb": 6,
+  "class": "léger",
+  "langs": [
+   "fr"
+  ],
+  "family": "sanotts",
+  "espeak": true,
+  "params": null,
+  "license": "MIT / GPL-3.0",
+  "nlangs": 1,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "1 fr"
+ },
+ {
+  "id": "tinyasr",
+  "kind": "stt",
+  "name": "TinyASR fr-de 63M",
+  "engine": "audiocpp",
+  "repo": "amx-community/TinyASR-GGUF",
+  "files": [
+   {
+    "path": "tinyasr-fr-de-q4_0.gguf",
+    "size": 41426176
+   }
+  ],
+  "mb": 41,
+  "class": "léger",
+  "langs": [
+   "fr"
+  ],
+  "family": "tinyasr",
+  "params": 63,
+  "license": "GPL-3.0",
+  "nlangs": 2,
+  "caps": [],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "phonon",
+  "kind": "tts",
+  "name": "Gradium Phonon 40M fr",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Gradium-Phonon-GGUF/40m-fr/phonon-40m-fr-q8_0.gguf",
+    "size": 95278976
+   },
+   {
+    "path": "Gradium-Phonon-GGUF/40m-fr/default-voice.safetensors",
+    "size": 256136
+   }
+  ],
+  "mb": 96,
+  "class": "léger",
+  "langs": [
+   "fr"
+  ],
+  "family": "gradium_phonon",
+  "dir": true,
+  "no_lang": true,
+  "params": 40,
+  "license": "CC BY-NC 4.0",
+  "nlangs": 1,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "15 fr",
+  "voices": {
+   "fr": [
+    "Noémie",
+    "Coralie",
+    "Tiphaine",
+    "Maëlys",
+    "Orianne",
+    "Solène",
+    "Ninon",
+    "Lilou",
+    "Hélène",
+    "Augustin",
+    "Arnaud",
+    "Jules",
+    "Baptiste",
+    "Lucien",
+    "Marius"
+   ]
+  },
+  "voice_files": {
+   "Noémie": "voices/FXxJ9mANRq6BCTX5.safetensors",
+   "Coralie": "voices/ZeSg853xFACESHHI.safetensors",
+   "Tiphaine": "voices/0fvH6XAKvA748v2v.safetensors",
+   "Maëlys": "voices/s048cR1l2Jmu4k3B.safetensors",
+   "Orianne": "voices/TUk4X11S6UytB3G6.safetensors",
+   "Solène": "voices/YhIHaAfQ0cQPDV9R.safetensors",
+   "Ninon": "voices/qtPlUYAZ4EJDuWMm.safetensors",
+   "Lilou": "voices/4iKxBtHBRzr1YOph.safetensors",
+   "Hélène": "voices/Vvakv7iWZCUrBooR.safetensors",
+   "Augustin": "voices/Tek4tJXiX6_yvXq7.safetensors",
+   "Arnaud": "voices/aXMVwiUhITMrwPzd.safetensors",
+   "Jules": "voices/YKeBw3OV1RgpdhLh.safetensors",
+   "Baptiste": "voices/rqqeErpASHVQXHDd.safetensors",
+   "Lucien": "voices/LIv4NaG8ay4Mhqtd.safetensors",
+   "Marius": "voices/biuhvu17TxVKOcyy.safetensors"
+  },
+  "voice_repo": "gradium/phonon-voices",
+  "voice_notes": {
+   "Noémie": "femme, jeune, chaleureuse, rythme vif",
+   "Coralie": "femme, jeune, douce et pétillante",
+   "Tiphaine": "femme, voix ronde et basse, posée",
+   "Maëlys": "femme, jeune, énergique",
+   "Orianne": "femme, plus aiguë, légère",
+   "Solène": "femme, jeune, claire et enjouée",
+   "Ninon": "femme, timbre moyen, un peu d’humour",
+   "Lilou": "femme, jeune, tendre et rieuse",
+   "Hélène": "femme, plus âgée, grave et calme",
+   "Augustin": "homme, curieux et animé",
+   "Arnaud": "homme, grave et direct",
+   "Jules": "homme, vif et expressif",
+   "Baptiste": "homme, vivant, un peu joueur",
+   "Lucien": "homme, rond et posé",
+   "Marius": "homme, énergique et sûr de lui"
+  }
+ },
+ {
+  "id": "phonon-en",
+  "kind": "tts",
+  "name": "Gradium Phonon 40M en",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Gradium-Phonon-GGUF/40m-en/phonon-40m-en-q8_0.gguf",
+    "size": 95281792
+   },
+   {
+    "path": "Gradium-Phonon-GGUF/40m-en/default-voice.safetensors",
+    "size": 256136
+   }
+  ],
+  "mb": 96,
+  "class": "léger",
+  "langs": [
+   "en"
+  ],
+  "family": "gradium_phonon",
+  "dir": true,
+  "no_lang": true,
+  "params": 40,
+  "license": "CC BY-NC 4.0",
+  "nlangs": 1,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "42 en",
+  "voices": {
+   "en": [
+    "Harper",
+    "Hadley",
+    "Delia",
+    "Juniper",
+    "Bryony",
+    "Miles",
+    "Trevor",
+    "Hugh",
+    "Edwin"
+   ]
+  },
+  "voice_files": {
+   "Harper": "voices/4SZHfMpw-p46Ywgs.safetensors",
+   "Hadley": "voices/bXwrkHhURL1VFJdG.safetensors",
+   "Delia": "voices/nGzMHMPAWGaJFHOo.safetensors",
+   "Juniper": "voices/NIWIOv5vTi5eRMj8.safetensors",
+   "Bryony": "voices/gfP44RlHwr2kEwk7.safetensors",
+   "Miles": "voices/d9XCyhjo4JhkHF1d.safetensors",
+   "Trevor": "voices/0zLApsZfVLLNaEGl.safetensors",
+   "Hugh": "voices/YyKcxPG7iIgS3jsK.safetensors",
+   "Edwin": "voices/zUCxzrOrugTSis03.safetensors"
+  },
+  "voice_repo": "gradium/phonon-voices",
+  "voice_notes": {
+   "Harper": "femme, américaine, moderne et sûre",
+   "Hadley": "femme, américaine, posée et gentille",
+   "Delia": "femme, américaine, grave et directe",
+   "Juniper": "femme, américaine, gaie, voix pleine",
+   "Bryony": "femme, britannique, pleine et détendue",
+   "Miles": "homme, américain, résonant et décidé",
+   "Trevor": "homme, américain, entraînant",
+   "Hugh": "homme, britannique, doux et proche",
+   "Edwin": "homme, britannique, ferme et net"
+  }
+ },
+ {
+  "id": "pocket",
+  "kind": "tts",
+  "name": "Pocket TTS fr (Kyutai)",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "PocketTTS-GGUF/french/pocket-tts-french-q8_0.gguf",
+    "size": 128117408
+   },
+   {
+    "path": "PocketTTS-GGUF/french/embeddings/cosette.safetensors",
+    "size": 6244152
+   }
+  ],
+  "mb": 134,
+  "class": "léger",
+  "langs": [
+   "fr"
+  ],
+  "family": "pocket_tts",
+  "voice": {
+   "fr": "cosette"
+  },
+  "cortx": "pocket-fr",
+  "params": 100,
+  "license": "CC BY 4.0",
+  "nlangs": 1,
+  "caps": [
+   "voix fournies",
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": 3.81
+  },
+  "said_by": "mesuré par Libra (version anglaise)",
+  "nvoices": "27"
+ },
+ {
+  "id": "live-kroko",
+  "kind": "live",
+  "name": "Kroko FR (64-L)",
+  "engine": "audiocpp",
+  "repo": "Banafo/Kroko-ASR",
+  "files": [
+   {
+    "path": "Kroko-FR-Community-64-L-Streaming-001.data",
+    "size": 155839318
+   }
+  ],
+  "mb": 156,
+  "class": "léger",
+  "langs": [
+   "fr"
+  ],
+  "family": "kroko_asr",
+  "kroko": true,
+  "backend": "cpu",
+  "params": null,
+  "license": "communautaire gratuite",
+  "nlangs": 1,
+  "caps": [
+   "temps réel"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "neutts-mini",
+  "kind": "tts",
+  "name": "NeuTTS Mini 1",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "NeuTTS-Mini-1-GGUF/neutts-mini-1-q8_0.gguf",
+    "size": 191082560
+   }
+  ],
+  "mb": 191,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "neutts_mini",
+  "voice": {
+   "fr": "chloe",
+   "en": "amelia"
+  },
+  "params": null,
+  "license": "NeuTTS Open 1.1",
+  "nlangs": 9,
+  "caps": [
+   "voix fournies",
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "22, dont 2 fr",
+  "voices": {
+   "fr": [
+    "chloe",
+    "louis"
+   ],
+   "en": [
+    "amelia",
+    "oscar"
+   ]
+  }
+ },
+ {
+  "id": "moss-nano",
+  "kind": "tts",
+  "name": "MOSS-TTS Nano 100M",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "MOSS-TTS-Nano-100M-GGUF/moss-tts-nano-100m-q8_0.gguf",
+    "size": 193343328
+   }
+  ],
+  "mb": 193,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "moss_tts_nano",
+  "clone": true,
+  "params": 100,
+  "license": "Apache-2.0",
+  "nlangs": 20,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": 3.06
+  },
+  "said_by": "mesuré par Libra",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "canary-180m",
+  "kind": "stt",
+  "name": "Canary 180M Flash",
+  "engine": "tcpp",
+  "repo": "handy-computer/canary-180m-flash-gguf",
+  "files": [
+   {
+    "path": "canary-180m-flash-Q8_0.gguf",
+    "size": 218447648
+   }
+  ],
+  "mb": 218,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "canary-180m",
+  "params": 189,
+  "license": "CC-BY-4.0",
+  "nlangs": 4,
+  "caps": [
+   "traduit"
+  ],
+  "said": {
+   "fr": 8.53,
+   "en": 5.98
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "whisper-small",
+  "kind": "stt",
+  "name": "Whisper Small",
+  "engine": "tcpp",
+  "repo": "handy-computer/whisper-small-gguf",
+  "files": [
+   {
+    "path": "whisper-small-Q8_0.gguf",
+    "size": 269751136
+   }
+  ],
+  "mb": 270,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-small",
+  "params": 242,
+  "license": "Apache-2.0",
+  "nlangs": 99,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "traduit",
+   "horodate"
+  ],
+  "said": {
+   "fr": 13.3,
+   "en": 6.51
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "supertonic3",
+  "kind": "tts",
+  "name": "Supertonic 3",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Supertonic-3-GGUF/supertonic-3-orig.gguf",
+    "size": 454076228
+   }
+  ],
+  "mb": 454,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "supertonic",
+  "voice": {
+   "fr": "F1",
+   "en": "F1"
+  },
+  "params": 99,
+  "license": "OpenRAIL-M",
+  "nlangs": 31,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "10",
+  "voices": {
+   "fr": [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5"
+   ],
+   "en": [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "M1",
+    "M2",
+    "M3",
+    "M4",
+    "M5"
+   ]
+  }
+ },
+ {
+  "id": "granite-470m",
+  "kind": "stt",
+  "name": "Granite Speech 5.0 470M",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Granite-Speech-5.0-470M-TurboCTC-GGUF/granite-speech-5.0-470m-turboctc-q8_0.gguf",
+    "size": 504717376
+   }
+  ],
+  "mb": 505,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "granite5asr",
+  "params": 470,
+  "license": "Apache-2.0",
+  "nlangs": 7,
+  "caps": [
+   "ponctue"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "cohere2-nano",
+  "kind": "stt",
+  "name": "Cohere Transcribe 2.0 Nano",
+  "engine": "tcpp",
+  "repo": "handy-computer/cohere-transcribe-2.0-nano-gguf",
+  "files": [
+   {
+    "path": "cohere-transcribe-2.0-nano-Q8_0.gguf",
+    "size": 527797280
+   }
+  ],
+  "mb": 528,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "cohere2-nano",
+  "params": 456,
+  "license": "Apache-2.0",
+  "nlangs": 14,
+  "caps": [
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 4.86,
+   "en": 4.05
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "whisper-turbo-q5",
+  "kind": "stt",
+  "name": "Whisper Large v3 Turbo q5",
+  "engine": "tcpp",
+  "repo": "ggerganov/whisper.cpp",
+  "files": [
+   {
+    "path": "ggml-large-v3-turbo-q5_0.bin",
+    "size": 574041195
+   }
+  ],
+  "mb": 574,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-turbo-q5",
+  "cortx": "whisper-large-v3-turbo-q5",
+  "params": 809,
+  "license": "MIT",
+  "nlangs": 100,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 5.51,
+   "en": 4.38
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "live-r2t2-0.6b",
+  "kind": "live",
+  "name": "Confucius4-R2T2 0.6B",
+  "engine": "audiocpp",
+  "repo": "Nairod785/Confucius4-R2T2-0.6B-GGUF",
+  "files": [
+   {
+    "path": "r2t2-0.6b-q6_k.gguf",
+    "size": 680541600
+   }
+  ],
+  "mb": 681,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "confucius4_r2t2",
+  "lang": {
+   "fr": "French",
+   "en": "English"
+  },
+  "live_prompt": true,
+  "tail_ms": 300,
+  "params": 600,
+  "license": "licence Youdao",
+  "nlangs": 30,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 11.15,
+   "en": null
+  },
+  "said_by": "FLEURS en direct, fiche R2T2"
+ },
+ {
+  "id": "parakeet-en",
+  "kind": "stt",
+  "name": "Parakeet Unified EN 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/parakeet-unified-en-0.6b-gguf",
+  "files": [
+   {
+    "path": "parakeet-unified-en-0.6b-Q8_0.gguf",
+    "size": 731357568
+   }
+  ],
+  "mb": 731,
+  "class": "moyen",
+  "langs": [
+   "en"
+  ],
+  "family": "parakeet-en",
+  "params": 618,
+  "license": "NVIDIA Open Model License",
+  "nlangs": 1,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "horodate"
+  ],
+  "said": {
+   "fr": null,
+   "en": 3.99
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "nemotron-unified",
+  "kind": "stt",
+  "name": "Nemotron Unified 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/nemotron-labs-unified-asr-0.6b-gguf",
+  "files": [
+   {
+    "path": "nemotron-labs-unified-asr-0.6b-Q8_0.gguf",
+    "size": 740361088
+   }
+  ],
+  "mb": 740,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "nemotron-unified",
+  "cortx": "nemotron-unified",
+  "params": 627,
+  "license": "OpenMDW-1.1",
+  "nlangs": 25,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 6.21,
+   "en": 4.74
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "parakeet-v3",
+  "kind": "stt",
+  "name": "Parakeet TDT 0.6B v3",
+  "engine": "tcpp",
+  "repo": "handy-computer/parakeet-tdt-0.6b-v3-gguf",
+  "files": [
+   {
+    "path": "parakeet-tdt-0.6b-v3-Q8_0.gguf",
+    "size": 739508576
+   }
+  ],
+  "mb": 740,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "parakeet-v3",
+  "params": 627,
+  "license": "CC-BY-4.0",
+  "nlangs": 25,
+  "caps": [
+   "mots à toi",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 5.3,
+   "en": 4.83
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "parakeet-ultra",
+  "kind": "stt",
+  "name": "Parakeet Ultra 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/parakeet-ultra-gguf",
+  "files": [
+   {
+    "path": "parakeet-ultra-Q8_0.gguf",
+    "size": 740363168
+   }
+  ],
+  "mb": 740,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "parakeet-ultra",
+  "params": 627,
+  "license": "CC-BY-4.0",
+  "nlangs": 25,
+  "caps": [
+   "mots à toi",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 4.66,
+   "en": 4.26
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "orukeet",
+  "kind": "stt",
+  "name": "Orukeet 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/orukeet-gguf",
+  "files": [
+   {
+    "path": "orukeet-Q8_0.gguf",
+    "size": 739508704
+   }
+  ],
+  "mb": 740,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "orukeet",
+  "params": 627,
+  "license": "CC-BY-SA-4.0",
+  "nlangs": 25,
+  "caps": [
+   "mots à toi",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 6.17,
+   "en": 4.43
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "live-nemotron-unified",
+  "kind": "live",
+  "name": "Nemotron Unified 0.6B, réglé rapide",
+  "engine": "tcpp",
+  "repo": "handy-computer/nemotron-labs-unified-asr-0.6b-gguf",
+  "files": [
+   {
+    "path": "nemotron-labs-unified-asr-0.6b-Q8_0.gguf",
+    "size": 740361088
+   }
+  ],
+  "mb": 740,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "nemotron-unified",
+  "cortx": null,
+  "params": 627,
+  "license": "OpenMDW-1.1",
+  "nlangs": 25,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 6.21,
+   "en": 4.74
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp",
+  "files_of": "nemotron-unified",
+  "live_options": {
+   "buffered": {
+    "left_ms": 5600,
+    "chunk_ms": 160,
+    "right_ms": 400
+   }
+  }
+ },
+ {
+  "id": "live-nemotron-unified-cortx",
+  "kind": "live",
+  "name": "Nemotron Unified 0.6B, réglage de CortX",
+  "engine": "tcpp",
+  "repo": "handy-computer/nemotron-labs-unified-asr-0.6b-gguf",
+  "files": [
+   {
+    "path": "nemotron-labs-unified-asr-0.6b-Q8_0.gguf",
+    "size": 740361088
+   }
+  ],
+  "mb": 740,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "nemotron-unified",
+  "cortx": "nemotron-unified",
+  "params": 627,
+  "license": "OpenMDW-1.1",
+  "nlangs": 25,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 6.21,
+   "en": 4.74
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp",
+  "files_of": "nemotron-unified"
+ },
+ {
+  "id": "nemotron-streaming",
+  "kind": "stt",
+  "name": "Nemotron 3.5 Streaming 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf",
+  "files": [
+   {
+    "path": "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+    "size": 751094240
+   }
+  ],
+  "mb": 751,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "nemotron-streaming",
+  "cortx": "nemotron-3.5-streaming-int8 (ici en GGUF Q8)",
+  "params": 638,
+  "license": "OpenMDW-1.1",
+  "nlangs": 32,
+  "caps": [
+   "temps réel",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 10.78,
+   "en": 7.9
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "live-nemotron-streaming",
+  "kind": "live",
+  "name": "Nemotron 3.5 Streaming 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf",
+  "files": [
+   {
+    "path": "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf",
+    "size": 751094240
+   }
+  ],
+  "mb": 751,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "nemotron-streaming",
+  "cortx": "nemotron-3.5-streaming-int8 (ici en GGUF Q8)",
+  "params": 638,
+  "license": "OpenMDW-1.1",
+  "nlangs": 32,
+  "caps": [
+   "temps réel",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 10.78,
+   "en": 7.9
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp",
+  "files_of": "nemotron-streaming"
+ },
+ {
+  "id": "libra",
+  "kind": "tts",
+  "name": "Libra-TTS",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Libra-TTS-GGUF/libra-tts-q8_0.gguf",
+    "size": 761771616
+   }
+  ],
+  "mb": 762,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "libra_tts",
+  "voice": {
+   "fr": "sofia",
+   "en": "nina"
+  },
+  "params": 300,
+  "license": "Apache-2.0",
+  "nlangs": 16,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": 2.74,
+   "en": 1.64
+  },
+  "said_by": "MiniMax pour le français, fiche Libra",
+  "nvoices": "8, et 12 styles",
+  "voices": {
+   "fr": [
+    "nina",
+    "sofia",
+    "aliya",
+    "maya",
+    "omar",
+    "jon",
+    "bob",
+    "sam",
+    "sofia+cheerful",
+    "sofia+calm",
+    "sofia+serious",
+    "sofia+documentary",
+    "nina+cheerful+fast",
+    "nina+informative+fast",
+    "nina+x1.2",
+    "aliya+cheerful+fast",
+    "aliya+informative+fast",
+    "aliya+x1.2",
+    "sofia+cheerful+fast",
+    "sofia+informative+fast",
+    "sofia+x1.2"
+   ],
+   "en": [
+    "nina",
+    "sofia",
+    "aliya",
+    "maya",
+    "omar",
+    "jon",
+    "bob",
+    "sam",
+    "nina+cheerful",
+    "nina+calm",
+    "nina+serious",
+    "nina+documentary",
+    "nina+cheerful+fast",
+    "nina+informative+fast",
+    "nina+x1.2",
+    "aliya+cheerful+fast",
+    "aliya+informative+fast",
+    "aliya+x1.2"
+   ]
+  }
+ },
+ {
+  "id": "gigaam-v2",
+  "kind": "stt",
+  "name": "GigaAM Multilingual v2",
+  "engine": "tcpp",
+  "repo": "handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf",
+  "files": [
+   {
+    "path": "gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf",
+    "size": 827548800
+   }
+  ],
+  "mb": 828,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "gigaam-v2",
+  "params": 776,
+  "license": "MIT",
+  "nlangs": 21,
+  "caps": [
+   "horodate"
+  ],
+  "said": {
+   "fr": 4.36,
+   "en": 4.52
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "qwen3-asr-0.6b",
+  "kind": "stt",
+  "name": "Qwen3-ASR 0.6B",
+  "engine": "tcpp",
+  "repo": "handy-computer/Qwen3-ASR-0.6B-gguf",
+  "files": [
+   {
+    "path": "Qwen3-ASR-0.6B-Q8_0.gguf",
+    "size": 850423456
+   }
+  ],
+  "mb": 850,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "qwen3-asr-0.6b",
+  "params": 782,
+  "license": "Apache-2.0",
+  "nlangs": 30,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 7.76,
+   "en": 4.23
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "whisper-turbo",
+  "kind": "stt",
+  "name": "Whisper Large v3 Turbo Q8",
+  "engine": "tcpp",
+  "repo": "handy-computer/whisper-large-v3-turbo-gguf",
+  "files": [
+   {
+    "path": "whisper-large-v3-turbo-Q8_0.gguf",
+    "size": 886381728
+   }
+  ],
+  "mb": 886,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-turbo",
+  "params": 809,
+  "license": "MIT",
+  "nlangs": 100,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 5.51,
+   "en": 4.38
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "fluid-pro",
+  "kind": "stt",
+  "name": "Fluid Speech Pro 0.6B",
+  "engine": "audiocpp",
+  "repo": "Etherll/Fluid-Speech-Pro-GGUF",
+  "files": [
+   {
+    "path": "fluid-speech-pro-q8_0.gguf",
+    "size": 918042928
+   }
+  ],
+  "mb": 918,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "fluid_speech",
+  "params": 630,
+  "license": "CC-BY-4.0",
+  "nlangs": 25,
+  "caps": [
+   "trouve la langue",
+   "horodate",
+   "temps réel par morceaux"
+  ],
+  "said": {
+   "fr": 4.65,
+   "en": null
+  },
+  "said_by": "FLEURS, fiche Fluid Speech"
+ },
+ {
+  "id": "live-fluid-pro",
+  "kind": "live",
+  "name": "Fluid Speech Pro 0.6B",
+  "engine": "audiocpp",
+  "repo": "Etherll/Fluid-Speech-Pro-GGUF",
+  "files": [
+   {
+    "path": "fluid-speech-pro-q8_0.gguf",
+    "size": 918042928
+   }
+  ],
+  "mb": 918,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "fluid_speech",
+  "params": 630,
+  "license": "CC-BY-4.0",
+  "nlangs": 25,
+  "caps": [
+   "trouve la langue",
+   "horodate",
+   "temps réel par morceaux"
+  ],
+  "said": {
+   "fr": 4.65,
+   "en": null
+  },
+  "said_by": "FLEURS, fiche Fluid Speech",
+  "files_of": "fluid-pro"
+ },
+ {
+  "id": "kokoro",
+  "kind": "tts",
+  "name": "Kokoro 82M",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Kokoro-82M-GGUF/kokoro-82m-multilingual-q8_0.gguf",
+    "size": 932617696
+   }
+  ],
+  "mb": 933,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "kokoro_tts",
+  "espeak": true,
+  "voice": {
+   "fr": "ff_siwis",
+   "en": "af_heart"
+  },
+  "lang": {
+   "en": "en-us"
+  },
+  "params": 82,
+  "license": "Apache-2.0",
+  "nlangs": null,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": 1.8
+  },
+  "said_by": "mesuré par Libra",
+  "nvoices": "54, dont 1 fr",
+  "voices": {
+   "fr": [
+    "ff_siwis"
+   ],
+   "en": [
+    "af_heart",
+    "af_bella",
+    "af_nicole",
+    "am_michael",
+    "am_fenrir",
+    "bf_emma",
+    "bm_george"
+   ]
+  }
+ },
+ {
+  "id": "m5",
+  "kind": "tts",
+  "name": "M5-TTS 50M",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "M5-TTS-GGUF/m5-tts-50m-voiceclone-q8_0.gguf",
+    "size": 938615872
+   }
+  ],
+  "mb": 939,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "m5_tts",
+  "clone": true,
+  "params": 50,
+  "license": "Apache-2.0",
+  "nlangs": 6,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "canary-1b-v2",
+  "kind": "stt",
+  "name": "Canary 1B v2",
+  "engine": "tcpp",
+  "repo": "handy-computer/canary-1b-v2-gguf",
+  "files": [
+   {
+    "path": "canary-1b-v2-Q8_0.gguf",
+    "size": 1144290016
+   }
+  ],
+  "mb": 1144,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "canary-1b-v2",
+  "params": 980,
+  "license": "CC-BY-4.0",
+  "nlangs": 25,
+  "caps": [
+   "traduit"
+  ],
+  "said": {
+   "fr": 5.09,
+   "en": 4.47
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "zonos3-mini",
+  "kind": "tts",
+  "name": "ZONOS3 Mini",
+  "engine": "audiocpp",
+  "repo": "Zyphra/ZONOS3-Mini",
+  "files": [
+   {
+    "path": "gguf/backbone-ptq.gguf",
+    "size": 663150624
+   },
+   {
+    "path": "gguf/zac-keep2.gguf",
+    "size": 452325440
+   },
+   {
+    "path": "gguf/spk-encoder.gguf",
+    "size": 45385728
+   }
+  ],
+  "mb": 1161,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "zonos3",
+  "clone": true,
+  "params": null,
+  "license": "Apache-2.0",
+  "nlangs": 43,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "omnivoice",
+  "kind": "tts",
+  "name": "OmniVoice",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "OmniVoice-GGUF/omnivoice-q8_0.gguf",
+    "size": 1350296096
+   }
+  ],
+  "mb": 1350,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "omnivoice",
+  "clone": true,
+  "params": null,
+  "license": "CC BY-NC",
+  "nlangs": null,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "audio8",
+  "kind": "tts",
+  "name": "Audio8 TTS Realistic 0.6B",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/Audio8-TTS-Realistic-0.6b-GGUF",
+  "files": [
+   {
+    "path": "audio8-tts-realistic-0.6b-q8_0.gguf",
+    "size": 1429460800
+   }
+  ],
+  "mb": 1429,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "audio8_tts",
+  "clone": true,
+  "params": 600,
+  "license": "Apache-2.0",
+  "nlangs": 11,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": 7.94,
+   "en": 1.46
+  },
+  "said_by": "CV3 pour le français, Seed-TTS pour l’anglais, fiche Audio8",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "magpie",
+  "kind": "tts",
+  "name": "MagpieTTS 357M (NVIDIA)",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "MagpieTTS-Multilingual-357M-GGUF/magpie-tts-multilingual-357m-q8_0.gguf",
+    "size": 1562142912
+   }
+  ],
+  "mb": 1562,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "magpie_tts",
+  "voice": {
+   "fr": "Sofia",
+   "en": "Sofia"
+  },
+  "params": 357,
+  "license": "NVIDIA Open Model",
+  "nlangs": 12,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": 1.77
+  },
+  "said_by": "mesuré par Libra",
+  "nvoices": "5",
+  "voices": {
+   "fr": [
+    "Aria",
+    "Sofia",
+    "Jason",
+    "John",
+    "Leo"
+   ],
+   "en": [
+    "Aria",
+    "Sofia",
+    "Jason",
+    "John",
+    "Leo"
+   ]
+  }
+ },
+ {
+  "id": "whisper-large",
+  "kind": "stt",
+  "name": "Whisper Large v3",
+  "engine": "tcpp",
+  "repo": "handy-computer/whisper-large-v3-gguf",
+  "files": [
+   {
+    "path": "whisper-large-v3-Q8_0.gguf",
+    "size": 1668741440
+   }
+  ],
+  "mb": 1669,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-large",
+  "params": 1544,
+  "license": "Apache-2.0",
+  "nlangs": 100,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "traduit",
+   "horodate"
+  ],
+  "said": {
+   "fr": 5.39,
+   "en": 4.03
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "crisper2",
+  "kind": "stt",
+  "name": "CrisperWhisper 2.0 Large",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "CrisperWhisper2.0-GGUF/crisperwhisper-2-large-q8_0.gguf",
+    "size": 1716306528
+   }
+  ],
+  "mb": 1716,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "crisperwhisper",
+  "params": null,
+  "license": "à vérifier",
+  "nlangs": null,
+  "caps": [
+   "mot pour mot, hésitations comprises",
+   "horodate"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "ming3",
+  "kind": "tts",
+  "name": "Ming 3.0 TTS 0.5B",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/Ming-3.0-TTS-0.5B-GGUF",
+  "files": [
+   {
+    "path": "ming-3.0-tts-0.5b-q8_0.gguf",
+    "size": 1742280896
+   }
+  ],
+  "mb": 1742,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "ming3_tts",
+  "clone": true,
+  "params": 500,
+  "license": "MIT",
+  "nlangs": 7,
+  "caps": [
+   "imite une voix",
+   "voix fournies",
+   "émotions"
+  ],
+  "said": {
+   "fr": 4.26,
+   "en": 1.58
+  },
+  "said_by": "MiniMax pour le français, Seed-TTS pour l’anglais, fiche Ming",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "chatterbox",
+  "kind": "tts",
+  "name": "Chatterbox Multilingual",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Chatterbox-GGUF/chatterbox-q8_0.gguf",
+    "size": 2088399204
+   }
+  ],
+  "mb": 2088,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "chatterbox",
+  "clone": true,
+  "params": 500,
+  "license": "MIT",
+  "nlangs": 23,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "lfm3-audio",
+  "kind": "stt",
+  "name": "LFM3-Audio 2B",
+  "engine": "audiocpp",
+  "repo": "LiquidAI/LFM3-Audio-2B-GGUF",
+  "files": [
+   {
+    "path": "LFM3-Audio-2B-Q8_0.gguf",
+    "size": 1846236704
+   },
+   {
+    "path": "mmproj-LFM3-Audio-2B-Q8_0.gguf",
+    "size": 303811840
+   }
+  ],
+  "mb": 2150,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "lfm3_audio",
+  "dir": true,
+  "params": 2000,
+  "license": "licence Liquid",
+  "nlangs": 18,
+  "caps": [
+   "sait aussi parler"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "qwen3-asr-1.7b",
+  "kind": "stt",
+  "name": "Qwen3-ASR 1.7B",
+  "engine": "tcpp",
+  "repo": "handy-computer/Qwen3-ASR-1.7B-gguf",
+  "files": [
+   {
+    "path": "Qwen3-ASR-1.7B-Q8_0.gguf",
+    "size": 2185030624
+   }
+  ],
+  "mb": 2185,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "qwen3-asr-1.7b",
+  "params": 2038,
+  "license": "Apache-2.0",
+  "nlangs": 30,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 4.52,
+   "en": 3.23
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "cosyvoice3",
+  "kind": "tts",
+  "name": "CosyVoice 3",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "CosyVoice3-GGUF/cosyvoice3-q8_0.gguf",
+    "size": 2257658336
+   }
+  ],
+  "mb": 2258,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "cosyvoice3",
+  "clone": true,
+  "params": 500,
+  "license": "Apache-2.0",
+  "nlangs": 9,
+  "caps": [
+   "imite une voix",
+   "consignes de style"
+  ],
+  "said": {
+   "fr": null,
+   "en": 2.24
+  },
+  "said_by": "Seed-TTS, fiche CosyVoice",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "cohere2",
+  "kind": "stt",
+  "name": "Cohere Transcribe 2.0",
+  "engine": "tcpp",
+  "repo": "handy-computer/cohere-transcribe-2.0-gguf",
+  "files": [
+   {
+    "path": "cohere-transcribe-2.0-Q8_0.gguf",
+    "size": 2352361856
+   }
+  ],
+  "mb": 2352,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "cohere2",
+  "params": 2147,
+  "license": "Apache-2.0",
+  "nlangs": 14,
+  "caps": [
+   "trouve la langue",
+   "horodate"
+  ],
+  "said": {
+   "fr": 3.68,
+   "en": 3.27
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "r2t2",
+  "kind": "stt",
+  "name": "Confucius4-R2T2 1.7B",
+  "engine": "audiocpp",
+  "repo": "davidxifeng/Confucius4-R2T2-gguf",
+  "files": [
+   {
+    "path": "r2t2-q8_0.gguf",
+    "size": 2477512064
+   }
+  ],
+  "mb": 2478,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "confucius4_r2t2",
+  "lang": {
+   "fr": "French",
+   "en": "English"
+  },
+  "vocab": "{}",
+  "params": 1700,
+  "license": "licence Youdao",
+  "nlangs": 30,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 7.65,
+   "en": null
+  },
+  "said_by": "FLEURS en direct, fiche R2T2"
+ },
+ {
+  "id": "live-r2t2",
+  "kind": "live",
+  "name": "Confucius4-R2T2 1.7B",
+  "engine": "audiocpp",
+  "repo": "davidxifeng/Confucius4-R2T2-gguf",
+  "files": [
+   {
+    "path": "r2t2-q8_0.gguf",
+    "size": 2477512064
+   }
+  ],
+  "mb": 2478,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "confucius4_r2t2",
+  "lang": {
+   "fr": "French",
+   "en": "English"
+  },
+  "vocab": "{}",
+  "params": 1700,
+  "license": "licence Youdao",
+  "nlangs": 30,
+  "caps": [
+   "mots à toi",
+   "temps réel",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 7.65,
+   "en": null
+  },
+  "said_by": "FLEURS en direct, fiche R2T2",
+  "files_of": "r2t2",
+  "live_prompt": true,
+  "tail_ms": 300
+ },
+ {
+  "id": "granite-4.1-nar",
+  "kind": "stt",
+  "name": "Granite Speech 4.1 2B NAR",
+  "engine": "tcpp",
+  "repo": "handy-computer/granite-speech-4.1-2b-nar-gguf",
+  "files": [
+   {
+    "path": "granite-speech-4.1-2b-nar-Q8_0.gguf",
+    "size": 2498105504
+   }
+  ],
+  "mb": 2498,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "granite-4.1-nar",
+  "params": 2000,
+  "license": "Apache-2.0",
+  "nlangs": 5,
+  "caps": [],
+  "said": {
+   "fr": 6.76,
+   "en": 5.33
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "granite-4.1",
+  "kind": "stt",
+  "name": "Granite Speech 4.1 2B",
+  "engine": "tcpp",
+  "repo": "handy-computer/granite-speech-4.1-2b-gguf",
+  "files": [
+   {
+    "path": "granite-speech-4.1-2b-Q8_0.gguf",
+    "size": 2559878944
+   }
+  ],
+  "mb": 2560,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "granite-4.1",
+  "params": 2313,
+  "license": "Apache-2.0",
+  "nlangs": 6,
+  "caps": [
+   "mots à toi",
+   "traduit"
+  ],
+  "said": {
+   "fr": 7.61,
+   "en": 4.14
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "qwen3-tts",
+  "kind": "tts",
+  "name": "Qwen3-TTS 1.7B",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Qwen3-TTS-12Hz-1.7B-Base-GGUF/qwen3-tts-12hz-1.7b-base-q8_0_v2.gguf",
+    "size": 2695186240
+   }
+  ],
+  "mb": 2695,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "qwen3_tts",
+  "clone": true,
+  "params": 1900,
+  "license": "Apache-2.0",
+  "nlangs": 10,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": 4.71,
+   "en": 1.24
+  },
+  "said_by": "MiniMax pour le français, mesuré par Libra ; Seed-TTS pour l’anglais, mesuré par Ming",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "voxcpm2",
+  "kind": "tts",
+  "name": "VoxCPM2 2B",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "VoxCPM2-GGUF/voxcpm2-q8_0.gguf",
+    "size": 2955007488
+   }
+  ],
+  "mb": 2955,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "voxcpm2",
+  "clone": true,
+  "params": 2000,
+  "license": "Apache-2.0",
+  "nlangs": 30,
+  "caps": [
+   "imite une voix",
+   "voix décrite en mots",
+   "émotions"
+  ],
+  "said": {
+   "fr": 4.53,
+   "en": 1.84
+  },
+  "said_by": "MiniMax pour le français, Seed-TTS pour l’anglais, mesurés par FireRed",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "voxtral-4b-rt",
+  "kind": "stt",
+  "name": "Voxtral Mini 4B Realtime",
+  "engine": "tcpp",
+  "repo": "handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf",
+  "files": [
+   {
+    "path": "Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf",
+    "size": 3281439008
+   }
+  ],
+  "mb": 3281,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "voxtral-4b-rt",
+  "params": 4430,
+  "license": "Apache-2.0",
+  "nlangs": 13,
+  "caps": [
+   "temps réel",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 6.29,
+   "en": 6.27
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "live-voxtral-4b-rt",
+  "kind": "live",
+  "name": "Voxtral Mini 4B Realtime",
+  "engine": "tcpp",
+  "repo": "handy-computer/Voxtral-Mini-4B-Realtime-2602-gguf",
+  "files": [
+   {
+    "path": "Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf",
+    "size": 3281439008
+   }
+  ],
+  "mb": 3281,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "voxtral-4b-rt",
+  "params": 4430,
+  "license": "Apache-2.0",
+  "nlangs": 13,
+  "caps": [
+   "temps réel",
+   "trouve la langue"
+  ],
+  "said": {
+   "fr": 6.29,
+   "en": 6.27
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp",
+  "files_of": "voxtral-4b-rt",
+  "cortx": "voxtral-mini-4b-realtime"
+ },
+ {
+  "id": "granite-5.0",
+  "kind": "stt",
+  "name": "Granite Speech 5.0 2B",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Granite-Speech-5.0-2B-GGUF/granite-speech-5.0-2b-q8_0.gguf",
+    "size": 3296803168
+   }
+  ],
+  "mb": 3297,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "granite_speech5",
+  "vocab": "{}",
+  "params": null,
+  "license": "Apache-2.0",
+  "nlangs": 6,
+  "caps": [
+   "mots à toi",
+   "traduit"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "live-vibevoice-1.5b",
+  "kind": "live",
+  "name": "VibeVoice ASR Streaming 1.5B",
+  "engine": "audiocpp",
+  "repo": "christopherthompson81/VibeVoice-ASR-Streaming-1.5B-GGUF",
+  "files": [
+   {
+    "path": "vibevoice-asr-streaming-1.5b-q8_0.gguf",
+    "size": 3343199488
+   }
+  ],
+  "mb": 3343,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "vibevoice_asr_streaming",
+  "live_prompt": true,
+  "params": 1500,
+  "license": "MIT",
+  "nlangs": 10,
+  "caps": [
+   "mots à toi",
+   "temps réel"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "fireredtts3",
+  "kind": "tts",
+  "name": "FireRedTTS3",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "FireRedTTS3-Base-GGUF/fireredtts3-base-q8_0.gguf",
+    "size": 4180336192
+   }
+  ],
+  "mb": 4180,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "fireredtts3",
+  "lang": {
+   "fr": "French",
+   "en": "English"
+  },
+  "clone": true,
+  "params": null,
+  "license": "Apache-2.0",
+  "nlangs": 24,
+  "caps": [
+   "imite une voix"
+  ],
+  "said": {
+   "fr": 5.28,
+   "en": 1.64
+  },
+  "said_by": "MiniMax pour le français, Seed-TTS pour l’anglais, fiche FireRed",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "voxtral-tts",
+  "kind": "tts",
+  "name": "Voxtral 4B TTS (Mistral)",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Voxtral-4B-TTS-2603-GGUF/voxtral-4b-tts-2603-q8_0.gguf",
+    "size": 4722918208
+   }
+  ],
+  "mb": 4723,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "voxtral_tts",
+  "voice": {
+   "fr": "fr_female",
+   "en": "casual_female"
+  },
+  "params": 4000,
+  "license": "CC BY-NC 4.0",
+  "nlangs": 9,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "20, dont 2 fr",
+  "voices": {
+   "fr": [
+    "fr_female",
+    "fr_male"
+   ],
+   "en": [
+    "casual_female",
+    "neutral_female",
+    "cheerful_female",
+    "casual_male",
+    "neutral_male"
+   ]
+  }
+ },
+ {
+  "id": "voxtral-3b",
+  "kind": "stt",
+  "name": "Voxtral Mini 3B",
+  "engine": "tcpp",
+  "repo": "handy-computer/Voxtral-Mini-3B-2507-gguf",
+  "files": [
+   {
+    "path": "Voxtral-Mini-3B-2507-Q8_0.gguf",
+    "size": 5000084128
+   }
+  ],
+  "mb": 5000,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "voxtral-3b",
+  "params": 4676,
+  "license": "Apache-2.0",
+  "nlangs": 8,
+  "caps": [
+   "consignes libres",
+   "trouve la langue",
+   "traduit"
+  ],
+  "said": {
+   "fr": 4.51,
+   "en": 3.89
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "higgs3",
+  "kind": "tts",
+  "name": "Higgs Audio v3 4B",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf",
+    "size": 5095359136
+   }
+  ],
+  "mb": 5095,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "higgs_audio_tts",
+  "clone": true,
+  "params": 4000,
+  "license": "Boson non commerciale",
+  "nlangs": 102,
+  "caps": [
+   "imite une voix",
+   "émotions",
+   "bruitages"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "vibevoice-asr",
+  "kind": "stt",
+  "name": "VibeVoice ASR (Microsoft)",
+  "engine": "audiocpp",
+  "repo": "audio-cpp/audio.cpp-gguf",
+  "files": [
+   {
+    "path": "VibeVoice-ASR-GGUF/vibevoice-asr-q8_0.gguf",
+    "size": 9858648480
+   }
+  ],
+  "mb": 9859,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "vibevoice_asr",
+  "vocab": "{}",
+  "params": null,
+  "license": "MIT",
+  "nlangs": 50,
+  "caps": [
+   "mots à toi",
+   "horodate",
+   "sépare les voix",
+   "mélange les langues"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "voxtral-24b",
+  "kind": "stt",
+  "name": "Voxtral Small 24B (Q4)",
+  "engine": "tcpp",
+  "repo": "handy-computer/Voxtral-Small-24B-2507-gguf",
+  "files": [
+   {
+    "path": "Voxtral-Small-24B-2507-Q4_K_M.gguf",
+    "size": 14302261728
+   }
+  ],
+  "mb": 14302,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "voxtral-24b",
+  "params": 24262,
+  "license": "Apache-2.0",
+  "nlangs": 8,
+  "caps": [
+   "consignes libres",
+   "trouve la langue",
+   "traduit"
+  ],
+  "said": {
+   "fr": 3.86,
+   "en": 3.55
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "nemotron-30b",
+  "kind": "stt",
+  "name": "Nemotron 3.5 Transcribe 30B-A4B",
+  "engine": "audiocpp",
+  "repo": "Jmica/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-GGUF",
+  "files": [
+   {
+    "path": "nemotron-transcribe-30b-a4b-experts-IQ4_NL.gguf",
+    "size": 20370389728
+   },
+   {
+    "path": "mmproj-NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-Encoder-F16.gguf",
+    "size": 1670410080
+   }
+  ],
+  "mb": 22041,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "nemotron_transcribe",
+  "session": [
+   "moe_disk_experts=true"
+  ],
+  "vocab": "Transcribe with punctuation and capitalization. Context terms: {}.",
+  "params": null,
+  "license": "OpenMDW-1.1",
+  "nlangs": null,
+  "caps": [
+   "mots à toi",
+   "consignes libres",
+   "trouve la langue",
+   "traduit",
+   "horodate",
+   "sépare les voix"
+  ],
+  "said": {
+   "fr": 3.16,
+   "en": 3.35
+  },
+  "said_by": "FLEURS, fiche NVIDIA (version complète)"
+ },
+ {
+  "id": "edge",
+  "kind": "tts",
+  "name": "Edge TTS (en ligne, gratuit)",
+  "engine": "edge",
+  "mb": 0,
+  "class": "en ligne",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "files": [],
+  "voice": {
+   "fr": "fr-FR-VivienneMultilingualNeural",
+   "en": "en-US-AvaMultilingualNeural"
+  },
+  "params": null,
+  "license": "service Microsoft",
+  "nlangs": null,
+  "caps": [
+   "voix fournies"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": "",
+  "nvoices": "au moins 7 fr",
+  "voices": {
+   "fr": [
+    "fr-FR-VivienneMultilingualNeural",
+    "fr-FR-DeniseNeural",
+    "fr-FR-EloiseNeural",
+    "fr-FR-YvetteNeural",
+    "fr-FR-RemyMultilingualNeural",
+    "fr-FR-HenriNeural",
+    "fr-FR-YvesNeural"
+   ],
+   "en": [
+    "en-US-AvaMultilingualNeural",
+    "en-US-EmmaMultilingualNeural",
+    "en-US-JennyNeural",
+    "en-US-AndrewMultilingualNeural",
+    "en-US-BrianMultilingualNeural"
+   ]
+  }
+ },
+ {
+  "id": "web",
+  "kind": "live",
+  "name": "Web Google (Chrome)",
+  "engine": "web",
+  "mb": 0,
+  "class": "en ligne",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "files": [],
+  "params": null,
+  "license": "service Google",
+  "nlangs": null,
+  "caps": [
+   "temps réel"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "web-ms",
+  "kind": "live",
+  "name": "Web Microsoft (Edge)",
+  "engine": "web",
+  "mb": 0,
+  "class": "en ligne",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "files": [],
+  "cortx": "web",
+  "params": null,
+  "license": "service Microsoft",
+  "nlangs": null,
+  "caps": [
+   "temps réel"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ },
+ {
+  "id": "claude",
+  "kind": "stt",
+  "name": "Claude (dicté à la main)",
+  "engine": "manual",
+  "mb": 0,
+  "class": "en ligne",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "files": [],
+  "params": null,
+  "license": "service Anthropic",
+  "nlangs": null,
+  "caps": [
+   "temps réel"
+  ],
+  "said": {
+   "fr": null,
+   "en": null
+  },
+  "said_by": ""
+ }
+]

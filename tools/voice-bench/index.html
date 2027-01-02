@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Banc d'essai des voix</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#15171b);--card:light-dark(#fff,#1e2126);--line:light-dark(#dcdfe4,#343941);--dim:light-dark(#5d6470,#9aa2ae);--accent:light-dark(#2457c5,#7ea6ff);--good:light-dark(#17703c,#6fd29a);--bad:light-dark(#b3261e,#ff9a92)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:15px/1.5 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);padding:10px 20px;display:flex;gap:8px 20px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0}h2{font-size:18px;margin:0 0 6px}h3{font-size:15px;margin:22px 0 8px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+main{max-width:1060px;margin:0 auto;padding:22px 20px 80px}
+button{font:inherit;padding:6px 13px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:inherit;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}
+button.main,nav button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#10131a)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dim{color:var(--dim)}.good{color:var(--good)}.bad{color:var(--bad)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:10px 0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:200px}
+.say{font-size:22px;line-height:1.5;margin:12px 0 18px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--dim);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+#job{margin-left:auto;font-size:13px}
+.diff span.sub,.diff span.ins{color:var(--bad);font-weight:600}.diff span.del{color:var(--bad);text-decoration:line-through}
+.dots{display:flex;gap:5px;flex-wrap:wrap}.dots button{padding:3px 9px;font-size:13px}.dots .done:not(.main){border-color:var(--good);color:var(--good)}
+.stars button{padding:3px 11px}.stars button[aria-pressed=true]{background:var(--accent);color:light-dark(#fff,#10131a)}
+audio{height:36px;max-width:100%}textarea{font:inherit;width:100%;margin:8px 0;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:inherit}
+main:has(.models,.compare){max-width:1640px}main:has([data-wide]){max-width:none}.models td,.models thead th{font-size:14px;vertical-align:middle}.models .name{min-width:150px;font-weight:600}.models .name .dim{font-weight:400;font-size:13px}.models .state{max-width:230px}.models thead th{vertical-align:bottom}
+.class th{padding:26px 10px 7px;font-size:16px;color:inherit}.class .dim{font-weight:400;font-size:13px;margin-left:6px}.best{font-weight:700}
+.link{border:0;background:none;padding:0;font-weight:600;text-align:left}.link:hover{color:var(--accent)}.out{margin:10px 0}.models .unfold{padding:4px 24px 18px;background:var(--card)}.models td:nth-child(4){min-width:190px}
+.compare td,.compare th{min-width:240px;font-size:14px}.compare td:first-child{min-width:200px}.compare audio{display:block;width:220px;margin-top:6px}.act{white-space:nowrap}.mini{padding:4px 9px;margin-right:3px}.compare td.act{min-width:190px}input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--bad);border-radius:8px;padding:9px 16px}
+#msg:empty{display:none}
+</style>
+<header><h1>Banc d'essai des voix</h1><nav id="nav" role="tablist"></nav><div id="job" aria-live="polite"></div></header>
+<main id="main"></main><div id="msg" role="alert"></div>
+<script>
+const $ = s => document.querySelector(s);
+// Everything a model wrote goes through text nodes, never through HTML.
+const h = (tag, a = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(a || {})) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : v === true ? e.setAttribute(k, '') : v !== false && v != null && e.setAttribute(k, v);
+  e.append(...kids.flat(9).filter(x => x != null && x !== false)); return e;
+};
+const TABS = [['rec', '1. Enregistrer'], ['models', '2. Modèles'], ['stt', '3. Dictée'], ['blind', '4. Écoute à l’aveugle'], ['tts', '5. Voix']];
+const CLASSES = ['léger', 'moyen', 'lourd', 'en ligne'];
+let S, tab = location.hash.slice(1) || 'rec', cur = 0, lang = 'fr', blind = null, rec = null, webBusy = false, seen = '';
+const warn = t => { $('#msg').textContent = t; clearTimeout(warn.t); warn.t = setTimeout(() => $('#msg').textContent = '', 7000); };
+const post = async (u, body) => {
+  const r = await fetch(u, {method: 'POST', body: body instanceof Blob ? body : JSON.stringify(body || {})});
+  if (!r.ok) { const e = (await r.json().catch(() => ({}))).error || 'erreur'; warn(e); throw new Error(e); }
+  await load(true);
+};
+async function load(force) {
+  try { S = await (await fetch('/api/state')).json(); } catch { $('#job').textContent = 'Le serveur est arrêté.'; return; }
+  const n = S.now, name = id => id === 'judge' ? 'Vérification des voix' : id.endsWith('@voices') ? 'Les voix de ' + S.catalog.find(m => m.id === id.slice(0, -7))?.name : S.catalog.find(m => m.id === id)?.name;
+  $('#job').replaceChildren(...(n.id ? [`${n.step || name(n.id)}${(n.pct ?? S.progress[n.id]) != null ? ' ' + (n.pct ?? S.progress[n.id]) + ' %' : '…'}${S.queue.length ? `, ${S.queue.length} en attente` : ''} `, h('button', {onclick: () => post('/api/stop')}, 'Arrêter')] : [h('span', {class: 'dim'}, 'Rien en cours')]));
+  // Redrawing while you listen or record would cut the sound: only when something changed.
+  const sig = JSON.stringify([S.results, S.queue, n.id, S.recorded, tab === 'models' && [S.disk, S.here, S.progress]]);
+  if (force || (sig !== seen && !rec && tab !== 'blind' && !/TEXTAREA/.test(document.activeElement.tagName) && ![...document.querySelectorAll('audio')].some(a => !a.paused))) { seen = sig; draw(); }
+}
+const go = t => { tab = t; blind = null; location.hash = t; draw(); };
+const langs = () => h('div', {class: 'row'}, [['fr', 'Français'], ['en', 'Anglais']].map(([k, t]) => h('button', {class: lang === k && 'main', 'aria-pressed': String(lang === k), onclick: () => { lang = k; blind = null; draw(); }}, t)));
+function draw() {
+  $('#nav').replaceChildren(...TABS.map(([k, t]) => h('button', {role: 'tab', 'aria-selected': String(tab === k), onclick: () => go(k)}, t)));
+  $('#main').replaceChildren(...[({rec: drawRec, models: drawModels, stt: drawStt, blind: drawBlind, tts: drawTts, claude: drawClaude, compare: drawCompare}[tab] || drawRec)()].flat(9).filter(Boolean));
+}
+
+// 1. Recording
+async function toggleRec() {
+  if (rec) return rec.stop();
+  let stream;
+  // No noise reduction: CortX and Claude's quick write take the raw microphone too. The server makes a cleaned copy of each take.
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1}}); }
+  catch (e) { return warn('Micro indisponible : ' + e.message); }
+  const id = S.phrases[cur].id, parts = [];
+  rec = new MediaRecorder(stream, {audioBitsPerSecond: 256000});
+  rec.ondataavailable = e => parts.push(e.data);
+  rec.onstop = async () => { stream.getTracks().forEach(t => t.stop()); rec = null; try { await post('/api/record?id=' + id, new Blob(parts)); } catch { draw(); } };
+  rec.start(); draw();
+}
+function drawRec() {
+  const p = S.phrases[cur], done = S.recorded[p.id], n = Object.keys(S.recorded).length;
+  const move = d => { cur = (cur + d + S.phrases.length) % S.phrases.length; draw(); };
+  return [h('h2', {}, 'Lis chaque phrase une seule fois'),
+    h('p', {class: 'dim'}, `Parle comme quand tu dictes d'habitude. Chaque phrase est gardée en deux versions, brute (comme dans CortX) et sans le bruit de fond, et tous les modèles écoutent les deux. ${n} sur ${S.phrases.length} faits. Espace : enregistrer ou arrêter, flèches : changer de phrase.`),
+    h('div', {class: 'dots'}, S.phrases.map((q, i) => h('button', {class: [S.recorded[q.id] && 'done', i === cur && 'main'].filter(Boolean).join(' '), 'aria-label': `Phrase ${i + 1}${S.recorded[q.id] ? ', enregistrée' : ''}`, disabled: !!rec, onclick: () => { cur = i; draw(); }}, S.recorded[q.id] ? '✓ ' : '', i + 1))),
+    h('div', {class: 'card'}, h('div', {class: 'dim'}, `${p.lang === 'fr' ? 'Français' : 'Anglais'}, ${p.size}`), h('div', {class: 'say', lang: p.lang}, p.text),
+      h('div', {class: 'row'}, h('button', {class: 'main', onclick: toggleRec}, rec ? '■ Arrêter' : done ? '● Refaire' : '● Enregistrer'),
+        h('button', {disabled: !!rec, onclick: () => move(-1)}, 'Précédente'), h('button', {disabled: !!rec, onclick: () => move(1)}, 'Suivante'),
+        rec && h('span', {class: 'bad'}, 'Enregistrement en cours')),
+      done && !rec && h('div', {class: 'row', style: 'margin-top:14px'}, h('span', {class: 'dim'}, 'Brut'), h('audio', {controls: true, src: `/audio/rec/${p.id}?${Date.now()}`}), h('span', {class: 'dim'}, 'Nettoyé'), h('audio', {controls: true, src: `/audio/clean/${p.id}?${Date.now()}`})))];
+}
+addEventListener('keydown', e => {
+  if (tab !== 'rec' || !S || /INPUT|TEXTAREA|AUDIO/.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); toggleRec(); }
+  else if (!rec && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { cur = (cur + (e.key === 'ArrowRight' ? 1 : -1) + S.phrases.length) % S.phrases.length; draw(); }
+});
+
+// 2. Models
+const size = mb => mb ? mb < 1000 ? mb + ' Mo' : (mb / 1000).toFixed(1).replace('.', ',') + ' Go' : 'en ligne';
+let wide = localStorage.wide === '1';
+const pct = x => num(x, 1, ' %'), secs = x => num(x, 1, ' s'), fast = x => num(x, x < 10 ? 1 : 0, '×'), stars = x => num(x, 1, ' / 5');
+const SAID = [{name: 'Annoncé fr', get: r => r.m.said.fr, show: pct}, {name: 'Annoncé en', get: r => r.m.said.en, show: pct}];
+const ABOUT = [{name: 'Paramètres', more: 1, get: r => r.m.params, show: x => x < 1000 ? x + ' M' : num(x / 1000, 1, ' Md')}, {name: 'Langues', more: 1, get: r => r.m.nlangs, show: String}, {name: 'Licence', more: 1, get: r => r.m.license}];
+const SIZE = {name: 'Taille', get: r => r.m.mb, show: size}, CAN = {name: 'Capacités', get: r => r.m.caps.join(', ')}, SPEED = {name: 'Vitesse', more: 1, best: -1, help: 'Secondes de voix traitées en une seconde', get: r => r.fr.speed ?? r.en.speed, show: fast};
+const HEARD = [{name: 'Toi fr', best: 1, get: r => r.fr.wer, show: pct}, {name: 'fr avec ta liste', best: 1, get: r => r.fr.werV, show: pct}, {name: 'Toi en', best: 1, get: r => r.en.wer, show: pct}];
+const TERMS = [{name: 'Tes mots bien écrits', more: 1, best: -1, get: r => r.fr.terms, show: x => num(x, 0, ' %')}, {name: 'avec ta liste', more: 1, best: -1, get: r => r.fr.termsV, show: x => num(x, 0, ' %')}];
+const COLS = {
+  live: [SIZE, CAN, ...SAID, ...HEARD, {name: 'Retard des mots', best: 1, help: 'Temps entre la fin d’un mot et son affichage définitif (médiane)', get: r => r.fr.late ?? r.en.late, show: secs}, {name: 'Attente à la fin', more: 1, best: 1, help: 'Temps entre la fin de l’enregistrement et le texte complet', get: r => r.fr.end ?? r.en.end, show: secs}, {name: 'Le même après coup, fr', get: r => r.m.files_of && of('stt', null, 'fr').find(x => x.m.id === r.m.files_of)?.wer, show: pct}, ...TERMS, SPEED, ...ABOUT],
+  stt: [SIZE, CAN, ...SAID, ...HEARD, {name: 'fr son nettoyé', more: 1, get: r => r.fr.werN, show: pct}, ...TERMS, SPEED, ...ABOUT],
+  tts: [SIZE, {name: 'Voix', get: r => r.m.nvoices}, CAN, ...SAID, {name: 'Ta note fr', best: -1, get: r => r.fr.note, show: stars}, {name: 'Ta note en', best: -1, get: r => r.en.note, show: stars}, {name: 'Erreurs fr', best: 1, get: r => r.fr.cer, show: pct}, {name: 'Erreurs en', more: 1, best: 1, get: r => r.en.cer, show: pct}, SPEED, ...ABOUT],
+};
+function rowsOf(kind) {
+  const by = l => Object.fromEntries(of(kind, null, l).map(r => [r.m.id, r])), fr = by('fr'), en = by('en');
+  const order = r => kind !== 'tts' ? r.fr.wer ?? r.en.wer ?? 999 : -(r.fr.note ?? 0) || 0;  // the best first; untested ones stay by size
+  return S.catalog.filter(m => m.kind === kind).map(m => ({m, fr: fr[m.id] || {}, en: en[m.id] || {}})).sort((a, b) => order(a) - order(b));
+}
+function markdown(kind) {
+  const line = a => `| ${a.join(' | ')} |`, cols = COLS[kind];
+  return [line(['Modèle', 'Poids', ...cols.map(c => c.name)]), line(['---', '---', ...cols.map(() => '---')]), ...rowsOf(kind).sort((a, b) => CLASSES.indexOf(a.m.class) - CLASSES.indexOf(b.m.class)).map(r => line([r.m.name, r.m.class, ...cols.map(c => { const x = c.get(r); return x == null || x === '' ? '–' : c.show ? c.show(x) : x; })]))].join('\n');
+}
+function drawModels(voicesOnly) {
+  localStorage.wide = wide ? '1' : '0';
+  const busy = !!S.now.id, st = S.results.status, local = k => S.catalog.filter(m => m.kind === k && !['web', 'manual'].includes(m.engine));
+  const state = m => S.now.id === m.id ? 'En cours' : S.queue.includes(m.id) ? (S.progress[m.id] != null ? `Téléchargement ${S.progress[m.id]} %` : 'En attente') : !st[m.id] ? h('span', {class: 'dim'}, 'Pas testé') : st[m.id].ok ? h('span', {class: 'good'}, 'Testé') : h('span', {class: 'bad', title: st[m.id].error}, 'Échec : ' + st[m.id].error.replace('audiocpp_cli failed: ', '').slice(0, 90));
+  const button = m => m.engine === 'manual' ? h('button', {onclick: () => go('claude')}, 'Remplir') : m.engine === 'web' ? m.id !== HERE ? h('button', {onclick: () => m.id === 'web-ms' ? location.href = 'microsoft-edge:' + location.href : warn('Ouvre cette page dans Chrome.')}, m.id === 'web-ms' ? 'Ouvrir dans Edge' : 'À faire dans Chrome') : h('button', {disabled: webBusy, onclick: webTest}, webBusy ? 'En cours…' : 'Tester') : h('button', {onclick: () => post('/api/run', {ids: [m.id]})}, 'Tester');
+  const table = kind => {
+    const cols = COLS[kind].filter(c => wide || !c.more), rows = rowsOf(kind), span = cols.length + 4;
+    const best = (c, l) => c.best && l.map(c.get).filter(x => x != null).sort((a, b) => c.best * (a - b))[0];
+    return h('div', {class: 'scroll', 'data-wide': wide}, h('table', {class: 'models'}, h('thead', {}, h('tr', {}, h('th', {title: 'À cocher pour comparer'}), h('th', {}, 'Modèle'), cols.map(c => h('th', {class: c.show ? 'n' : null, title: c.help}, c.name)), h('th', {}, 'État'), h('th', {}))),
+      CLASSES.map(k => { const l = rows.filter(r => r.m.class === k); if (!l.length) return null; const top = cols.map(c => best(c, l));
+        return h('tbody', {}, h('tr', {class: 'class'}, h('th', {colspan: span, scope: 'rowgroup'}, k[0].toUpperCase() + k.slice(1), h('span', {class: 'dim'}, {léger: ' moins de 600 Mo', moyen: ' moins de 2 Go', lourd: ' plus de 2 Go'}[k] || ''))),
+          l.map(r => [h('tr', {}, h('td', {}, done(r) && h('input', {type: 'checkbox', 'aria-label': 'Comparer ' + r.m.name, checked: picked.has(r.m.id), onchange: e => { picked[e.target.checked ? 'add' : 'delete'](r.m.id); draw(); }})), h('td', {class: 'name'}, r.fr.all || r.en.all ? h('button', {class: 'link', 'aria-expanded': String(opened.has(r.m.id)), title: 'Voir ce qu’il a donné sur chaque phrase', onclick: () => { opened[opened.has(r.m.id) ? 'delete' : 'add'](r.m.id); draw(); }}, opened.has(r.m.id) ? '▾ ' : '▸ ', r.m.name) : r.m.name, r.m.cortx && h('div', {class: 'dim'}, 'Installé dans CortX')),
+            cols.map((c, i) => { const x = c.get(r); return h('td', {class: [c.show && 'n', c.best && x != null && x === top[i] && 'good best'].filter(Boolean).join(' ')}, x == null || x === '' ? '–' : c.show ? c.show(x) : x); }),
+            h('td', {class: 'state'}, state(r.m)), h('td', {class: 'n act'}, done(r) ? [h('button', {onclick: () => unfold(r)}, opened.has(r.m.id) ? 'Fermer' : 'Voir'), ' ', again(r.m)] : button(r.m))),
+            opened.has(r.m.id) && h('tr', {}, h('td', {colspan: span, class: 'unfold'}, [r.fr, r.en].filter(x => x.all).map(x => outputs(x, kind === 'tts'))))])); })));
+  };
+  const done = r => r.fr.all || r.en.all, unfold = r => { opened[opened.has(r.m.id) ? 'delete' : 'add'](r.m.id); draw(); };
+  const again = m => { const b = button(m); if (m.engine !== 'manual' && !b.disabled) b.textContent = '↻'; b.title = 'Tester encore'; b.setAttribute('aria-label', 'Tester encore ' + m.name); return b; };
+  const tools = kind => h('div', {class: 'row', style: 'margin:14px 0'}, h('button', {class: 'main', onclick: () => post('/api/run', {ids: local(kind).map(m => m.id)})}, {live: 'Tester tout le direct', stt: 'Tester tout l’après coup', tts: 'Tester toutes les voix'}[kind]),
+    h('button', {'aria-pressed': String(wide), onclick: () => { wide = !wide; draw(); }}, wide ? 'Réduire le tableau' : 'Étendre le tableau'), h('button', {class: picks(kind).length > 1 && 'main', disabled: picks(kind).length < 2, onclick: () => { comparing = kind; go('compare'); }}, picks(kind).length < 2 ? 'Coche au moins 2 modèles pour comparer' : `Comparer ${picks(kind).length} modèles`), h('button', {onclick: async e => { await navigator.clipboard.writeText(markdown(kind)); e.target.textContent = 'Copié'; }}, 'Copier'));
+  const count = kind => { const l = S.catalog.filter(m => m.kind === kind); return `${l.filter(m => S.results[kind][m.id]).length} testés sur ${l.length}`; };
+  if (voicesOnly) return [tools('tts'), table('tts')];
+  return [h('div', {class: 'card row'}, h('div', {class: 'grow'}, `Les modèles et le moteur prennent ${size(Math.round(S.disk / 1e6) || 1)} sur le disque.`),
+      h('button', {disabled: busy, onclick: () => post('/api/clean', {})}, 'Supprimer les modèles'),
+      h('button', {disabled: busy, onclick: e => e.target.dataset.sure ? post('/api/clean', {everything: true}) : (e.target.dataset.sure = 1, e.target.textContent = 'Confirmer : modèles, enregistrements et notes')}, 'Tout supprimer')),
+    h('h2', {}, 'Dictée'), h('p', {class: 'dim'}, 'Deux façons de dicter, comme dans CortX. En direct : le texte s’écrit pendant que tu parles. Après coup : le modèle écoute tout l’enregistrement une fois que tu as fini. Mêmes phrases et mêmes colonnes dans les deux listes ; coche des modèles des deux pour les comparer. Les deux tests « Web » envoient tes enregistrements en ligne : à Google depuis Chrome, à Microsoft depuis Edge (c’est ce qu’utilise la dictée web de CortX sur Windows). Tous les autres restent sur ton ordinateur.'),
+    h('div', {class: 'card'}, h('label', {for: 'vocab'}, 'Tes mots, séparés par des virgules. Les modèles qui acceptent une liste écoutent une fois sans, une fois avec.'),
+      h('textarea', {id: 'vocab', rows: 3}, S.results.vocabulary.join(', ')), h('button', {onclick: () => post('/api/vocabulary', {terms: $('#vocab').value.split(/[,\n]/)})}, 'Enregistrer mes mots')),
+    h('h2', {id: 'direct'}, `En direct (${count('live')})`), h('p', {class: 'dim'}, '« Retard des mots » : temps entre la fin d’un mot et le moment où il est affiché pour de bon. « Le même après coup » : le même modèle quand il a tout l’enregistrement.'), tools('live'), table('live'),
+    h('h2', {style: 'margin-top:36px'}, `Après coup (${count('stt')})`), tools('stt'), h('p', {class: 'dim'}, 'Mots faux, en %. « Annoncé » : publié par les auteurs, sur des voix lues. « Toi » : sur tes enregistrements. En vert, le meilleur de sa catégorie. Clique sur un modèle pour voir ce qu’il a écrit, ou va dans l’onglet 3 pour comparer phrase par phrase.'), table('stt'),
+    h('h2', {style: 'margin-top:36px'}, 'Voix : ils lisent un texte'), h('p', {class: 'dim'}, 'Edge TTS envoie le texte des phrases à Microsoft.'),
+    tools('tts'), h('p', {class: 'dim'}, 'Erreurs, en % : ce qu’un modèle de dictée comprend de travers en écoutant la voix. « Annoncé » : publié, avec un test différent selon les auteurs, donc un ordre de grandeur. Le naturel, c’est ta note à l’aveugle.'), table('tts')];
+}
+// Chrome's recognition, fed with the recording instead of the microphone.
+const HERE = /Edg\//.test(navigator.userAgent) ? 'web-ms' : 'web';
+async function webTest() {
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!R) return warn('Ce navigateur n’a pas de dictée web.');
+  const todo = S.phrases.filter(p => S.recorded[p.id]); if (!todo.length) return warn('Enregistre d’abord les phrases.');
+  webBusy = true; draw(); const ctx = new AudioContext(); await ctx.resume(); let fails = 0;
+  for (const p of todo) {
+    try {
+      const buf = await ctx.decodeAudioData(await (await fetch('/audio/rec/' + p.id)).arrayBuffer());
+      const heard = await new Promise((ok, no) => {
+        const out = ctx.createMediaStreamDestination(), src = ctx.createBufferSource(), r = new R(), events = []; let got = [], err, t0;
+        src.buffer = buf; src.connect(out); r.lang = p.lang === 'fr' ? 'fr-FR' : 'en-US'; r.continuous = r.interimResults = true;
+        const end = setTimeout(() => r.abort(), (buf.duration + 15) * 1000);
+        r.onresult = e => { events.push([(performance.now() - t0) / 1000, [...e.results].map(x => x[0].transcript.trim()).join(' ')]); got = [...e.results].filter(x => x.isFinal).map(x => x[0].transcript.trim()); };
+        r.onerror = e => err = e.error; r.onend = () => { clearTimeout(end); got.length ? ok({text: got.join(' '), events: [...events, [events.at(-1)[0], got.join(' ')]], end_s: events.at(-1)[0] - buf.duration}) : no(new Error(err || 'rien entendu')); };
+        src.onended = () => setTimeout(() => r.stop(), 1500); r.onstart = () => { t0 = performance.now() + 300; src.start(ctx.currentTime + .3); };
+        r.start(out.stream.getAudioTracks()[0]);
+      });
+      await post('/api/web', {model: HERE, id: p.id, ...heard});
+    } catch (e) { fails++; warn(`Web, « ${p.text.slice(0, 30)}… » : ${e.message}`); }
+  }
+  ctx.close(); webBusy = false; draw(); if (fails) warn(`Web : ${fails} phrase(s) sans réponse.`);
+}
+
+// 3 and 5. Results
+const mean = (all, key) => { const l = all.map(x => x[1][key]).filter(x => x != null); return l.length ? l.reduce((a, b) => a + b) / l.length : null; };
+const of = (kind, size, l = lang) => S.catalog.filter(m => m.kind === kind && S.results[kind][m.id] && m.langs.includes(l)).map(m => {
+  const all = S.phrases.filter(p => p.lang === l && (!size || p.size === size)).map(p => [p, S.results[kind][m.id][p.id]]).filter(x => x[1]);
+  const ok = all.filter(x => x[1].errors != null), term = ok.filter(x => x[0].terms && x[1].missed), withV = ok.filter(x => x[1].v), withN = ok.filter(x => x[1].n), termV = term.filter(x => x[1].v), sum = (f, l = ok) => l.reduce((a, x) => a + f(x[1]), 0), timed = all.filter(x => x[1].wall_s);
+  const notes = all.map(([p]) => S.results.ratings[`${m.id}/${p.id}`]).filter(Boolean);
+  const heard = (l, f) => l.length ? 100 * (1 - sum(f, l) / l.reduce((a, x) => a + x[0].terms.length, 0)) : null;
+  return {m, all, terms: heard(term, x => x.missed.length), termsV: heard(termV, x => x.v.missed.length), werN: withN.length ? 100 * sum(x => x.n.errors, withN) / sum(x => x.words, withN) : null, werV: withV.length ? 100 * sum(x => x.v.errors, withV) / sum(x => x.words, withV) : null, wer: ok.length ? 100 * sum(x => x.errors) / sum(x => x.words) : null, cer: ok.length ? 100 * sum(x => x.cerr) / sum(x => x.chars) : null,
+    late: mean(all, 'late_s'), end: mean(all, 'end_s'), speed: timed.length ? sum(x => x.audio_s, timed) / sum(x => x.wall_s, timed) : null, note: notes.length ? notes.reduce((a, b) => a + b) / notes.length : null, notes: notes.length};
+});
+const num = (x, d = 1, u = '') => x == null ? '–' : x.toFixed(d).replace('.', ',') + u;
+const diff = c => c.error ? h('span', {class: 'bad'}, c.error) : c.ops ? h('span', {class: 'diff'}, c.ops.map(([k, a, b]) => [h('span', {class: k, title: k === 'sub' ? 'attendu : ' + a : k === 'del' ? 'oublié' : k === 'ins' ? 'en trop' : null}, k === 'del' ? a : b), ' '])) : h('span', {class: 'dim'}, 'pas encore vérifié');
+const outputs = (r, audio) => r.all.map(([p, c]) => h('div', {class: 'out'}, h('div', {class: 'dim'}, p.text), heardBy(c), audio && !c.error && h('div', {}, h('audio', {controls: true, preload: 'none', src: `/audio/tts/${r.m.id}/${p.id}`}))));
+const heardBy = c => { if (c.error || !c.ops) return diff(c); const one = (x, label) => h('div', {}, label && h('span', {class: 'dim'}, label), x.text, x.errors > 0 && h('div', {class: 'dim'}, diff(x)));
+  return [one(c), c.v && c.v.text !== c.text && one(c.v, 'Avec ta liste : '), c.n && c.n.text !== c.text && one(c.n, 'Son nettoyé : ')]; };
+const opened = new Set();  // what you unfolded stays so when the page is redrawn
+const details = (r, audio) => h('details', {open: opened.has(r.m.id), ontoggle: e => opened[e.target.open ? 'add' : 'delete'](r.m.id)}, h('summary', {}, r.m.name), outputs(r, audio));
+const byClass = (rows, head, cells, audio) => CLASSES.map(c => { const l = rows.filter(r => r.m.class === c); return l.length > 0 && h('div', {class: 'scroll'}, h('h3', {}, c[0].toUpperCase() + c.slice(1)), h('table', {}, h('tr', {}, h('th', {}, 'Modèle'), head.map(t => h('th', {class: 'n'}, t))), l.map(r => h('tr', {}, h('td', {}, details(r, audio)), cells(r).map(x => h('td', {class: 'n'}, x)))))); });
+let byPhrase = true, shown = 0, way = 'stt';
+const WAY = {live: 'en direct', stt: 'après coup'};
+function drawPhrase() {
+  const list = S.phrases.filter(p => p.lang === lang), p = list[shown = Math.min(shown, list.length - 1)];
+  const errors = c => c.error ? 1e9 : c.errors + c.cerr / 1000;
+  const rows = S.catalog.filter(m => m.kind !== 'tts' && S.results[m.kind][m.id]?.[p.id]).map(m => [m, S.results[m.kind][m.id][p.id]]).sort((a, b) => errors(a[1]) - errors(b[1]));
+  return [h('div', {class: 'dots', style: 'margin:14px 0'}, list.map((q, i) => h('button', {class: i === shown && 'main', title: q.text, onclick: () => { shown = i; draw(); }}, i + 1))),
+    h('div', {class: 'card'}, h('div', {class: 'dim'}, 'Ce que tu as lu'), h('div', {class: 'say', lang: p.lang, style: 'margin:6px 0 12px'}, p.text), S.recorded[p.id] && h('audio', {controls: true, preload: 'none', src: `/audio/rec/${p.id}?${S.recorded[p.id]}`})),
+    h('div', {class: 'scroll'}, h('table', {}, h('tr', {}, h('th', {}, 'Modèle'), h('th', {class: 'n'}, 'Mots faux'), h('th', {}, 'Ce qu’il a écrit')),
+      rows.map(([m, c]) => h('tr', {}, h('td', {style: 'min-width:170px'}, h('b', {}, m.name), h('div', {class: 'dim'}, `${WAY[m.kind]}, ${m.class}`)), h('td', {class: 'n'}, c.error ? '–' : c.errors ? h('span', {class: 'bad'}, c.errors) : h('span', {class: 'good'}, '0')),
+        h('td', {}, c.error ? h('span', {class: 'bad'}, c.error) : [h('div', {}, c.text), c.errors > 0 && h('div', {class: 'dim'}, diff(c)), c.v && c.v.text !== c.text && h('div', {style: 'margin-top:4px'}, h('span', {class: 'dim'}, `Avec ta liste (${c.v.errors}) : `), c.v.text), c.n && c.n.text !== c.text && h('div', {style: 'margin-top:4px'}, h('span', {class: 'dim'}, `Son nettoyé (${c.n.errors}) : `), c.n.text)])))))];
+}
+function drawStt() {
+  const views = h('div', {class: 'row', style: 'margin:10px 0'}, [[true, 'Par phrase'], [false, 'Par modèle']].map(([v, t]) => h('button', {class: byPhrase === v && 'main', 'aria-pressed': String(byPhrase === v), onclick: () => { byPhrase = v; draw(); }}, t)));
+  if (byPhrase) return [h('h2', {}, 'Dictée : ce que chacun a écrit'), langs(), views, h('p', {class: 'dim'}, 'Tous les modèles sur la même phrase, en direct et après coup, le plus juste en premier. Le texte est tel que le modèle l’a écrit ; dessous, les mots faux en rouge (passe la souris dessus pour voir le mot attendu).'), drawPhrase()];
+  const ways = h('div', {class: 'row', style: 'margin:10px 0'}, ['live', 'stt'].map(k => h('button', {class: way === k && 'main', 'aria-pressed': String(way === k), onclick: () => { way = k; draw(); }}, k === 'live' ? 'En direct' : 'Après coup')));
+  const rows = of(way).sort((a, b) => (a.wer ?? 999) - (b.wer ?? 999));
+  const part = Object.fromEntries(['court', 'moyen', 'long', 'technique'].map(s => [s, Object.fromEntries(of(way, s).map(r => [r.m.id, r.wer]))]));
+  return [h('h2', {}, 'Dictée : qui te comprend le mieux'), langs(), views, ways, h('p', {class: 'dim'}, 'Mots faux : plus c’est bas, mieux c’est (ponctuation et majuscules ne comptent pas). Vitesse : secondes de voix écrites en une seconde de calcul. « Tes mots » : part des termes techniques bien écrits, sans aide, puis avec ta liste de mots. Clique sur un modèle pour voir ce qu’il a écrit.'),
+    rows.length ? byClass(rows, ['Mots faux', 'son nettoyé', 'avec ta liste', 'Courtes', 'Moyennes', 'Longues', 'Techniques', 'Tes mots', 'avec ta liste', 'Vitesse'], r => [num(r.wer, 1, ' %'), num(r.werN, 1, ' %'), num(r.werV, 1, ' %'), ...['court', 'moyen', 'long', 'technique'].map(s => num(part[s][r.m.id], 1, ' %')), num(r.terms, 0, ' %'), num(r.termsV, 0, ' %'), r.speed ? num(r.speed, 0, '×') : '–']) : h('p', {}, 'Pas encore de résultat : enregistre les phrases, puis lance les modèles.')];
+}
+const FR_STYLE = {cheerful: 'gai', calm: 'calme', serious: 'sérieux', documentary: 'documentaire', informative: 'clair'};
+const voiceName = v => { const [n, ...how] = v.split('+'), short = n.replace(/^..-..-/, '').replace(/(Multilingual)?Neural$/, ''); return short[0].toUpperCase() + short.slice(1) + how.map(x => x === 'fast' ? ', rapide' : /^x\d/.test(x) ? `, accéléré ${x.slice(1).replace('.', ',')}×` : `, ton ${FR_STYLE[x] || x}`).join(''); };
+// The other voices of a model, on the same few phrases.
+function drawVoices(m) {
+  const job = m.id + '@voices', names = m.voices[lang]; if (!names || names.length < 2) return null;
+  const got = v => S.results.tts[`${m.id}@${v}`] || {}, tried = names.filter(v => Object.keys(got(v)).some(pid => pid.startsWith(lang)));
+  const list = S.phrases.filter(p => p.lang === lang && tried.some(v => got(v)[p.id])), st = S.results.status[job];
+  const busy = S.now.id === job ? 'En cours…' : S.queue.includes(job) ? 'En attente' : null;
+  const note = v => S.results.ratings[`${m.id}@${v}/${list[0].id}`];
+  const wrong = v => { const l = list.map(p => got(v)[p.id]).filter(c => c?.chars); return l.length ? num(100 * l.reduce((a, c) => a + c.cerr, 0) / l.reduce((a, c) => a + c.chars, 0), 1, ' %') : '–'; };
+  return [h('h3', {style: 'margin-top:28px'}, m.name), h('div', {class: 'row'}, h('button', {class: !tried.length && 'main', disabled: !!busy, onclick: () => post('/api/run', {ids: [job]})}, busy || (tried.length ? 'Refaire' : `Écouter ses ${names.length} voix`)), st && !st.ok && !busy && h('span', {class: 'bad'}, 'Échec : ' + st.error.slice(0, 120))),
+    tried.length > 0 && h('div', {class: 'scroll'}, h('table', {class: 'compare'}, h('thead', {}, h('tr', {}, h('th', {}, 'Voix'), h('th', {}, 'Ta note'), list.map(p => h('th', {title: p.text}, p.text.length > 60 ? p.text.slice(0, 60) + '…' : p.text)), h('th', {class: 'n', title: 'Temps total pour dire ces phrases'}, 'Durée'), h('th', {class: 'n'}, 'Lettres fausses'))),
+      h('tbody', {}, tried.map(v => h('tr', {}, h('td', {}, h('b', {}, voiceName(v)), m.voice_notes?.[v] && h('div', {class: 'dim'}, m.voice_notes[v])), h('td', {class: 'act'}, [1, 2, 3, 4, 5].map(n => h('button', {class: ['mini', note(v) === n && 'main'].filter(Boolean).join(' '), 'aria-label': `${voiceName(v)} : ${n} sur 5`, 'aria-pressed': String(note(v) === n), onclick: () => post('/api/rate', {clip: `${m.id}@${v}/${list[0].id}`, stars: n})}, n))),
+        list.map(p => { const c = got(v)[p.id]; return h('td', {}, !c ? '–' : c.error ? h('span', {class: 'bad'}, c.error) : h('audio', {controls: true, preload: 'none', src: `/audio/tts/${encodeURIComponent(m.id + '@' + v)}/${p.id}`})); }), h('td', {class: 'n'}, num(list.reduce((a, p) => a + (got(v)[p.id]?.audio_s || 0), 0), 1, ' s')), h('td', {class: 'n'}, wrong(v)))))))];
+}
+function drawTts() {
+  const avg = m => { const r = of('tts', null).find(r => r.m.id === m.id); return r?.note ?? 0; };
+  return [h('h2', {}, 'Voix : lesquelles te plaisent'), h('p', {class: 'dim'}, 'Ta note vient de l’écoute à l’aveugle. « Erreurs » : lettres qu’un modèle de dictée comprend de travers en écoutant la voix, signe de mots avalés ou mal dits. « Annoncé » : mots faux publiés par les auteurs. « Voir » : écouter toutes les phrases.'), drawModels(true),
+    h('h2', {style: 'margin-top:36px'}, 'Les autres voix de chaque modèle'), h('p', {class: 'dim'}, 'L’écoute à l’aveugle n’utilise qu’une voix par modèle. Ici, toutes ses voix disent les mêmes phrases. Les modèles qui imitent une voix n’y sont pas : ils prennent celle que tu leur donnes.'), langs(),
+    S.catalog.filter(m => m.voices).sort((a, b) => avg(b) - avg(a)).map(drawVoices)];
+}
+
+// Side by side: the models ticked in the table, phrase after phrase.
+const picked = new Set(), picks = kind => S.catalog.filter(m => (m.kind === 'tts') === (kind === 'tts') && picked.has(m.id) && S.results[m.kind][m.id]);
+let comparing = 'stt';
+function drawCompare() {
+  const ms = picks(comparing).filter(m => m.langs.includes(lang)), got = m => S.results[m.kind][m.id];
+  const wrong = m => { const r = of(m.kind, null).find(r => r.m.id === m.id); return r && num(comparing !== 'tts' ? r.wer : r.cer, 1, ' %'); };
+  return [h('button', {onclick: () => go('models')}, '← Retour au tableau'), h('h2', {style: 'margin-top:16px'}, comparing !== 'tts' ? 'Ce qu’ils ont écrit' : 'Comment ils parlent'), langs(),
+    !ms.length ? h('p', {}, 'Coche des modèles dans l’onglet 2 pour les comparer ici.') : h('div', {class: 'scroll', 'data-wide': true}, h('table', {class: 'compare'}, h('thead', {}, h('tr', {}, h('th', {}, 'Phrase'), ms.map(m => h('th', {}, h('b', {}, m.name), h('div', {}, `${WAY[m.kind] ? WAY[m.kind] + ', ' : ''}${m.class}${/\d/.test(wrong(m)) ? `, ${wrong(m)} d’erreurs` : ""} `, h('button', {class: 'link', title: 'Retirer', 'aria-label': 'Retirer ' + m.name, onclick: () => { picked.delete(m.id); draw(); }}, '✕')))))),
+      h('tbody', {}, S.phrases.filter(p => p.lang === lang && ms.some(m => got(m)[p.id])).map(p => h('tr', {}, h('td', {class: 'dim'}, p.text, comparing !== 'tts' && S.recorded[p.id] && h('audio', {controls: true, preload: 'none', src: `/audio/rec/${p.id}?${S.recorded[p.id]}`})),
+        ms.map(m => { const c = got(m)[p.id]; return h('td', {}, !c ? '–' : comparing === 'tts' ? [!c.error && h('audio', {controls: true, preload: 'none', src: `/audio/tts/${m.id}/${p.id}`}), heardBy(c)] : heardBy(c)); }))))))];
+}
+// Claude has no model to download: you dictate to it, here, and the page compares.
+function drawClaude() {
+  const got = S.results.stt.claude || {};
+  return [h('h2', {}, 'Claude, pour comparer'), h('p', {class: 'dim'}, 'Clique dans une case, dicte la phrase avec le mode vocal de Claude, puis passe à la suivante. Si Claude ne peut pas écrire ici, colle ce qu’il a écrit. Ce n’est pas le même enregistrement que pour les autres : la comparaison est un peu moins stricte.'),
+    S.phrases.map((p, i) => h('div', {class: 'card'}, h('label', {for: 'c' + i, lang: p.lang}, p.text), h('textarea', {id: 'c' + i, rows: 2, onchange: e => post('/api/web', {model: 'claude', id: p.id, text: e.target.value})}, got[p.id]?.text || '')))];
+}
+
+// 4. Blind test
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const PICK = {fr: ['fr-c2', 'fr-l2', 'fr-t3'], en: ['en-c2', 'en-m2', 'en-l1']};
+function drawBlind() {
+  blind ??= PICK[lang].flatMap(pid => shuffle(S.catalog.filter(m => m.kind === 'tts' && S.results.tts[m.id]?.[pid] && !S.results.tts[m.id][pid].error && !S.results.ratings[`${m.id}/${pid}`]).map(m => `${m.id}/${pid}`)));
+  const head = [h('h2', {}, 'Note sans savoir qui parle'), langs()];
+  if (!blind.length) return [...head, h('p', {}, 'Tout est noté dans cette langue. Le classement est dans l’onglet 5.')];
+  const clip = blind[0], p = S.phrases.find(p => p.id === clip.split('/')[1]);
+  const rate = async n => { blind.shift(); try { await post('/api/rate', {clip, stars: n}); } catch { blind.unshift(clip); draw(); } };
+  const audio = h('audio', {controls: true, autoplay: true, src: '/audio/tts/' + clip});
+  return [...head, h('p', {class: 'dim'}, `Encore ${blind.length} extraits, au même volume, dans le désordre. Les notes sont gardées : tu peux t'arrêter et reprendre.`),
+    h('div', {class: 'card'}, h('div', {class: 'say', lang: p.lang}, p.text), audio, h('div', {class: 'row stars', style: 'margin-top:14px'}, [1, 2, 3, 4, 5].map(n => h('button', {onclick: () => rate(n)}, n)), h('span', {class: 'dim'}, '1 : pénible, 5 : on dirait quelqu’un'), h('button', {onclick: () => { blind.push(blind.shift()); draw(); }}, 'Plus tard')))];
+}
+load(true).then(() => { const i = S.phrases.findIndex(p => !S.recorded[p.id]); if (i > 0) { cur = i; draw(); } }); setInterval(load, 1500);
+</script>
+</html>
