@@ -6,11 +6,19 @@
 
 - **Listen to an answer**: a button under each answer of an agent reads it aloud, and stops it. It stays in sight under the last one. It speaks almost at once: the sound is heard while it is made.
 - **A voice for French, a voice for English** (Settings › Agents › Voice, and for the orchestrator): CortX finds the language of each answer. Each language has its voice, its tone and its pace.
+- **Twenty-three new choices of dictation model** on your computer: Cohere Transcribe (three models), Whisper Large v3, Fluid Speech Pro, Confucius4-R2T2, Kroko, GigaAM, Parakeet Ultra, Qwen3-ASR, Granite… They are sorted into light, medium and heavy.
+- **A “?” beside each model**, to dictate or to be read to: what it is good at, why it is recommended, its authors' figures and those of our tests, in French and in English.
 
 ### Changed
 
 - **New natural voices**, the two best of a comparison of thirteen: **Libra**, the most natural, with 8 voices and 13 tones, and **Phonon**, light and quick, with 24 voices. They take the place of Supertonic and Pocket TTS, whose files are deleted once you download one. If you had chosen a voice, choose it again.
 - The voices use your graphics card when you have one, and your processor otherwise.
+- The recommended dictation models follow our tests: as you speak, Confucius4-R2T2, Fluid Speech Pro or Kroko; offline, compact Whisper Large v3, compact Whisper Turbo, Cohere Transcribe 2.0 or its Nano version, or Fluid Speech Pro.
+- The orchestrator and the agents have exactly the same voice settings. **Your words** has a place of its own, even without the tidying up.
+
+### Fixed
+
+- **Your words** were only given to Claude: the models that take a list (Whisper, R2T2) now get them too, and spell your names better.
 
 ## 1.0.44 — 2027-01-02
 

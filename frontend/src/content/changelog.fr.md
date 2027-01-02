@@ -6,11 +6,19 @@
 
 - **Écouter une réponse** : un bouton sous chaque réponse d’un agent la lit à voix haute, et l’arrête. Il reste visible sous la dernière. La voix part presque aussitôt : le son s’entend pendant qu’il se crée.
 - **Une voix pour le français, une pour l’anglais** (Réglages › Agents › Voix, et pour l’orchestrateur) : CortX reconnaît la langue de chaque réponse. Chaque langue a sa voix, son ton et son rythme.
+- **Vingt-trois nouveaux choix de modèles de dictée** sur votre ordinateur : Cohere Transcribe (trois modèles), Whisper Large v3, Fluid Speech Pro, Confucius4-R2T2, Kroko, GigaAM, Parakeet Ultra, Qwen3-ASR, Granite… Ils sont rangés en légers, moyens et lourds.
+- **Un « ? » à côté de chaque modèle**, de dictée ou de voix : à quoi il est bon, pourquoi il est recommandé, les chiffres de ses auteurs et ceux de nos tests, en français et en anglais.
 
 ### Modifications
 
 - **Nouvelles voix naturelles**, les deux meilleures d’un comparatif de treize : **Libra**, la plus naturelle, avec 8 voix et 13 tons, et **Phonon**, légère et rapide, avec 24 voix. Elles remplacent Supertonic et Pocket TTS, dont les fichiers sont supprimés dès que vous en téléchargez une. Si vous aviez choisi une voix, choisissez-la de nouveau.
 - Les voix utilisent votre carte graphique si vous en avez une, sinon votre processeur.
+- Les modèles de dictée recommandés suivent nos tests : en direct Confucius4-R2T2, Fluid Speech Pro ou Kroko ; hors ligne Whisper Large v3 compact, Whisper Turbo compact, Cohere Transcribe 2.0 ou sa version Nano, ou Fluid Speech Pro.
+- L’orchestrateur et les agents ont exactement les mêmes réglages de voix. **Vos mots** a sa place à lui, même sans la mise au propre.
+
+### Corrections
+
+- **Vos mots** n’étaient donnés qu’à Claude : les modèles qui prennent une liste (Whisper, R2T2) les reçoivent maintenant, et écrivent mieux vos noms.
 
 ## 1.0.44 — 2027-01-02
 
