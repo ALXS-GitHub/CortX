@@ -70,6 +70,12 @@ pub struct OrchestratorSettings {
     /// What is said aloud when a session you spoke to straight has finished:
     /// `reply` (its answer, whole), `news` (that it has finished) or `off`.
     pub direct_speech: String,
+    /// The bubble while something is read aloud: `always`, `away` (when no
+    /// window of CortX is in front) or `never`.
+    pub reading_bubble: String,
+    /// The wake word also works while an answer is read, and, said alone
+    /// while you dictate, starts your message over.
+    pub interrupt: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -89,9 +95,13 @@ pub struct OrchestratorSettings {
     pub wake: bool,
     /// 0 (strict) to 100 (lenient).
     pub wake_sensitivity: u8,
-    /// A global shortcut that starts listening without the wake word.
+    /// A global shortcut that starts listening without the wake word;
+    /// [`RIGHT_CTRL`]: that key on its own (Windows).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hotkey: Option<String>,
+    /// `hold` (you speak as long as it is held), `toggle` (once to speak, once
+    /// to send) or `both`: a short press is the second, a long one the first.
+    pub hotkey_mode: String,
     /// `local` (CortX's dictation) or `claude` (Claude Desktop's quick write,
     /// Windows). 1.0.41 wrote `quickWrite`, its default, which Claude Desktop
     /// did not answer: read as `local`, it has to be chosen again.
@@ -112,10 +122,14 @@ pub struct OrchestratorSettings {
     pub pause_ms: u32,
     /// Then you have this long to go on before it is sent (ms; 0: at once).
     pub continue_ms: u32,
-    /// Said last, sends at once / throws away.
+    /// Nothing goes by itself: the message waits for the send word.
+    pub confirm: bool,
+    /// Said last, sends at once / throws away. Several: between commas. Empty: none.
     pub send_word: String,
     pub cancel_word: String,
 }
+
+pub const RIGHT_CTRL: &str = "RightCtrl";
 
 impl Default for OrchestratorSettings {
     fn default() -> Self {
@@ -125,7 +139,9 @@ impl Default for OrchestratorSettings {
             speak: true,
             delegate_only: true,
             follow_up: true,
-            direct_speech: "reply".into(),
+            direct_speech: "off".into(),
+            reading_bubble: "always".into(),
+            interrupt: true,
             model: None,
             effort: None,
             prompt: None,
@@ -135,6 +151,7 @@ impl Default for OrchestratorSettings {
             wake: false,
             wake_sensitivity: 50,
             hotkey: None,
+            hotkey_mode: "both".into(),
             engine: "local".into(),
             own_voice: false,
             voice: None,
@@ -143,7 +160,8 @@ impl Default for OrchestratorSettings {
             local_fallback: true,
             pause_ms: 2000,
             continue_ms: 2500,
-            send_word: "envoie".into(),
+            confirm: false,
+            send_word: String::new(),
             cancel_word: "annule".into(),
         }
     }
@@ -152,6 +170,11 @@ impl Default for OrchestratorSettings {
 impl OrchestratorSettings {
     pub fn short(&self) -> bool {
         self.reply_mode != "full"
+    }
+    /// The send word; while messages wait for it, there is always one.
+    pub fn closing_send(&self) -> &str {
+        let word = self.send_word.trim();
+        if word.is_empty() && self.confirm { "envoie, send" } else { word }
     }
     pub fn quick_write(&self) -> bool {
         self.engine == "claude" && cfg!(windows)
@@ -508,9 +531,48 @@ pub enum Heard {
     Nothing,
 }
 
+/// A word as it is compared: no case, no accent, no sign around it, and for
+/// a verb no ending. What is heard is written "annule", "annulez" or "annuler".
+fn closing_stem(word: &str) -> String {
+    let word: String = word
+        .to_lowercase()
+        .trim_matches(|c: char| !c.is_alphanumeric())
+        .chars()
+        .map(|c| match c {
+            'à' | 'â' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'î' | 'ï' | 'y' => 'i',
+            'ô' | 'ö' => 'o',
+            'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            '’' => '\'',
+            c => c,
+        })
+        .collect();
+    ["ees", "ee", "er", "ez", "es", "e"].iter().find_map(|end| word.strip_suffix(end).filter(|s| s.chars().count() >= 4)).map(str::to_owned).unwrap_or(word)
+}
+
+/// [`closing_word`] over the passages of a dictation: a word said alone in
+/// the last one stands apart, however the one before was punctuated.
+pub fn closing_passages(passages: &[String], send: &str, cancel: &str) -> Heard {
+    let whole = passages.join(" ");
+    if let [before @ .., last] = passages {
+        // Nothing but signs is `Nothing` too: that is no send word.
+        if !before.is_empty() && last.chars().any(char::is_alphanumeric) {
+            match closing_word(last, send, cancel) {
+                Heard::Cancelled => return Heard::Cancelled,
+                Heard::Nothing => return Heard::Say { text: before.join(" ").trim().to_string(), now: true },
+                Heard::Say { .. } => {}
+            }
+        }
+    }
+    closing_word(&whole, send, cancel)
+}
+
 /// Read the send and cancel words off the end of a dictation. Only a last
 /// word that stands apart counts, after a comma or a full stop: "annule la
 /// dernière modification" and "dis-lui que le client annule" are requests.
+/// `send`, `cancel`: one or several, between commas.
 pub fn closing_word(dictated: &str, send: &str, cancel: &str) -> Heard {
     let bare = |s: &str| s.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric()).to_string();
     let whole = dictated.trim();
@@ -518,25 +580,26 @@ pub fn closing_word(dictated: &str, send: &str, cancel: &str) -> Heard {
         return Heard::Nothing;
     }
     let ends_with = |word: &str| -> Option<String> {
-        let word = bare(word);
+        let word: Vec<String> = word.split_whitespace().map(closing_stem).filter(|w| !w.is_empty()).collect();
         if word.is_empty() {
             return None;
         }
-        let count = word.split_whitespace().count();
+        let count = word.len();
         // French puts a space before "!": a sign alone is no word.
         let words: Vec<&str> = whole.split_whitespace().filter(|w| !bare(w).is_empty()).collect();
         if words.len() < count {
             return None;
         }
         let (rest, last) = words.split_at(words.len() - count);
-        let last = last.iter().map(|w| bare(w)).collect::<Vec<_>>().join(" ");
+        let last: Vec<String> = last.iter().map(|w| closing_stem(w)).collect();
         let apart = rest.last().is_none_or(|w| w.ends_with(['.', ',', ';', ':', '!', '?', '…']));
         (last == word && apart).then(|| rest.join(" ").trim_end_matches([',', ';', ':', ' ']).to_string())
     };
-    if ends_with(cancel).is_some() {
+    let any = |words: &str| words.split(',').find_map(ends_with);
+    if any(cancel).is_some() {
         return Heard::Cancelled;
     }
-    match ends_with(send) {
+    match any(send) {
         Some(text) if bare(&text).is_empty() => Heard::Nothing,
         Some(text) => Heard::Say { text, now: true },
         None => Heard::Say { text: whole.to_string(), now: false },
@@ -883,6 +946,37 @@ mod tests {
         assert_eq!(read(" … "), Heard::Nothing);
         assert_eq!(closing_word("Fais ça, c'est bon", "c'est bon", ""), say("Fais ça", true));
         assert_eq!(closing_word("Salut", "", ""), say("Salut", false));
+        // As it is written when it is misheard.
+        for heard in ["Annulez.", "annuler", "Annulé !", "ANNULE"] {
+            assert_eq!(read(&format!("Corrige la carte. {heard}")), Heard::Cancelled, "{heard}");
+        }
+        for heard in ["envoyez", "Envoyer.", "envoi", "envoie"] {
+            assert_eq!(read(&format!("Corrige la carte, {heard}")), say("Corrige la carte", true), "{heard}");
+        }
+        assert_eq!(read("Corrige la carte, annulation."), say("Corrige la carte, annulation.", false));
+        assert_eq!(closing_word("Fais ça. Laisse tomber.", "", "annule, laisse tomber"), Heard::Cancelled);
+    }
+
+    #[test]
+    fn a_closing_word_in_a_passage_of_its_own() {
+        let say = |t: &str, now| Heard::Say { text: t.into(), now };
+        let read = |p: &[&str]| closing_passages(&p.iter().map(|s| s.to_string()).collect::<Vec<_>>(), "envoie", "annule");
+        assert_eq!(read(&["Corrige la carte", "Envoie"]), say("Corrige la carte", true));
+        assert_eq!(read(&["Corrige la carte", "Annulez."]), Heard::Cancelled);
+        assert_eq!(read(&["Corrige la carte", "annule la suite"]), say("Corrige la carte annule la suite", false));
+        assert_eq!(read(&["Corrige la carte", "…"]), say("Corrige la carte …", false));
+        assert_eq!(read(&["Annule"]), Heard::Cancelled);
+        assert_eq!(read(&[]), Heard::Nothing);
+    }
+
+    #[test]
+    fn a_message_that_waits_always_has_a_word_to_go() {
+        let mut s = OrchestratorSettings::default();
+        assert_eq!(s.closing_send(), "");
+        s.confirm = true;
+        assert_eq!(closing_word("Corrige la carte. Envoyez.", s.closing_send(), ""), Heard::Say { text: "Corrige la carte.".into(), now: true });
+        s.send_word = "c'est bon".into();
+        assert_eq!(s.closing_send(), "c'est bon");
     }
 
     #[test]

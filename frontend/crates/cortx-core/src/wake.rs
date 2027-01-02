@@ -136,6 +136,11 @@ impl WakeWord {
         self.templates.iter().map(|t| t.len() * 5 / 4).max().unwrap_or(0) + 1
     }
 
+    /// About how long it takes you to say it.
+    pub fn typical_ms(&self) -> u32 {
+        (self.templates.iter().map(Vec::len).sum::<usize>() * (HOP / 16) / self.templates.len().max(1)) as u32
+    }
+
     /// At or under this, it is the word. `sensitivity` 0 to 100; 50 is halfway
     /// between your recordings and your ordinary speech.
     pub fn threshold(&self, sensitivity: u8) -> f32 {
@@ -214,6 +219,48 @@ impl Endpoint {
     }
 }
 
+/// Was a word said on its own, between two silences? Your wake word inside a
+/// sentence is only a word; alone, it is for CortX.
+#[derive(Debug, Clone, Default)]
+pub struct Aloneness {
+    clock: u32,
+    /// Where the present run of voice began, and how long it has been quiet since.
+    began: u32,
+    quiet: u32,
+}
+
+/// Silence before the word, and after it.
+pub const APART_MS: u32 = 700;
+pub const AFTER_MS: u32 = 800;
+
+impl Aloneness {
+    pub fn push(&mut self, speech: bool, ms: u32) {
+        self.clock += ms;
+        if speech {
+            if self.quiet >= APART_MS || self.clock == ms {
+                self.began = self.clock - ms;
+            }
+            self.quiet = 0;
+        } else {
+            self.quiet += ms;
+        }
+    }
+
+    pub fn quiet_ms(&self) -> u32 {
+        self.quiet
+    }
+
+    /// A word of about `word_ms` was just heard: None while it is too early
+    /// to tell, then whether it was alone.
+    pub fn alone(&self, word_ms: u32) -> Option<bool> {
+        let run = self.clock - self.quiet - self.began;
+        if run > word_ms + 120 {
+            return Some(false);
+        }
+        (self.quiet >= AFTER_MS).then_some(true)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,6 +299,27 @@ mod tests {
         // The word is ordinary speech: it says so.
         let same: Vec<Vec<Frame>> = (0..3).map(|n| (0..12).flat_map(|_| word(n)).collect()).collect();
         assert!(!WakeWord::calibrate(&[word(1), word(2), word(3)], &same).unwrap().usable());
+    }
+
+    #[test]
+    fn a_word_alone_and_a_word_in_a_sentence() {
+        let after = |parts: &[(bool, u32)]| {
+            let mut a = Aloneness::default();
+            for &(speech, ms) in parts {
+                for _ in 0..ms / 32 {
+                    a.push(speech, 32);
+                }
+            }
+            a.alone(500)
+        };
+        // "Corrige la carte. Claude."
+        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 900)]), Some(true));
+        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 300)]), None);
+        // "Claude a fini" and "demande à Claude".
+        assert_eq!(after(&[(true, 2000), (false, 900), (true, 500), (false, 100), (true, 600)]), Some(false));
+        assert_eq!(after(&[(false, 900), (true, 1000), (false, 900)]), Some(false));
+        // No silence before it.
+        assert_eq!(after(&[(true, 2000), (false, 200), (true, 500), (false, 900)]), Some(false));
     }
 
     fn run(e: &mut Endpoint, parts: &[(bool, u32)]) -> Option<(End, u32)> {
