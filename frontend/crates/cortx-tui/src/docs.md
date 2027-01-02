@@ -393,7 +393,8 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `agentPromptMaterial`, `agentPromptColor`, `agentPromptOpacity`, `agentPromptBlur` | the agent prompt's bubble (Ctrl+G), same materials |
 | `voiceInput` | experimental dictation in the agent composer: `off` (default), `web`, `native`, `realtime` (a local realtime model), `offline` (a local offline model) |
 | `voiceLanguage` | its language: `fr-FR` (default) or `en-US` |
-| `voiceOutput`, `voiceOutputVoice`, `voiceOutputRate`, `voiceOutputAuto` | experimental reading of answers: `off` / `system`, a voice name, speed % (50–200), read each answer as it ends |
+| `voiceOutput`, `voiceOutputRate`, `voiceOutputAuto` | reading answers aloud: `system` (default: a button under each) / `off`, speed % (50–200), read each answer as it ends |
+| `voiceOutputFrench`, `voiceOutputEnglish` | what reads the answers in each language: `{ "voice", "tone", "pace" }`, all optional. `voice`: `cortx:libra:<nina, aliya, sofia, maya, omar, jon, bob, sam>`, `cortx:phonon:<name>` or a system voice's name; `tone` (Libra): `clear` (default), `warm`, `cheerful`, `calm`, `serious`, `documentary`, `wry`, `tender`, `excited`, `dramatic`, `whispering`, `sad`, `frightened`, `none`; `pace`: `slow`, `normal`, `fast` (default) |
 | `voiceRealtimeModel`, `voiceOfflineModel` | the local realtime / offline model, by its catalog id (`voiceLocalModel`, before 1.0.18, is read as one of them) |
 | `voicePreview` | Local offline: what shows while you speak — `web` (default), `local` (the realtime model), `off` |
 | `voiceBackgroundPasses` | Local offline: write each phrase out at a one-second pause (default `true`) |

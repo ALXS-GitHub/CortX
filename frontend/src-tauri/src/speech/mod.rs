@@ -1,142 +1,193 @@
-//! Reading aloud with a natural voice: small neural models run here, on the
-//! processor, through the ONNX Runtime the local dictation already uses. The
-//! system's voices, as the webview gives them, sound like robots on Windows:
-//! its good ones are not among them.
+//! Reading aloud with a natural voice: small neural models run here, by
+//! a program CortX downloads with them (`engine.rs`). The system's voices, as
+//! the webview gives them, sound like robots on Windows: its good ones are
+//! not among them.
 //!
-//! The webview asks for one sentence or two at a time (`speech_make`) and
-//! plays them: the first is heard while the next is made.
+//! The webview asks for a sentence or two at a time (`speech_make`) and plays
+//! the sound as it is made. How the models were chosen: `tools/voice-bench`.
 
-mod pocket;
-mod supertonic;
+mod engine;
+mod stretch;
 
-use crate::commands::AppState;
-use crate::{voice_download, voice_local};
+use crate::voice_download;
 use cortx_core::voice::{self, VoiceFile};
-use ort::session::Session;
-use serde::Serialize;
-use serde_json::json;
-use std::path::{Path, PathBuf};
+use engine::Model;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::ipc::{Channel, InvokeResponseBody};
+use tauri::{AppHandle, Emitter};
+use tokio::sync::Notify;
 
-/// It leaves memory after this long without a word.
-const REST: Duration = Duration::from_secs(300);
-
-trait Voice: Send {
-    /// The sound of `text`, and its rate.
-    fn say(&mut self, text: &str, voice: &str, language: &str, speed: f32) -> Result<(Vec<f32>, u32), String>;
+#[derive(Serialize)]
+pub struct SpeechVoice {
+    id: &'static str,
+    name: &'static str,
+    /// The language it speaks, when it is only one.
+    language: Option<&'static str>,
+    woman: bool,
 }
 
 pub struct SpeechModel {
     id: &'static str,
     name: &'static str,
     maker: &'static str,
-    /// The language it speaks, when it is only one.
-    language: Option<&'static str>,
-    voices: &'static [&'static str],
-    /// At a fixed revision: the checksums are its files'.
-    source: &'static str,
-    /// path, bytes, sha256
-    files: &'static [(&'static str, u64, &'static str)],
-    load: fn(&Path) -> Result<Box<dyn Voice>, String>,
+    /// The engine's name for it.
+    family: &'static str,
+    /// The first of a language is its default.
+    voices: &'static [SpeechVoice],
+    /// What a tone is called in the request. None: it has one way of speaking.
+    tones: &'static [(&'static str, &'static str)],
+    /// Free for anything but business.
+    personal: bool,
+    /// What the engine loads for each language.
+    weights: &'static [(&'static str, &'static str)],
+    /// path, source, path there, bytes, sha256
+    files: &'static [(&'static str, &'static str, &'static str, u64, &'static str)],
 }
 
-const SUPERTONIC_VOICES: &[&str] = &["F1", "F2", "F3", "F4", "F5", "M1", "M2", "M3", "M4", "M5"];
+/// At fixed revisions: the checksums are their files'.
+const WEIGHTS_AT: &str = "https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824";
+const PHONON_VOICES_AT: &str = "https://huggingface.co/gradium/phonon-voices/resolve/6eb682034a8b7ddf8b0cc14664975b93f1bcb403";
 
-fn supertonic(dir: &Path) -> Result<Box<dyn Voice>, String> {
-    Ok(Box::new(supertonic::Supertonic::load(dir)?))
-}
-fn pocket(dir: &Path) -> Result<Box<dyn Voice>, String> {
-    Ok(Box::new(pocket::Pocket::load(dir)?))
-}
+const LIBRA_VOICES: &[SpeechVoice] = &[
+    SpeechVoice { id: "nina", name: "Nina", language: None, woman: true },
+    SpeechVoice { id: "aliya", name: "Aliya", language: None, woman: true },
+    SpeechVoice { id: "sofia", name: "Sofia", language: None, woman: true },
+    SpeechVoice { id: "maya", name: "Maya", language: None, woman: true },
+    SpeechVoice { id: "omar", name: "Omar", language: None, woman: false },
+    SpeechVoice { id: "jon", name: "Jon", language: None, woman: false },
+    SpeechVoice { id: "bob", name: "Bob", language: None, woman: false },
+    SpeechVoice { id: "sam", name: "Sam", language: None, woman: false },
+];
+
+/// The phrases it was trained on. Without one it has no pace either, and
+/// sounds like a children's story.
+const LIBRA_TONES: &[(&str, &str)] = &[
+    ("clear", "clear and informative"),
+    ("warm", "warm"),
+    ("cheerful", "cheerful"),
+    ("calm", "calm"),
+    ("serious", "serious"),
+    ("documentary", "documentary"),
+    ("wry", "wry"),
+    ("tender", "tender"),
+    ("excited", "excited"),
+    ("dramatic", "dramatic"),
+    ("whispering", "whispering"),
+    ("sad", "sad"),
+    ("frightened", "frightened"),
+];
+
+const PHONON_VOICES: &[SpeechVoice] = &[
+    SpeechVoice { id: "helene", name: "Hélène", language: Some("fr"), woman: true },
+    SpeechVoice { id: "noemie", name: "Noémie", language: Some("fr"), woman: true },
+    SpeechVoice { id: "coralie", name: "Coralie", language: Some("fr"), woman: true },
+    SpeechVoice { id: "tiphaine", name: "Tiphaine", language: Some("fr"), woman: true },
+    SpeechVoice { id: "maelys", name: "Maëlys", language: Some("fr"), woman: true },
+    SpeechVoice { id: "orianne", name: "Orianne", language: Some("fr"), woman: true },
+    SpeechVoice { id: "solene", name: "Solène", language: Some("fr"), woman: true },
+    SpeechVoice { id: "ninon", name: "Ninon", language: Some("fr"), woman: true },
+    SpeechVoice { id: "lilou", name: "Lilou", language: Some("fr"), woman: true },
+    SpeechVoice { id: "augustin", name: "Augustin", language: Some("fr"), woman: false },
+    SpeechVoice { id: "arnaud", name: "Arnaud", language: Some("fr"), woman: false },
+    SpeechVoice { id: "jules", name: "Jules", language: Some("fr"), woman: false },
+    SpeechVoice { id: "baptiste", name: "Baptiste", language: Some("fr"), woman: false },
+    SpeechVoice { id: "lucien", name: "Lucien", language: Some("fr"), woman: false },
+    SpeechVoice { id: "marius", name: "Marius", language: Some("fr"), woman: false },
+    SpeechVoice { id: "harper", name: "Harper", language: Some("en"), woman: true },
+    SpeechVoice { id: "hadley", name: "Hadley", language: Some("en"), woman: true },
+    SpeechVoice { id: "delia", name: "Delia", language: Some("en"), woman: true },
+    SpeechVoice { id: "juniper", name: "Juniper", language: Some("en"), woman: true },
+    SpeechVoice { id: "bryony", name: "Bryony", language: Some("en"), woman: true },
+    SpeechVoice { id: "miles", name: "Miles", language: Some("en"), woman: false },
+    SpeechVoice { id: "trevor", name: "Trevor", language: Some("en"), woman: false },
+    SpeechVoice { id: "hugh", name: "Hugh", language: Some("en"), woman: false },
+    SpeechVoice { id: "edwin", name: "Edwin", language: Some("en"), woman: false },
+];
+
+const PHONON_FILES: &[(&str, &str, &str, u64, &str)] = &[
+    ("fr/phonon.gguf", WEIGHTS_AT, "Gradium-Phonon-GGUF/40m-fr/phonon-40m-fr-q8_0.gguf", 95_278_976, "659b36edb82884879cd2dea1386692158b76ff38045eb2064188512a2224aae8"),
+    ("en/phonon.gguf", WEIGHTS_AT, "Gradium-Phonon-GGUF/40m-en/phonon-40m-en-q8_0.gguf", 95_281_792, "6e13f07a475e43184973ce214db523d60ac5c5d3abce2ffe8896630f2a0e5892"),
+    ("fr/embeddings/helene.safetensors", PHONON_VOICES_AT, "voices/Vvakv7iWZCUrBooR.safetensors", 256136, "a8c97074fdb4044fc8da2873bdccd8b2a64beeedab859d241d5fc11c0c400aad"),
+    ("fr/embeddings/noemie.safetensors", PHONON_VOICES_AT, "voices/FXxJ9mANRq6BCTX5.safetensors", 256136, "9f575447f6908727214c2a855e0e33a7c316e9360a0d8b66c6ccaa8f6e15dade"),
+    ("fr/embeddings/coralie.safetensors", PHONON_VOICES_AT, "voices/ZeSg853xFACESHHI.safetensors", 256136, "21dd67c10f307aa48e1187f48159bb3d41b07d0cd17a3e6366efd508e6fe83a6"),
+    ("fr/embeddings/tiphaine.safetensors", PHONON_VOICES_AT, "voices/0fvH6XAKvA748v2v.safetensors", 256136, "5646677e9cf4a517e8cc316f94a34e18fa987e224925d916d6fe13396579b95b"),
+    ("fr/embeddings/maelys.safetensors", PHONON_VOICES_AT, "voices/s048cR1l2Jmu4k3B.safetensors", 256136, "f7b80c03210e3fd736de6596586305e9b7eb0e615047dd1cbb1b58fc3f92985f"),
+    ("fr/embeddings/orianne.safetensors", PHONON_VOICES_AT, "voices/TUk4X11S6UytB3G6.safetensors", 256136, "cae40431c178258727313c8c4f7c037645ece7fc2f4287644cc7a7138ca4e90c"),
+    ("fr/embeddings/solene.safetensors", PHONON_VOICES_AT, "voices/YhIHaAfQ0cQPDV9R.safetensors", 256136, "fbed904e1c25c3410db4adc28b8e27686c9fd9d61353a02a23bcd1a6da054280"),
+    ("fr/embeddings/ninon.safetensors", PHONON_VOICES_AT, "voices/qtPlUYAZ4EJDuWMm.safetensors", 256136, "250af13c97fdc3519ccde9c8d5e1ae1953f8ad365fc7d736aa5eae2ad2e14473"),
+    ("fr/embeddings/lilou.safetensors", PHONON_VOICES_AT, "voices/4iKxBtHBRzr1YOph.safetensors", 256136, "c93483af64a9dd990e42264d2b6bb68909fcdff66873945acf7701e501d6e849"),
+    ("fr/embeddings/augustin.safetensors", PHONON_VOICES_AT, "voices/Tek4tJXiX6_yvXq7.safetensors", 256136, "0106f9a0d53685471695a76827f7912e6c890f21fea10b5e5160379da38ffe5b"),
+    ("fr/embeddings/arnaud.safetensors", PHONON_VOICES_AT, "voices/aXMVwiUhITMrwPzd.safetensors", 256136, "22421f1fbb25d325eabc351500fed2e92c53b54facc4bc97ba3bc6cc6e75e42c"),
+    ("fr/embeddings/jules.safetensors", PHONON_VOICES_AT, "voices/YKeBw3OV1RgpdhLh.safetensors", 256136, "16c1df0d46be869159d4a40c81b888eaa8dbc494045e57b24d293384149f008e"),
+    ("fr/embeddings/baptiste.safetensors", PHONON_VOICES_AT, "voices/rqqeErpASHVQXHDd.safetensors", 256136, "cce882370d25a3c4d29cb226af218a44274674805e7091447d27d3ad61bb25b3"),
+    ("fr/embeddings/lucien.safetensors", PHONON_VOICES_AT, "voices/LIv4NaG8ay4Mhqtd.safetensors", 256136, "4f7f904c976c0b493e9d42654dc81d4f9e686b986fbb3a7d511a7dcc41c7dea6"),
+    ("fr/embeddings/marius.safetensors", PHONON_VOICES_AT, "voices/biuhvu17TxVKOcyy.safetensors", 256136, "a859356200a33faf75c591d24fc0fbb998aa66b53c2120f392ef6305d824ec9d"),
+    ("en/embeddings/harper.safetensors", PHONON_VOICES_AT, "voices/4SZHfMpw-p46Ywgs.safetensors", 256136, "6b3da6e2d796a20c51af892c482bd6509fb88267a221aff83c870843dee2a123"),
+    ("en/embeddings/hadley.safetensors", PHONON_VOICES_AT, "voices/bXwrkHhURL1VFJdG.safetensors", 256136, "a879938aa9a2df0a8220bdadef88137929f71e887bd91e7db205bd5fa11661d2"),
+    ("en/embeddings/delia.safetensors", PHONON_VOICES_AT, "voices/nGzMHMPAWGaJFHOo.safetensors", 256136, "a0c3dcb91b2247eca56536be9ae8e8becc1c807b1136c5fe101552d6a155b24a"),
+    ("en/embeddings/juniper.safetensors", PHONON_VOICES_AT, "voices/NIWIOv5vTi5eRMj8.safetensors", 256136, "444378eb06b7c492b86e8fc7d13e4db1a3c0cf3e68891a960bf6f0a41a13ef35"),
+    ("en/embeddings/bryony.safetensors", PHONON_VOICES_AT, "voices/gfP44RlHwr2kEwk7.safetensors", 256136, "bcc207a73b7885e45b49ab633d3377a10158292e3a7cef9cd6764ad107f1cb9b"),
+    ("en/embeddings/miles.safetensors", PHONON_VOICES_AT, "voices/d9XCyhjo4JhkHF1d.safetensors", 256136, "eab20e4f159b48cfbc01b1885804e24f681f80e7a64f909182763a4e3361bee8"),
+    ("en/embeddings/trevor.safetensors", PHONON_VOICES_AT, "voices/0zLApsZfVLLNaEGl.safetensors", 256136, "dc1341c8937af5534e6bbcc5c0fc5e7c10312229b59061228074f93683fe2261"),
+    ("en/embeddings/hugh.safetensors", PHONON_VOICES_AT, "voices/YyKcxPG7iIgS3jsK.safetensors", 256136, "3169d74b47a54d1eb15e4c243f56393abe9fe90c7e1c308ecf96ee67618b152a"),
+    ("en/embeddings/edwin.safetensors", PHONON_VOICES_AT, "voices/zUCxzrOrugTSis03.safetensors", 256136, "ff1d0735b8b45710462b1d1f846da040f970c6eb62c7c2f36dbfb8e5bde74f1e"),
+];
 
 /// The best first: what reads aloud when you chose none is the first one here.
 pub const MODELS: &[SpeechModel] = &[
     SpeechModel {
-        id: "supertonic-3",
-        name: "Supertonic 3",
-        maker: "Supertone",
-        language: None,
-        voices: SUPERTONIC_VOICES,
-        source: "https://huggingface.co/supertone-oss-archive/supertonic-3/resolve/aafc6e32416a594460b32413efc49d7fe4ce6d46",
-        files: &[
-            ("onnx/duration_predictor.onnx", 3_700_147, "c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db"),
-            ("onnx/text_encoder.onnx", 36_416_150, "c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff"),
-            ("onnx/vector_estimator.onnx", 256_534_781, "883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c"),
-            ("onnx/vocoder.onnx", 101_424_195, "085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba"),
-            ("onnx/tts.json", 8_253, "42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09"),
-            ("onnx/unicode_indexer.json", 277_676, "9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f"),
-            ("voice_styles/F1.json", 292_046, "bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2"),
-            ("voice_styles/F2.json", 292_423, "7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6"),
-            ("voice_styles/F3.json", 290_794, "12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab"),
-            ("voice_styles/F4.json", 291_808, "c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b"),
-            ("voice_styles/F5.json", 291_479, "45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d"),
-            ("voice_styles/M1.json", 291_748, "e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b"),
-            ("voice_styles/M2.json", 292_055, "b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50"),
-            ("voice_styles/M3.json", 290_198, "ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b"),
-            ("voice_styles/M4.json", 291_522, "ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303"),
-            ("voice_styles/M5.json", 291_469, "dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2"),
-        ],
-        load: supertonic,
+        id: "libra",
+        name: "Libra",
+        maker: "Libra-TTS",
+        family: "libra_tts",
+        voices: LIBRA_VOICES,
+        tones: LIBRA_TONES,
+        personal: false,
+        weights: &[("", "libra.gguf")],
+        files: &[("libra.gguf", WEIGHTS_AT, "Libra-TTS-GGUF/libra-tts-q8_0.gguf", 761_771_616, "3e6cf66008bae1bd03ac70131300d024cb300051dbed81649e028efa9d1fc740")],
     },
     SpeechModel {
-        id: "pocket-fr",
-        name: "Pocket TTS",
-        maker: "Kyutai",
-        language: Some("fr"),
-        voices: pocket::VOICES,
-        source: "https://huggingface.co/Alias-Alias/pocket-3-3-0-tts-onnx/resolve/71a4d6d11a76e26b98709fa163477c77d16bdbdb/fr",
-        files: &[
-            ("text_conditioner_int8.onnx", 16_388_338, "6127b51df140da0123123aa929a9453fc9a63a7cfebdc33f8a1f3fb46c5f2139"),
-            ("flow_lm_main_int8.onnx", 76_397_201, "1c6611cc3d524843e990e3abfdc15ce84f16f7a9250b5970b0255df4759fe70b"),
-            ("flow_lm_flow_int8.onnx", 10_040_048, "8c72996bdcae9ea4a981b6afc0a40986523525aaa5491c09ef9546c14becd272"),
-            ("mimi_decoder_int8.onnx", 22_638_621, "d7b00abae02b2916f0be6d42bfbe14e87e0b4f1aaa25b1d5778a1f128edb6bb6"),
-            ("bundle.json", 13_638, "0894c2fc533b0a94d1f120fa9f959f4125ccff2443ac5362925989a5fcdd7fae"),
-            ("tokenizer.json", 246_403, "6211acffe9cb95172f71f0051f18e26ea305b2b32ea00b331ee976551c70887f"),
-            ("voices.bin", 52_404_520, "a43532290caa733c6670bc52427f0ed9f709c43867049f3e511f85568fcf9c5c"),
-        ],
-        load: pocket,
-    },
-    SpeechModel {
-        id: "supertonic-2",
-        name: "Supertonic 2",
-        maker: "Supertone",
-        language: None,
-        voices: SUPERTONIC_VOICES,
-        source: "https://huggingface.co/supertone-oss-archive/supertonic-2/resolve/7edbcd0bba8cd579100a353a9e0b2b49cad7c875",
-        files: &[
-            ("onnx/duration_predictor.onnx", 1_521_526, "6d556b3691165c364be91dc0bd894656b5949f5acd2750d8ec2f954010845011"),
-            ("onnx/text_encoder.onnx", 27_431_318, "dd5f535ed629f7df86071043e15f541ce1b2ab7f1bdbce4c7892b307bca79fa3"),
-            ("onnx/vector_estimator.onnx", 132_471_364, "105e9d66fd8756876b210a6b4aa03fc393b1eaca3a8dadcc8d9a3bc785c86a35"),
-            ("onnx/vocoder.onnx", 101_405_066, "19bd51f47a186069c752403518a40f7ea4c647455056d2511f7249691ecddf7c"),
-            ("onnx/tts.json", 8_699, "ee531d9af9b80438a2ed703e22155ee6c83b12595ab22fd3bb6de94c7502fe96"),
-            ("onnx/unicode_indexer.json", 262_196, "b7662a73a0703f43b97c0f2e089f8e8325e26f5d841aca393b5a54c509c92df1"),
-            ("voice_styles/F1.json", 420_050, "6106950ebeb8a5da29ea22075f605db659cd07dbc288a68292543d9129aa250f"),
-            ("voice_styles/F2.json", 420_293, "8b97feb16d79ac0447136796708feac5f83dbabe92a5be1168212653c38729ae"),
-            ("voice_styles/F3.json", 419_887, "7eda5bccb4e6eb7f228fa182462d5fcf982d77628234603599027f0734d70c29"),
-            ("voice_styles/F4.json", 419_642, "e056fc2bee393edc8bff761eb28f33fb461e8dad828c3b05348a010ac1b7bb79"),
-            ("voice_styles/F5.json", 419_709, "ce7645ad7e3c13cca04e0d62bf890ef9ac401988005ba8f5e9c9b59257bc6931"),
-            ("voice_styles/M1.json", 420_510, "a04c823cbda6dd1c7de131ec68fea83bbb70d7f29d61623304eb871e3b83b5a1"),
-            ("voice_styles/M2.json", 420_285, "7ddd07bf873a3fd67d09ef4e8293b486beb658158b47e371166198e4c6926072"),
-            ("voice_styles/M3.json", 420_005, "e8e77a56459e4dc8cdfeb88e6f778dc9a0adf22e1184414f4b0e82a5d1edbe72"),
-            ("voice_styles/M4.json", 419_957, "95322725e4d25d9ed4e7dcccbf0f3726b0e9a2471d876b7942373218dbd30174"),
-            ("voice_styles/M5.json", 419_619, "be52f82327da63ff18481ce2dd8060c7df432e0168d748745ef3e21b92d706a5"),
-        ],
-        load: supertonic,
+        id: "phonon",
+        name: "Phonon",
+        maker: "Gradium",
+        family: "gradium_phonon",
+        voices: PHONON_VOICES,
+        tones: &[],
+        personal: true,
+        weights: &[("fr", "fr/phonon.gguf"), ("en", "en/phonon.gguf")],
+        files: PHONON_FILES,
     },
 ];
 
+/// Those of before 1.0.45, taken away once one of these is there.
+const RETIRED: &[&str] = &["supertonic-3", "supertonic-2", "pocket-fr"];
+
+fn speech_dir() -> PathBuf {
+    voice::voice_root().join("speech")
+}
+
 impl SpeechModel {
     fn dir(&self) -> PathBuf {
-        voice::voice_root().join("speech").join(self.id)
+        speech_dir().join(self.id)
     }
     fn files(&self) -> Vec<VoiceFile> {
         self.files
             .iter()
-            .map(|(path, size, sha)| VoiceFile { path: path.to_string(), url: format!("{}/{path}", self.source), entry: None, size: Some(*size), sha256: Some(sha.to_string()) })
+            .map(|(path, at, there, size, sha)| VoiceFile { path: path.to_string(), url: format!("{at}/{there}"), entry: None, size: Some(*size), sha256: Some(sha.to_string()) })
             .collect()
+    }
+    fn missing(&self) -> Vec<VoiceFile> {
+        let dir = self.dir();
+        self.files().into_iter().filter(|f| !voice::files_present(&dir, std::slice::from_ref(f))).collect()
+    }
+    fn installed(&self) -> bool {
+        engine::installed() && self.missing().is_empty()
     }
 }
 
@@ -144,85 +195,21 @@ fn model(id: &str) -> Result<&'static SpeechModel, String> {
     MODELS.iter().find(|m| m.id == id).ok_or_else(|| format!("No voice model '{id}'."))
 }
 
-fn runtime(app: &AppHandle) -> Result<(PathBuf, Vec<VoiceFile>), String> {
-    let (_, components, _) = voice::load_catalog(app.state::<AppState>().storage.app_dir());
-    let (c, files) = voice::component_for(&components, "parakeet", &voice::current_platform()).ok_or("ONNX Runtime is not available for this system.")?;
-    Ok((voice::runtime_dir(&voice::voice_root(), &c.id), files.to_vec()))
+/// The weights' name in the engine: one per language, when they are apart.
+fn weights_of(m: &'static SpeechModel, language: &str) -> Result<&'static str, String> {
+    let of = m.weights.iter().find(|(l, _)| l.is_empty() || *l == language);
+    of.map(|(_, file)| *file).ok_or_else(|| format!("{} does not speak '{language}'.", m.name))
+}
+
+/// Everything there is, for the engine.
+fn loadable() -> Vec<Model> {
+    let there = MODELS.iter().filter(|m| m.missing().is_empty());
+    there.flat_map(|m| m.weights.iter().map(|(_, file)| Model { id: file, family: m.family, file: m.dir().join(file) })).collect()
 }
 
 // ---------------------------------------------------------------------------
-// What the models share
+// Downloading them
 // ---------------------------------------------------------------------------
-
-fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
-    let text = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    serde_json::from_slice(&text).map_err(|e| format!("{}: {e}", path.display()))
-}
-
-fn session(path: &Path) -> Result<Session, String> {
-    // Half the processor at most: it speaks while your agents work.
-    let threads = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 6));
-    Session::builder()
-        .and_then(|b| Ok(b.with_intra_threads(threads)?.with_inter_threads(1)?))
-        .map_err(|e| e.to_string())?
-        .commit_from_file(path)
-        .map_err(|e| format!("{}: {e}", path.display()))
-}
-
-/// What the sound starts from: normal noise, the same each time, so that a
-/// sentence is always said the same way.
-struct Noise(u64);
-
-impl Default for Noise {
-    fn default() -> Self {
-        Self(0x9E37_79B9_7F4A_7C15)
-    }
-}
-
-impl Noise {
-    fn uniform(&mut self) -> f64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        ((self.0 >> 11) as f64 / (1u64 << 53) as f64).max(1e-12)
-    }
-    fn take(&mut self, n: usize) -> Vec<f32> {
-        (0..n).map(|_| ((-2.0 * self.uniform().ln()).sqrt() * (std::f64::consts::TAU * self.uniform()).cos()) as f32).collect()
-    }
-}
-
-/// 16-bit mono.
-fn wav(sound: &[f32], rate: u32) -> Vec<u8> {
-    let bytes = (sound.len() * 2) as u32;
-    let mut out = Vec::with_capacity(44 + bytes as usize);
-    out.extend(b"RIFF");
-    out.extend((36 + bytes).to_le_bytes());
-    out.extend(b"WAVEfmt ");
-    out.extend(16u32.to_le_bytes());
-    out.extend([1u16.to_le_bytes(), 1u16.to_le_bytes()].concat());
-    out.extend(rate.to_le_bytes());
-    out.extend((rate * 2).to_le_bytes());
-    out.extend([2u16.to_le_bytes(), 16u16.to_le_bytes()].concat());
-    out.extend(b"data");
-    out.extend(bytes.to_le_bytes());
-    out.extend(sound.iter().flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()));
-    out
-}
-
-// ---------------------------------------------------------------------------
-// For the windows
-// ---------------------------------------------------------------------------
-
-struct Held {
-    id: &'static str,
-    speaker: Box<dyn Voice>,
-    used: Instant,
-}
-
-fn held() -> &'static Mutex<Option<Held>> {
-    static H: OnceLock<Mutex<Option<Held>>> = OnceLock::new();
-    H.get_or_init(|| Mutex::new(None))
-}
 
 /// The model being downloaded: one at a time.
 static INSTALLING: Mutex<Option<&'static str>> = Mutex::new(None);
@@ -234,38 +221,34 @@ pub struct SpeechModelView {
     id: &'static str,
     name: &'static str,
     maker: &'static str,
-    language: Option<&'static str>,
-    voices: &'static [&'static str],
+    voices: &'static [SpeechVoice],
+    tones: Vec<&'static str>,
+    personal: bool,
     installed: bool,
     installing: bool,
-    /// What is left to download.
+    /// What is left to download, the engine with it; 0 where there is none for this system.
     download_bytes: u64,
-    disk_bytes: u64,
-}
-
-fn missing(app: &AppHandle, m: &SpeechModel) -> Result<Vec<(PathBuf, VoiceFile)>, String> {
-    let (runtime_dir, runtime_files) = runtime(app)?;
-    let all = runtime_files.into_iter().map(|f| (runtime_dir.clone(), f)).chain(m.files().into_iter().map(|f| (m.dir(), f)));
-    Ok(all.filter(|(d, f)| !voice::files_present(d, std::slice::from_ref(f))).collect())
 }
 
 #[tauri::command]
-pub fn speech_models(app: AppHandle) -> Vec<SpeechModelView> {
+pub fn speech_models() -> Vec<SpeechModelView> {
     let installing = *INSTALLING.lock().unwrap();
+    let engine = engine::archive();
     MODELS
         .iter()
         .map(|m| {
-            let left = missing(&app, m);
+            let left: u64 = m.missing().iter().filter_map(|f| f.size).sum();
+            let with = if engine::installed() { 0 } else { engine.as_ref().and_then(|a| a.size).unwrap_or(0) };
             SpeechModelView {
                 id: m.id,
                 name: m.name,
                 maker: m.maker,
-                language: m.language,
                 voices: m.voices,
-                installed: left.as_ref().is_ok_and(Vec::is_empty),
+                tones: m.tones.iter().map(|(id, _)| *id).collect(),
+                personal: m.personal,
+                installed: m.installed(),
                 installing: installing == Some(m.id),
-                download_bytes: left.map(|l| l.iter().filter_map(|(_, f)| f.size).sum()).unwrap_or(0),
-                disk_bytes: m.files.iter().filter_map(|(p, ..)| std::fs::metadata(m.dir().join(p)).ok()).map(|f| f.len()).sum(),
+                download_bytes: if engine.is_some() { left + with } else { 0 },
             }
         })
         .collect()
@@ -283,7 +266,14 @@ pub async fn speech_install(app: AppHandle, id: String) -> Result<(), String> {
         *now = Some(m.id);
     }
     CANCEL.store(false, Ordering::SeqCst);
-    let done = install(&app, m).await;
+    let mut told = Instant::now();
+    let done = install(m, &mut |done, total| {
+        if told.elapsed() > Duration::from_millis(200) {
+            told = Instant::now();
+            let _ = app.emit("speech-download", json!({ "id": m.id, "done": done, "total": total }));
+        }
+    })
+    .await;
     *INSTALLING.lock().unwrap() = None;
     let _ = app.emit("speech-changed", ());
     match done {
@@ -292,21 +282,22 @@ pub async fn speech_install(app: AppHandle, id: String) -> Result<(), String> {
     }
 }
 
-async fn install(app: &AppHandle, m: &'static SpeechModel) -> Result<(), String> {
+async fn install(m: &'static SpeechModel, tell: &mut (dyn FnMut(u64, u64) + Send)) -> Result<(), String> {
     let client = voice_download::client()?;
-    let left = missing(app, m)?;
-    let total: u64 = left.iter().filter_map(|(_, f)| f.size).sum();
+    let left = m.missing();
+    let program = engine::archive().filter(|_| !engine::installed());
+    let total: u64 = left.iter().chain(&program).filter_map(|f| f.size).sum();
     let mut before = 0;
-    let mut told = Instant::now();
-    for (dir, f) in left {
-        voice_download::fetch(&client, &f, &dir, &CANCEL, &mut |n| {
-            if told.elapsed() > Duration::from_millis(200) {
-                told = Instant::now();
-                let _ = app.emit("speech-download", json!({ "id": m.id, "done": before + n, "total": total }));
-            }
-        })
-        .await?;
+    if let Some(p) = program {
+        engine::install(&client, &CANCEL, &mut |n| tell(n, total)).await?;
+        before += p.size.unwrap_or(0);
+    }
+    for f in left {
+        voice_download::fetch(&client, &f, &m.dir(), &CANCEL, &mut |n| tell(before + n, total)).await?;
         before += f.size.unwrap_or(0);
+    }
+    for old in RETIRED {
+        let _ = std::fs::remove_dir_all(speech_dir().join(old));
     }
     Ok(())
 }
@@ -316,16 +307,12 @@ pub fn speech_cancel_install() {
     CANCEL.store(true, Ordering::SeqCst);
 }
 
-/// The model only: ONNX Runtime also serves the dictation.
+/// The model only: the engine serves the others.
 #[tauri::command]
 pub fn speech_remove(app: AppHandle, id: String) -> Result<(), String> {
     let m = model(&id)?;
-    {
-        let mut slot = held().lock().unwrap();
-        if slot.as_ref().is_some_and(|h| h.id == m.id) {
-            *slot = None;
-        }
-    }
+    // It holds its files open.
+    engine::stop();
     let removed = match std::fs::remove_dir_all(m.dir()) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
         _ => Ok(()),
@@ -334,85 +321,187 @@ pub fn speech_remove(app: AppHandle, id: String) -> Result<(), String> {
     removed
 }
 
-/// A sentence or two, as a WAV file.
-#[tauri::command]
-pub async fn speech_make(app: AppHandle, model_id: String, voice: String, text: String, language: String, rate: f32) -> Result<tauri::ipc::Response, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let m = model(&model_id)?;
-        if !missing(&app, m)?.is_empty() {
-            return Err(format!("{} is not downloaded (Settings > Agents > Voice).", m.name));
-        }
-        // Never a path: one of its own, or its first.
-        let voice = m.voices.iter().find(|v| **v == voice).unwrap_or(&m.voices[0]);
-        let mut slot = held().lock().unwrap();
-        if slot.as_ref().is_none_or(|h| h.id != m.id) {
-            let watched = slot.take().is_some();
-            voice_local::ensure_ort(&runtime(&app)?.0)?;
-            *slot = Some(Held { id: m.id, speaker: (m.load)(&m.dir())?, used: Instant::now() });
-            if !watched {
-                rest_later();
-            }
-        }
-        let h = slot.as_mut().ok_or("no voice")?;
-        h.used = Instant::now();
-        let (sound, hz) = h.speaker.say(&text, voice, &language.to_lowercase(), rate.clamp(0.5, 2.0))?;
-        h.used = Instant::now();
-        Ok(tauri::ipc::Response::new(wav(&sound, hz)))
-    })
-    .await
-    .map_err(|e| e.to_string())?
+// ---------------------------------------------------------------------------
+// Speaking
+// ---------------------------------------------------------------------------
+
+/// A sentence or two to say, and how.
+#[derive(Deserialize)]
+pub struct Line {
+    model: String,
+    voice: String,
+    #[serde(default)]
+    tone: String,
+    #[serde(default)]
+    pace: String,
+    text: String,
+    /// `fr`, `en`.
+    language: String,
 }
 
-/// Until the model has left.
-fn rest_later() {
-    std::thread::spawn(|| loop {
-        std::thread::sleep(Duration::from_secs(30));
-        let mut slot = held().lock().unwrap();
-        if slot.as_ref().is_none_or(|h| h.used.elapsed() >= REST) {
-            *slot = None;
-            return;
+/// What the engine is asked. Never a name it was not given here: a voice is
+/// also a file's name to it.
+fn request(line: &Line) -> Result<Value, String> {
+    let m = model(&line.model)?;
+    let mut voices = m.voices.iter().filter(|v| v.language.is_none_or(|l| l == line.language));
+    let first = voices.clone().next().ok_or_else(|| format!("{} does not speak '{}'.", m.name, line.language))?;
+    let voice = voices.find(|v| v.id == line.voice).unwrap_or(first);
+    // The same sentence is always said the same way.
+    let mut options = json!({ "seed": 1 });
+    if let Some((_, tone)) = m.tones.iter().find(|(id, _)| *id == line.tone) {
+        options["style"] = json!(tone);
+        if let "slow" | "fast" = line.pace.as_str() {
+            options["pace"] = json!(line.pace);
         }
+    }
+    let mut ask = json!({
+        "model": weights_of(m, &line.language)?,
+        "input": line.text,
+        "voice": voice.id,
+        "response_format": "pcm",
+        "stream_format": "audio",
+        "options": options,
     });
+    // Those of one language refuse to be told which.
+    if m.weights.iter().any(|(l, _)| l.is_empty()) {
+        ask["language"] = json!(line.language);
+    }
+    Ok(ask)
+}
+
+/// What is being said, by the window's number for it, and how to stop it.
+static SAYING: LazyLock<Mutex<HashMap<String, Arc<Notify>>>> = LazyLock::new(Default::default);
+
+/// Say a line: `sound` gets it as it is made, 16-bit mono at 24 kHz. Ends with
+/// the sound, or at `speech_stop(id)`.
+#[tauri::command]
+pub async fn speech_make(id: String, line: Line, rate: f32, sound: Channel<InvokeResponseBody>) -> Result<(), String> {
+    let m = model(&line.model)?;
+    if !m.installed() {
+        return Err(format!("{} is not downloaded (Settings > Agents > Voice).", m.name));
+    }
+    let ask = request(&line)?;
+    let stop = Arc::new(Notify::new());
+    SAYING.lock().unwrap().insert(id.clone(), stop.clone());
+    let done = engine::say(&loadable(), ask, rate.clamp(0.5, 2.0), &stop, &mut |pcm| sound.send(InvokeResponseBody::Raw(pcm)).is_ok()).await;
+    SAYING.lock().unwrap().remove(&id);
+    match done {
+        Err(e) if e == engine::STOPPED => Ok(()),
+        other => other,
+    }
+}
+
+#[tauri::command]
+pub fn speech_stop(id: String) {
+    if let Some(stop) = SAYING.lock().unwrap().get(&id) {
+        stop.notify_one();
+    }
+}
+
+/// An answer to read is on its way: the model is loaded meanwhile, so that it
+/// speaks at once (the first time, Libra takes some seconds).
+#[tauri::command]
+pub async fn speech_warm(mut line: Line) -> Result<(), String> {
+    if !model(&line.model)?.installed() {
+        return Ok(());
+    }
+    line.text = "Ok.".into();
+    engine::say(&loadable(), request(&line)?, 1.0, &Notify::new(), &mut |_| true).await
+}
+
+/// CortX is leaving.
+pub fn quit() {
+    engine::stop();
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_wav_file_says_its_length() {
-        let w = wav(&[0.0, 1.0, -1.0], 44_100);
-        assert_eq!((w.len(), &w[..4], u32::from_le_bytes(w[40..44].try_into().unwrap())), (50, &b"RIFF"[..], 6));
-        let n = Noise::default().take(20_000);
-        let mean = n.iter().sum::<f32>() / 20_000.0;
-        let spread = n.iter().map(|x| x * x).sum::<f32>() / 20_000.0;
-        assert!(mean.abs() < 0.05 && (spread - 1.0).abs() < 0.05, "{mean} {spread}");
+    fn line(model: &str, voice: &str, tone: &str, pace: &str, language: &str) -> Line {
+        Line { model: model.into(), voice: voice.into(), tone: tone.into(), pace: pace.into(), language: language.into(), text: "Oui.".into() }
     }
 
-    /// `SPEECH_DIR`: a folder with a model in each subfolder, by its id;
-    /// `SPEECH_ORT`: ONNX Runtime's library; `SPEECH_OUT`: where the sounds
-    /// go. `cargo test --lib speech:: -- --ignored`.
     #[test]
-    #[ignore]
-    fn speaks_for_real() {
-        let root = PathBuf::from(std::env::var("SPEECH_DIR").unwrap());
-        ort::init_from(std::env::var("SPEECH_ORT").unwrap()).unwrap().commit();
+    fn what_the_engine_is_asked() {
+        let r = request(&line("libra", "omar", "clear", "fast", "fr")).unwrap();
+        assert_eq!((&r["model"], &r["voice"], &r["language"]), (&json!("libra.gguf"), &json!("omar"), &json!("fr")));
+        assert_eq!(r["options"], json!({ "seed": 1, "style": "clear and informative", "pace": "fast" }));
+        // No tone, no pace: it refuses one alone.
+        assert_eq!(request(&line("libra", "nina", "", "fast", "en")).unwrap()["options"], json!({ "seed": 1 }));
+        assert_eq!(request(&line("libra", "nina", "calm", "normal", "en")).unwrap()["options"], json!({ "seed": 1, "style": "calm" }));
+        // A voice of the language, whatever was asked.
+        let r = request(&line("phonon", "../../x", "calm", "fast", "fr")).unwrap();
+        assert_eq!((&r["model"], &r["voice"], r.get("language")), (&json!("fr/phonon.gguf"), &json!("helene"), None));
+        assert_eq!(r["options"], json!({ "seed": 1 }));
+        assert_eq!(request(&line("phonon", "helene", "", "", "en")).unwrap()["voice"], "harper");
+        assert!(request(&line("phonon", "helene", "", "", "de")).is_err() && request(&line("x", "", "", "", "fr")).is_err());
+    }
+
+    #[test]
+    fn the_catalog_holds_together() {
         for m in MODELS {
-            let t = Instant::now();
-            let mut s = (m.load)(&root.join(m.id)).unwrap();
-            eprintln!("{} loaded in {:?}", m.id, t.elapsed());
-            for voice in m.voices {
-                let t = Instant::now();
-                let text = "C'est envoyé à la session Zorg. Elle lance les tests, et je te dis quand c'est fini.";
-                let (sound, rate) = s.say(text, voice, "fr", 1.0).unwrap();
-                let seconds = sound.len() as f32 / rate as f32;
-                let loud = sound.iter().fold(0.0f32, |m, x| m.max(x.abs()));
-                eprintln!("  {voice}: {seconds:.1} s of sound in {:?}, peak {loud:.2}", t.elapsed());
-                if let Ok(out) = std::env::var("SPEECH_OUT") {
-                    std::fs::write(Path::new(&out).join(format!("{}-{voice}.wav", m.id)), wav(&sound, rate)).unwrap();
-                }
-                assert!((2.0..12.0).contains(&seconds) && loud > 0.05);
+            for f in m.files() {
+                assert!(f.url.starts_with("https://") && f.sha256.unwrap().len() == 64, "{}", f.path);
+            }
+            for (_, file) in m.weights {
+                assert!(m.files.iter().any(|f| f.0 == *file));
+            }
+            for v in m.voices {
+                assert!(v.language.is_none_or(|l| m.files.iter().any(|f| f.0 == format!("{l}/embeddings/{}.safetensors", v.id))), "{}", v.id);
             }
         }
+    }
+
+    /// Downloads them all where CortX looks for them (1 GB, network).
+    #[tokio::test]
+    #[ignore]
+    async fn downloads_for_real() {
+        for m in MODELS {
+            let (mut last, mut all) = (0, 0);
+            install(m, &mut |done, total| {
+                assert!(done >= last && done <= total, "{done} after {last}, of {total}");
+                (last, all) = (done, total);
+            })
+            .await
+            .unwrap();
+            assert!(m.installed() && last == all, "{last} of {all}");
+        }
+    }
+
+    /// With the engine and the models CortX downloaded (`SPEECH_OUT`: where the
+    /// sounds go). `cargo test --lib speech:: -- --ignored --nocapture`.
+    #[tokio::test]
+    #[ignore]
+    async fn speaks_for_real() {
+        for m in MODELS.iter().filter(|m| m.installed()) {
+            for v in m.voices {
+                let language = v.language.unwrap_or("fr");
+                let mut l = line(m.id, v.id, "clear", "fast", language);
+                l.text = if language == "fr" { "C'est envoyé à la session Zorg. Elle lance les tests, et je te dis quand c'est fini." } else { "It is sent to the Zorg session. It runs the tests, and I will tell you when it is done." }.into();
+                let (begun, mut first, mut pcm) = (Instant::now(), None, Vec::new());
+                engine::say(&loadable(), request(&l).unwrap(), 1.0, &Notify::new(), &mut |b| {
+                    first.get_or_insert(begun.elapsed());
+                    pcm.extend(b);
+                    true
+                })
+                .await
+                .unwrap();
+                let seconds = pcm.len() as f32 / 2.0 / engine::RATE as f32;
+                let loud = pcm.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]).unsigned_abs()).max().unwrap();
+                eprintln!("{} {}: {seconds:.1} s of sound, first in {:?}, all in {:?}, peak {loud}", m.id, v.id, first.unwrap(), begun.elapsed());
+                if let Ok(out) = std::env::var("SPEECH_OUT") {
+                    std::fs::write(PathBuf::from(out).join(format!("{}-{}.pcm", m.id, v.id)), &pcm).unwrap();
+                }
+                assert!((2.0..12.0).contains(&seconds) && loud > 1_500);
+            }
+        }
+        // Stopped midway: it ends at once, and speaks again after.
+        if let Some(m) = MODELS.iter().find(|m| m.installed()) {
+            let ask = request(&line(m.id, "", "clear", "fast", "fr")).unwrap();
+            assert_eq!(engine::say(&loadable(), ask.clone(), 1.0, &Notify::new(), &mut |_| false).await, Err(engine::STOPPED.to_string()));
+            engine::say(&loadable(), ask, 1.5, &Notify::new(), &mut |_| true).await.unwrap();
+        }
+        quit();
     }
 }

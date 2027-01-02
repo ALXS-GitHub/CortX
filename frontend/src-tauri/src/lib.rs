@@ -1028,6 +1028,8 @@ pub fn run() {
             speech::speech_cancel_install,
             speech::speech_remove,
             speech::speech_make,
+            speech::speech_stop,
+            speech::speech_warm,
             ear::ear_status,
             ear::ear_install,
             ear::ear_record_word,
@@ -1214,6 +1216,11 @@ pub fn run() {
             commands::get_terminal_agents,
             commands::reveal_agent_session,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                speech::quit();
+            }
+        });
 }

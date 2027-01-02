@@ -360,6 +360,21 @@ impl Default for TerminalPreset {
     }
 }
 
+/// How answers in one language are read aloud.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SpokenVoice {
+    /// `cortx:<model>:<voice>`, or a system voice's name. None = the best there is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub voice: Option<String>,
+    /// One of the model's tones, or `none`. None = its clearest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tone: Option<String>,
+    /// `slow`, `normal` or `fast` (None), with a tone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pace: Option<String>,
+}
+
 /// The terminal settings (`settings.terminal`).
 ///
 /// `remote = "Self"` turns the derived (de)serializers into inherent
@@ -697,13 +712,16 @@ pub struct TerminalConfig {
     /// default) or `en-US`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_language: Option<String>,
-    /// Experimental voice — reading answers aloud: `off` (None) or `system`
-    /// (the system's voices). Only the frontend reads this.
+    /// Reading answers aloud: `system` (None, the default: a button under
+    /// each) or `off`. Only the frontend reads this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_output: Option<String>,
-    /// The voice reading answers (its name). None = the language's default.
+    /// What reads the answers in French, and those in English. None = the
+    /// best voice there is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub voice_output_voice: Option<String>,
+    pub voice_output_french: Option<SpokenVoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_output_english: Option<SpokenVoice>,
     /// Reading speed, % (50–200). None = 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_output_rate: Option<u16>,
@@ -1772,7 +1790,8 @@ impl Default for TerminalConfig {
             voice_input: None,
             voice_language: None,
             voice_output: None,
-            voice_output_voice: None,
+            voice_output_french: None,
+            voice_output_english: None,
             voice_output_rate: None,
             voice_output_auto: None,
             voice_local_model: None,

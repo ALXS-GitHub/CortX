@@ -19,12 +19,21 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const CANCELLED: &str = "Cancelled.";
 
-pub fn client() -> Result<reqwest::Client, String> {
+fn builder() -> reqwest::ClientBuilder {
     // reqwest without a TLS provider of its own (the updater's set): ring.
     if rustls::crypto::CryptoProvider::get_default().is_none() {
         let _ = rustls::crypto::ring::default_provider().install_default();
     }
     reqwest::Client::builder()
+}
+
+/// For a program of ours on this machine: never through a proxy.
+pub fn local_client() -> Result<reqwest::Client, String> {
+    builder().no_proxy().build().map_err(|e| e.to_string())
+}
+
+pub fn client() -> Result<reqwest::Client, String> {
+    builder()
         .user_agent(concat!("CortX/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(std::time::Duration::from_secs(20))
         .build()

@@ -162,7 +162,8 @@ impl OrchestratorSettings {
 pub const VOICE_KEYS: &[&str] = &[
     "voiceInput",
     "voiceLanguage",
-    "voiceOutputVoice",
+    "voiceOutputFrench",
+    "voiceOutputEnglish",
     "voiceOutputRate",
     "voiceLocalModel",
     "voiceRealtimeModel",

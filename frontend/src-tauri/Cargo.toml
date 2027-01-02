@@ -122,7 +122,7 @@ transcribe-cpp = { version = "=0.5.2", default-features = false, features = ["me
 
 [target.'cfg(windows)'.dependencies]
 # Media_Ocr…: the text extractor (`src/screen_tools.rs`), Windows' own OCR.
-windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_DataExchange", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections"] }
+windows = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Accessibility", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_JobObjects", "Win32_Security", "Win32_Foundation", "Media_Ocr", "Graphics_Imaging", "Storage_Streams", "Foundation_Collections"] }
 # A toast with a click handler (the notification plugin's has none on Windows).
 tauri-winrt-notification = "0.7"
 transcribe-rs = { version = "=0.3.12", features = ["onnx", "ort-directml"] }
