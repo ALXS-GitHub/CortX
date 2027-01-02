@@ -53,10 +53,11 @@ jobs:
         run: |
           cargo test --lib -- orchestrator ear:: speech:: voice_ a_quoted_path
 
+      # Skipped: what needs recordings, or speakers, that the runner does not have.
       - name: On the desktop
         working-directory: frontend/src-tauri
         run: |
-          cargo test --lib ear:: -- --ignored --nocapture --test-threads 1 --skip words_on_real_speech
+          cargo test --lib ear:: -- --ignored --nocapture --test-threads 1 --skip words_on_real_speech --skip the_word_against_answers_read_aloud --skip the_speakers_are_heard
 
       # With a real window: the test program needs a manifest, as the app has.
       - name: The bubble
