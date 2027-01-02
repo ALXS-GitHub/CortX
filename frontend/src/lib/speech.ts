@@ -8,6 +8,7 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
 import { chosenVoice, naturalVoice, type NaturalVoice, type SpeechModel, type SpokenSettings } from './naturalVoice';
+import { Arrival } from './arrival';
 import { PCM_RATE, PcmPlayer } from './pcmPlayer';
 import { readingHeld, whileHeld } from './readingHold';
 import type { SpokenLanguage } from './spokenLanguage';
@@ -81,11 +82,17 @@ let lines = 0;
 async function make(v: NaturalVoice, text: string, rate: number, signal: AbortSignal, sound: (pcm: ArrayBuffer) => void): Promise<void> {
   const id = `${Date.now()}-${(lines += 1)}`;
   const channel = new Channel<ArrayBuffer>();
-  channel.onmessage = sound;
+  const arrival = new Arrival();
+  channel.onmessage = (pcm) => {
+    sound(pcm);
+    arrival.add(pcm.byteLength);
+  };
   const stop = () => void invoke('speech_stop', { id }).catch(() => {});
   signal.addEventListener('abort', stop);
   try {
-    await invoke('speech_make', { id, line: line(v, numbersInWords(text, v.language)), rate, sound: channel });
+    const sent = await invoke<number>('speech_make', { id, line: line(v, numbersInWords(text, v.language)), rate, sound: channel });
+    // Its last words travel apart from this answer, and can come after it.
+    await arrival.of(sent, signal);
   } finally {
     signal.removeEventListener('abort', stop);
   }
@@ -131,7 +138,9 @@ export async function playNatural(text: string, v: NaturalVoice, rate: number, s
 
 /** For a webview that plays nothing but files without a click. */
 function wav(parts: ArrayBuffer[]): Blob {
-  const bytes = parts.reduce((n, p) => n + p.byteLength, 0);
+  // A little silence at the end: a sound card may cut what ends a file.
+  const quiet = Math.round(PCM_RATE * 0.3) * 2;
+  const bytes = parts.reduce((n, p) => n + p.byteLength, quiet);
   const head = new DataView(new ArrayBuffer(44));
   const word = (at: number, text: string) => [...text].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
   word(0, 'RIFF');
@@ -146,7 +155,7 @@ function wav(parts: ArrayBuffer[]): Blob {
   head.setUint16(34, 16, true);
   word(36, 'data');
   head.setUint32(40, bytes, true);
-  return new Blob([head.buffer, ...parts], { type: 'audio/wav' });
+  return new Blob([head.buffer, ...parts, new ArrayBuffer(quiet)], { type: 'audio/wav' });
 }
 
 function play(file: Blob, signal: AbortSignal): Promise<void> {

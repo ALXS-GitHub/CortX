@@ -8,6 +8,8 @@
 export const PCM_RATE = 24_000;
 /** Between two passages: a breath. */
 const PAUSE = 0.12;
+/** What the sound card says it is late by is not all of it, over Bluetooth above all. */
+const LATE = 0.3;
 /** Ahead of what is heard, in seconds: no need to make more. */
 const ENOUGH = 30;
 
@@ -158,6 +160,9 @@ export class PcmPlayer {
     }, 500);
     await this.when(() => this.closed || this.playing === 0);
     window.clearInterval(late);
+    // Given to the sound card is not heard yet: closing now would cut the last word.
+    const end = performance.now() + ((this.context.outputLatency || 0) + (this.context.baseLatency || 0) + LATE) * 1000;
+    while (!this.closed && performance.now() < end) await new Promise((r) => window.setTimeout(r, 30));
   }
 
   /** At once, without a click; and it lets the sound card go. */

@@ -387,9 +387,10 @@ fn request(line: &Line) -> Result<Value, String> {
 static SAYING: LazyLock<Mutex<HashMap<String, Arc<Notify>>>> = LazyLock::new(Default::default);
 
 /// Say a line: `sound` gets it as it is made, 16-bit mono at 24 kHz. Ends with
-/// the sound, or at `speech_stop(id)`.
+/// the sound, or at `speech_stop(id)`, with how many bytes it sent: the last
+/// ones can reach the window after this answer does.
 #[tauri::command]
-pub async fn speech_make(id: String, line: Line, rate: f32, sound: Channel<InvokeResponseBody>) -> Result<(), String> {
+pub async fn speech_make(id: String, line: Line, rate: f32, sound: Channel<InvokeResponseBody>) -> Result<u64, String> {
     let m = model(&line.model)?;
     if !m.installed() {
         return Err(format!("{} is not downloaded (Settings > Agents > Voice).", m.name));
@@ -397,11 +398,16 @@ pub async fn speech_make(id: String, line: Line, rate: f32, sound: Channel<Invok
     let ask = request(&line)?;
     let stop = Arc::new(Notify::new());
     SAYING.lock().unwrap().insert(id.clone(), stop.clone());
-    let done = engine::say(&loadable(), ask, rate.clamp(0.5, 2.0), &stop, &mut |pcm| sound.send(InvokeResponseBody::Raw(pcm)).is_ok()).await;
+    let mut sent = 0;
+    let done = engine::say(&loadable(), ask, rate.clamp(0.5, 2.0), &stop, &mut |pcm| {
+        sent += pcm.len() as u64;
+        sound.send(InvokeResponseBody::Raw(pcm)).is_ok()
+    })
+    .await;
     SAYING.lock().unwrap().remove(&id);
     match done {
-        Err(e) if e == engine::STOPPED => Ok(()),
-        other => other,
+        Err(e) if e != engine::STOPPED => Err(e),
+        _ => Ok(sent),
     }
 }
 
