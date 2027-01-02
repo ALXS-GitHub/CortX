@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.45 — 2027-01-02
 
 ### Added
 
@@ -18,7 +18,7 @@
 
 ### Fixed
 
-- **Your words** were only given to Claude: the models that take a list (Whisper, R2T2) now get them too, and spell your names better.
+- **Your words** were only given to Claude: the models that take a list (Whisper, R2T2) now get them too, and spell your names better. Whisper also keeps its full stops.
 
 ## 1.0.44 — 2027-01-02
 

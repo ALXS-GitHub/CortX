@@ -1,6 +1,6 @@
 # Nouveautés
 
-## À venir
+## 1.0.45 — 2027-01-02
 
 ### Ajouts
 
@@ -18,7 +18,7 @@
 
 ### Corrections
 
-- **Vos mots** n’étaient donnés qu’à Claude : les modèles qui prennent une liste (Whisper, R2T2) les reçoivent maintenant, et écrivent mieux vos noms.
+- **Vos mots** n’étaient donnés qu’à Claude : les modèles qui prennent une liste (Whisper, R2T2) les reçoivent maintenant, et écrivent mieux vos noms. Whisper garde aussi les points en fin de phrase.
 
 ## 1.0.44 — 2027-01-02
 
