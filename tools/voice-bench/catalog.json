@@ -64,6 +64,41 @@
   "said_by": ""
  },
  {
+  "id": "whisper-tiny",
+  "kind": "stt",
+  "name": "Whisper Tiny",
+  "engine": "tcpp",
+  "repo": "handy-computer/whisper-tiny-gguf",
+  "files": [
+   {
+    "path": "whisper-tiny-Q8_0.gguf",
+    "size": 45981088
+   }
+  ],
+  "mb": 46,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-tiny",
+  "params": 38,
+  "license": "Apache-2.0",
+  "nlangs": 99,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "traduit",
+   "horodate"
+  ],
+  "said": {
+   "fr": 44.19,
+   "en": 13.84
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
   "id": "phonon",
   "kind": "tts",
   "name": "Gradium Phonon 40M fr",
@@ -266,6 +301,42 @@
   },
   "said_by": "mesuré par Libra (version anglaise)",
   "nvoices": "27"
+ },
+ {
+  "id": "whisper-base",
+  "kind": "stt",
+  "name": "Whisper Base",
+  "engine": "tcpp",
+  "repo": "ggerganov/whisper.cpp",
+  "files": [
+   {
+    "path": "ggml-base.bin",
+    "size": 147951465
+   }
+  ],
+  "mb": 148,
+  "class": "léger",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-base",
+  "cortx": "whisper-base",
+  "params": 74,
+  "license": "MIT",
+  "nlangs": 99,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "traduit",
+   "horodate"
+  ],
+  "said": {
+   "fr": 27.91,
+   "en": 9.88
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
  },
  {
   "id": "live-kroko",
@@ -1323,6 +1394,41 @@
   "said_by": "FLEURS, mesuré par transcribe.cpp"
  },
  {
+  "id": "whisper-large-q5",
+  "kind": "stt",
+  "name": "Whisper Large v3 Q5",
+  "engine": "tcpp",
+  "repo": "handy-computer/whisper-large-v3-gguf",
+  "files": [
+   {
+    "path": "whisper-large-v3-Q5_K_M.gguf",
+    "size": 1161143008
+   }
+  ],
+  "mb": 1161,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-large-q5",
+  "params": 1543,
+  "license": "Apache-2.0",
+  "nlangs": 99,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "traduit",
+   "horodate"
+  ],
+  "said": {
+   "fr": 5.39,
+   "en": 4.03
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
   "id": "zonos3-mini",
   "kind": "tts",
   "name": "ZONOS3 Mini",
@@ -1428,6 +1534,42 @@
   },
   "said_by": "CV3 pour le français, Seed-TTS pour l’anglais, fiche Audio8",
   "nvoices": "celle que tu lui donnes"
+ },
+ {
+  "id": "whisper-medium",
+  "kind": "stt",
+  "name": "Whisper Medium",
+  "engine": "tcpp",
+  "repo": "ggerganov/whisper.cpp",
+  "files": [
+   {
+    "path": "ggml-medium.bin",
+    "size": 1533763059
+   }
+  ],
+  "mb": 1534,
+  "class": "moyen",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "whisper-medium",
+  "cortx": "whisper-medium",
+  "params": 764,
+  "license": "MIT",
+  "nlangs": 99,
+  "caps": [
+   "mots à toi",
+   "contexte",
+   "trouve la langue",
+   "traduit",
+   "horodate"
+  ],
+  "said": {
+   "fr": 8.07,
+   "en": 4.64
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
  },
  {
   "id": "magpie",
@@ -1536,7 +1678,7 @@
   ],
   "family": "crisperwhisper",
   "params": null,
-  "license": "à vérifier",
+  "license": "recherche, non commerciale",
   "nlangs": null,
   "caps": [
    "mot pour mot, hésitations comprises",
@@ -1748,6 +1890,37 @@
   "said": {
    "fr": 3.68,
    "en": 3.27
+  },
+  "said_by": "FLEURS, mesuré par transcribe.cpp"
+ },
+ {
+  "id": "cohere1",
+  "kind": "stt",
+  "name": "Cohere Transcribe (mars 2026)",
+  "engine": "tcpp",
+  "repo": "handy-computer/cohere-transcribe-03-2026-gguf",
+  "files": [
+   {
+    "path": "cohere-transcribe-03-2026-Q8_0.gguf",
+    "size": 2410655232
+   }
+  ],
+  "mb": 2411,
+  "class": "lourd",
+  "langs": [
+   "fr",
+   "en"
+  ],
+  "family": "cohere1",
+  "params": 2000,
+  "license": "Apache-2.0",
+  "nlangs": 14,
+  "caps": [
+   "horodate"
+  ],
+  "said": {
+   "fr": 5.23,
+   "en": 5.08
   },
   "said_by": "FLEURS, mesuré par transcribe.cpp"
  },

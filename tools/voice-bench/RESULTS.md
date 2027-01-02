@@ -10,6 +10,7 @@ Percentage of wrong words, without / with the list of the user's own words when 
 
 | Model | French | English | Technical | Speed | Size | Licence |
 |---|--:|--:|--:|--:|--:|--:|
+| Whisper Large v3 Q5 | 3.6 / 1.8 | 1.1 / 1.1 | 6.5 | 32× | 1161 | Apache-2.0 |
 | Whisper Large v3 | 3.8 / 1.8 | 1.1 / 1.1 | 7.4 | 32× | 1669 | Apache-2.0 |
 | Claude (dictated by hand) | 2.5 | 1.7 | 4.6 | – | – | Anthropic service |
 | Whisper Large v3 Turbo q5 | 4.1 / 2.9 | 2.8 / 1.1 | 5.6 | 58× | 574 | MIT |
@@ -23,12 +24,14 @@ Percentage of wrong words, without / with the list of the user's own words when 
 | VibeVoice ASR (Microsoft) | 5.6 / 3.8 | 4.4 / 2.8 | 11.1 | 5× | 9859 | MIT |
 | Orukeet 0.6B | 4.1 / 4.1 | 2.2 / 1.7 | 8.3 | 65× | 740 | CC-BY-SA-4.0 |
 | Qwen3-ASR 1.7B | 4.1 / 4.3 | 0.6 / 0.6 | 7.4 | 37× | 2185 | Apache-2.0 |
+| Cohere Transcribe (mars 2026) | 4.1 | 2.2 | 9.3 | 62× | 2411 | Apache-2.0 |
 | Nemotron Unified 0.6B | 4.5 / 4.5 | 2.8 / 2.8 | 9.3 | 150× | 740 | OpenMDW-1.1 |
-| CrisperWhisper 2.0 Large | 5 | 1.7 | 5.6 | 24× | 1716 | to check |
+| CrisperWhisper 2.0 Large | 5 | 1.7 | 5.6 | 24× | 1716 | recherche, non commerciale |
 | Canary 1B v2 | 5.4 | 2.2 | 11.1 | 74× | 1144 | CC-BY-4.0 |
 | Confucius4-R2T2 1.7B | 5.6 / 5.4 | 1.1 / 0.6 | 12 | 26× | 2478 | Youdao |
 | Voxtral Mini 4B Realtime | 5.9 | 2.2 | 13 | 14× | 3281 | Apache-2.0 |
 | TinyASR fr-de 63M | 6.3 | – | 13.9 | 109× | 41 | GPL-3.0 |
+| Whisper Medium | 6.5 / 6.3 | 2.2 / 0.6 | 10.2 | 44× | 1534 | MIT |
 | Parakeet TDT 0.6B v3 | 7.4 / 7.4 | 3.9 / 3.3 | 12 | 178× | 740 | CC-BY-4.0 |
 | Granite Speech 4.1 2B NAR | 7.7 | 3.9 | 14.8 | 100× | 2498 | Apache-2.0 |
 | Granite Speech 4.1 2B | 8.6 / 7.7 | 3.3 / 0.6 | 19.4 | 35× | 2560 | Apache-2.0 |
@@ -37,7 +40,9 @@ Percentage of wrong words, without / with the list of the user's own words when 
 | Granite Speech 5.0 2B | 9.9 / 8.6 | 3.3 / 1.7 | 20.4 | 31× | 3297 | Apache-2.0 |
 | Nemotron 3.5 Streaming 0.6B | 9.3 / 9 | 5 / 3.9 | 19.4 | 112× | 751 | OpenMDW-1.1 |
 | Whisper Small | 14.7 / 11.5 | 4.4 / 1.7 | 17.6 | 88× | 270 | Apache-2.0 |
+| Whisper Base | 25.5 / 45.8 | 8.3 / 4.4 | 39.8 | 76× | 148 | MIT |
 | Canary 180M Flash | 27.8 | 3.3 | 25.9 | 110× | 218 | CC-BY-4.0 |
+| Whisper Tiny | 49.2 / 43.8 | 11 / 9.9 | 61.1 | 130× | 46 | Apache-2.0 |
 | Granite Speech 5.0 470M | 71.8 | 6.6 | 71.3 | 240× | 505 | Apache-2.0 |
 | Parakeet Unified EN 0.6B | – | 2.8 / 1.7 | – | 187× | 731 | NVIDIA Open Model License |
 

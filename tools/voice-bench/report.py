@@ -18,6 +18,16 @@ KINDS = {"court": "short", "moyen": "medium", "long": "long", "technique": "tech
 NAMES = {"live-nemotron-unified": "Nemotron Unified 0.6B, fast setting", "live-nemotron-unified-cortx": "Nemotron Unified 0.6B, CortX's setting",
          "edge": "Edge TTS (online, free)", "claude": "Claude (dictated by hand)"}
 
+# Where the published scores come from: on which recordings, by whom.
+SAID_BY = {"FLEURS, mesuré par transcribe.cpp": ("FLEURS", "transcribe.cpp"), "FLEURS, fiche Fluid Speech": ("FLEURS", "Fluid Speech"), "FLEURS en direct, fiche R2T2": ("FLEURS", "NetEase Youdao"),
+           "FLEURS, fiche NVIDIA (version complète)": ("FLEURS", "NVIDIA"), "MiniMax pour le français, fiche Libra": ("MiniMax", "Libra")}
+
+
+def published(m):
+    """What others measured of it, when we know where it comes from."""
+    on = SAID_BY.get(m.get("said_by"))
+    return {"said": {k: v for k, v in m["said"].items() if v is not None}, "said_on": on[0], "said_by": on[1]} if on else {}
+
 
 def mean(values, digits=2):
     values = [v for v in values if v is not None]
@@ -52,11 +62,11 @@ def collect(results, known):
         langs = {lang: got for lang in m["langs"] if (got := measured(results, m["kind"], m["id"], lang)).get("phrases")}
         said = results["status"].get(m["id"], {})
         if langs:
-            models[m["id"]] = {"kind": m["kind"], "name": NAMES.get(m["id"], m["name"]), "mb": m["mb"], "class": CLASSES[m["class"]], "license": LICENCES.get(m["license"], m["license"]), **langs}
+            models[m["id"]] = {"kind": m["kind"], "name": NAMES.get(m["id"], m["name"]), "mb": m["mb"], "class": CLASSES[m["class"]], "license": LICENCES.get(m["license"], m["license"]), **published(m), **langs}
             voices = {k.partition("@")[2]: stars for k in results["tts"] if k.startswith(m["id"] + "@")
                       if (stars := mean([results["ratings"].get(f"{k}/{p['id']}") for p in PHRASES], 1)) is not None}
             if voices: models[m["id"]]["voices"] = voices
-        elif "untested" not in known.get(m["id"], {"untested": ""}): models[m["id"]] = known[m["id"]]
+        elif "untested" not in known.get(m["id"], {"untested": ""}): models[m["id"]] = known[m["id"]] | published(m)
         else: models[m["id"]] = {"kind": m["kind"], "name": NAMES.get(m["id"], m["name"]), "mb": m["mb"], "class": CLASSES[m["class"]], "license": LICENCES.get(m["license"], m["license"]),
                                  "untested": "failed" if said and not said["ok"] else "not run"}
     return models

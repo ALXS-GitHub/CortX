@@ -5,6 +5,11 @@ H = "handy-computer/"
 STT = [  # id, name, engine, repo, [files], langs, extra
  ("tinyasr", "TinyASR fr-de 63M", "audiocpp", "amx-community/TinyASR-GGUF", ["tinyasr-fr-de-q4_0.gguf"], "fr", {"family": "tinyasr"}),
  ("canary-180m", "Canary 180M Flash", "tcpp", H+"canary-180m-flash-gguf", ["canary-180m-flash-Q8_0.gguf"], "fr en", {}),
+ ("whisper-tiny", "Whisper Tiny", "tcpp", H+"whisper-tiny-gguf", ["whisper-tiny-Q8_0.gguf"], "fr en", {}),
+ ("whisper-base", "Whisper Base", "tcpp", "ggerganov/whisper.cpp", ["ggml-base.bin"], "fr en", {"cortx": "whisper-base"}),
+ ("whisper-medium", "Whisper Medium", "tcpp", "ggerganov/whisper.cpp", ["ggml-medium.bin"], "fr en", {"cortx": "whisper-medium"}),
+ ("whisper-large-q5", "Whisper Large v3 Q5", "tcpp", H+"whisper-large-v3-gguf", ["whisper-large-v3-Q5_K_M.gguf"], "fr en", {}),
+ ("cohere1", "Cohere Transcribe (mars 2026)", "tcpp", H+"cohere-transcribe-03-2026-gguf", ["cohere-transcribe-03-2026-Q8_0.gguf"], "fr en", {}),
  ("whisper-small", "Whisper Small", "tcpp", H+"whisper-small-gguf", ["whisper-small-Q8_0.gguf"], "fr en", {}),
  ("cohere2-nano", "Cohere Transcribe 2.0 Nano", "tcpp", H+"cohere-transcribe-2.0-nano-gguf", ["cohere-transcribe-2.0-nano-Q8_0.gguf"], "fr en", {}),
  ("whisper-turbo-q5", "Whisper Large v3 Turbo q5", "tcpp", "ggerganov/whisper.cpp", ["ggml-large-v3-turbo-q5_0.bin"], "fr en", {"cortx": "whisper-large-v3-turbo-q5"}),

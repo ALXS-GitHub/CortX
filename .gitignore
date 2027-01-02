@@ -185,3 +185,6 @@ private/
 # Clones de référence (dépôts tiers, ont leur propre .git)
 cortx-term/vendor/wezterm/
 cortx-term/vendor/zed/
+
+# Python
+__pycache__/

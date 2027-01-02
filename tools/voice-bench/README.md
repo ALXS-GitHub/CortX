@@ -2,15 +2,17 @@
 
 How CortX chooses its voice models: a page to compare them on your own voice, in both directions, dictation (speech to text) and reading aloud (text to speech), in French and in English. The last results are in [RESULTS.md](RESULTS.md), and the same numbers, for a script, in `scores.json`.
 
-It is not part of the app: nothing here is built or shipped with CortX.
+The bench is not part of the app. Only `scores.json` is built into it, for the "?" beside each model in the settings.
 
 ## What was chosen
 
 January 2027, 40 dictation models and settings and 14 voices tested.
 
 - **Voices.** Libra-TTS by default: the best rated in both languages, with tones and a free licence. Its "clear and informative" tone with a fast pace, because its usual delivery sounds like a children's story. Gradium Phonon as the light choice: as well rated in French, eight times smaller, quicker, but its licence excludes commercial use. Supertonic 3 and Pocket, which CortX had before, were rated below both. The heavy voices (over 2 GB) were left out: too big to keep loaded for reading answers.
-- **Dictation, after the fact.** With a list of your own words, Whisper Large v3 makes the fewest mistakes in French; its compact Turbo version, already in CortX, comes close at a third of the size. Without a list, Cohere Transcribe 2.0.
-- **Dictation, live.** Fluid Speech Pro makes the fewest mistakes, but each word settles about two seconds late. Nemotron Unified, which CortX has, is good in English and drifts to English in long French sentences.
+- **Dictation.** CortX offers every model that came first in at least one column here, and the other sizes of the same families. These are marked as recommended:
+  - After the fact: Whisper Large v3 in its Q5 version (the fewest mistakes in French with a list of your own words, and no more than the Q8 one), its compact Turbo version (close, at a third of the size), Cohere Transcribe 2.0 (the best without a list), Fluid Speech Pro (close, and live too), Cohere Transcribe 2.0 Nano (for a computer without a graphics card: 23 times the speed of speech on the processor alone, where Whisper Large v3 barely keeps up).
+  - Live: Confucius4-R2T2 (a second behind, text that does not change, takes a list of words), Fluid Speech Pro (the fewest mistakes, but each word settles two seconds late), Kroko (French, 156 MB, on the processor).
+  - Left out: Fluid Speech Mini (English only), and the models that were first in nothing. Nemotron Unified stays, without the mark: live, it drifts to English in long French sentences.
 
 ## Run it
 
@@ -43,7 +45,8 @@ uv run voice_bench.py --clean                    # deletes the models and the en
 2. Add what its author says of it (licence, abilities, published scores) to `facts.json`, then `python build_catalog.py`.
 3. Run only that model: the recordings and the results of the others are still there.
 4. `uv run --no-project report.py` rewrites `scores.json` and `RESULTS.md`. A model that was not tested on this computer keeps the line it had.
-5. `--clean` when you are done, and put the winner in CortX: `frontend/crates/cortx-core/resources/voice-models.yaml` for dictation, `frontend/src-tauri/src/speech/mod.rs` for voices.
+5. In CortX, run `cargo test --lib as_the_bench -- --ignored` (see it in `voice_local.rs`), then `uv run --no-project --with num2words as_cortx.py`: the model must do as well there as here.
+6. `--clean` when you are done, and put the winner in CortX: `frontend/crates/cortx-core/resources/voice-models.yaml` for dictation, `frontend/src-tauri/src/speech/mod.rs` for voices.
 
 ## Good to know
 
