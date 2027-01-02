@@ -400,7 +400,7 @@ Set with `cortx settings set terminal.<key> <value>`:
 | `voiceBackgroundPasses` | Local offline: write each phrase out at a one-second pause (default `true`) |
 | `voiceLocalProcessor` | where it runs: `auto` (default: the GPU when there is a way to it, else the CPU), `gpu`, `cpu` |
 | `voiceLocalUnloadMinutes` | minutes without dictation before the model leaves memory (default 10, `0` = never) |
-| `voiceLocalReplacements` | `[{from, to}]`: words put right after a local dictation (whole words, any case); the `to` words are Whisper's vocabulary |
+| `voiceLocalReplacements` | `[{from, to}]`: words put right after a local dictation (whole words, any case); the `to` words, with `voiceVocabulary`, are given to the models that take a list |
 | `voiceCleanup`, `voiceCleanupModel`, `voiceCleanupInstructions` | tidy a dictation up with Claude once it is over (default `false`), the model (`haiku` default, `sonnet`), its instructions (unset: CortX's) |
 | `voiceContext`, `voiceVocabulary` | what the tidy-up is told: `project`, `branch`, `files`, `words` (unset: all); your own words |
 | `voiceCleanupPreview` | Local offline: give Claude the words the preview heard differently (default `true`) |
@@ -413,8 +413,7 @@ Set with `cortx settings set terminal.<key> <value>`:
 ## Local voice models
 
 The **Local realtime** and **Local offline** dictation modes run a speech model on the machine. CortX ships a
-catalog (Parakeet V3, Whisper Large v3 Turbo and smaller Whispers, Nemotron 3.5
-Streaming); the user's
+catalog (Whispers, Cohere Transcribe, Fluid Speech, R2T2, Parakeet, Nemotron, Voxtral…); the user's
 own catalog, `<data>/voice/models.yaml` (`cortx voice models path`), goes over
 it: an entry with a built-in id replaces it, `hidden: true` takes it out, a new
 id adds a model. Add one by writing that file or with `cortx voice models add`;
@@ -425,8 +424,8 @@ no new version of CortX is needed, as long as its `engine` is one CortX runs:
   `quantization: int8` (or `fp32`). Needs ONNX Runtime, a component CortX
   downloads with the first such model.
 - `whisper`: a whisper.cpp GGML file (`ggml-*.bin`), run by transcribe.cpp.
-- `gguf`: a GGUF model transcribe.cpp runs (Voxtral, Nemotron Unified,
-  Parakeet, Canary, Moonshine…: see its catalog), one `.gguf` file; add
+- `gguf`: a GGUF model transcribe.cpp 0.6 runs (Whisper, Cohere Transcribe,
+  Voxtral, Nemotron Unified, Parakeet, Qwen3-ASR, Canary, Moonshine…: see its catalog), one `.gguf` file; add
   `realtime: true` for one built for streaming. On the GPU through Vulkan
   (Windows) or Metal (Apple Silicon).
 - `nemotron`: NVIDIA Nemotron 3.5 ASR streaming, a **realtime** model (it writes
@@ -434,14 +433,19 @@ no new version of CortX is needed, as long as its `engine` is one CortX runs:
   parakeet-rs lays them out (`encoder.onnx`, `encoder.onnx.data`,
   `decoder_joint.onnx`, `tokenizer.model`, `config.json`). Needs ONNX Runtime.
   The language is set from the dictation language.
+- `audiocpp`: a model audio.cpp 0.9 runs, in a program of its own (the natural
+  voices' one, downloaded with the first such model). `family` says which
+  (`fluid_speech`, `confucius4_r2t2`, `kroko_asr`, `crisperwhisper`,
+  `vibevoice_asr`…), `language_as` how it is told the language: `code` (`fr`),
+  `name` (`French`), or left out when it finds it.
 
-A model of a family neither ONNX engine nor transcribe.cpp runs needs code in CortX first.
+A model of a family none of these runs needs code in CortX first.
 
 ```yaml
 models:
   - id: whisper-large-v3-turbo-q8        # letters, digits, - _ .
     name: Whisper Large v3 Turbo (q8)
-    engine: whisper                      # parakeet | whisper | nemotron | gguf
+    engine: whisper                      # parakeet | whisper | nemotron | gguf | audiocpp
     description: One line shown under its name.
     languages: [multilingual]            # or ISO codes: [fr, en, de]
     quantization: q8_0                   # optional (Parakeet: int8 | fp32)
@@ -449,6 +453,9 @@ models:
     wer: 11.0                            # optional, % of words wrong
     speed: 8                             # optional, × real time
     recommended: false
+    vocabulary: true                     # optional: it is given the user's words as a hint (a `whisper` is, unless `false`)
+    realtime: false                      # optional: writes as you speak; `both: true` with it: after the fact too
+    license: MIT                         # optional; `personal: true`: not for commercial use
     files:                               # into <models>/<id>/<path>
       - path: ggml-large-v3-turbo-q8_0.bin
         url: https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin

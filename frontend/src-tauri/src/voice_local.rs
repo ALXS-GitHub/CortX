@@ -5,7 +5,9 @@
 //!   they are downloaded (`voice_download.rs`), loaded and run. Parakeet runs
 //!   on ONNX Runtime, which is not in the app: it is downloaded like a model
 //!   (a component, ~20 MB) and loaded at run time (`ort`'s `load-dynamic`).
-//!   Whisper runs on whisper.cpp, built into the app.
+//!   Whisper and the GGUF models run on transcribe.cpp, built into the app;
+//!   the others on audio.cpp, the program of the natural voices, downloaded
+//!   too (`voice_audiocpp.rs`).
 //! - **Where it runs**: `voice_local_processor` — `auto` (the GPU when there
 //!   is one: DirectML on Windows, Core ML / Metal on macOS, Vulkan for
 //!   Whisper on Windows; else the CPU, and the CPU again if the GPU fails to
@@ -17,6 +19,8 @@
 //!   `voice_local_unload_minutes` without one (10 by default).
 
 use crate::commands::AppState;
+use crate::speech::engine as audiocpp;
+use crate::voice_audiocpp::{Hints, Server};
 use crate::voice_download;
 use cortx_core::voice::{self, CatalogSource, VoiceComponent, VoiceModel};
 use serde::Serialize;
@@ -54,6 +58,10 @@ struct Loaded {
     processor: String,
     device: String,
     ram_mb: Option<u64>,
+    /// How it cuts the sound, when its catalog entry says (realtime).
+    stream: Option<voice::VoiceStream>,
+    /// It is given your words.
+    words: bool,
     model: Model,
 }
 
@@ -63,6 +71,8 @@ enum Model {
     Ggml(Box<transcribe_cpp::Session>),
     /// A realtime (streaming) model: fed the audio as it comes (`realtime_transcription`).
     Nemotron(Box<parakeet_rs::Nemotron>),
+    /// A model audio.cpp runs, in a program of its own (`voice_audiocpp.rs`).
+    AudioCpp(Box<Server>),
 }
 
 // ---------------------------------------------------------------------------
@@ -77,6 +87,8 @@ pub struct ModelView {
     engine: String,
     /// Realtime (streaming): writes out speech as it comes; live text is always on.
     realtime: bool,
+    /// It can be chosen for both ways of dictating.
+    both: bool,
     description: String,
     languages: Vec<String>,
     quantization: Option<String>,
@@ -84,6 +96,13 @@ pub struct ModelView {
     wer: Option<f32>,
     speed: Option<f32>,
     recommended: bool,
+    recommended_for: Option<String>,
+    license: Option<String>,
+    personal: bool,
+    /// It is given your words.
+    vocabulary: bool,
+    /// What `tools/voice-bench` measured: `offline`, `realtime`, `close`.
+    bench: Option<serde_json::Value>,
     source: CatalogSource,
     /// It can run here (its engine is one CortX runs, its runtime exists for this platform).
     supported: bool,
@@ -158,7 +177,7 @@ pub fn voice_local_catalog(state: State<'_, AppState>) -> CatalogView {
     let models = models
         .iter()
         .map(|(m, source)| {
-            let dir = voice::model_dir(&root, &m.id);
+            let dir = voice::files_dir(&root, m);
             let component = voice::component_for(&components, &m.engine, &platform);
             if let Some((c, _)) = component {
                 if !used_components.iter().any(|u| u.id == c.id) {
@@ -169,6 +188,8 @@ pub fn voice_local_catalog(state: State<'_, AppState>) -> CatalogView {
                 Some(format!("CortX does not run '{}' models.", m.engine))
             } else if voice::engine_component(&m.engine).is_some() && component.is_none() {
                 Some(format!("Its runtime is not available for {platform}."))
+            } else if m.engine == "audiocpp" && audiocpp::archive().is_none() {
+                Some(format!("The program it runs in is not available for {platform}."))
             } else {
                 None
             };
@@ -177,6 +198,7 @@ pub fn voice_local_catalog(state: State<'_, AppState>) -> CatalogView {
                 name: m.name.clone(),
                 engine: m.engine.clone(),
                 realtime: voice::model_realtime(m),
+                both: m.both,
                 description: m.description.clone(),
                 languages: m.languages.clone(),
                 quantization: m.quantization.clone(),
@@ -184,10 +206,18 @@ pub fn voice_local_catalog(state: State<'_, AppState>) -> CatalogView {
                 wer: m.wer,
                 speed: m.speed,
                 recommended: m.recommended,
+                recommended_for: m.recommended_for.clone(),
+                license: m.license.clone(),
+                personal: m.personal,
+                vocabulary: voice::takes_words(m),
+                bench: m.bench.as_ref().map(|b| {
+                    let scores = |id: &Option<String>| id.as_deref().and_then(voice::bench_scores);
+                    serde_json::json!({ "offline": scores(&b.offline), "realtime": scores(&b.realtime), "close": b.close })
+                }),
                 source: *source,
                 supported: unsupported_reason.is_none(),
                 unsupported_reason,
-                installed: voice::files_present(&dir, &m.files),
+                installed: voice::files_present(&dir, &m.files) && (m.engine != "audiocpp" || audiocpp::installed()),
                 disk_bytes: if dir.exists() { voice::dir_size(&dir) } else { 0 },
                 download_bytes: voice::download_size(&m.files),
                 component: component.map(|(c, _)| c.id.clone()),
@@ -250,6 +280,11 @@ pub fn voice_local_install(app: AppHandle, state: State<'_, AppState>, voice_sta
         return Err(format!("CortX does not run '{}' models.", model.engine));
     }
     let platform = voice::current_platform();
+    let program = if model.engine == "audiocpp" && !audiocpp::installed() {
+        Some(audiocpp::archive().ok_or_else(|| format!("{} needs a program CortX has none of for {platform}.", model.name))?)
+    } else {
+        None
+    };
     let component = voice::component_for(&components, &model.engine, &platform).map(|(c, f)| (c.id.clone(), f.to_vec()));
     if voice::engine_component(&model.engine).is_some() && component.is_none() {
         return Err(format!("{} needs a runtime CortX has none of for {platform}.", model.name));
@@ -272,7 +307,11 @@ pub fn voice_local_install(app: AppHandle, state: State<'_, AppState>, voice_sta
                     download_files(&app, &client, &id, "runtime", files, &dir, &cancel).await?;
                 }
             }
-            let dir = voice::model_dir(&root, &model.id);
+            if let Some(file) = program {
+                let mut told = throttled(&app, &id, "runtime", 0, file.size);
+                audiocpp::install(&client, &cancel, &mut told).await?;
+            }
+            let dir = voice::files_dir(&root, &model);
             download_files(&app, &client, &id, "model", &model.files, &dir, &cancel).await
         }
         .await;
@@ -289,6 +328,18 @@ pub fn voice_local_install(app: AppHandle, state: State<'_, AppState>, voice_sta
     Ok(())
 }
 
+/// Tells the window how far a download is, not at each byte.
+fn throttled(app: &AppHandle, id: &str, stage: &'static str, before: u64, total: Option<u64>) -> impl FnMut(u64) + Send {
+    let (app, id) = (app.clone(), id.to_string());
+    let mut last: Option<Instant> = None;
+    move |n| {
+        if last.is_none_or(|t| t.elapsed() >= Duration::from_millis(150)) {
+            last = Some(Instant::now());
+            let _ = app.emit("voice-local-download", DownloadEvent { id: id.clone(), stage, done: before + n, total, state: "running", error: None });
+        }
+    }
+}
+
 async fn download_files(app: &AppHandle, client: &reqwest::Client, id: &str, stage: &'static str, files: &[voice::VoiceFile], dir: &Path, cancel: &AtomicBool) -> Result<(), String> {
     let total = voice::download_size(files);
     let mut before = 0u64;
@@ -298,14 +349,7 @@ async fn download_files(app: &AppHandle, client: &reqwest::Client, id: &str, sta
             before += f.size.unwrap_or(0);
             continue;
         }
-        let mut last = Instant::now() - Duration::from_secs(1);
-        let base = before;
-        let mut on = |n: u64| {
-            if last.elapsed() >= Duration::from_millis(150) {
-                last = Instant::now();
-                let _ = app.emit("voice-local-download", DownloadEvent { id: id.to_string(), stage, done: base + n, total, state: "running", error: None });
-            }
-        };
+        let mut on = throttled(app, id, stage, before, total);
         voice_download::fetch(client, f, dir, cancel, &mut on).await?;
         before += f.size.unwrap_or_else(|| std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0));
     }
@@ -327,15 +371,19 @@ pub fn voice_local_downloads(voice_state: State<'_, VoiceLocal>) -> Vec<String> 
 
 /// Delete a model's files (unloading it first).
 #[tauri::command]
-pub fn voice_local_remove(app: AppHandle, voice_state: State<'_, VoiceLocal>, id: String) -> Result<(), String> {
+pub fn voice_local_remove(app: AppHandle, state: State<'_, AppState>, voice_state: State<'_, VoiceLocal>, id: String) -> Result<(), String> {
+    // Its files, and the models that share them.
+    let (models, _, _) = catalog(state.storage.app_dir());
+    let owner = models.iter().find(|(m, _)| m.id == id).and_then(|(m, _)| m.files_of.clone()).unwrap_or_else(|| id.clone());
+    let sharing = |loaded: &str| loaded == owner || models.iter().any(|(m, _)| m.id == loaded && m.files_of.as_deref() == Some(&owner));
     for slot in [&voice_state.engine, &voice_state.realtime, &voice_state.ear, &voice_state.ear_preview] {
         let mut engine = slot.lock().unwrap();
-        if engine.as_ref().is_some_and(|l| l.id == id) {
+        if engine.as_ref().is_some_and(|l| sharing(&l.id)) {
             *engine = None;
             let _ = app.emit("voice-local-model", ());
         }
     }
-    voice::remove_model_files(&voice::voice_root(), &id).map(|_| ()).map_err(|e| e.to_string())
+    voice::remove_model_files(&voice::voice_root(), &owner).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Delete a downloaded runtime. ONNX Runtime stays loaded once a model used
@@ -410,8 +458,8 @@ fn ort_gpu_available() -> bool {
     }
 }
 
-fn process_memory_mb() -> Option<u64> {
-    let pid = sysinfo::get_current_pid().ok()?;
+fn process_memory_mb(pid: Option<u32>) -> Option<u64> {
+    let pid = pid.map(sysinfo::Pid::from_u32).or_else(|| sysinfo::get_current_pid().ok())?;
     let mut sys = sysinfo::System::new();
     sys.refresh_processes(sysinfo::ProcessesToUpdate::Some(&[pid]), true);
     sys.process(pid).map(|p| p.memory() / 1_048_576)
@@ -422,6 +470,8 @@ struct LoadRequest {
     model_dir: PathBuf,
     runtime_dir: Option<PathBuf>,
     processor: String,
+    /// For realtime dictation (or a preview): some models do both.
+    realtime: bool,
 }
 
 /// Load a model where the processor setting says; `auto` falls back to the
@@ -532,6 +582,29 @@ fn load_model(req: &LoadRequest) -> Result<(Model, String), String> {
                 Err(e) => Err(e),
             }
         }
+        "audiocpp" => {
+            let file = req.model.files.first().ok_or("No model file.")?;
+            let mut path = req.model_dir.join(&file.path);
+            let mut processor = req.processor.as_str();
+            if req.model.family.as_deref() == Some("kroko_asr") {
+                // So small that the processor is the quickest.
+                processor = "cpu";
+                if file.path.ends_with(".data") {
+                    path = crate::voice_kroko::native(&path)?;
+                }
+            }
+            let gpu = processor == "gpu" || processor != "cpu" && audiocpp::device().is_some();
+            let load = |gpu: bool| Server::start(&req.model, &path, req.realtime, gpu);
+            let server = match load(gpu) {
+                Err(e) if gpu && processor == "auto" => {
+                    log::warn!("voice: GPU load failed ({e}), on the CPU");
+                    load(false)?
+                }
+                other => other?,
+            };
+            let device = server.device.clone();
+            Ok((Model::AudioCpp(Box::new(server)), device))
+        }
         other => Err(format!("CortX does not run '{other}' models.")),
     }
 }
@@ -542,7 +615,7 @@ fn chosen_model(settings: &cortx_core::models::AppSettings, models: &[VoiceModel
     let t = &settings.terminal;
     let own = if realtime { t.voice_realtime_model.clone() } else { t.voice_offline_model.clone() };
     own.filter(|s| !s.is_empty())
-        .or_else(|| t.voice_local_model.clone().filter(|id| models.iter().any(|m| &m.id == id && voice::model_realtime(m) == realtime)))
+        .or_else(|| t.voice_local_model.clone().filter(|id| models.iter().any(|m| &m.id == id && voice::model_serves(m, realtime))))
 }
 
 /// The realtime or offline model the settings choose, ready to load (or why not).
@@ -556,7 +629,7 @@ fn load_request_for(app_dir: &Path, settings: &cortx_core::models::AppSettings, 
     })?;
     let model = models.into_iter().find(|m| m.id == id).ok_or_else(|| format!("The model '{id}' is not in the catalog any more."))?;
     let root = voice::voice_root();
-    let model_dir = voice::model_dir(&root, &model.id);
+    let model_dir = voice::files_dir(&root, &model);
     if !voice::files_present(&model_dir, &model.files) {
         return Err(format!("{} is not downloaded (Settings > Agents > Voice).", model.name));
     }
@@ -566,6 +639,7 @@ fn load_request_for(app_dir: &Path, settings: &cortx_core::models::AppSettings, 
         model_dir,
         runtime_dir,
         processor: settings.terminal.voice_local_processor.clone().unwrap_or_else(|| "auto".into()),
+        realtime,
     })
 }
 
@@ -573,7 +647,7 @@ fn load_request_for(app_dir: &Path, settings: &cortx_core::models::AppSettings, 
 /// processor setting changed).
 async fn ensure_loaded(app: &AppHandle, vs: &VoiceLocal, req: LoadRequest) -> Result<(), String> {
     // A realtime model in its own slot: offline dictation can have both.
-    let slot = if voice::model_realtime(&req.model) { vs.realtime.clone() } else { vs.engine.clone() };
+    let slot = if req.realtime { vs.realtime.clone() } else { vs.engine.clone() };
     ensure_loaded_in(app, vs, &slot, req).await
 }
 
@@ -589,15 +663,19 @@ async fn ensure_loaded_in(app: &AppHandle, vs: &VoiceLocal, slot: &Arc<Mutex<Opt
     let engine = slot.clone();
     let id = req.model.id.clone();
     let processor = req.processor.clone();
+    let (stream, words) = (req.model.stream, voice::takes_words(&req.model));
     let (model, device, ram_mb) = tauri::async_runtime::spawn_blocking(move || {
-        let before = process_memory_mb();
+        let before = process_memory_mb(None);
         let (model, device) = load_model(&req)?;
-        let after = process_memory_mb();
-        Ok::<_, String>((model, device, before.zip(after).map(|(b, a)| a.saturating_sub(b))))
+        let took = match &model {
+            Model::AudioCpp(server) => process_memory_mb(Some(server.pid())),
+            _ => before.zip(process_memory_mb(None)).map(|(b, a)| a.saturating_sub(b)),
+        };
+        Ok::<_, String>((model, device, took))
     })
     .await
     .map_err(|e| e.to_string())??;
-    *engine.lock().unwrap() = Some(Loaded { id, processor, device, ram_mb, model });
+    *engine.lock().unwrap() = Some(Loaded { id, processor, device, ram_mb, stream, words, model });
     *vs.last_used.lock().unwrap() = Some(Instant::now());
     let _ = app.emit("voice-local-model", ());
     Ok(())
@@ -905,12 +983,31 @@ struct DictationSettings {
 fn dictation_settings(settings: &cortx_core::models::AppSettings) -> DictationSettings {
     let language = settings.terminal.voice_language.clone().unwrap_or_else(|| "fr-FR".into());
     let replacements = settings.terminal.voice_local_replacements.clone().unwrap_or_default();
+    // Your words, and those the corrections write.
+    let mut vocabulary: Vec<String> = Vec::new();
+    for w in settings.terminal.voice_vocabulary.iter().flatten().chain(replacements.iter().map(|r| &r.to)) {
+        let w = w.trim();
+        if !w.is_empty() && !vocabulary.iter().any(|v| v == w) {
+            vocabulary.push(w.to_string());
+        }
+    }
     DictationSettings {
         locale: language.replace('_', "-"),
         language: language.split(['-', '_']).next().unwrap_or("fr").to_lowercase(),
-        vocabulary: replacements.iter().map(|r| r.to.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        vocabulary,
         replacements,
     }
+}
+
+impl DictationSettings {
+    /// Without the words, for a model that does worse with them.
+    fn for_model(&self, words: bool) -> Self {
+        Self { vocabulary: if words { self.vocabulary.clone() } else { Vec::new() }, ..self.clone() }
+    }
+}
+
+fn hints(d: &DictationSettings) -> Hints<'_> {
+    Hints { language: &d.language, words: &d.vocabulary }
 }
 
 /// 16 kHz audio to text with the loaded model (blocking): its silent ends cut,
@@ -922,6 +1019,7 @@ fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dict
     }
     let mut engine = engine.lock().unwrap();
     let loaded = engine.as_mut().ok_or("The model is not loaded.")?;
+    let d = &d.for_model(loaded.words);
     let result = match &mut loaded.model {
         Model::Nemotron(m) => {
             let text = nemotron_whole(m, speech, &d.locale)?;
@@ -930,6 +1028,10 @@ fn transcribe_blocking(engine: &Mutex<Option<Loaded>>, audio16: &[f32], d: &Dict
         Model::Ggml(session) => {
             let text = ggml_run(session, speech, d)?.text;
             return Ok(apply_replacements(text.trim(), &d.replacements));
+        }
+        Model::AudioCpp(server) => {
+            let text = server.whole(speech, hints(d))?;
+            return Ok(apply_replacements(&tidy(&text), &d.replacements));
         }
         Model::Parakeet(m) => m.transcribe(speech, &transcribe_rs::TranscribeOptions::default()),
     };
@@ -1033,6 +1135,9 @@ fn quietest(levels: &[f32], from: f32, to: f32) -> f32 {
     best.1 as f32 / 50.0
 }
 
+/// What audio.cpp's models are given at once: most were trained on half a minute.
+const AUDIOCPP_PASS_S: f32 = 30.0;
+
 /// The longest stretch a model writes out well in one pass (seconds; 0: as
 /// long as you like). Parakeet, as transcribe-rs runs it, drifts into
 /// another language and drops the end past about twenty seconds; Whisper and
@@ -1041,6 +1146,7 @@ fn pass_limit(model: &Model) -> f32 {
     match model {
         Model::Parakeet(_) => 20.0,
         Model::Nemotron(_) => 0.0,
+        Model::AudioCpp(_) => AUDIOCPP_PASS_S,
         Model::Ggml(s) => s.model().capabilities().map(|c| c.max_audio_ms as f32 / 1000.0).unwrap_or(0.0),
     }
 }
@@ -1344,6 +1450,19 @@ fn take_new(samples: &Mutex<Vec<f32>>, fed: &mut usize, rate: u32) -> Vec<f32> {
     to_16k(&s[start..end], rate)
 }
 
+/// Some of audio.cpp's models hear all of a passage again at each step, or
+/// know only so much of it: past half a minute, the first pause of a third of
+/// a second ends it, and another begins.
+fn passage_over(levels: &[f32]) -> bool {
+    const LONG: usize = 30 * 50;
+    const PAUSE: usize = 17;
+    if levels.len() < LONG {
+        return false;
+    }
+    let quiet = speech_threshold(quiet_level(levels).unwrap_or(0.001).max(0.0002));
+    levels[levels.len() - PAUSE..].iter().all(|l| *l <= quiet)
+}
+
 /// A realtime model while the microphone is on: fed what it heard a tenth of
 /// a second at a time, what it writes shown as it comes (`voice-local-partial`,
 /// the whole text since it started over). It starts over where `preview_from`
@@ -1364,6 +1483,7 @@ fn realtime_blocking(
     d: &DictationSettings,
 ) -> Option<String> {
     let mut loaded = slot.lock().unwrap().take()?;
+    let d = &d.for_model(loaded.words);
     let show = |text: &str, shown: &mut String, gen: usize| {
         let now = apply_replacements(&tidy(text), &d.replacements);
         if now != *shown {
@@ -1406,10 +1526,16 @@ fn realtime_blocking(
         })(),
         Model::Ggml(session) => (|| {
             let options = ggml_options(session, d, false);
+            let cutting = transcribe_cpp::StreamOptions {
+                family: loaded.stream.map(|s| {
+                    transcribe_cpp::StreamExtension::ParakeetBuffered(transcribe_cpp::ParakeetBufferedStreamOptions { left_ms: Some(s.left_ms), chunk_ms: Some(s.chunk_ms), right_ms: Some(s.right_ms) })
+                }),
+                ..Default::default()
+            };
             let (mut gen, mut fed) = (shared.gen.load(Ordering::Relaxed), shared.preview_from.load(Ordering::Relaxed));
             let mut shown = String::new();
             'over: loop {
-                let mut stream = match session.stream(&options, &transcribe_cpp::StreamOptions::default()) {
+                let mut stream = match session.stream(&options, &cutting) {
                     Ok(s) => s,
                     Err(e) => {
                         log::warn!("voice: the model's stream did not start ({e})");
@@ -1445,6 +1571,51 @@ fn realtime_blocking(
                         return Some(apply_replacements(&tidy(&text), &d.replacements));
                     }
                     show(&stream.text().display(), &mut shown, gen);
+                }
+            }
+        })(),
+        Model::AudioCpp(server) => (|| {
+            let (mut gen, mut fed) = (shared.gen.load(Ordering::Relaxed), shared.preview_from.load(Ordering::Relaxed));
+            let mut shown = String::new();
+            let failed = |e: String| log::warn!("voice: the model's stream failed ({e})");
+            'over: loop {
+                // What earlier passages of this dictation said, and how long the present one is.
+                let (mut before, mut passage) = (String::new(), Vec::<f32>::new());
+                let mut live = server.live(hints(d)).map_err(failed).ok()?;
+                loop {
+                    let done = shared.stop.load(Ordering::Relaxed);
+                    if !done {
+                        std::thread::sleep(REALTIME_EVERY);
+                    }
+                    if shared.gen.load(Ordering::Relaxed) != gen {
+                        gen = shared.gen.load(Ordering::Relaxed);
+                        fed = shared.preview_from.load(Ordering::Relaxed);
+                        shown.clear();
+                        live.leave();
+                        continue 'over;
+                    }
+                    let audio = take_new(samples, &mut fed, rate);
+                    if !audio.is_empty() {
+                        live.feed(&audio).map_err(failed).ok()?;
+                        passage.extend(frame_levels(&audio));
+                        *last_used.lock().unwrap() = Some(Instant::now());
+                    }
+                    if done {
+                        if preview {
+                            live.leave();
+                            return None;
+                        }
+                        let text = live.finish().map_err(failed).ok()?;
+                        return Some(apply_replacements(&tidy(&format!("{before} {text}")), &d.replacements));
+                    }
+                    if passage_over(&passage) {
+                        let text = live.finish().map_err(failed).ok()?;
+                        before = tidy(&format!("{before} {text}"));
+                        passage.clear();
+                        live = server.live(hints(d)).map_err(failed).ok()?;
+                    }
+                    let text = format!("{before} {}", live.text().map_err(failed).ok()?);
+                    show(&text, &mut shown, gen);
                 }
             }
         })(),
@@ -1771,7 +1942,7 @@ mod tests {
             let m = transcribe_cpp::Model::load_with(&path, &transcribe_cpp::ModelOptions { backend: transcribe_cpp::Backend::Cpu, ..Default::default() }).unwrap();
             Model::Ggml(Box::new(m.session().unwrap()))
         };
-        let slot = Arc::new(Mutex::new(Some(Loaded { id: "rt".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, model })));
+        let slot = Arc::new(Mutex::new(Some(Loaded { id: "rt".into(), processor: "cpu".into(), device: "CPU".into(), ram_mb: None, stream: None, words: true, model })));
         let (samples, shared) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Shared::default()));
         let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
         let t0 = Instant::now();
@@ -1807,9 +1978,9 @@ mod tests {
         let (audio, rate) = read_wav(&std::env::var("CORTX_VOICE_LIVE_WAV").expect("CORTX_VOICE_LIVE_WAV"));
         let catalog = cortx_core::voice::parse_catalog(cortx_core::voice::BUILTIN_CATALOG).unwrap();
         let model = catalog.models.iter().find(|m| m.id == "parakeet-v3").unwrap().clone();
-        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into() };
+        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(std::env::temp_dir().join("cortx-voice-runtime")), processor: "cpu".into(), realtime: false };
         let (model, device) = load_model(&req).unwrap();
-        let engine = Arc::new(Mutex::new(Some(Loaded { id: "parakeet-v3".into(), processor: "cpu".into(), device, ram_mb: None, model })));
+        let engine = Arc::new(Mutex::new(Some(Loaded { id: "parakeet-v3".into(), processor: "cpu".into(), device, ram_mb: None, stream: None, words: true, model })));
         let (samples, shared) = (Arc::new(Mutex::new(Vec::new())), Arc::new(Shared::default()));
         let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec![], replacements: vec![] };
         let t0 = Instant::now();
@@ -1829,6 +2000,96 @@ mod tests {
         let last = transcribe_long(&engine, &rest, &d).unwrap();
         eprintln!("{:5.1}s END: {last}", t0.elapsed().as_secs_f32());
         assert!(!segments.lock().unwrap().is_empty(), "phrases written at their pauses");
+    }
+
+    /// The catalog's models, as CortX runs them, over the recordings of
+    /// `tools/voice-bench` (`CORTX_VOICE_BENCH`: its data folder, with the
+    /// models it downloaded): what each writes goes to `cortx/<model>-<mode>.json`
+    /// there, for `tools/voice-bench/as_cortx.py` to compare with the bench.
+    /// `CORTX_VOICE_ONLY`: some models only; `CORTX_VOICE_PACE`: how many times
+    /// faster than speech the realtime ones are fed (1);
+    /// `CORTX_VOICE_PROCESSOR`: `cpu`.
+    #[test]
+    #[ignore]
+    fn as_the_bench() {
+        let base = PathBuf::from(std::env::var("CORTX_VOICE_BENCH").expect("CORTX_VOICE_BENCH"));
+        let only = std::env::var("CORTX_VOICE_ONLY").unwrap_or_default();
+        let pace: usize = std::env::var("CORTX_VOICE_PACE").ok().and_then(|p| p.parse().ok()).unwrap_or(1);
+        let processor = std::env::var("CORTX_VOICE_PROCESSOR").unwrap_or_else(|_| "auto".into());
+        let results: serde_json::Value = serde_json::from_slice(&std::fs::read(base.join("results.json")).unwrap()).unwrap();
+        let words: Vec<String> = serde_json::from_value(results["vocabulary"].clone()).unwrap();
+        let phrases: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../../tools/voice-bench/phrases.json")).unwrap();
+        let out = base.join("cortx");
+        std::fs::create_dir_all(&out).unwrap();
+        for model in voice::parse_catalog(voice::BUILTIN_CATALOG).unwrap().models {
+            if !only.is_empty() && !only.split(' ').any(|id| id == model.id) {
+                continue;
+            }
+            let file = Path::new(&model.files[0].path).file_name().unwrap();
+            let there = std::fs::read_dir(base.join("models")).unwrap().flatten().flat_map(|d| [d.path(), d.path().join("gguf")]).find(|d| d.join(file).is_file());
+            let Some(model_dir) = there.or_else(|| Some(voice::files_dir(&voice::voice_root(), &model)).filter(|d| d.join(file).is_file())) else {
+                eprintln!("{}: not downloaded", model.id);
+                continue;
+            };
+            let runtime_dir = voice::engine_component(&model.engine).map(|c| voice::runtime_dir(&voice::voice_root(), c));
+            for realtime in [false, true] {
+                if !voice::model_serves(&model, realtime) {
+                    continue;
+                }
+                let begun = Instant::now();
+                let req = LoadRequest { model: model.clone(), model_dir: model_dir.clone(), runtime_dir: runtime_dir.clone(), processor: processor.clone(), realtime };
+                let loaded = match load_model(&req) {
+                    Ok((m, device)) => Loaded { id: model.id.clone(), processor: processor.clone(), device, ram_mb: None, stream: model.stream, words: voice::takes_words(&model), model: m },
+                    Err(e) => {
+                        eprintln!("{} {realtime}: DOES NOT LOAD: {e}", model.id);
+                        continue;
+                    }
+                };
+                let (device, load_s) = (loaded.device.clone(), begun.elapsed().as_secs_f32());
+                let ram = match &loaded.model {
+                    Model::AudioCpp(s) => process_memory_mb(Some(s.pid())),
+                    _ => process_memory_mb(None),
+                };
+                let slot = Mutex::new(Some(loaded));
+                let (mut said, mut heard_s, mut took_s) = (serde_json::Map::new(), 0.0, 0.0);
+                for p in &phrases {
+                    let (id, lang) = (p["id"].as_str().unwrap(), p["lang"].as_str().unwrap());
+                    let wav = base.join("recordings").join(format!("{id}.wav"));
+                    if !wav.is_file() || !model.languages.iter().any(|l| l == lang || l == "multilingual") {
+                        continue;
+                    }
+                    let (audio, rate) = read_wav(wav.to_str().unwrap());
+                    let d = DictationSettings { language: lang.into(), locale: format!("{lang}-{}", if lang == "fr" { "FR" } else { "US" }), vocabulary: words.clone(), replacements: vec![] };
+                    let t = Instant::now();
+                    let text = if realtime {
+                        let (samples, shared) = (Mutex::new(Vec::new()), Shared::default());
+                        std::thread::scope(|s| {
+                            let hears = s.spawn(|| realtime_blocking(|_, _: LiveText| {}, &slot, &samples, rate, &shared, false, &Mutex::new(None), &d));
+                            for tenth in audio.chunks(rate as usize / 10) {
+                                samples.lock().unwrap().extend_from_slice(tenth);
+                                std::thread::sleep(Duration::from_millis(100 / pace as u64));
+                            }
+                            shared.stop.store(true, Ordering::Relaxed);
+                            hears.join().unwrap().ok_or_else(|| "the stream failed".to_string())
+                        })
+                    } else {
+                        transcribe_long(&slot, &audio, &d)
+                    };
+                    heard_s += audio.len() as f32 / rate as f32;
+                    took_s += t.elapsed().as_secs_f32();
+                    said.insert(id.into(), match text {
+                        Ok(t) => t.into(),
+                        Err(e) => {
+                            eprintln!("{} {id}: {e}", model.id);
+                            serde_json::Value::Null
+                        }
+                    });
+                }
+                let mode = if realtime { "realtime" } else { "offline" };
+                eprintln!("{} {mode} on {device}: loaded in {load_s:.1}s, {:.1}x real time, {ram:?} MB", model.id, heard_s / took_s);
+                std::fs::write(out.join(format!("{}-{mode}.json", model.id)), serde_json::json!({ "bench": model.bench, "text": said }).to_string()).unwrap();
+            }
+        }
     }
 
     /// End to end, over the network (`cargo test --lib voice_local -- --ignored`):
@@ -1858,7 +2119,7 @@ mod tests {
         eprintln!("DirectML.dll size {} sha256 {}", bytes.len(), sha2::Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect::<String>());
 
         let model = catalog.models.iter().find(|m| m.id == "parakeet-v3").unwrap().clone();
-        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(runtime), processor: "auto".into() };
+        let req = LoadRequest { model, model_dir: base.join("parakeet"), runtime_dir: Some(runtime), processor: "auto".into(), realtime: false };
         let (mut model, device) = load_model(&req).unwrap();
         eprintln!("loaded on {device}");
         let samples = transcribe_rs::audio::read_wav_samples(&base.join("fr16.wav")).unwrap();
@@ -1870,7 +2131,7 @@ mod tests {
 
         // Whisper, through the same loader.
         let model = catalog.models.iter().find(|m| m.id == "whisper-base").unwrap().clone();
-        let req = LoadRequest { model, model_dir: base.join("whisper"), runtime_dir: None, processor: "auto".into() };
+        let req = LoadRequest { model, model_dir: base.join("whisper"), runtime_dir: None, processor: "auto".into(), realtime: false };
         let (mut model, device) = load_model(&req).unwrap();
         let Model::Ggml(w) = &mut model else { panic!() };
         let d = DictationSettings { language: "fr".into(), locale: "fr-FR".into(), vocabulary: vec!["CortX".into(), "Claude".into()], replacements: vec![] };

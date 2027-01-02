@@ -18,6 +18,8 @@ mod tauri_emitter;
 mod theme_video;
 mod voice;
 mod voice_download;
+mod voice_audiocpp;
+mod voice_kroko;
 mod voice_local;
 mod voice_cleanup;
 

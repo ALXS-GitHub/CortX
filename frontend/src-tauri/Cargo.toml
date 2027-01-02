@@ -51,7 +51,7 @@ tauri-plugin-window-state = "2"
 # GGML models (Whisper, Voxtral, Nemotron Unified) on transcribe.cpp, built
 # in. The GPU paths are per platform, below.
 transcribe-rs = { version = "=0.3.12", features = ["onnx"] }
-transcribe-cpp = { version = "=0.5.2", default-features = false }
+transcribe-cpp = { version = "=0.6.0", default-features = false }
 ort = { version = "=2.0.0-rc.12", default-features = false, features = ["load-dynamic", "std", "ndarray", "api-24"] }
 # Realtime (streaming) models: NVIDIA's Nemotron 3.5 streaming and Nemotron
 # Unified, on the same ONNX Runtime (the API of 1.24, as the rest).
@@ -118,7 +118,7 @@ parakeet-rs = { version = "=0.3.6", default-features = false, features = ["load-
 
 # Metal on Apple Silicon; an Intel Mac runs the GGML models on its CPU.
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
-transcribe-cpp = { version = "=0.5.2", default-features = false, features = ["metal"] }
+transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["metal"] }
 
 [target.'cfg(windows)'.dependencies]
 # Media_Ocr…: the text extractor (`src/screen_tools.rs`), Windows' own OCR.

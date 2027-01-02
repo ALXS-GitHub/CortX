@@ -5,9 +5,9 @@
 # the same format: an entry with the id of one below replaces it, a new id adds
 # a model. Sizes are the files' own, in bytes; sha256 is checked after each
 # download. `ram_mb` is what the model takes in memory once loaded, measured
-# with CortX on a CPU (a GPU moves part of it to video memory). `wer` (words
-# wrong, %) and `speed` (× real time, on an Apple M4) are indicative figures
-# published by Superwhisper, for comparing the models with each other.
+# with CortX on a CPU (a GPU moves part of it to video memory), or close to its
+# files' size. `bench` names its lines in `tools/voice-bench/scores.json`, which
+# the settings show; `wer` and `speed` are for a model that has none.
 
 models:
   - id: parakeet-v3
@@ -16,10 +16,9 @@ models:
     quantization: int8
     description: NVIDIA's Parakeet TDT 0.6B v3. Light and fast, even on a CPU, with punctuation; finds the language itself, so a short phrase can come out in English.
     languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    license: CC-BY-4.0
+    bench: { offline: parakeet-v3, close: true }
     ram_mb: 700
-    wer: 10.7
-    speed: 118
-    recommended: true
     files:
       - path: encoder-model.int8.onnx
         url: https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/encoder-model.int8.onnx
@@ -42,9 +41,10 @@ models:
     engine: whisper
     description: OpenAI's Whisper, the turbo large model. The best punctuation, and your vocabulary as a hint; much faster with a GPU.
     languages: [multilingual]
+    license: MIT
+    vocabulary: true
+    bench: { offline: whisper-turbo, close: true }
     ram_mb: 1700
-    wer: 10.9
-    speed: 9
     files:
       - path: ggml-large-v3-turbo.bin
         url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin
@@ -57,6 +57,10 @@ models:
     quantization: q5_0
     description: The same model, quantized to a third of its size, at a small cost in accuracy.
     languages: [multilingual]
+    license: MIT
+    vocabulary: true
+    recommended: true
+    bench: { offline: whisper-turbo-q5 }
     ram_mb: 600
     files:
       - path: ggml-large-v3-turbo-q5_0.bin
@@ -69,9 +73,10 @@ models:
     engine: whisper
     description: Older and slower than Turbo, for no better accuracy; kept for comparison.
     languages: [multilingual]
+    license: MIT
+    vocabulary: true
+    bench: { offline: whisper-medium }
     ram_mb: 2100
-    wer: 15.8
-    speed: 11
     files:
       - path: ggml-medium.bin
         url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-medium.bin
@@ -83,9 +88,10 @@ models:
     engine: whisper
     description: A middle ground in size and accuracy.
     languages: [multilingual]
+    license: MIT
+    vocabulary: true
+    bench: { offline: whisper-small, close: true }
     ram_mb: 850
-    wer: 15.6
-    speed: 30
     files:
       - path: ggml-small.bin
         url: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin
@@ -97,6 +103,9 @@ models:
     engine: whisper
     description: Small and quick, to try the Local mode; makes more mistakes.
     languages: [multilingual]
+    license: MIT
+    vocabulary: false # twice the mistakes in French with them
+    bench: { offline: whisper-base }
     ram_mb: 390
     files:
       - path: ggml-base.bin
@@ -112,6 +121,8 @@ models:
     quantization: int8
     description: NVIDIA's Nemotron 3.5 ASR streaming 0.6B, quantized. Realtime, with punctuation; the language is set from yours.
     languages: [ar, bg, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, 'no', pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh]
+    license: OpenMDW-1.1
+    bench: { realtime: live-nemotron-streaming, close: true }
     ram_mb: 700
     files:
       - path: encoder.onnx
@@ -141,6 +152,8 @@ models:
     quantization: fp32
     description: The same model at full precision. Four times the size, for a little more accuracy.
     languages: [ar, bg, cs, da, de, el, en, es, et, fi, fr, he, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, 'no', pl, pt, ro, ru, sk, sl, sv, th, tr, uk, vi, zh]
+    license: OpenMDW-1.1
+    bench: { realtime: live-nemotron-streaming, close: true }
     ram_mb: 2700
     files:
       - path: encoder.onnx
@@ -169,10 +182,11 @@ models:
   - id: voxtral-mini-3b-q8
     name: Voxtral Mini 3B
     engine: gguf
-    recommended: true
     quantization: Q8_0
-    description: Mistral's Voxtral Mini (2507). The most accurate in French here; set to your dictation language. Wants a GPU with 6 GB or more.
+    description: Mistral's Voxtral Mini (2507). Accurate, but heavy; set to your dictation language. Wants a GPU with 6 GB or more.
     languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
+    license: Apache-2.0
+    bench: { offline: voxtral-3b }
     ram_mb: 5600
     files:
       - path: Voxtral-Mini-3B-2507-Q8_0.gguf
@@ -186,6 +200,7 @@ models:
     quantization: Q4_K_M
     description: The same model, quantized to 3 GB, at a small cost in accuracy. Wants a GPU with 4 GB or more.
     languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
+    license: Apache-2.0
     ram_mb: 3500
     files:
       - path: Voxtral-Mini-3B-2507-Q4_K_M.gguf
@@ -196,11 +211,13 @@ models:
   - id: voxtral-mini-4b-realtime
     name: Voxtral Mini 4B Realtime
     engine: gguf
-    recommended: true
     realtime: true
     quantization: Q5_K_M
     description: Mistral's realtime Voxtral (2602), built for streaming, half a second behind; it finds the language itself. Wants a GPU with 4 GB or more.
     languages: [ar, de, en, es, fr, hi, it, ja, ko, nl, pt, ru, zh]
+    license: Apache-2.0
+    both: true
+    bench: { offline: voxtral-4b-rt, realtime: live-voxtral-4b-rt }
     ram_mb: 3900
     files:
       - path: Voxtral-Mini-4B-Realtime-2602-Q5_K_M.gguf
@@ -211,17 +228,385 @@ models:
   - id: nemotron-unified
     name: Nemotron Unified
     engine: gguf
-    recommended: true
     realtime: true
     quantization: Q8_0
-    description: NVIDIA's Nemotron-Labs Unified ASR 0.6B. Realtime, with punctuation, set to your dictation language (no drift into English). Fine on a CPU.
+    description: NVIDIA's Nemotron-Labs Unified ASR 0.6B. Realtime, with punctuation. Good in English; in long French sentences it drifts into English. Fine on a CPU.
     languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    license: OpenMDW-1.1
+    both: true
+    bench: { offline: nemotron-unified, realtime: live-nemotron-unified-cortx }
     ram_mb: 900
     files:
       - path: nemotron-labs-unified-asr-0.6b-Q8_0.gguf
         url: https://huggingface.co/handy-computer/nemotron-labs-unified-asr-0.6b-gguf/resolve/b4e9896606dea32ab54d35ad8751e54864fb1af2/nemotron-labs-unified-asr-0.6b-Q8_0.gguf
         size: 740361088
         sha256: 53af479a0b724cf53a4c60931bac1808f5cee6d3c0fe52bbd29a310ad8fd662c
+
+  - id: nemotron-unified-fast
+    name: Nemotron Unified (quicker words)
+    engine: gguf
+    files_of: nemotron-unified
+    realtime: true
+    stream: { left_ms: 5600, chunk_ms: 160, right_ms: 400 }
+    quantization: Q8_0
+    description: The same model and the same files, waiting less for what comes next. The quickest words, half a second behind, and a few more mistakes.
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    ram_mb: 900
+    license: OpenMDW-1.1
+    bench: { realtime: live-nemotron-unified }
+    files:
+      - path: nemotron-labs-unified-asr-0.6b-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/nemotron-labs-unified-asr-0.6b-gguf/resolve/b4e9896606dea32ab54d35ad8751e54864fb1af2/nemotron-labs-unified-asr-0.6b-Q8_0.gguf
+        size: 740361088
+        sha256: 53af479a0b724cf53a4c60931bac1808f5cee6d3c0fe52bbd29a310ad8fd662c
+
+  # More Whispers, and the models that did well in `tools/voice-bench`.
+  - id: whisper-large-v3
+    name: Whisper Large v3
+    engine: gguf
+    vocabulary: true
+    quantization: Q8_0
+    description: "OpenAI's Whisper, the full large model. With your words as a hint, the fewest mistakes of all in our test in French."
+    languages: [multilingual]
+    ram_mb: 1900
+    license: Apache-2.0
+    bench: { offline: whisper-large }
+    files:
+      - path: whisper-large-v3-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/whisper-large-v3-gguf/resolve/274ad1d1cf680b7ee53cc70f78461394cd3a344b/whisper-large-v3-Q8_0.gguf
+        size: 1668741440
+        sha256: 2fa1a5f179f8a511a53e2108db270aa4af3ce08cd976af4180e2854666bb4ba3
+
+  - id: whisper-large-v3-q5
+    name: Whisper Large v3 (compact)
+    engine: gguf
+    vocabulary: true
+    recommended: true
+    quantization: Q5_K_M
+    description: The same model, a third lighter, and as accurate in our test.
+    languages: [multilingual]
+    ram_mb: 1400
+    license: Apache-2.0
+    bench: { offline: whisper-large-q5 }
+    files:
+      - path: whisper-large-v3-Q5_K_M.gguf
+        url: https://huggingface.co/handy-computer/whisper-large-v3-gguf/resolve/274ad1d1cf680b7ee53cc70f78461394cd3a344b/whisper-large-v3-Q5_K_M.gguf
+        size: 1161143008
+        sha256: 6053d0fd69a0fd48b8fea5ea7a52b9e0cde389343566fa30e453a1b2b258dc38
+
+  - id: whisper-large-v3-turbo-q8
+    name: Whisper Large v3 Turbo (Q8)
+    engine: gguf
+    vocabulary: true
+    quantization: Q8_0
+    description: Turbo at half its size, with next to nothing lost.
+    languages: [multilingual]
+    ram_mb: 1000
+    license: MIT
+    bench: { offline: whisper-turbo }
+    files:
+      - path: whisper-large-v3-turbo-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/whisper-large-v3-turbo-gguf/resolve/18ada752005f5fddef499256f9a458d0b37a203a/whisper-large-v3-turbo-Q8_0.gguf
+        size: 886381728
+        sha256: 257aa7ec9121c22c167d5e2c49e3e76b4ba0e6e27ebc13074eba0a80f8190220
+
+  - id: whisper-tiny
+    name: Whisper Tiny
+    engine: gguf
+    vocabulary: true
+    quantization: Q8_0
+    description: "The smallest Whisper: for English, or a very old computer."
+    languages: [multilingual]
+    ram_mb: 150
+    license: Apache-2.0
+    bench: { offline: whisper-tiny }
+    files:
+      - path: whisper-tiny-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/whisper-tiny-gguf/resolve/1bd61cda36bbd22c88fc5a33842498a6e1d30f45/whisper-tiny-Q8_0.gguf
+        size: 45981088
+        sha256: 325b9c7997cd1eff81ef709d55766565e71be696130cc3a3d444713798706834
+
+  - id: cohere-transcribe-2
+    name: Cohere Transcribe 2.0
+    engine: gguf
+    recommended: true
+    quantization: Q8_0
+    description: "Cohere's second model. The most accurate without a list of words, and fast, even on a recent processor."
+    languages: [ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh]
+    ram_mb: 2600
+    license: Apache-2.0
+    bench: { offline: cohere2 }
+    files:
+      - path: cohere-transcribe-2.0-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q8_0.gguf
+        size: 2352361856
+        sha256: 5541edf296d1c2eac72aa299d653ad750dc1161c8986e1a3df560c3f1507d9ca
+
+  - id: cohere-transcribe-2-nano
+    name: Cohere Transcribe 2.0 Nano
+    engine: gguf
+    recommended: true
+    quantization: Q8_0
+    description: "The small version: close behind, a quarter of the size, and quick without a graphics card."
+    languages: [ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh]
+    ram_mb: 700
+    license: Apache-2.0
+    bench: { offline: cohere2-nano }
+    files:
+      - path: cohere-transcribe-2.0-nano-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf
+        size: 527797280
+        sha256: 2afb16bce03e75f2c25aefc3dbc0eaba8734a98a6ddb3bba50147d6b6fcbcd89
+
+  - id: cohere-transcribe-1
+    name: Cohere Transcribe (2026)
+    engine: gguf
+    quantization: Q8_0
+    description: "Cohere's first model, of March 2026: for comparison."
+    languages: [ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh]
+    ram_mb: 2700
+    license: Apache-2.0
+    bench: { offline: cohere1 }
+    files:
+      - path: cohere-transcribe-03-2026-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/cohere-transcribe-03-2026-gguf/resolve/7353b6040bdc1be9e5a3823d99d5fe12afe88264/cohere-transcribe-03-2026-Q8_0.gguf
+        size: 2410655232
+        sha256: 931916663432fd895423a4291a8400221802b288967ca2d435fc5e3141c9e71e
+
+  - id: gigaam-multilingual-v2
+    name: GigaAM Multilingual v2
+    engine: gguf
+    quantization: Q8_0
+    description: Accurate in French without a list of words, and light enough for most graphics cards.
+    languages: [az, ba, be, de, en, es, fr, hy, it, ka, kk, ky, nl, pl, pt, ro, ru, tg, tk, tt, uz]
+    ram_mb: 1000
+    license: MIT
+    bench: { offline: gigaam-v2 }
+    files:
+      - path: gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/resolve/900498822f139362454a97a487a9e9778ca57b01/gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf
+        size: 827548800
+        sha256: 7918692c4479aef98a73df426df7d0487919676880f5ce667d8c484413cfaf03
+
+  - id: parakeet-ultra
+    name: Parakeet Ultra
+    engine: gguf
+    quantization: Q8_0
+    description: "Parakeet V3 taken further by Moondream: half its mistakes in French, as fast. Finds the language itself."
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    ram_mb: 900
+    license: CC-BY-4.0
+    bench: { offline: parakeet-ultra }
+    files:
+      - path: parakeet-ultra-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/a1539be1b849ea7463b88343e5277b373d0c4ea9/parakeet-ultra-Q8_0.gguf
+        size: 740363168
+        sha256: 007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59
+
+  - id: parakeet-unified-en
+    name: Parakeet Unified (English)
+    engine: gguf
+    quantization: Q8_0
+    description: English only, and the fastest of its size.
+    languages: [en]
+    ram_mb: 900
+    license: NVIDIA Open Model License
+    bench: { offline: parakeet-en }
+    files:
+      - path: parakeet-unified-en-0.6b-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/843b1b175ace04f5a89d379c79e2518c0d065b25/parakeet-unified-en-0.6b-Q8_0.gguf
+        size: 731357568
+        sha256: 4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795
+
+  - id: qwen3-asr-1.7b
+    name: Qwen3-ASR 1.7B
+    engine: gguf
+    quantization: Q8_0
+    description: "Alibaba's. The best of all in English in our test."
+    languages: [ar, cs, da, de, el, en, es, fa, fi, fil, fr, hi, hu, id, it, ja, ko, mk, ms, nl, pl, pt, ro, ru, sv, th, tr, vi, yue, zh]
+    ram_mb: 2600
+    license: Apache-2.0
+    bench: { offline: qwen3-asr-1.7b }
+    files:
+      - path: Qwen3-ASR-1.7B-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/Qwen3-ASR-1.7B-gguf/resolve/0e0a596e3959c3f3f2ab7d443a5b6f0f4a4bba6f/Qwen3-ASR-1.7B-Q8_0.gguf
+        size: 2185030624
+        sha256: 9a0d81792dfea2d5f278b8a63deb3ea6e02139ce42c2301f32ea19c4f77526b7
+
+  - id: qwen3-asr-0.6b
+    name: Qwen3-ASR 0.6B
+    engine: gguf
+    quantization: Q8_0
+    description: "The small version: good in English, much less in French."
+    languages: [ar, cs, da, de, el, en, es, fa, fi, fil, fr, hi, hu, id, it, ja, ko, mk, ms, nl, pl, pt, ro, ru, sv, th, tr, vi, yue, zh]
+    ram_mb: 1100
+    license: Apache-2.0
+    bench: { offline: qwen3-asr-0.6b }
+    files:
+      - path: Qwen3-ASR-0.6B-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/7e7c69a577fa2725dfedbe34b5e999336e30a19b/Qwen3-ASR-0.6B-Q8_0.gguf
+        size: 850423456
+        sha256: f081b2d5e23bd669d92cc331d722a8a0681943b8e6f34b48996fd5c319b5acd8
+
+  - id: granite-speech-4.1-nar
+    name: Granite Speech 4.1 2B (NAR)
+    engine: gguf
+    quantization: Q8_0
+    description: "IBM's, which writes all the words at once: the fastest of the heavy models."
+    languages: [de, en, es, fr, pt]
+    ram_mb: 2900
+    license: Apache-2.0
+    bench: { offline: granite-4.1-nar }
+    files:
+      - path: granite-speech-4.1-2b-nar-Q8_0.gguf
+        url: https://huggingface.co/handy-computer/granite-speech-4.1-2b-nar-gguf/resolve/36325d11d13bdd712ea9233adec0f89fbd7b9bd8/granite-speech-4.1-2b-nar-Q8_0.gguf
+        size: 2498105504
+        sha256: 90535988815bc7408c491b1e46f7c1dfc5d5359badffe98804bb9f7e54bdc6a3
+
+  - id: granite-speech-5-470m
+    name: Granite Speech 5.0 470M
+    engine: audiocpp
+    family: granite5asr
+    quantization: Q8_0
+    description: The fastest of all, for English. Not for French, which it hardly writes.
+    languages: [en]
+    ram_mb: 650
+    license: Apache-2.0
+    bench: { offline: granite-470m }
+    files:
+      - path: granite-speech-5.0-470m-turboctc-q8_0.gguf
+        url: https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/Granite-Speech-5.0-470M-TurboCTC-GGUF/granite-speech-5.0-470m-turboctc-q8_0.gguf
+        size: 504717376
+        sha256: f23ebc82c208f40e1defc65a28f34e7ac96241ad387589ff6055068e87c80cc6
+
+  - id: crisperwhisper-2
+    name: CrisperWhisper 2.0 Large
+    engine: audiocpp
+    family: crisperwhisper
+    language_as: code
+    personal: true
+    quantization: Q8_0
+    description: A Whisper that writes every word said, hesitations included.
+    languages: [multilingual]
+    ram_mb: 2000
+    license: Non-commercial research
+    bench: { offline: crisper2 }
+    files:
+      - path: crisperwhisper-2-large-q8_0.gguf
+        url: https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/CrisperWhisper2.0-GGUF/crisperwhisper-2-large-q8_0.gguf
+        size: 1716306528
+        sha256: 392e636876d6d5ae8716f0f98b78480b61bb8c199d63f20523e95308b3425c2e
+
+  - id: vibevoice-asr
+    name: VibeVoice ASR
+    engine: audiocpp
+    family: vibevoice_asr
+    vocabulary: true
+    quantization: Q8_0
+    description: "Microsoft's, made for long recordings. Very heavy: wants a graphics card with 12 GB or more."
+    languages: [multilingual]
+    ram_mb: 10500
+    license: MIT
+    bench: { offline: vibevoice-asr }
+    files:
+      - path: vibevoice-asr-q8_0.gguf
+        url: https://huggingface.co/audio-cpp/audio.cpp-gguf/resolve/0dc9c9307387635eb7731ae879671026c6994824/VibeVoice-ASR-GGUF/vibevoice-asr-q8_0.gguf
+        size: 9858648480
+        sha256: 6cefa920277f13d102c0014397044c52b63aa02e1a54f519e1732e04217859f8
+
+  - id: fluid-speech-pro
+    name: Fluid Speech Pro
+    engine: audiocpp
+    family: fluid_speech
+    realtime: true
+    both: true
+    recommended: true
+    quantization: Q8_0
+    description: A Parakeet taken further for dictation. The fewest mistakes while you speak, the words settling two seconds behind. Finds the language itself.
+    languages: [bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk]
+    ram_mb: 1200
+    license: CC-BY-4.0
+    bench: { offline: fluid-pro, realtime: live-fluid-pro }
+    files:
+      - path: fluid-speech-pro-q8_0.gguf
+        url: https://huggingface.co/Etherll/Fluid-Speech-Pro-GGUF/resolve/e90f20de1218bfcae2a324870d81cd0caacfea99/fluid-speech-pro-q8_0.gguf
+        size: 918042928
+        sha256: 2e60fe75f94663bebae38ceca3829b93437f4c57187c3821f37828ac90b29381
+
+  - id: confucius4-r2t2
+    name: Confucius4-R2T2
+    recommended_for: realtime
+    engine: audiocpp
+    family: confucius4_r2t2
+    language_as: name
+    vocabulary: true
+    realtime: true
+    both: true
+    recommended: true
+    quantization: Q8_0
+    description: "NetEase Youdao's, made for live text: a word written is never changed, a second behind you, with your words as a hint. Wants a graphics card."
+    languages: [ar, cs, da, de, el, en, es, fa, fi, fil, fr, hi, hu, id, it, ja, ko, mk, ms, nl, pl, pt, ro, ru, sv, th, tr, vi, yue, zh]
+    ram_mb: 3000
+    license: NetEase Youdao
+    bench: { offline: r2t2, realtime: live-r2t2 }
+    files:
+      - path: r2t2-q8_0.gguf
+        url: https://huggingface.co/davidxifeng/Confucius4-R2T2-gguf/resolve/a8e6b385d7df7eae9519363e07034a209004797a/r2t2-q8_0.gguf
+        size: 2477512064
+        sha256: 19f5ccd624484bcb5d44301437de41560b0ecc40c430e8850dfeefefbe82ccf5
+
+  - id: confucius4-r2t2-0.6b
+    name: Confucius4-R2T2 0.6B
+    engine: audiocpp
+    family: confucius4_r2t2
+    language_as: name
+    vocabulary: true
+    realtime: true
+    quantization: Q6_K
+    description: "The small version: excellent in English, a few more mistakes in French."
+    languages: [de, en, es, fr, it, ja, ko, ru, zh]
+    ram_mb: 1000
+    license: NetEase Youdao
+    bench: { realtime: live-r2t2-0.6b }
+    files:
+      - path: r2t2-0.6b-q6_k.gguf
+        url: https://huggingface.co/Nairod785/Confucius4-R2T2-0.6B-GGUF/resolve/f6a9611f9a59e50ae5909b2997b165d850f9d83b/r2t2-0.6b-q6_k.gguf
+        size: 680541600
+        sha256: 6bb8375c124b61404f65bc800cd7133cfabcc8bbc1b2771aca963d26ca91c80d
+
+  - id: kroko-fr
+    name: Kroko (French)
+    engine: audiocpp
+    family: kroko_asr
+    language_as: code
+    realtime: true
+    recommended: true
+    description: A small download, quick without a graphics card. French only.
+    languages: [fr]
+    ram_mb: 1250
+    license: CC-BY-SA
+    bench: { realtime: live-kroko }
+    files:
+      - path: Kroko-FR-Community-64-L-Streaming-001.data
+        url: https://huggingface.co/Banafo/Kroko-ASR/resolve/d45212aeb212dd66083dd22710c9954f40ff8cc1/Kroko-FR-Community-64-L-Streaming-001.data
+        size: 155839318
+        sha256: 1af97abc84f28c6765e50d62307d1ac477b50e7fc2e62d6704d6288e7c863d80
+
+  - id: kroko-en
+    name: Kroko (English)
+    engine: audiocpp
+    family: kroko_asr
+    language_as: code
+    realtime: true
+    description: A small download, quick without a graphics card. English only.
+    languages: [en]
+    ram_mb: 1250
+    license: CC-BY-SA
+    files:
+      - path: Kroko-EN-Community-64-L-Streaming-001.data
+        url: https://huggingface.co/Banafo/Kroko-ASR/resolve/d45212aeb212dd66083dd22710c9954f40ff8cc1/Kroko-EN-Community-64-L-Streaming-001.data
+        size: 155839341
+        sha256: 59a1e64cfbe33d35096f69056c484f02778a5d2c0c95016d3e2948588fc72e9c
 
 # What some engines need besides the model's own files, per platform
 # (<os>-<arch>, as Rust names them). `entry`: the file inside a zip archive

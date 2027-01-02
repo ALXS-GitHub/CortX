@@ -6,7 +6,7 @@
 //! The webview asks for a sentence or two at a time (`speech_make`) and plays
 //! the sound as it is made. How the models were chosen: `tools/voice-bench`.
 
-mod engine;
+pub(crate) mod engine;
 mod stretch;
 
 use crate::voice_download;
@@ -224,10 +224,22 @@ pub struct SpeechModelView {
     voices: &'static [SpeechVoice],
     tones: Vec<&'static str>,
     personal: bool,
+    recommended: bool,
+    /// What `tools/voice-bench` measured of it.
+    bench: Option<serde_json::Value>,
     installed: bool,
     installing: bool,
     /// What is left to download, the engine with it; 0 where there is none for this system.
     download_bytes: u64,
+}
+
+/// Its line in the bench; Phonon is one model a language there.
+fn bench(id: &str) -> Option<serde_json::Value> {
+    let mut all = voice::bench_scores(id)?;
+    if let Some(en) = voice::bench_scores(&format!("{id}-en")) {
+        all["en"] = en["en"].clone();
+    }
+    Some(all)
 }
 
 #[tauri::command]
@@ -246,6 +258,8 @@ pub fn speech_models() -> Vec<SpeechModelView> {
                 voices: m.voices,
                 tones: m.tones.iter().map(|(id, _)| *id).collect(),
                 personal: m.personal,
+                recommended: m.id == "libra",
+                bench: bench(m.id),
                 installed: m.installed(),
                 installing: installing == Some(m.id),
                 download_bytes: if engine.is_some() { left + with } else { 0 },

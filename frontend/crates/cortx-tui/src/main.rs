@@ -4813,11 +4813,11 @@ fn cmd_voice(storage: &Storage, action: VoiceAction, json: bool) -> anyhow::Resu
             let rows: Vec<serde_json::Value> = models
                 .iter()
                 .map(|(m, source)| {
-                    let dir = voice::model_dir(&root, &m.id);
+                    let dir = voice::files_dir(&root, m);
                     let installed = voice::files_present(&dir, &m.files);
                     serde_json::json!({
                         "id": m.id, "name": m.name, "engine": m.engine, "source": source,
-                        "installed": installed, "inUse": in_use.contains(&m.id), "realtime": voice::model_realtime(m),
+                        "installed": installed, "inUse": in_use.contains(&m.id), "realtime": voice::model_serves(m, true), "offline": voice::model_serves(m, false),
                         "downloadSize": voice::download_size(&m.files), "ramMb": m.ram_mb,
                         "supported": voice::engine_supported(&m.engine),
                     })
@@ -4828,7 +4828,7 @@ fn cmd_voice(storage: &Storage, action: VoiceAction, json: bool) -> anyhow::Resu
                 return Ok(());
             }
             for (m, source) in &models {
-                let dir = voice::model_dir(&root, &m.id);
+                let dir = voice::files_dir(&root, m);
                 let state = if voice::files_present(&dir, &m.files) { "installed" } else { "-" };
                 let size = voice::download_size(&m.files).map(mb).unwrap_or_else(|| "?".into());
                 let ram = m.ram_mb.map(|r| format!("{r} MB RAM")).unwrap_or_default();

@@ -40,7 +40,7 @@ pub const STOPPED: &str = "Stopped.";
 // Installing it
 // ---------------------------------------------------------------------------
 
-fn dir() -> PathBuf {
+pub fn dir() -> PathBuf {
     voice::runtime_dir(&voice::voice_root(), ID)
 }
 
@@ -61,7 +61,7 @@ pub fn installed() -> bool {
 }
 
 pub async fn install(client: &reqwest::Client, cancel: &AtomicBool, on_bytes: &mut voice_download::OnBytes<'_>) -> Result<(), String> {
-    let file = archive().ok_or("The natural voices are not available for this system.")?;
+    let file = archive().ok_or("The program these models run in is not available for this system.")?;
     let dir = dir();
     voice_download::fetch(client, &file, &dir, cancel, on_bytes).await?;
     tauri::async_runtime::spawn_blocking(move || {
@@ -160,7 +160,7 @@ pub fn stop() {
     }
 }
 
-fn command() -> Command {
+pub fn command() -> Command {
     let dir = dir();
     let mut cmd = Command::new(dir.join(PROGRAM));
     cmd.current_dir(&dir).stdin(Stdio::null());
@@ -176,7 +176,7 @@ fn command() -> Command {
 
 /// Where it runs: a graphics card of its own, and which; else the processor.
 /// A graphics chip within the processor is slower than the processor here.
-fn device() -> Option<(&'static str, u64)> {
+pub fn device() -> Option<(&'static str, u64)> {
     static FOUND: OnceLock<Option<(&'static str, u64)>> = OnceLock::new();
     if NO_GPU.load(Ordering::SeqCst) {
         return None;
@@ -201,7 +201,7 @@ fn graphics_card(listed: &str) -> Option<u64> {
 
 /// It ends with CortX, even when CortX crashes.
 #[cfg(windows)]
-fn tie(child: &Child) {
+pub fn tie(child: &Child) {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
     use windows::Win32::System::JobObjects::{
@@ -224,7 +224,7 @@ fn tie(child: &Child) {
     }
 }
 #[cfg(not(windows))]
-fn tie(_: &Child) {}
+pub fn tie(_: &Child) {}
 
 /// Its port, once it answers. It knows every model there is, and loads one
 /// when it is first asked for it.

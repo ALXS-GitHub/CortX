@@ -24,7 +24,7 @@ pub const BUILTIN_CATALOG: &str = include_str!("../resources/voice-models.yaml")
 
 /// The engines CortX can run, and the component each one needs. A model of
 /// another engine is listed, but cannot be installed.
-pub const ENGINES: &[(&str, Option<&str>)] = &[("parakeet", Some("onnxruntime")), ("whisper", None), ("nemotron", Some("onnxruntime")), ("gguf", None)];
+pub const ENGINES: &[(&str, Option<&str>)] = &[("parakeet", Some("onnxruntime")), ("whisper", None), ("nemotron", Some("onnxruntime")), ("gguf", None), ("audiocpp", None)];
 
 /// The engines whose models are realtime: built to write out speech as it
 /// comes (streaming), rather than a recording once it is whole.
@@ -38,6 +38,42 @@ pub fn engine_realtime(engine: &str) -> bool {
 /// Whether a model is realtime: its own `realtime`, else its engine's.
 pub fn model_realtime(model: &VoiceModel) -> bool {
     model.realtime.unwrap_or_else(|| engine_realtime(&model.engine))
+}
+
+/// Whether a model can be chosen for realtime (or offline) dictation: some do both.
+pub fn model_serves(model: &VoiceModel, realtime: bool) -> bool {
+    model.both || model_realtime(model) == realtime
+}
+
+/// How CortX's own models did, in `tools/voice-bench`: what the settings show beside them.
+pub const BENCH_SCORES: &str = include_str!("../../../../tools/voice-bench/scores.json");
+
+/// The scores of one model of the bench, as they are in its file.
+pub fn bench_scores(id: &str) -> Option<serde_json::Value> {
+    static SCORES: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    let all = SCORES.get_or_init(|| serde_json::from_str(BENCH_SCORES).unwrap_or_default());
+    all["models"].get(id).filter(|m| m.get("untested").is_none()).cloned()
+}
+
+/// Which lines of the bench a model is.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct VoiceBench {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offline: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realtime: Option<String>,
+    /// The bench heard the same model in another file format.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub close: bool,
+}
+
+/// How a realtime Parakeet or Nemotron cuts the sound (milliseconds): the
+/// less it waits for what comes next, the sooner the words, the more mistakes.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+pub struct VoiceStream {
+    pub left_ms: i32,
+    pub chunk_ms: i32,
+    pub right_ms: i32,
 }
 
 /// One file of a model or a component.
@@ -63,7 +99,7 @@ pub struct VoiceModel {
     pub id: String,
     #[serde(default)]
     pub name: String,
-    /// `parakeet`, `whisper`, `nemotron`, `gguf` (see `ENGINES`).
+    /// `parakeet`, `whisper`, `nemotron`, `gguf`, `audiocpp` (see `ENGINES`).
     #[serde(default)]
     pub engine: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -85,10 +121,41 @@ pub struct VoiceModel {
     pub speed: Option<f32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub recommended: bool,
+    /// `realtime` or `offline`: recommended for that one only, when it serves `both`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended_for: Option<String>,
     /// Built for streaming (it writes out speech as it comes). None: as its
     /// engine is (`nemotron` is; a `gguf` model says it itself).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realtime: Option<bool>,
+    /// It does both: realtime, and a recording once it is whole.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub both: bool,
+    /// `audiocpp`: what audio.cpp calls its family (`fluid_speech`…).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    /// `audiocpp`: how it is told the language: `code` (fr), `name` (French),
+    /// none: it finds it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language_as: Option<String>,
+    /// It is given the user's words as a hint. Some models do worse with them:
+    /// only those that say so, and a `whisper` unless it says not (`takes_words`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vocabulary: Option<bool>,
+    /// `gguf`, realtime: how it cuts the sound.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stream: Option<VoiceStream>,
+    /// The model whose files it uses (the same model, set another way).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub files_of: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub license: Option<String>,
+    /// Free, but not for business.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub personal: bool,
+    /// Its lines in `tools/voice-bench`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bench: Option<VoiceBench>,
     /// In your catalog: take a built-in model with this id out of the list.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
@@ -162,6 +229,16 @@ pub fn models_dir(root: &Path) -> PathBuf {
 
 pub fn model_dir(root: &Path, id: &str) -> PathBuf {
     models_dir(root).join(id)
+}
+
+/// Whether a model is given the user's words as a hint.
+pub fn takes_words(model: &VoiceModel) -> bool {
+    model.vocabulary.unwrap_or(model.engine == "whisper")
+}
+
+/// Where a model's files are: its own folder, or that of the model it shares them with.
+pub fn files_dir(root: &Path, model: &VoiceModel) -> PathBuf {
+    model_dir(root, model.files_of.as_deref().filter(|id| valid_id(id)).unwrap_or(&model.id))
 }
 
 pub fn runtime_dir(root: &Path, component_id: &str) -> PathBuf {
@@ -415,12 +492,21 @@ mod tests {
     #[test]
     fn the_builtin_catalog_holds() {
         let c = parse_catalog(BUILTIN_CATALOG).unwrap();
-        assert!(c.models.iter().any(|m| m.id == "nemotron-unified" && m.recommended && model_realtime(m)));
-        assert!(c.models.iter().any(|m| m.id == "voxtral-mini-3b-q8" && m.recommended && !model_realtime(m)));
+        for realtime in [true, false] {
+            assert!(c.models.iter().any(|m| m.recommended && model_serves(m, realtime)));
+        }
         for m in &c.models {
             validate_model(m).unwrap();
             assert!(engine_supported(&m.engine), "{}", m.engine);
             assert!(download_size(&m.files).is_some() || m.files.iter().any(|f| f.size.is_none()));
+            assert_eq!(m.family.is_some(), m.engine == "audiocpp", "{}", m.id);
+            // What it shares is the same files.
+            if let Some(of) = &m.files_of {
+                assert_eq!(&c.models.iter().find(|o| &o.id == of).unwrap().files, &m.files, "{}", m.id);
+            }
+            for id in m.bench.iter().flat_map(|b| b.offline.iter().chain(&b.realtime)) {
+                assert!(bench_scores(id).is_some(), "{}: '{id}' has no scores in tools/voice-bench", m.id);
+            }
         }
         for comp in &c.components {
             validate_component(comp).unwrap();
@@ -430,6 +516,21 @@ mod tests {
             assert!(component_for(&c.components, "parakeet", p).is_some(), "{p}");
         }
         assert!(component_for(&c.components, "whisper", "windows-x86_64").is_none());
+    }
+
+    #[test]
+    fn your_words_only_where_they_help() {
+        let c = parse_catalog(
+            r#"
+models:
+  - { id: w, name: W, engine: whisper, files: [{ path: a.bin, url: "https://example.com/a" }] }
+  - { id: w-no, name: W, engine: whisper, vocabulary: false, files: [{ path: a.bin, url: "https://example.com/a" }] }
+  - { id: g, name: G, engine: gguf, files: [{ path: a.gguf, url: "https://example.com/a" }] }
+  - { id: g-yes, name: G, engine: gguf, vocabulary: true, files: [{ path: a.gguf, url: "https://example.com/a" }] }
+"#,
+        )
+        .unwrap();
+        assert_eq!(c.models.iter().map(takes_words).collect::<Vec<_>>(), [true, false, false, true]);
     }
 
     #[test]
