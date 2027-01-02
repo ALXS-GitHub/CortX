@@ -23,19 +23,28 @@
 //!
 //! **Pauses.** A silence of `pause_ms` ends a passage. What was understood is
 //! shown, and listening goes on for `continue_ms`: speak again and it is added;
-//! stay silent and the whole is sent.
+//! stay silent and the whole is sent (or, when you ask for it, it waits for
+//! the send word).
+//!
+//! **Taking it back.** The wake word is the one thing to remember. Over an
+//! answer read aloud, the reading waits while you speak: it stops if you said
+//! something and goes on if you did not. While you dictate, said alone between
+//! two silences, your message starts over. While a message is being tidied up
+//! or sent, it comes back before you, to add to it (`LEAVING`). What is read
+//! can hold your word too: on Windows, the speakers are listened to as well,
+//! and a word that comes from them is not you (`Echo`).
 
 use crate::commands::AppState;
 use crate::voice_download;
 use crate::voice_local::{self, to_16k};
-use cortx_core::orchestrator::{closing_word, Heard, OrchestratorSettings};
+use cortx_core::orchestrator::{closing_passages, Heard, OrchestratorSettings, RIGHT_CTRL};
 use cortx_core::voice::{self, VoiceFile};
-use cortx_core::wake::{End, Endpoint, Frame, WakeWord, HOP, WINDOW};
+use cortx_core::wake::{Aloneness, End, Endpoint, Frame, WakeWord, HOP, WINDOW};
 use ort::session::Session;
 use ort::value::Tensor;
 use serde::Serialize;
-use serde_json::json;
-use std::collections::VecDeque;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{mpsc, Arc, Mutex, OnceLock};
@@ -406,6 +415,8 @@ pub async fn ear_forget_word(app: AppHandle, kind: String) -> Result<(), String>
 enum Order {
     Stop,
     Listen,
+    /// Your shortcut goes down, then up.
+    Key(bool),
     Cancel,
     SendNow,
     /// Text for a passage: from the bubble's field, or the local model.
@@ -426,9 +437,36 @@ fn running() -> &'static Mutex<Option<Running>> {
 static SPEAKING: AtomicBool = AtomicBool::new(false);
 /// The bubble shows an answer, not what you say.
 static TOLD: AtomicBool = AtomicBool::new(false);
+/// You are dictating: the bubble is yours, and nothing is read.
+static CAPTURING: AtomicBool = AtomicBool::new(false);
 static WATCHED: AtomicBool = AtomicBool::new(false);
 /// The passage being taken down (the bubble answers with it).
 static PASSAGE: AtomicU64 = AtomicU64::new(0);
+
+/// A message on its way, as long as it can be taken back.
+struct Leaving {
+    ticket: u64,
+    text: String,
+}
+
+fn leaving() -> &'static Mutex<Option<Leaving>> {
+    static L: Mutex<Option<Leaving>> = Mutex::new(None);
+    &L
+}
+static TICKET: AtomicU64 = AtomicU64::new(0);
+
+/// The windows reading aloud, and what.
+#[derive(Clone, Default)]
+struct Reading {
+    title: String,
+    text: String,
+    bubble: bool,
+}
+
+fn readers() -> &'static Mutex<BTreeMap<String, Reading>> {
+    static R: Mutex<BTreeMap<String, Reading>> = Mutex::new(BTreeMap::new());
+    &R
+}
 
 fn order(o: Order) {
     if let Some(r) = running().lock().unwrap().as_ref() {
@@ -470,7 +508,7 @@ pub fn apply(app: &AppHandle) {
     s.wake = s.wake || (!s.enabled && word_ready("wake") && s.hotkey.as_deref().is_none_or(|k| k.trim().is_empty()));
     // What the ear reads when it needs it does not start it again (the
     // microphone would close at each letter typed in the settings).
-    let s = OrchestratorSettings { voice: None, prompt: None, projects: Default::default(), codes: Vec::new(), model: None, effort: None, folder: None, ..s };
+    let s = OrchestratorSettings { voice: None, prompt: None, projects: Default::default(), codes: Vec::new(), model: None, effort: None, folder: None, direct_speech: String::new(), reading_bubble: String::new(), ..s };
     let mut current = running().lock().unwrap();
     if current.as_ref().is_some_and(|r| on && r.settings == s && !r.thread.is_finished()) {
         return;
@@ -507,8 +545,8 @@ pub fn stop() {
     halt(&mut running().lock().unwrap());
 }
 
-pub fn listen(_app: &AppHandle) {
-    order(Order::Listen);
+pub fn key(down: bool) {
+    order(Order::Key(down));
 }
 
 pub fn cancel() {
@@ -521,7 +559,9 @@ pub fn ear_listen() {
 }
 #[tauri::command]
 pub fn ear_cancel(app: AppHandle) {
-    // At once, whatever the ear is doing; the answer being read stops too.
+    // At once, whatever the ear is doing; the answer being read stops too,
+    // and a message not gone yet does not go.
+    leaving().lock().unwrap().take();
     hide_bubble(&app);
     let _ = app.emit("ear-hush", ());
     order(Order::Cancel);
@@ -540,17 +580,52 @@ pub fn ear_caught(passage: u64, text: String) {
 pub fn ear_failed(passage: u64, error: String) {
     order(Order::Text { passage, text: Err(error) });
 }
-/// An answer is being read aloud: the ear does not listen to it.
+/// This window reads something aloud, or has finished. Every window is told,
+/// for the button that stops it. Not on the main thread: it may open the bubble.
 #[tauri::command]
-pub fn ear_speaking(app: AppHandle, on: bool) {
-    SPEAKING.store(on, Ordering::Relaxed);
-    // What is read stays in the bubble as long as it is read, its cross stops it.
-    if TOLD.load(Ordering::Relaxed) {
-        if on {
-            HIDE.fetch_add(1, Ordering::Relaxed);
-        } else {
-            hide_later(&app, 1_500);
+pub async fn ear_speaking(app: AppHandle, window: tauri::WebviewWindow, on: bool, text: Option<String>, title: Option<String>, bubble: Option<bool>) {
+    let reading = on.then(|| Reading { title: title.unwrap_or_default(), text: text.unwrap_or_default(), bubble: bubble.unwrap_or(true) });
+    heard_reading(&app, window.label(), reading);
+}
+
+fn heard_reading(app: &AppHandle, window: &str, reading: Option<Reading>) {
+    let speaking = {
+        let mut r = readers().lock().unwrap();
+        match reading {
+            Some(x) => drop(r.insert(window.to_string(), x)),
+            None => drop(r.remove(window)),
         }
+        let speaking = !r.is_empty();
+        SPEAKING.store(speaking, Ordering::Relaxed);
+        speaking
+    };
+    let _ = app.emit("voice-speaking", speaking);
+    if speaking {
+        show_reading(app);
+    } else if TOLD.load(Ordering::Relaxed) {
+        hide_later(app, 1_200);
+    }
+}
+
+/// A window closed: it reads nothing any more.
+pub fn window_gone(app: &AppHandle, window: &str) {
+    if readers().lock().unwrap().contains_key(window) {
+        heard_reading(app, window, None);
+    }
+}
+
+/// Something is being read aloud (a window that opens asks).
+#[tauri::command]
+pub fn ear_is_speaking() -> bool {
+    SPEAKING.load(Ordering::Relaxed)
+}
+
+/// Stop reading, in whatever window it is; what you dictate goes on.
+#[tauri::command]
+pub fn ear_stop_reading(app: AppHandle) {
+    let _ = app.emit("ear-hush", ());
+    if TOLD.load(Ordering::Relaxed) {
+        hide_bubble(&app);
     }
 }
 /// The settings page shows how close what is heard comes to the word.
@@ -574,13 +649,83 @@ pub fn register_hotkey(app: &AppHandle, s: &OrchestratorSettings, on: bool) {
         let _ = app.global_shortcut().unregister(old);
     }
     HOTKEY.store(0, Ordering::Relaxed);
+    let watch = LONE_KEY.fetch_add(1, Ordering::Relaxed) + 1;
     let Some(combo) = s.hotkey.as_deref().map(str::trim).filter(|c| on && !c.is_empty()) else { return };
+    if combo == RIGHT_CTRL {
+        // Quick write is held with that very key.
+        if !(s.quick_write() && s.quick_write_key == "rightCtrl") {
+            watch_right_ctrl(watch);
+        }
+        return;
+    }
     match combo.parse::<Shortcut>().map_err(|e| e.to_string()).and_then(|k| app.global_shortcut().register(k).map_err(|e| e.to_string()).map(|_| k)) {
         Ok(k) => {
             HOTKEY.store(k.id(), Ordering::Relaxed);
             *last = Some(k);
         }
         Err(e) => log::warn!("ear: shortcut '{combo}' not registered: {e}"),
+    }
+}
+
+static LONE_KEY: AtomicU64 = AtomicU64::new(0);
+
+/// The right Ctrl key on its own: no system shortcut can be a key like this
+/// one, so it is looked at. With another key or a click it is the usual Ctrl.
+fn watch_right_ctrl(watch: u64) {
+    if !cfg!(windows) {
+        return log::warn!("ear: a key on its own is only watched on Windows");
+    }
+    std::thread::spawn(move || {
+        let mut key = LoneKey::default();
+        while LONE_KEY.load(Ordering::Relaxed) == watch {
+            let down = desktop::right_ctrl_down();
+            for down in key.look(down, down && desktop::another_key_down(), Instant::now()) {
+                order(Order::Key(*down));
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+    });
+}
+
+#[derive(Default)]
+struct LoneKey {
+    since: Option<Instant>,
+    /// Another key came with it: it is a shortcut of some application.
+    shared: bool,
+    told: bool,
+}
+
+impl LoneKey {
+    /// Held this long alone, it is not the beginning of Ctrl+C.
+    const SURE: Duration = Duration::from_millis(180);
+
+    /// What to say: the key went down (true), up (false).
+    fn look(&mut self, down: bool, another: bool, now: Instant) -> &'static [bool] {
+        match (down, self.since) {
+            (true, None) => {
+                *self = Self { since: Some(now), shared: another, told: false };
+                &[]
+            }
+            (true, Some(since)) => {
+                self.shared |= another && !self.told;
+                if self.told || self.shared || now - since < Self::SURE {
+                    return &[];
+                }
+                self.told = true;
+                &[true]
+            }
+            (false, Some(_)) => {
+                let last = std::mem::take(self);
+                if last.told {
+                    &[false]
+                } else if last.shared {
+                    &[]
+                } else {
+                    &[true, false]
+                }
+            }
+            (false, None) => &[],
+        }
     }
 }
 
@@ -598,13 +743,20 @@ struct Mic {
 
 impl Mic {
     fn open() -> Result<Self, String> {
+        Self::of(false)
+    }
+
+    /// `speakers`: what they play, instead of the microphone (Windows).
+    fn of(speakers: bool) -> Result<Self, String> {
         let (tx, sound) = mpsc::channel();
         let broken = Arc::new(AtomicBool::new(false));
         let b = broken.clone();
-        let (stream, rate) = voice_local::open_microphone(move |mono| drop(tx.send(mono.collect())), move |e| {
-            log::warn!("ear: microphone: {e}");
+        let push = move |mono: &mut dyn Iterator<Item = f32>| drop(tx.send(mono.collect()));
+        let failed = move |e| {
+            log::warn!("ear: {}: {e}", if speakers { "speakers" } else { "microphone" });
             b.store(true, Ordering::Relaxed);
-        })?;
+        };
+        let (stream, rate) = if speakers { voice_local::open_speakers(push, failed) } else { voice_local::open_microphone(push, failed) }?;
         Ok(Self { _stream: stream, sound, rate, raw: Vec::new(), broken })
     }
 
@@ -618,6 +770,72 @@ impl Mic {
         let whole = self.raw.len() / piece * piece;
         to_16k(&self.raw.drain(..whole).collect::<Vec<_>>(), self.rate)
     }
+}
+
+/// What the speakers play while an answer is read: your word in it is not you.
+struct Echo {
+    mic: Mic,
+    ring: VecDeque<f32>,
+    since_hop: usize,
+    near: VecDeque<Frame>,
+    /// When the word was last heard in it.
+    word: Option<Instant>,
+}
+
+impl Echo {
+    fn open() -> Result<Self, String> {
+        Ok(Self { mic: Mic::of(true)?, ring: VecDeque::from(vec![0.0; WINDOW + HOP]), since_hop: 0, near: VecDeque::new(), word: None })
+    }
+
+    fn follow(&mut self, n: &mut Networks, word: &WakeWord, sensitivity: u8) -> Result<(), String> {
+        let sound = self.mic.take(Duration::ZERO);
+        for part in sound.chunks(160) {
+            self.ring.extend(part);
+            self.ring.drain(..self.ring.len().saturating_sub(WINDOW + HOP));
+            self.since_hop += part.len();
+            if self.since_hop < HOP {
+                continue;
+            }
+            self.since_hop = 0;
+            let audio: Vec<f32> = self.ring.iter().copied().collect();
+            if level(&audio[audio.len() - HOP * 3..]) < 1e-4 {
+                self.near.clear();
+                continue;
+            }
+            self.near.push_back(n.embed(&audio)?);
+            // Easier than for you: better to miss you once than to cut itself off.
+            if score(word, &mut self.near) <= word.threshold(sensitivity.saturating_add(ECHO_EASIER).min(100)) {
+                self.word = Some(Instant::now());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How far what was just heard is from `word`; no more is kept than it needs.
+fn score(word: &WakeWord, near: &mut VecDeque<Frame>) -> f32 {
+    while near.len() > word.longest() {
+        near.pop_front();
+    }
+    word.score(&near.iter().map(|f| word.measure(f)).collect::<Vec<_>>())
+}
+
+/// From here a press is held, not short.
+const HELD: Duration = Duration::from_millis(350);
+const ECHO_EASIER: u8 = 30;
+/// How long the speakers have to own up to a word.
+const ECHO_WAIT: Duration = Duration::from_millis(280);
+/// The word that opened this is still in the air.
+const SAME_WORD: Duration = Duration::from_millis(1_300);
+/// How long a message that waits for the send word does wait.
+const CONFIRM_MS: u32 = 90_000;
+
+/// One of your words was heard while you dictate: whether it was for CortX
+/// is known once you go on, or stay silent.
+struct Called {
+    send: bool,
+    word_ms: u32,
+    at: Instant,
 }
 
 /// What writes down what you say (`Capture::local` takes over when the others
@@ -690,9 +908,19 @@ struct Ear {
     /// Not yet through the networks: less than 32 ms, less than 80 ms.
     vad_rest: Vec<f32>,
     since_hop: usize,
-    /// The embeddings of the last moments, against each word.
-    near_wake: VecDeque<Frame>,
-    near_send: VecDeque<Frame>,
+    /// The embeddings of the last moments.
+    near: VecDeque<Frame>,
+    alone: Aloneness,
+    called: Option<Called>,
+    /// Your word, over an answer being read: unless it came from the speakers.
+    over: Option<Instant>,
+    echo: Option<Echo>,
+    echo_retry: Instant,
+    begun: Instant,
+    /// Your shortcut is down since then: no pause ends what you say.
+    held: Option<Instant>,
+    /// How the bubble first shows this dictation: new, started over, taken back.
+    opening: &'static str,
     voice: bool,
     last_voice: Option<Instant>,
     capture: Option<Capture>,
@@ -723,8 +951,15 @@ impl Ear {
             ring: VecDeque::with_capacity(RING),
             vad_rest: Vec::new(),
             since_hop: 0,
-            near_wake: VecDeque::new(),
-            near_send: VecDeque::new(),
+            near: VecDeque::new(),
+            alone: Aloneness::default(),
+            called: None,
+            over: None,
+            echo: None,
+            echo_retry: now,
+            begun: now,
+            held: None,
+            opening: "listening",
             voice: false,
             last_voice: None,
             capture: None,
@@ -752,7 +987,10 @@ impl Ear {
         loop {
             while let Ok(o) = self.orders.try_recv() {
                 if matches!(o, Order::Stop) {
-                    self.drop_capture();
+                    if self.capture.is_some() {
+                        self.drop_capture();
+                        reading(&self.app, "voice-resume");
+                    }
                     WAITING.store(false, Ordering::Relaxed);
                     return;
                 }
@@ -794,14 +1032,33 @@ impl Ear {
                 if self.capture.is_some() {
                     self.obey(Order::SendNow);
                 } else if self.networks.is_some() {
-                    self.begin();
+                    self.begin(Vec::new());
                 } else {
                     let e = last_error().lock().unwrap().clone().unwrap_or_default();
                     self.state("error", "", &e);
                 }
             }
+            Order::Key(true) => {
+                let open = self.capture.is_some();
+                match self.s.hotkey_mode.as_str() {
+                    "toggle" => {}
+                    "hold" if open => return,
+                    _ => self.held = (!open).then(Instant::now),
+                }
+                self.obey(Order::Listen);
+            }
+            Order::Key(false) => {
+                let Some(at) = self.held.take() else { return };
+                // A short press only started it, unless it has to be held.
+                if self.s.hotkey_mode == "hold" || at.elapsed() >= HELD {
+                    self.obey(Order::SendNow);
+                }
+            }
             Order::Cancel => {
+                leaving().lock().unwrap().take();
                 self.drop_capture();
+                reading(&self.app, "ear-hush");
+                reading(&self.app, "voice-over");
                 hide_bubble(&self.app);
             }
             Order::SendNow => {
@@ -839,7 +1096,7 @@ impl Ear {
                 return Ok(());
             }
             self.mic = Some(Mic::open()?);
-            self.near_wake.clear();
+            self.near.clear();
             *last_error().lock().unwrap() = None;
             WAITING.store(true, Ordering::Relaxed);
             let _ = self.app.emit("ear-changed", ());
@@ -848,9 +1105,54 @@ impl Ear {
         if SPEAKING.load(Ordering::Relaxed) {
             self.spoke = Instant::now();
         }
+        self.follow_speakers();
         self.hear(&sound)?;
+        self.answer_over();
         self.look_for_text();
         Ok(())
+    }
+
+    /// While an answer is read, what the speakers play, beside the microphone.
+    fn follow_speakers(&mut self) {
+        let wanted = cfg!(windows) && self.s.interrupt && self.capture.is_none() && self.spoke.elapsed() < Duration::from_millis(600);
+        let (true, Some(word)) = (wanted, self.wake.clone()) else {
+            self.echo = None;
+            return;
+        };
+        if self.echo.as_ref().is_some_and(|e| e.mic.broken.load(Ordering::Relaxed)) {
+            self.echo = None;
+            self.echo_retry = Instant::now() + Duration::from_secs(3);
+        }
+        if self.echo.is_none() && Instant::now() >= self.echo_retry {
+            match Echo::open() {
+                Ok(e) => self.echo = Some(e),
+                Err(e) => {
+                    log::warn!("ear: {e}");
+                    self.echo_retry = Instant::now() + Duration::from_secs(30);
+                }
+            }
+        }
+        if let (Some(echo), Some(n)) = (&mut self.echo, &mut self.networks) {
+            if let Err(e) = echo.follow(n, &word, self.s.wake_sensitivity) {
+                log::warn!("ear: speakers: {e}");
+            }
+        }
+    }
+
+    /// Your word over an answer: once it is sure that the answer did not say it.
+    fn answer_over(&mut self) {
+        let Some(at) = self.over else { return };
+        let read_out = self.echo.as_ref().and_then(|e| e.word).is_some_and(|t| t + Duration::from_millis(1_500) > at);
+        if read_out || self.capture.is_some() {
+            log::info!("ear: the word came from the answer being read");
+            self.over = None;
+        } else if at.elapsed() >= ECHO_WAIT {
+            self.over = None;
+            // What you said since is the start of your message.
+            let since = (at.elapsed().as_millis() as usize * 16).min(self.ring.len());
+            let sound = self.ring.iter().skip(self.ring.len() - since).copied().collect();
+            self.begin(sound);
+        }
     }
 
     fn hear(&mut self, sound: &[f32]) -> Result<(), String> {
@@ -876,6 +1178,8 @@ impl Ear {
                 if self.voice {
                     self.last_voice = Some(Instant::now());
                 }
+                self.alone.push(self.voice, (VAD_STEP / 16) as u32);
+                self.answer_call();
                 self.follow(level(&step));
             }
             if self.since_hop >= HOP {
@@ -902,8 +1206,40 @@ impl Ear {
         }
         match end {
             None => {}
+            Some(End::Pause | End::Silence) if self.held.is_some() => {}
+            // It waited for your word, which did not come: nothing goes without it.
+            Some(End::Silence) if self.s.confirm && !c.pieces.is_empty() => self.keep(),
             Some(End::Silence) => self.finish(),
             Some(end) => self.close_passage(end),
+        }
+    }
+
+    /// The word heard while you dictate, now that what came after it is known.
+    fn answer_call(&mut self) {
+        let Some(c) = &self.called else { return };
+        if c.send {
+            if self.alone.quiet_ms() >= 350 {
+                self.called = None;
+                self.obey(Order::SendNow);
+            } else if c.at.elapsed() > Duration::from_millis(1_200) {
+                // Said in the middle of a sentence.
+                self.called = None;
+            }
+            return;
+        }
+        match self.alone.alone(c.word_ms) {
+            None if c.at.elapsed() < Duration::from_secs(3) => {}
+            Some(true) => {
+                self.called = None;
+                if self.capture.is_some() {
+                    self.drop_capture();
+                    self.open(Vec::new(), Vec::new(), "again");
+                } else {
+                    // It has just gone: taken back if it still can be.
+                    self.begin(Vec::new());
+                }
+            }
+            _ => self.called = None,
         }
     }
 
@@ -911,45 +1247,53 @@ impl Ear {
     fn compare(&mut self) -> Result<(), String> {
         // No voice lately: nothing to compare, and the processor rests.
         if self.last_voice.is_none_or(|t| t.elapsed() > Duration::from_millis(700)) {
-            self.near_wake.clear();
-            self.near_send.clear();
-            return Ok(());
-        }
-        // An answer read aloud is not you.
-        if self.capture.is_none() && self.spoke.elapsed() < Duration::from_millis(500) {
-            self.near_wake.clear();
+            self.near.clear();
             return Ok(());
         }
         let capturing = self.capture.is_some();
-        let word = if capturing { &self.send } else { &self.wake };
-        let Some(word) = word.clone() else { return Ok(()) };
-        if self.ring.len() < WINDOW + HOP * 8 {
+        let over_answer = !capturing && self.spoke.elapsed() < Duration::from_millis(500);
+        // An answer read aloud is not you, unless you may cut it short.
+        if (over_answer && !self.s.interrupt) || (capturing && self.begun.elapsed() < SAME_WORD) {
+            self.near.clear();
+            return Ok(());
+        }
+        let wake = self.wake.clone().filter(|_| !capturing || self.s.interrupt);
+        let send = self.send.clone().filter(|_| capturing);
+        if (wake.is_none() && send.is_none()) || self.ring.len() < WINDOW + HOP * 8 {
             return Ok(());
         }
         let audio: Vec<f32> = self.ring.iter().copied().collect();
         let n = self.networks.as_mut().ok_or("no networks")?;
-        let near = if capturing { &mut self.near_send } else { &mut self.near_wake };
         // The voice has just begun: the moments before it too.
-        let behind = if near.is_empty() { 7 } else { 0 };
+        let behind = if self.near.is_empty() { 7 } else { 0 };
         for i in (0..=behind).rev() {
-            near.push_back(word.measure(&n.embed(&audio[..audio.len() - i * HOP])?));
+            self.near.push_back(n.embed(&audio[..audio.len() - i * HOP])?);
         }
-        while near.len() > word.longest() {
-            near.pop_front();
+        let longest = wake.iter().chain(&send).map(WakeWord::longest).max().unwrap_or(0);
+        while self.near.len() > longest {
+            self.near.pop_front();
         }
-        let heard: Vec<Frame> = near.iter().cloned().collect();
-        let score = word.score(&heard);
-        let threshold = word.threshold(self.s.wake_sensitivity);
-        if !capturing && WATCHED.load(Ordering::Relaxed) {
-            let _ = self.app.emit("ear-near", json!({ "score": score, "threshold": threshold, "other": word.other }));
-        }
-        if score <= threshold {
-            near.clear();
-            if capturing {
-                self.obey(Order::SendNow);
-            } else {
-                self.begin();
+        for (word, is_send) in [(wake, false), (send, true)] {
+            let Some(word) = word else { continue };
+            let near = score(&word, &mut self.near.clone());
+            // Without the speakers to tell its voice from yours, it has to be surer.
+            let sensitivity = if over_answer && self.echo.is_none() { self.s.wake_sensitivity.saturating_sub(25) } else { self.s.wake_sensitivity };
+            let threshold = word.threshold(sensitivity);
+            if !capturing && WATCHED.load(Ordering::Relaxed) {
+                let _ = self.app.emit("ear-near", json!({ "score": near, "threshold": threshold, "other": word.other }));
             }
+            if near > threshold {
+                continue;
+            }
+            self.near.clear();
+            if capturing {
+                self.called = Some(Called { send: is_send, word_ms: word.typical_ms(), at: Instant::now() });
+            } else if over_answer {
+                self.over.get_or_insert_with(Instant::now);
+            } else {
+                self.begin(Vec::new());
+            }
+            break;
         }
         Ok(())
     }
@@ -963,24 +1307,40 @@ impl Ear {
         }
         let passage = PASSAGE.load(Ordering::Relaxed);
         let catch = self.capture.as_ref().is_some_and(|c| matches!(c.catch, Catch::Bubble(_)));
-        let _ = self.app.emit_to(BUBBLE, "ear-state", json!({ "state": state, "text": text, "message": message, "passage": passage, "catch": catch, "to": crate::orchestrator::held_session().map(|h| h.title) }));
-        if matches!(state, "error" | "cancelled" | "nothing" | "sent") {
-            hide_later(&self.app, if state == "error" { 9_000 } else { 1_800 });
+        // That the word said alone starts over, where there is time to read it.
+        let again = self.s.interrupt && self.wake.is_some();
+        show(&self.app, json!({ "state": state, "text": text, "message": message, "passage": passage, "catch": catch, "again": again, "to": crate::orchestrator::held_session().map(|h| h.title) }));
+        if matches!(state, "error" | "cancelled" | "nothing" | "sent" | "kept") {
+            hide_later(&self.app, match state { "error" => 9_000, "kept" => 6_000, _ => 1_800 });
         }
     }
 
-    fn begin(&mut self) {
-        let _ = self.app.emit("ear-hush", ());
+    /// Your word, or the shortcut. A message that has not gone yet comes back.
+    fn begin(&mut self, sound: Vec<f32>) {
+        let back = leaving().lock().unwrap().take();
+        let opening = if back.is_some() { "back" } else { "listening" };
+        self.open(back.map(|l| l.text).into_iter().collect(), sound, opening);
+    }
+
+    /// `pieces`: what the message holds already. `sound`: what you said of it.
+    fn open(&mut self, pieces: Vec<String>, sound: Vec<f32>, opening: &'static str) {
+        CAPTURING.store(true, Ordering::Relaxed);
+        // What is read waits: it goes on if you say nothing.
+        reading(&self.app, "voice-pause");
+        self.begun = Instant::now();
+        self.opening = opening;
+        self.called = None;
+        self.over = None;
         let way = way(&self.app);
         let local = way == Way::Local;
         if local && !voice_local::can_transcribe(&self.app) {
-            return self.state("error", "", "no-model");
+            return self.end_with_error("no-model");
         }
         let mut c = Capture {
             local,
-            pieces: Vec::new(),
+            pieces,
             endpoint: Endpoint::new(self.s.pause_ms, START_MS),
-            sound: Vec::new(),
+            sound,
             sound_voice: 0,
             live: None,
             hold: None,
@@ -1025,7 +1385,7 @@ impl Ear {
     /// Listen to one passage: what you say until a pause.
     fn open_passage(&mut self, start_ms: u32) {
         PASSAGE.fetch_add(1, Ordering::Relaxed);
-        self.near_send.clear();
+        self.near.clear();
         let Some(c) = &mut self.capture else { return };
         c.endpoint = Endpoint::new(self.s.pause_ms, start_ms);
         c.waiting = None;
@@ -1060,7 +1420,19 @@ impl Ear {
                 Err(e) => return self.end_with_error(&e),
             }
         }
-        self.state(if more { "more" } else { "listening" }, &text, "");
+        // The first time, how it opened; then, that it goes on.
+        let opening = self.opening;
+        if opening != "again" {
+            self.opening = "listening";
+        }
+        let first = self.begun.elapsed() < Duration::from_millis(1_000);
+        let word = self.s.closing_send().split(',').next().unwrap_or_default().trim().to_string();
+        match more {
+            false => self.state(opening, &text, ""),
+            true if opening == "back" && first => self.state("back", &text, ""),
+            true if self.s.confirm => self.state("confirm", &text, &word),
+            true => self.state("more", &text, ""),
+        }
     }
 
     /// You paused: the key goes up, the text comes.
@@ -1149,29 +1521,52 @@ impl Ear {
             c.pieces.push(text.trim().to_string());
         }
         let whole = c.pieces.join(" ");
-        let closed = !matches!(closing_word(&whole, &self.s.send_word, &self.s.cancel_word), Heard::Say { now: false, .. });
-        if c.now || (closed && !whole.is_empty()) || (self.s.continue_ms == 0 && !long) {
+        let closed = !matches!(closing_passages(&c.pieces, self.s.closing_send(), &self.s.cancel_word), Heard::Say { now: false, .. });
+        if c.now || (closed && !whole.is_empty()) || (self.s.continue_ms == 0 && !long && !self.s.confirm) {
             return self.finish();
         }
-        self.open_passage(if long { START_MS } else { self.s.continue_ms });
+        self.open_passage(if self.s.confirm && !whole.is_empty() { CONFIRM_MS } else if long { START_MS } else { self.s.continue_ms });
+    }
+
+    /// Nobody said to send it: it is not lost for all that.
+    fn keep(&mut self) {
+        let Some(c) = &mut self.capture else { return };
+        let whole = c.pieces.join(" ");
+        c.clipboard = None;
+        self.drop_capture();
+        let _ = self.app.clipboard().write_text(whole.clone());
+        self.state("kept", &whole, "");
+        reading(&self.app, "voice-resume");
     }
 
     fn finish(&mut self) {
         let Some(c) = &self.capture else { return };
-        let whole = c.pieces.join(" ");
+        let heard = closing_passages(&c.pieces, self.s.closing_send(), &self.s.cancel_word);
         // Quick write tidies up by itself.
         let tidy = c.local || c.way != Way::QuickWrite;
         self.drop_capture();
-        match closing_word(&whole, &self.s.send_word, &self.s.cancel_word) {
-            Heard::Nothing => self.state("nothing", "", ""),
-            Heard::Cancelled => self.state("cancelled", "", ""),
+        match heard {
+            Heard::Nothing => {
+                self.state(if self.opening == "again" { "cancelled" } else { "nothing" }, "", "");
+                reading(&self.app, "voice-resume");
+            }
+            Heard::Cancelled => {
+                self.state("cancelled", "", "");
+                reading(&self.app, "voice-over");
+            }
             Heard::Say { text, .. } => {
                 self.state("sending", &text, "");
+                reading(&self.app, "voice-over");
                 let app = self.app.clone();
+                let ticket = TICKET.fetch_add(1, Ordering::Relaxed) + 1;
+                *leaving().lock().unwrap() = Some(Leaving { ticket, text: text.clone() });
                 // Its session may take a while to wake.
                 std::thread::spawn(move || {
                     use crate::orchestrator::Spoken;
-                    let (state, message) = match crate::orchestrator::spoken(&app, &text, true, tidy) {
+                    // From here it cannot be taken back; false: it was.
+                    let go = || leaving().lock().unwrap().take_if(|l| l.ticket == ticket).is_some();
+                    let (state, message) = match crate::orchestrator::spoken(&app, &text, true, tidy, &go) {
+                        Ok(Spoken::TakenBack) => return,
                         Ok(Spoken::Sent(None)) => ("sent", String::new()),
                         Ok(Spoken::Sent(Some(title))) => ("sent-to", title),
                         Ok(Spoken::Held(title)) => ("held", title),
@@ -1182,7 +1577,14 @@ impl Ear {
                             ("not-sent", e)
                         }
                     };
-                    let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": state, "text": text, "message": message, "passage": 0, "catch": false }));
+                    // You are saying something else already: the bubble shows that,
+                    // and what became of this one beside it.
+                    let elsewhere = || CAPTURING.load(Ordering::Relaxed) || TICKET.load(Ordering::Relaxed) != ticket;
+                    if elsewhere() {
+                        let _ = app.emit_to(BUBBLE, "ear-aside", json!({ "state": state, "message": message }));
+                        return;
+                    }
+                    show(&app, json!({ "state": state, "text": text, "message": message, "passage": 0, "catch": false }));
                     hide_later(&app, if state == "not-sent" { 12_000 } else { 4_000 });
                 });
             }
@@ -1192,10 +1594,13 @@ impl Ear {
     fn end_with_error(&mut self, e: &str) {
         self.drop_capture();
         self.state("error", "", e);
+        reading(&self.app, "voice-resume");
     }
 
     /// The key up, the keyboard and the clipboard given back.
     fn drop_capture(&mut self) {
+        CAPTURING.store(false, Ordering::Relaxed);
+        self.called = None;
         let Some(mut c) = self.capture.take() else { return };
         c.hold = None;
         if let Some(live) = c.live.take() {
@@ -1210,7 +1615,7 @@ impl Ear {
         if let Some(text) = c.clipboard.filter(|_| !c.pieces.is_empty()) {
             let _ = self.app.clipboard().write_text(text);
         }
-        self.near_wake.clear();
+        self.near.clear();
     }
 }
 
@@ -1259,7 +1664,32 @@ fn system_dictation(app: &AppHandle) -> Result<(), String> {
 
 /// What you said is being tidied up by Claude, before it goes.
 pub fn tidying(app: &AppHandle, text: &str) {
-    let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": "tidying", "text": text, "message": "", "passage": 0, "catch": false }));
+    if !CAPTURING.load(Ordering::Relaxed) {
+        show(app, json!({ "state": "tidying", "text": text, "message": "", "passage": 0, "catch": false }));
+    }
+}
+
+/// What is read aloud in the windows: `voice-pause` while you speak,
+/// `voice-resume` when you said nothing, `voice-over` when you did (what came
+/// since is still read), `ear-hush` to stop it all.
+fn reading(app: &AppHandle, what: &str) {
+    let _ = app.emit(what, ());
+}
+
+fn shown() -> &'static Mutex<Option<Value>> {
+    static S: Mutex<Option<Value>> = Mutex::new(None);
+    &S
+}
+
+/// What the bubble shows; kept for one that is still opening.
+fn show(app: &AppHandle, state: Value) {
+    *shown().lock().unwrap() = Some(state.clone());
+    let _ = app.emit_to(BUBBLE, "ear-state", state);
+}
+
+#[tauri::command]
+pub fn ear_shown() -> Option<Value> {
+    shown().lock().unwrap().clone()
 }
 
 const BUBBLE_SIZE: (f64, f64) = (460.0, 190.0);
@@ -1339,6 +1769,10 @@ fn take_keyboard(app: &AppHandle, on: bool) {
 /// The pointer is over the bubble: it stays.
 #[tauri::command]
 pub fn ear_bubble(app: AppHandle, keep: bool) {
+    // What is read stays until it has been.
+    if TOLD.load(Ordering::Relaxed) && SPEAKING.load(Ordering::Relaxed) {
+        return;
+    }
     if keep {
         // Not for good: the pointer may just have been there already.
         hide_later(&app, 12_000);
@@ -1347,24 +1781,58 @@ pub fn ear_bubble(app: AppHandle, keep: bool) {
     }
 }
 
-/// The orchestrator answered: shown for the time it takes to read.
+/// The orchestrator answered, and is not read aloud: shown for the time it takes to read.
 pub fn said(app: &AppHandle, text: &str) {
+    if running().lock().unwrap().is_none() || CAPTURING.load(Ordering::Relaxed) {
+        return;
+    }
     tell(app, "said", "", text);
+    hide_later(app, (3_500 + text.chars().count() as u64 * 55).min(12_000));
 }
 
-/// The answer of a session you spoke to, as it is read aloud.
-pub fn reading(app: &AppHandle, title: &str, text: &str) {
-    tell(app, "reading", title, text);
+/// What is being read aloud, in the bubble as long as it is, as you chose.
+fn show_reading(app: &AppHandle) {
+    let now = || readers().lock().unwrap().values().next_back().filter(|r| r.bubble && !r.text.is_empty()).cloned();
+    let Some(r) = now() else { return };
+    if CAPTURING.load(Ordering::Relaxed) {
+        return;
+    }
+    match crate::orchestrator::settings(app).reading_bubble.as_str() {
+        "never" => {}
+        // You may leave CortX, or come back, while it reads.
+        "away" => {
+            static WATCHING: AtomicBool = AtomicBool::new(false);
+            if WATCHING.swap(true, Ordering::SeqCst) {
+                return;
+            }
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let mut told: Option<String> = None;
+                while let Some(r) = now() {
+                    if !CAPTURING.load(Ordering::Relaxed) {
+                        let here = app.webview_windows().iter().any(|(label, w)| label != BUBBLE && w.is_focused().unwrap_or(false));
+                        let telling = TOLD.load(Ordering::Relaxed);
+                        if here && telling {
+                            TOLD.store(false, Ordering::Relaxed);
+                            hide_bubble(&app);
+                        } else if !here && (!telling || told.as_ref() != Some(&r.text)) {
+                            tell(&app, "reading", &r.title, &r.text);
+                            told = Some(r.text);
+                        }
+                    }
+                    std::thread::sleep(Duration::from_millis(300));
+                }
+                WATCHING.store(false, Ordering::SeqCst);
+            });
+        }
+        _ => tell(app, "reading", &r.title, &r.text),
+    }
 }
 
 fn tell(app: &AppHandle, state: &str, title: &str, text: &str) {
-    if running().lock().unwrap().is_none() || app.get_webview_window(BUBBLE).is_none() {
-        return;
-    }
     show_bubble(app);
     TOLD.store(true, Ordering::Relaxed);
-    let _ = app.emit_to(BUBBLE, "ear-state", json!({ "state": state, "text": text, "message": title, "passage": 0, "catch": false }));
-    hide_later(app, (3_500 + text.chars().count() as u64 * 55).min(12_000));
+    show(app, json!({ "state": state, "text": text, "message": title, "passage": 0, "catch": false }));
 }
 
 // ---------------------------------------------------------------------------
@@ -1378,7 +1846,7 @@ mod desktop {
     use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
     use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, UIA_ComboBoxControlTypeId, UIA_DocumentControlTypeId, UIA_EditControlTypeId};
     use windows::Win32::UI::Input::KeyboardAndMouse::{
-        SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_RCONTROL,
+        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_RCONTROL,
         VK_RMENU, VK_RSHIFT,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -1397,6 +1865,17 @@ mod desktop {
                 let _ = unsafe { SetForegroundWindow(HWND(self.0 as *mut _)) };
             }
         }
+    }
+
+    fn down(key: i32) -> bool {
+        unsafe { GetAsyncKeyState(key) < 0 }
+    }
+    pub fn right_ctrl_down() -> bool {
+        down(i32::from(VK_RCONTROL.0))
+    }
+    /// Any other key, or a button of the mouse. 0x11: Ctrl, whichever it is.
+    pub fn another_key_down() -> bool {
+        (1..0xFF).any(|k| k != 0x11 && k != i32::from(VK_RCONTROL.0) && down(k))
     }
 
     pub fn clipboard_sequence() -> u32 {
@@ -1592,6 +2071,12 @@ mod desktop {
     pub fn clipboard_sequence() -> u32 {
         0
     }
+    pub fn right_ctrl_down() -> bool {
+        false
+    }
+    pub fn another_key_down() -> bool {
+        false
+    }
     pub fn typing_somewhere() -> bool {
         false
     }
@@ -1612,6 +2097,64 @@ mod desktop {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_on_its_own_is_told_from_a_shortcut() {
+        let at = Instant::now();
+        // Each: when (ms), the key, another one.
+        let run = |steps: &[(u64, bool, bool)]| {
+            let mut key = LoneKey::default();
+            steps.iter().flat_map(|&(ms, down, another)| key.look(down, another, at + Duration::from_millis(ms))).copied().collect::<Vec<bool>>()
+        };
+        assert_eq!(run(&[(0, true, false), (100, true, false), (200, true, false), (900, true, false), (1000, false, false)]), [true, false], "held");
+        assert_eq!(run(&[(0, true, false), (80, false, false)]), [true, false], "pressed");
+        assert_eq!(run(&[(0, true, false), (60, true, true), (300, true, false), (400, false, false)]), [false; 0], "Ctrl+C");
+        // Typing while you speak does not cut you off.
+        assert_eq!(run(&[(0, true, false), (200, true, false), (400, true, true), (900, false, false)]), [true, false]);
+        assert_eq!(run(&[(0, false, false)]), [false; 0]);
+    }
+
+    /// Your word against answers read aloud: how often a voice would cut itself
+    /// off without the speakers being listened to. `CORTX_READ_WAVS`: a folder of
+    /// 16 kHz wavs. Needs the word recorded on this machine.
+    #[test]
+    #[ignore]
+    fn the_word_against_answers_read_aloud() {
+        let word = load_word("wake").expect("no word recorded");
+        let (_, components, _) = voice::load_catalog(&std::env::temp_dir());
+        let (c, _) = voice::component_for(&components, "parakeet", &voice::current_platform()).unwrap();
+        voice_local::ensure_ort(&voice::runtime_dir(&voice::voice_root(), &c.id)).unwrap();
+        let mut n = Networks::load(&ear_dir()).unwrap();
+        println!("own {:.3} other {:.3} threshold 25: {:.3} 50: {:.3} 80: {:.3}, {} ms", word.own, word.other, word.threshold(25), word.threshold(50), word.threshold(80), word.typical_ms());
+        let mut files: Vec<_> = std::fs::read_dir(std::env::var("CORTX_READ_WAVS").unwrap()).unwrap().flatten().map(|f| f.path()).filter(|p| p.extension().is_some_and(|e| e == "wav")).collect();
+        files.sort();
+        for path in files {
+            let audio = read_wav(&path);
+            let mut near = VecDeque::new();
+            let (mut best, mut at) = (f32::INFINITY, 0);
+            for (i, f) in embeddings(&mut n, &audio, 0).unwrap().into_iter().enumerate() {
+                near.push_back(f);
+                let s = score(&word, &mut near);
+                if s < best {
+                    (best, at) = (s, i * 80);
+                }
+            }
+            println!("{:<40} {:>5.1} s  best {best:.3} at {at} ms", path.file_stem().unwrap().to_string_lossy(), audio.len() as f32 / 16_000.0);
+        }
+    }
+
+    /// The speakers can be listened to, and say what they play.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn the_speakers_are_heard() {
+        let mut mic = Mic::of(true).unwrap();
+        let mut heard = Vec::new();
+        for _ in 0..40 {
+            heard.extend(mic.take(Duration::from_millis(50)));
+        }
+        println!("{} ms, level {}", heard.len() / 16, level(&heard));
+    }
 
     fn read_wav(path: &Path) -> Vec<f32> {
         let wav = std::fs::read(path).unwrap();

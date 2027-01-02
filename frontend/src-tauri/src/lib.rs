@@ -551,11 +551,11 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     use tauri_plugin_global_shortcut::ShortcutState;
-                    if event.state != ShortcutState::Pressed {
+                    if ear::is_hotkey(shortcut.id()) {
+                        ear::key(event.state == ShortcutState::Pressed);
                         return;
                     }
-                    if ear::is_hotkey(shortcut.id()) {
-                        ear::listen(app);
+                    if event.state != ShortcutState::Pressed {
                         return;
                     }
                     let tool = screen_tools::hotkey_map().lock().unwrap().get(&shortcut.id()).copied();
@@ -831,6 +831,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                ear::window_gone(window.app_handle(), window.label());
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let app_handle = window.app_handle().clone();
                 // Alt+F4 over a screen tool: it only hides, as Esc does.
@@ -1040,6 +1043,9 @@ pub fn run() {
             ear::ear_forget_word,
             ear::ear_watch,
             ear::ear_speaking,
+            ear::ear_is_speaking,
+            ear::ear_stop_reading,
+            ear::ear_shown,
             ear::ear_listen,
             ear::ear_cancel,
             ear::ear_send_now,

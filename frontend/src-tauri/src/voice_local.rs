@@ -793,13 +793,37 @@ const MAX_SAMPLES: usize = 48_000 * 600;
 /// The default microphone, its sound given as one channel; and its rate. The
 /// stream must stay on the thread that opened it.
 pub(crate) fn open_microphone(
+    push: impl FnMut(&mut dyn Iterator<Item = f32>) + Send + 'static,
+    err: impl FnMut(cpal::StreamError) + Send + 'static,
+) -> Result<(cpal::Stream, u32), String> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    let device = cpal::default_host().default_input_device().ok_or("No microphone found.")?;
+    let config = device.default_input_config().map_err(|e| format!("Microphone: {e}"))?;
+    open_sound(device, config, push, err)
+}
+
+/// What the speakers play, as Windows gives it to whoever reads an output
+/// device. The other systems have no such thing.
+pub(crate) fn open_speakers(
+    push: impl FnMut(&mut dyn Iterator<Item = f32>) + Send + 'static,
+    err: impl FnMut(cpal::StreamError) + Send + 'static,
+) -> Result<(cpal::Stream, u32), String> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    if !cfg!(windows) {
+        return Err("The speakers cannot be listened to on this system.".into());
+    }
+    let device = cpal::default_host().default_output_device().ok_or("No speakers found.")?;
+    let config = device.default_output_config().map_err(|e| format!("Speakers: {e}"))?;
+    open_sound(device, config, push, err)
+}
+
+fn open_sound(
+    device: cpal::Device,
+    config: cpal::SupportedStreamConfig,
     mut push: impl FnMut(&mut dyn Iterator<Item = f32>) + Send + 'static,
     err: impl FnMut(cpal::StreamError) + Send + 'static,
 ) -> Result<(cpal::Stream, u32), String> {
-    use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    let host = cpal::default_host();
-    let device = host.default_input_device().ok_or("No microphone found.")?;
-    let config = device.default_input_config().map_err(|e| format!("Microphone: {e}"))?;
+    use cpal::traits::{DeviceTrait, StreamTrait};
     let rate = config.sample_rate().0;
     let channels = config.channels() as usize;
     let stream_config: cpal::StreamConfig = config.clone().into();

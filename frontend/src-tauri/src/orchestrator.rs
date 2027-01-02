@@ -150,7 +150,7 @@ fn dispatch(app: &AppHandle, method: &str, params: &Value, from: Option<&str>) -
             let groups = sessions(app);
             let s = core::find_session(&groups, needed(params, "session")?)?.clone();
             let text = needed(params, "text")?;
-            send(app, &s, text)?;
+            send(app, &s, text, false)?;
             if from == Some(core::ROLE) && !s.orchestrator {
                 watch(app, &s, false);
             }
@@ -193,10 +193,10 @@ fn dispatch(app: &AppHandle, method: &str, params: &Value, from: Option<&str>) -
             Ok(json!({ "voice": s.id, "title": s.title }))
         }
         "orchestrator.say" => {
-            let to = match spoken(app, needed(params, "text")?, false, false)? {
+            let to = match spoken(app, needed(params, "text")?, false, false, &|| true)? {
                 Spoken::Sent(to) => to,
                 Spoken::Held(title) => return Ok(json!({ "voice": title })),
-                Spoken::Released => return Ok(json!({ "voice": "orchestrator" })),
+                Spoken::Released | Spoken::TakenBack => return Ok(json!({ "voice": "orchestrator" })),
             };
             Ok(json!({ "sent": true, "to": to.unwrap_or_else(|| "orchestrator".into()) }))
         }
@@ -230,9 +230,10 @@ fn alive_agent(s: &SessionView) -> Result<(), String> {
 }
 
 /// Hand a prompt to a session. An agent at work takes it into its queue.
-fn send(app: &AppHandle, s: &SessionView, text: &str) -> Result<(), String> {
+/// `dictated`: the view says so to the agent, as its composer does.
+fn send(app: &AppHandle, s: &SessionView, text: &str, dictated: bool) -> Result<(), String> {
     if s.mode == "gui" {
-        return ui(app, &s.window, "prompt", json!({ "leafId": s.leaf_id, "text": text })).map(|_| ());
+        return ui(app, &s.window, "prompt", json!({ "leafId": s.leaf_id, "text": text, "dictated": dictated })).map(|_| ());
     }
     alive_agent(s)?;
     // A prompt typed over a permission request would answer it.
@@ -470,11 +471,14 @@ pub enum Spoken {
     Sent(Option<String>),
     Held(String),
     Released,
+    /// You called it back before it went.
+    TakenBack,
 }
 
 /// What you said, on its way: straight to the session you named or stay on,
 /// else to the orchestrator — which also gets what a session could not take.
-pub fn spoken(app: &AppHandle, text: &str, dictated: bool, tidy: bool) -> Result<Spoken, String> {
+/// `go` is asked just before it goes, once it is tidied up: false, it stays.
+pub fn spoken(app: &AppHandle, text: &str, dictated: bool, tidy: bool, go: &dyn Fn() -> bool) -> Result<Spoken, String> {
     let groups = sessions(app);
     let on = held_session();
     let s = settings(app);
@@ -485,24 +489,35 @@ pub fn spoken(app: &AppHandle, text: &str, dictated: bool, tidy: bool) -> Result
         (r, _) => r,
     };
     match route {
-        core::Route::Orchestrator(text) => hear(app, &if tidy { tidied(app, &text, None) } else { text }, dictated).map(|_| Spoken::Sent(None)),
+        core::Route::Orchestrator(text) => {
+            let text = if tidy { tidied(app, &text, None) } else { text };
+            if !go() {
+                return Ok(Spoken::TakenBack);
+            }
+            hear(app, &text, dictated).map(|_| Spoken::Sent(None))
+        }
         core::Route::Release => {
+            go();
             hold(app, None);
             Ok(Spoken::Released)
         }
         core::Route::Hold(leaf) => {
+            go();
             let title = session(&leaf).map(|s| s.title.clone()).unwrap_or_default();
             hold(app, Some(Held { leaf, title: title.clone() }));
             Ok(Spoken::Held(title))
         }
         core::Route::Session { leaf, text } => {
             let text = if tidy { tidied(app, &text, session(&leaf)) } else { text };
+            if !go() {
+                return Ok(Spoken::TakenBack);
+            }
             let why = match session(&leaf) {
                 None => {
                     hold(app, None);
                     "it has been closed".to_string()
                 }
-                Some(there) => match send(app, there, &text) {
+                Some(there) => match send(app, there, &text, dictated) {
                     Ok(()) => {
                         watch(app, there, true);
                         return Ok(Spoken::Sent(Some(there.title.clone())));
@@ -613,8 +628,8 @@ fn mcp_server() -> Result<String, String> {
     }
 }
 
-/// Its answers, as Claude Code writes them: read aloud and shown in the
-/// bubble. Called for every message of its process.
+/// Its answers, as Claude Code writes them: read aloud by the main window
+/// (the bubble then shows what is read), or only shown there. Called for every message of its process.
 pub fn observe(app: &AppHandle, message: &Value) {
     match message.get("type").and_then(Value::as_str) {
         Some("assistant") if message.get("parent_tool_use_id").is_none_or(Value::is_null) => {
@@ -629,7 +644,9 @@ pub fn observe(app: &AppHandle, message: &Value) {
                 .join("\n");
             if !text.trim().is_empty() {
                 let _ = app.emit("orchestrator-said", json!({ "text": text.trim() }));
-                crate::ear::said(app, text.trim());
+                if !settings(app).speak {
+                    crate::ear::said(app, text.trim());
+                }
             }
         }
         Some("result") => {
@@ -763,9 +780,6 @@ pub fn on_agents(app: &AppHandle, agents: &[TerminalAgent]) {
             for (terminal, since, title, finished, brief) in direct {
                 let known = held.is_some() && sessions(&app).iter().flat_map(|g| &g.sessions).any(|s| s.terminal_id == terminal && Some(&s.leaf_id) == held.as_ref());
                 let text = (finished && whole).then(|| last_reply(&app, &terminal, since).or(brief)).flatten();
-                if let Some(t) = &text {
-                    crate::ear::reading(&app, if known { "" } else { &title }, t);
-                }
                 let _ = app.emit("voice-news", json!({ "title": title, "finished": finished, "text": text, "known": known }));
             }
         });
@@ -826,7 +840,7 @@ pub async fn orchestrator_apply(app: AppHandle) {
 /// Write to it from the settings page, as if said.
 #[tauri::command]
 pub async fn orchestrator_say(app: AppHandle, text: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || spoken(&app, &text, false, false).map(|_| ())).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || spoken(&app, &text, false, false, &|| true).map(|_| ())).await.map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]
