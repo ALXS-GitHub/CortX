@@ -1245,9 +1245,7 @@ fn web(app: &AppHandle, on: bool, preview: bool) {
 }
 
 fn web_preview(app: &AppHandle) -> bool {
-    let Some(state) = app.try_state::<AppState>() else { return false };
-    let t = cortx_core::orchestrator::with_own_voice(&state.storage.get_settings()).terminal;
-    t.voice_input.as_deref() == Some("offline") && t.voice_preview.as_deref() == Some("web")
+    app.try_state::<AppState>().is_some_and(|state| cortx_core::orchestrator::web_preview(&state.storage.get_settings()))
 }
 
 /// The system's own dictation, for the field that has the focus.

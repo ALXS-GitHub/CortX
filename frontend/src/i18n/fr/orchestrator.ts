@@ -125,7 +125,7 @@ export const orchestrator: typeof en = {
       web: 'La reconnaissance vocale de la fenêtre : gratuite, rien à télécharger, vos mots s’affichent pendant que vous parlez. Sous Windows, c’est le service en ligne de Microsoft, qui échoue souvent dans une application.',
       native: 'La dictée du système écrit dans la bulle, qui prend le clavier pendant que vous parlez. Sous Windows : la saisie vocale (Win+H).',
       realtime: 'Un modèle sur cet ordinateur. Vos mots s’affichent dans la bulle pendant que vous parlez.',
-      offline: 'Un modèle sur cet ordinateur, souvent plus juste. Il transcrit à chaque pause ; un aperçu peut montrer les mots en attendant.',
+      offline: 'Un modèle sur cet ordinateur, souvent plus juste. Il transcrit à chaque pause ; un aperçu montre vos mots en attendant.',
     },
   },
   ear: {

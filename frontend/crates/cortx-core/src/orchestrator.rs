@@ -180,6 +180,13 @@ pub const VOICE_KEYS: &[&str] = &[
     "voiceTagDictated",
 ];
 
+/// Your words by the web while an offline model waits for the end: the
+/// preview unless another one is chosen, as for the agents.
+pub fn web_preview(settings: &AppSettings) -> bool {
+    let t = with_own_voice(settings).terminal;
+    t.voice_input.as_deref() == Some("offline") && matches!(t.voice_preview.as_deref(), None | Some("web"))
+}
+
 /// The settings as the orchestrator's dictation reads them: its own voice
 /// settings in place of Agents > Voice's. One it does not set is at its
 /// default, not the other's.
@@ -903,6 +910,23 @@ mod tests {
         assert!(s.enabled && !s.short() && s.local_fallback);
         let s: OrchestratorSettings = serde_json::from_str(r#"{"localFallback":false}"#).unwrap();
         assert!(!s.local_fallback);
+    }
+
+    #[test]
+    fn an_offline_model_shows_your_words_by_the_web() {
+        let mut all = AppSettings::default();
+        assert!(!web_preview(&all));
+        all.terminal.voice_input = Some("offline".into());
+        assert!(web_preview(&all), "the agents' settings, at their default");
+        all.orchestrator.own_voice = true;
+        all.orchestrator.voice = serde_json::from_value(serde_json::json!({ "voiceInput": "offline" })).unwrap();
+        assert!(web_preview(&all), "its own, at their default");
+        for (kind, shown) in [("web", true), ("local", false), ("off", false)] {
+            all.orchestrator.voice = serde_json::from_value(serde_json::json!({ "voiceInput": "offline", "voicePreview": kind })).unwrap();
+            assert_eq!(web_preview(&all), shown, "{kind}");
+        }
+        all.orchestrator.voice = serde_json::from_value(serde_json::json!({ "voiceInput": "realtime" })).unwrap();
+        assert!(!web_preview(&all), "a live model shows its own");
     }
 
     #[test]

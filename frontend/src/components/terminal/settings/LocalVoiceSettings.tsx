@@ -23,7 +23,7 @@ import { msg, useT } from '@/i18n';
 import { SettingField, SwitchField } from './controls';
 import { Interleave } from '@/components/settings/SettingsPrimitives';
 import { benchOf, byWeight, mistakes, recommendedFor, serves, shortlisted, speaks, type DictationMode, type ModelView } from '@/lib/voiceModels';
-import { DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
+import { askForMicrophone, DEFAULT_VOICE_LANGUAGE } from '@/lib/voice';
 import { ModelStats } from './ModelStats';
 import { useTerminalSettings } from './useTerminalSettings';
 
@@ -113,7 +113,7 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: DictationMode;
   const selected = chosenModel(terminal ?? undefined, catalog?.models, mode);
   const language = (terminal?.voiceLanguage?.trim() || DEFAULT_VOICE_LANGUAGE).split(/[-_]/)[0].toLowerCase();
   const [all, setAll] = useState(false);
-  const preview = terminal?.voicePreview ?? (ear ? 'off' : 'web');
+  const preview = terminal?.voicePreview ?? 'web';
   const processor = terminal?.voiceLocalProcessor ?? 'auto';
 
   const refresh = useCallback(() => {
@@ -392,7 +392,10 @@ export function LocalVoiceSettings({ mode, ear = false }: { mode: DictationMode;
             <Segmented<'web' | 'local' | 'off'>
               size="sm"
               value={preview}
-              onChange={(v) => patch({ voicePreview: v === (ear ? 'off' : 'web') ? undefined : v })}
+              onChange={(v) => {
+                patch({ voicePreview: v === 'web' ? undefined : v });
+                if (ear && v === 'web') askForMicrophone();
+              }}
               options={[
                 { value: 'web', label: lv.web, title: lv.webTitle },
                 { value: 'local', label: lv.realtimeModel, title: lv.realtimeModelTitle },

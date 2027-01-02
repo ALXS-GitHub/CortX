@@ -15,6 +15,7 @@
 - The voices use your graphics card when you have one, and your processor otherwise.
 - The recommended dictation models follow our tests: as you speak, Confucius4-R2T2, Fluid Speech Pro or Kroko; offline, compact Whisper Large v3, compact Whisper Turbo, Cohere Transcribe 2.0 or its Nano version, or Fluid Speech Pro.
 - The orchestrator and the agents have exactly the same voice settings. **Your words** has a place of its own, even without the tidying up.
+- With an **offline** model, the orchestrator shows your words in its bubble while you speak, through the **Web** recognition, as for the agents. It is only a preview: the text sent is the model's. On Windows that preview goes through Microsoft's online service; **Off** or **Realtime model** keep everything on your computer.
 
 ### Fixed
 

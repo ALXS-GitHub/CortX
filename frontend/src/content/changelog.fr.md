@@ -15,6 +15,7 @@
 - Les voix utilisent votre carte graphique si vous en avez une, sinon votre processeur.
 - Les modèles de dictée recommandés suivent nos tests : en direct Confucius4-R2T2, Fluid Speech Pro ou Kroko ; hors ligne Whisper Large v3 compact, Whisper Turbo compact, Cohere Transcribe 2.0 ou sa version Nano, ou Fluid Speech Pro.
 - L’orchestrateur et les agents ont exactement les mêmes réglages de voix. **Vos mots** a sa place à lui, même sans la mise au propre.
+- Avec un modèle **hors ligne**, l’orchestrateur montre vos mots dans sa bulle pendant que vous parlez, par la reconnaissance **Web**, comme pour les agents. Ce n’est qu’un aperçu : le texte envoyé est celui du modèle. Sous Windows, cet aperçu passe par le service en ligne de Microsoft ; **Désactivé** ou **Modèle temps réel** gardent tout sur votre ordinateur.
 
 ### Corrections
 

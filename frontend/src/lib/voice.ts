@@ -82,6 +82,14 @@ export function webDictationAvailable(): boolean {
   return recognitionCtor() !== null;
 }
 
+/** The orchestrator's web dictation runs in its bubble, too small for the system's question: asked from the settings. */
+export function askForMicrophone() {
+  void navigator.mediaDevices
+    ?.getUserMedia({ audio: true })
+    .then((s) => s.getTracks().forEach((track) => track.stop()))
+    .catch(() => {});
+}
+
 export interface DictationHandlers {
   /** The phrase being heard (replaced as it changes). Offline: the preview. */
   onPartial: (text: string) => void;

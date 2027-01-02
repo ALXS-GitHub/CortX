@@ -7,7 +7,7 @@
 import { Segmented } from '@/components/ui/Segmented';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SectionNote } from '@/components/settings/SettingsPrimitives';
-import { DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, VOICE_LANGUAGES, stopSpeaking, webDictationAvailable } from '@/lib/voice';
+import { askForMicrophone, DEFAULT_VOICE_LANGUAGE, nativeVoiceKind, VOICE_LANGUAGES, stopSpeaking, webDictationAvailable } from '@/lib/voice';
 import { cn } from '@/lib/utils';
 import { useT, type Messages } from '@/i18n';
 import { Group, SettingField, SwitchField } from './controls';
@@ -35,14 +35,6 @@ function inputHint(t: Messages, mode: InputMode, ear: boolean): string {
   if (kind === 'system-dictation') return h.systemDictation;
   if (kind === 'voice-typing') return h.voiceTyping;
   return h.none;
-}
-
-/** The web dictation of the orchestrator runs in its bubble, too small for the system's question: asked here. */
-function askForMicrophone() {
-  void navigator.mediaDevices
-    ?.getUserMedia({ audio: true })
-    .then((s) => s.getTracks().forEach((track) => track.stop()))
-    .catch(() => {});
 }
 
 export function AgentVoiceSettings() {
@@ -81,7 +73,7 @@ export function VoiceSettings({ ear = false }: { ear?: boolean }) {
             value={input}
             onChange={(v) => {
               patch({ voiceInput: v });
-              if (ear && v === 'web') askForMicrophone();
+              if (ear && (v === 'web' || (v === 'offline' && (terminal?.voicePreview ?? 'web') === 'web'))) askForMicrophone();
             }}
             options={[
               ...(ear ? [] : [{ value: 'off' as const, label: vo.off }]),

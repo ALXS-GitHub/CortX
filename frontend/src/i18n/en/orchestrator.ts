@@ -125,7 +125,7 @@ export const orchestrator = {
       web: 'The window’s own recognition: free, nothing to download, your words show as you say them. On Windows it is Microsoft’s online service, which often fails inside an app.',
       native: 'The system’s dictation types into the bubble, which takes the keyboard while you speak. On Windows: voice typing (Win+H).',
       realtime: 'A model on this computer. Your words show in the bubble as you say them.',
-      offline: 'A model on this computer, often more accurate. It writes at each pause; a preview can show the words meanwhile.',
+      offline: 'A model on this computer, often more accurate. It writes at each pause; a preview shows your words meanwhile.',
     },
   },
   ear: {
