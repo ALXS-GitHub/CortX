@@ -864,8 +864,9 @@ Vos enregistrements restent sur cet ordinateur sous forme de nombres, hors du do
 **Le mot magique reprend la main** (activé par défaut) :
 
 - **Pendant une lecture**, elle s’arrête et vous écoute. Si vous ne dites rien, elle reprend où elle en était. Sous Windows, CortX écoute aussi ce que jouent vos haut-parleurs, pour ne pas se couper lui-même quand une réponse contient votre mot.
-- **Pendant que vous dictez ou qu’il transcrit**, dit seul entre deux silences, il recommence votre message. Dans une phrase, c’est un mot comme un autre. Sans rien dire ensuite, le message est annulé.
-- **Pendant la mise au propre**, le message revient au lieu de partir : complétez-le, dites « annule », ou redites le mot seul pour le recommencer. Si vous ne dites rien, il part tel quel.
+- **Pendant que vous dictez ou qu’il transcrit**, dit seul entre deux silences, il veut dire « je continue » : tout est gardé, et vous avez 7 s pour reprendre. Dans une phrase, c’est un mot comme un autre.
+- **Pendant la mise au propre**, le message revient au lieu de partir : complétez-le. Si vous ne dites rien, il part tel quel.
+- **Il n’efface jamais rien.** Pour tout annuler, il faut un mot d’annulation : « mot magique, annule », ou « annule » dit en dernier, après une pause.
 
 **La dictée**
 

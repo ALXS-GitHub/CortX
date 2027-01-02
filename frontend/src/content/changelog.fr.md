@@ -1,5 +1,15 @@
 # Nouveautés
 
+## 1.0.47
+
+### Modifications
+
+- **Le mot magique n’efface plus jamais votre message.** Dit seul pendant que vous dictez ou que CortX transcrit, il garde tout et vous laisse 7 s pour continuer. Pour annuler, il faut le dire : « mot magique, annule », ou « annule » en dernier, après une pause. La bulle le rappelle.
+
+### Corrections
+
+- **Le dernier mot d’une réponse lue à voix haute n’est plus coupé** avec les voix naturelles.
+
 ## 1.0.46 — 2027-01-02
 
 ### Ajouts

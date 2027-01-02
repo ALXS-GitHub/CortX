@@ -864,8 +864,9 @@ Your recordings stay on this computer as numbers, outside the data folder. Befor
 **The wake word takes over** (on by default):
 
 - **While an answer is read**, it stops and listens to you. Say nothing and it goes on from where it was. On Windows, CortX also listens to what your speakers play, so that it does not cut itself off when an answer holds your word.
-- **While you dictate, or it writes you down**, said alone between two silences, it starts your message over. In a sentence it is a word like any other. Say nothing after it and the message is cancelled.
-- **While your message is tidied up**, it comes back instead of going: add to it, say “annule”, or say the word alone again to start it over. Say nothing and it goes as it is.
+- **While you dictate, or it writes you down**, said alone between two silences, it means “I go on”: everything is kept, and you have 7 s to carry on. In a sentence it is a word like any other.
+- **While your message is tidied up**, it comes back instead of going: add to it. Say nothing and it goes as it is.
+- **It never erases anything.** To cancel it all takes a word that cancels: “wake word, annule”, or “annule” said last, after a pause.
 
 **Dictation**
 

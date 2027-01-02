@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.47
+
+### Changed
+
+- **The wake word never erases your message any more.** Said alone while you dictate or CortX writes you down, it keeps everything and gives you 7 s to go on. To cancel, you have to say so: “wake word, annule”, or “annule” last, after a pause. The bubble reminds you.
+
+### Fixed
+
+- **The last word of an answer read aloud is no longer cut off** with the natural voices.
+
 ## 1.0.46 — 2027-01-02
 
 ### Added
